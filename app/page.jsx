@@ -192,7 +192,7 @@ export default function Home() {
   if (booting) return <LoadingScreen />;
 
   if (session) {
-    return <AuthenticatedShell session={session} onSignOut={handleSignOut} busy={busy} />;
+    return <AuthenticatedShell session={session} onSignOut={handleSignOut} busy={busy} supabase={supabase} />;
   }
 
   return (
