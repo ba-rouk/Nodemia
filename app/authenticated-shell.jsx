@@ -137,13 +137,14 @@ function ProfileEmptyState({ type }) {
 
 function ProfilePage({ user, supabase }) {
   const metadata = user?.user_metadata || {};
-  const username = metadata.username || user?.email?.split("@")[0] || "member";
+  const usernameSource = metadata.username || user?.email?.split("@")[0] || "member";
+  const username = typeof usernameSource === "string" ? usernameSource : "member";
   const [profile, setProfile] = useState(() => ({
-    full_name: metadata.full_name || metadata.fullName || "",
-    bio: metadata.bio || "",
-    location: metadata.location || "",
-    birthday: metadata.birthday || "",
-    avatar_url: metadata.avatar_url || "",
+    full_name: typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.fullName === "string" ? metadata.fullName : "",
+    bio: typeof metadata.bio === "string" ? metadata.bio : "",
+    location: typeof metadata.location === "string" ? metadata.location : "",
+    birthday: typeof metadata.birthday === "string" ? metadata.birthday : "",
+    avatar_url: typeof metadata.avatar_url === "string" ? metadata.avatar_url : "",
   }));
   const [draft, setDraft] = useState(profile);
   const [activeTab, setActiveTab] = useState("Posts");
