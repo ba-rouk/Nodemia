@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "../lib/supabase/client";
+import AuthenticatedShell from "./authenticated-shell";
 
 function BrandMark({ size = "normal" }) {
   return (
@@ -191,26 +192,7 @@ export default function Home() {
   if (booting) return <LoadingScreen />;
 
   if (session) {
-    const signedInName = (session.user && session.user.user_metadata && session.user.user_metadata.username) ||
-      (session.user && session.user.email ? session.user.email.split("@")[0] : "member");
-    return (
-      <main className="signed-in-screen">
-        <div className="ambient ambient--left" />
-        <div className="ambient ambient--right" />
-        <section className="signed-in-card">
-          <Brand />
-          <div className="signed-in-icon"><BrandMark size="large" /></div>
-          <p className="eyebrow">YOU ARE CONNECTED</p>
-          <h1>Welcome to Nodemia<span>.</span></h1>
-          <p className="signed-in-copy">You’re signed in as <strong>@{signedInName}</strong>. Your space is ready.</p>
-          <button className="secondary-button signout-button" type="button" onClick={handleSignOut} disabled={busy}>
-            {busy ? <Spinner small /> : null}
-            Sign out
-          </button>
-        </section>
-        <p className="screen-footnote">Nodemia · Where people and ideas connect</p>
-      </main>
-    );
+    return <AuthenticatedShell session={session} onSignOut={handleSignOut} busy={busy} />;
   }
 
   return (
