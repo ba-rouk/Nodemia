@@ -376,7 +376,7 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
       ) : null}
 
       <section className="shell-main-content">
-        {active !== "profile" ? (
+        {active !== "profile" && active !== "home" ? (
           <header className="shell-page-header">
             <div>
               <p className="shell-eyebrow">{activeItem.label.toUpperCase()}</p>
@@ -392,7 +392,7 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
         <div className="shell-content-stage">
           {active === "profile" ? <ProfilePage user={user} supabase={supabase} /> : active === "home" ? <HomeFeed user={user} /> : <EmptyPanel active={active} username={username} />}
         </div>
-        {active !== "profile" ? (
+        {active !== "profile" && active !== "home" ? (
           <footer className="shell-footer">
             <span>© {new Date().getFullYear()} Nodemia</span>
             <span>WHERE PEOPLE AND IDEAS CONNECT</span>
