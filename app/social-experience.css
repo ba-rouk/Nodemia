@@ -1033,3 +1033,89 @@ button,input,textarea,select { font:inherit; }
   .nd-message-group time { font-size:calc(32 * var(--u));margin:calc(40 * var(--u)) 0; }
   .nd-message-group .nd-avatar { width:calc(62 * var(--u));height:calc(62 * var(--u)); }
 }
+
+
+/* Compact Inter typography and lighter story frames — PR #8/#9 visual direction */
+body,
+.nd-app-shell,
+.nd-media-picker {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
+body { font-size: 14px; }
+
+.nd-story-box {
+  padding: 2px;
+}
+.nd-avatar-story {
+  width: 54px;
+  height: 54px;
+  font-size: 14px;
+}
+.nd-post-actions svg {
+  width: 23px;
+  height: 23px;
+}
+
+@media (max-width: 1023px) {
+  .nd-screen-header h1 { font-size: calc(46 * var(--u)); }
+  .nd-screen-header p { font-size: calc(32 * var(--u)); }
+  .nd-back,
+  .nd-header-action { width: calc(60 * var(--u)); height: calc(60 * var(--u)); flex-basis: calc(60 * var(--u)); }
+  .nd-back svg,
+  .nd-header-action svg { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
+  .nd-section-title h2 { font-size: calc(42 * var(--u)); }
+  .nd-card p,
+  .nd-card small { font-size: calc(32 * var(--u)); }
+  .nd-btn { font-size: calc(40 * var(--u)); }
+  .nd-chip { font-size: calc(36 * var(--u)); }
+
+  .nd-home-top .nd-top-icon { width: calc(60 * var(--u)); height: calc(60 * var(--u)); }
+  .nd-home-top .nd-top-icon svg { width: calc(60 * var(--u)); height: calc(60 * var(--u)); }
+  .nd-stories { gap: calc(16 * var(--u)); }
+  .nd-story-box {
+    width: calc(142 * var(--u));
+    height: calc(142 * var(--u));
+    padding: calc(2 * var(--u));
+    border-radius: calc(24 * var(--u));
+  }
+  .nd-avatar-story {
+    width: calc(128 * var(--u));
+    height: calc(128 * var(--u));
+    border-radius: calc(22 * var(--u));
+    font-size: calc(32 * var(--u));
+  }
+  .nd-stories small { font-size: calc(34 * var(--u)); }
+
+  .nd-post-head strong { font-size: calc(42 * var(--u)); }
+  .nd-post-head small { font-size: calc(34 * var(--u)); }
+  .nd-post-actions svg { width: calc(60 * var(--u)); height: calc(60 * var(--u)); }
+  .nd-post-actions button { font-size: calc(30 * var(--u)); }
+  .nd-post-caption { font-size: calc(32 * var(--u)); }
+  .nd-bottom-nav button svg { width: calc(58 * var(--u)); height: calc(58 * var(--u)); }
+
+  .nd-chat-row strong,
+  .nd-person-row b { font-size: calc(42 * var(--u)); }
+  .nd-chat-row small { font-size: calc(38 * var(--u)); }
+  .nd-chat-row time { font-size: calc(34 * var(--u)); }
+}
+
+
+/* Keep the slightly enlarged icons usable as touch targets on small screens */
+@media (max-width: 1023px) {
+  .nd-back,
+  .nd-header-action {
+    width: max(44px, calc(60 * var(--u)));
+    height: max(44px, calc(60 * var(--u)));
+    flex-basis: max(44px, calc(60 * var(--u)));
+  }
+  .nd-back svg,
+  .nd-header-action svg { width: max(22px, calc(48 * var(--u))); height: max(22px, calc(48 * var(--u))); }
+  .nd-home-top .nd-top-icon {
+    width: max(44px, calc(60 * var(--u)));
+    height: max(44px, calc(60 * var(--u)));
+  }
+  .nd-home-top .nd-top-icon svg { width: max(24px, calc(60 * var(--u))); height: max(24px, calc(60 * var(--u))); }
+  .nd-post-actions svg { width: max(23px, calc(60 * var(--u))); height: max(23px, calc(60 * var(--u))); }
+  .nd-bottom-nav button svg { width: max(24px, calc(58 * var(--u))); height: max(24px, calc(58 * var(--u))); }
+}
