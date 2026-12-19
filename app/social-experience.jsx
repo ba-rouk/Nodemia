@@ -39,11 +39,19 @@ function StoryReplyInput({ onSubmit }) {
 function CommentSheet({ comments, initials, onAdd, onNotify }) {
   return <><div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p>{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ initialValue = "", onSubmit, onAttach }) {
+function ChatComposer({ initialValue = "", onSubmit, onAttach, onCamera }) {
   const [draft,setDraft]=useState(initialValue);
+  const cameraRef=useRef(null);
   useEffect(()=>{setDraft(initialValue||"");},[initialValue]);
   function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
-  return <form className="nd-chat-composer" onSubmit={submit}><button type="button" onClick={onAttach} aria-label="Attach"><Icon name="attach"/></button><input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off"/><button type="button" onClick={()=>setDraft(v=>v+" 😊")} aria-label="Add emoji">☺</button><button className={"nd-send-message nd-composer-send"+(draft.trim()?" is-visible":"")} type="submit" aria-label="Send"><Icon name="send"/></button><button type="button" className={"nd-composer-mic"+(draft.trim()?" is-hidden":"")} aria-label="Voice message"><Icon name="mic"/></button></form>;
+  const typed=!!draft.trim();
+  return <form className={"nd-chat-composer"+(typed?" has-text":"")} onSubmit={submit}>
+    <button type="button" className="nd-dm-camera" onClick={()=>cameraRef.current?.click()} aria-label="Open camera"><Icon name="camera"/></button>
+    <input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off"/>
+    <div className="nd-dm-composer-tools"><button type="button" onClick={()=>onAttach("voice")} aria-label="Voice message"><Icon name="mic"/></button><button type="button" onClick={()=>cameraRef.current?.click()} aria-label="Choose from gallery"><Icon name="image"/></button><button type="button" onClick={()=>setDraft(v=>v+" ✨")} aria-label="Stickers"><Icon name="sticker"/></button><button type="button" onClick={()=>onAttach("more")} aria-label="More attachments"><Icon name="plus"/></button></div>
+    <button className="nd-dm-send-text" type="submit" aria-label="Send message">Send</button>
+    <input ref={cameraRef} className="nd-hidden-file" type="file" accept="image/*,video/*" multiple onChange={e=>{onCamera?.(e.target.files);e.target.value="";}}/>
+  </form>;
 }
 function ProfileImage({ src, name, initials, tone="sunset", className="" }) {
   const [failed,setFailed]=useState(false);
@@ -330,6 +338,13 @@ function Media({ post }) {
   if(m==="event") return <div className="nd-media nd-media-event"><small>UP NEXT · KIGALI</small><strong>DESIGN<br/>SYSTEMS</strong><span>01 / 18 · KIGALI</span></div>;
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
+}
+function DmSharedPostCard({ post, outgoing=false, onForward, onAsk }) {
+  return <div className={"nd-dm-shared-wrap"+(outgoing?" is-outgoing":"")}>
+    <article className="nd-dm-shared-card"><header><Avatar initials={post.initials||"ND"} tone={post.tone||"forest"} size="xs"/><strong>{post.account||"Nodemia creator"}</strong></header><Media post={post}/><div className="nd-dm-shared-play">▶</div><div className="nd-dm-shared-caption">{post.title||post.headline||post.caption||"Shared post"}</div></article>
+    <div className="nd-dm-shared-tools"><button onClick={onForward} aria-label="Forward post"><Icon name="send"/></button><button onClick={onAsk} aria-label="Ask AI about post"><Icon name="spark"/></button></div>
+    <span className="nd-dm-reaction">♡</span>
+  </div>;
 }
 function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onMenu, onAction, onAsk }) {
   const commerce=post.type!=="ordinary";
