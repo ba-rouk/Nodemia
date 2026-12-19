@@ -825,3 +825,18 @@ button,input,textarea,select { font:inherit; }
   .nd-profile-page { overflow:visible; }
   .nd-profile-layout { overflow:visible; }
 }
+
+
+
+/* Exact touch-target sizing */
+.nd-bottom-nav { height:80px; min-height:80px; }
+.nd-bottom-nav button { height:60px; min-height:60px; }
+.nd-bottom-nav button.is-active { min-width:68px; min-height:60px; }
+.nd-ai-fab { width:80px; height:80px; min-width:80px; min-height:80px; flex-basis:80px; }
+.nd-floating-controls.is-compact .nd-ai-fab { width:72px; height:72px; min-width:72px; min-height:72px; flex-basis:72px; }
+.nd-photo-camera { width:48px; height:48px; min-width:48px; min-height:48px; }
+.nd-profile-hero .nd-cover-camera { height:48px; min-height:48px; }
+.nd-story-full form button { width:48px; height:48px; min-width:48px; min-height:48px; }
+@media (min-width:1024px) {
+  .nd-profile-cover-overlay { background:linear-gradient(180deg,rgba(10,42,30,.30) 0%,rgba(15,92,66,.55) 55%,rgba(15,92,66,.55) 70%,rgba(247,250,248,.96) 100%); }
+}
