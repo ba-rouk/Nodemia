@@ -531,7 +531,38 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
-  function Thread(){const id=route.split("/")[2].split("?")[0];const activeChat=chat||chatItems.find(x=>x.id===id)||chatItems[0];const initialDraft=chatText;return <div className="nd-page nd-thread-page"><header className="nd-thread-head"><button onClick={()=>go("/messages")}><Icon name="back"/></button><Avatar initials={activeChat.initials} tone={activeChat.tone}/><div><strong>{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div><button onClick={()=>notify("Call UI is a mock interaction.")}>☎</button></header>{contextPost?<Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account} · <Money value={contextPost.price}/></span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card>:null}<div className="nd-thread-messages">{(activeChat.messages||[]).map((m,i)=>{const a=typeof m==="string"?{from:"them",text:m}:m;return <div key={i} className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}{a.from==="me"?<small>✓✓</small>:null}</div>;})}{activeChat.kind==="business"?<div className="nd-ai-reply-card"><small>AI SALES AGENT · APPROVED CATALOGUE</small><p>Thanks for reaching out. The catalogue lists this item; a team member must confirm final availability and delivery.</p><div><button onClick={()=>openSheet("checkout",{post:contextPost||POSTS[1]})}>Order</button><button onClick={()=>openSheet("catalogue")}>View catalogue</button><button onClick={()=>notify("Mossgrove Studio's team has been notified.")}>Talk to team</button></div><em>AI handled · Human handoff available</em><button className="nd-custom-request-button" onClick={()=>openSheet("custom-request")}>Design a custom product</button></div>:null}</div><ChatComposer key={activeChat.id+(contextPost?.id||"")} initialValue={initialDraft} onAttach={()=>openSheet("attach")} onSubmit={text=>{const m={from:"me",text,time:"Now"};setChatItems(rows=>rows.map(x=>x.id===activeChat.id?{...x,messages:[...(x.messages||[]),m],preview:text,time:"Now"}:x));setChatText("");notify("Message stored locally.");}}/></div>;}
+  function Thread(){
+    const id=(route.split("/")[2]||"").split("?")[0];
+    const activeChat=chat||chatItems.find(x=>x.id===id)||CHATS.find(x=>x.id===id)||CHATS[0];
+    const messages=Array.isArray(activeChat?.messages)?activeChat.messages:[];
+    return <div className="nd-page nd-thread-page">
+      <header className="nd-dm-header">
+        <button className="nd-dm-back" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back"/></button>
+        <Avatar initials={activeChat.initials||"ND"} tone={activeChat.tone||"forest"} size="chat"/>
+        <div className="nd-dm-contact"><strong>{activeChat.name||"Conversation"}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
+        <button onClick={()=>notify("Voice call is not connected in this preview.")} aria-label="Voice call"><Icon name="phone"/></button>
+        <button onClick={()=>notify("Video call is not connected in this preview.")} aria-label="Video call"><Icon name="video"/></button>
+        <button className="nd-dm-details-button" onClick={()=>openSheet("conversation-details",{chat:activeChat})} aria-label="Conversation details"><Icon name="tag"/><i/></button>
+      </header>
+      <div className="nd-thread-messages nd-dm-messages">
+        <div className="nd-dm-timestamp">THU 13:39</div>
+        {contextPost?<DmSharedPostCard post={contextPost} outgoing onForward={()=>openSheet("share",{post:contextPost})} onAsk={()=>{setAssistantMode("popup");setAssistantMessages([{role:"user",content:"Help me understand this post: "+(contextPost.title||contextPost.headline||contextPost.account)}]);}}/>:null}
+        {messages.map((raw,i)=>{
+          const m=typeof raw==="string"?{from:"them",text:raw}:raw||{};
+          const isMe=m.from==="me"||m.role==="user";
+          const shared=m.sharedPost||m.post;
+          return <div key={m.id||i} className={"nd-dm-message-row "+(isMe?"is-outgoing":"is-incoming")} onTouchStart={()=>onMessageLongPress(m,i)} onTouchEnd={cancelMessageLongPress} onTouchMove={cancelMessageLongPress} onContextMenu={e=>{e.preventDefault();onMessageLongPress(m,i);}}>
+            {!isMe?<Avatar initials={activeChat.initials||"ND"} tone={activeChat.tone||"forest"} size="comment"/>:null}
+            {shared?<DmSharedPostCard post={shared} outgoing={isMe} onForward={()=>openSheet("share",{post:shared})} onAsk={()=>{setAssistantMode("popup");setAssistantMessages([{role:"user",content:"Explain this shared post: "+(shared.title||shared.headline||shared.account)}]);}}/>:<div className={"nd-dm-bubble"+(isMe?" is-outgoing":" is-incoming")}>{m.text||m.content||""}{m.from==="me"?<small>✓✓</small>:null}</div>}
+            {m.reaction?<span className="nd-dm-reaction">{m.reaction}</span>:null}
+          </div>;
+        })}
+        {activeChat.kind==="business"?<div className="nd-ai-reply-card nd-dm-business-reply"><small>AI SALES AGENT · APPROVED CATALOGUE</small><p>Thanks for reaching out. The catalogue lists this item; a team member must confirm final availability and delivery.</p><div><button onClick={()=>openSheet("checkout",{post:contextPost||POSTS[1]})}>Order</button><button onClick={()=>openSheet("catalogue")}>View catalogue</button><button onClick={()=>notify("Mossgrove Studio's team has been notified.")}>Talk to team</button></div><em>AI handled · Human handoff available</em><button className="nd-custom-request-button" onClick={()=>openSheet("custom-request")}>Design a custom product</button></div>:null}
+      </div>
+      {activeMessageActions?<div className="nd-dm-action-backdrop" onClick={()=>setActiveMessageActions(null)}><div className="nd-dm-action-sheet" onClick={e=>e.stopPropagation()}><div className="nd-dm-reaction-bar">{["❤️","😂","😮","😢","👏","🔥"].map(emoji=><button key={emoji} onClick={()=>{setChatItems(rows=>rows.map(row=>row.id===activeChat.id?{...row,messages:(row.messages||[]).map((m,i)=>i===activeMessageActions.index?{...(typeof m==="string"?{text:m,from:"them"}:m),reaction:emoji}:m)}:row));setActiveMessageActions(null);}}>{emoji}</button>)}</div>{["Reply","Forward","Copy","Unsend"].map(action=><button key={action} onClick={()=>{const selected=activeMessageActions;setActiveMessageActions(null);if(action==="Reply"){setChatText("↩ "+(selected.message.text||selected.message.content||""));}else if(action==="Forward")openSheet("share");else if(action==="Copy"){try{navigator.clipboard?.writeText(selected.message.text||selected.message.content||"");}catch(e){}}else if(action==="Unsend"){setChatItems(rows=>rows.map(row=>row.id===activeChat.id?{...row,messages:(row.messages||[]).filter((_,i)=>i!==selected.index)}:row));}}}>{action}</button>)}</div></div>:null}
+      <ChatComposer key={activeChat.id+(contextPost?.id||"")} initialValue={chatText} onAttach={kind=>kind==="voice"?notify("Voice message recording is not connected."):openSheet("attach")} onCamera={importMediaFiles} onSubmit={text=>{const message={id:"message-"+Date.now(),from:"me",text,time:"Now"};setChatItems(rows=>rows.map(x=>x.id===activeChat.id?{...x,messages:[...(x.messages||[]),message],preview:text,time:"Now"}:x));setChatText("");notify("Message stored locally.");}}/>
+    </div>;
+  }
 
   function Profile({publicProfile=false,publicHandle=""}) {
     const own=!publicProfile;
