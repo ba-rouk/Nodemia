@@ -50,11 +50,16 @@ function StoryReplyInput({ onSubmit }) {
 function CommentSheet({ comments, initials, onAdd, onNotify }) {
   return <><div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p>{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ initialValue = "", onSubmit, onAttach }) {
+function ChatComposer({ initialValue = "", onSubmit, onAttach, onVoice }) {
   const [draft,setDraft]=useState(initialValue);
   useEffect(()=>{setDraft(initialValue||"");},[initialValue]);
   function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
-  return <form className="nd-chat-composer" onSubmit={submit}><button type="button" onClick={onAttach} aria-label="Attach"><Icon name="attach"/></button><input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off"/><button type="button" onClick={()=>setDraft(v=>v+" 😊")} aria-label="Add emoji">☺</button><button className={"nd-send-message nd-composer-send"+(draft.trim()?" is-visible":"")} type="submit" aria-label="Send"><Icon name="send"/></button><button type="button" className={"nd-composer-mic"+(draft.trim()?" is-hidden":"")} aria-label="Voice message"><Icon name="mic"/></button></form>;
+  return <form className="nd-chat-composer" onSubmit={submit}>
+    <button type="button" className="nd-composer-icon nd-composer-attach" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus"/></button>
+    <input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    <button type="button" className="nd-composer-icon nd-composer-mic" onClick={onVoice} aria-label="Record voice message"><Icon name="mic"/></button>
+    <button type="submit" className="nd-composer-icon nd-send-message" aria-label="Send message" disabled={!draft.trim()}><Icon name="send"/></button>
+  </form>;
 }
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
   const cover = coverPhoto || profilePhoto;
@@ -113,6 +118,8 @@ function Icon({ name, size = 21, filled = false }) {
     spark:<path d="m12 2 1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-2.8L12 2Z"/>,
     eye:<><path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.7"/></>,
     mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
+    chat:<path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/>,
+    phone:<path d="M7.2 3.8 4.8 5a2 2 0 0 0-1 2.2c1.4 6.1 6.2 10.9 12.3 12.3a2 2 0 0 0 2.2-1l1.2-2.4-4.1-2-1.6 1.8a13.4 13.4 0 0 1-4.9-4.9l1.8-1.6-2-4.1Z"/>,
     attach:<path d="m8 12.5 6.9-6.9a3 3 0 0 1 4.2 4.2L10 19a4.5 4.5 0 0 1-6.4-6.4l9.2-9.2"/>,
   };
   return <svg {...p}>{path[name] || <circle cx="12" cy="12" r="8"/>}</svg>;
@@ -149,16 +156,42 @@ function Media({ post }) {
 }
 function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onMenu, onAction, onAsk }) {
   const commerce=post.type!=="ordinary";
-  const actions={product:["View details","Add to cart","Buy"],hotel:["Check availability","Book"],music:["Listen","Open playlist"],event:["Register","Buy ticket"],service:["Request a quote","Book appointment","Contact"],education:["Explore course","Enrol","Ask for information"]};
-  return <article className="nd-post-card"><header className="nd-post-head"><Avatar initials={post.initials} tone={post.tone}/><div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>{post.suggested?<span className="nd-suggested-pill">Suggested</span>:null}{commerce?<span className="nd-storefront-pill">Storefront</span>:<button className="nd-follow-pill" onClick={()=>onAction(post,"Follow")}>Follow</button>}<button className="nd-icon-quiet" onClick={()=>onMenu(post)} aria-label="More"><Icon name="more"/></button></header><Media post={post}/>
+  const actions={
+    product:[["Details","View details"],["Cart","Add to cart"],["Buy","Buy"]],
+    hotel:[["Check","Check availability"],["Book","Book"]],
+    music:[["Listen","Listen"],["Playlist","Open playlist"]],
+    event:[["Join","Register"],["Ticket","Buy ticket"]],
+    service:[["Quote","Request a quote"],["Book","Book appointment"],["Chat","Contact"]],
+    education:[["Course","Explore course"],["Enroll","Enrol"],["Ask","Ask for information"]]
+  };
+  const actionItems=actions[post.type]||[];
+  return <article className="nd-post-card">
+    <header className="nd-post-head">
+      <Avatar initials={post.initials} tone={post.tone}/>
+      <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
+      {!commerce?<button className="nd-follow-pill" onClick={()=>onAction(post,"Follow")}>Follow</button>:null}
+      <button className="nd-icon-quiet" onClick={()=>onMenu(post)} aria-label="More"><Icon name="more"/></button>
+    </header>
+    <Media post={post}/>
     {post.type==="product"?<div className="nd-product-inline"><div><small>MOSSGROVE OBJECTS</small><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div><em>{post.stock} in stock</em></div>:null}
     {post.type==="hotel"?<div className="nd-post-extra"><strong>★ {post.rating} · {post.title}</strong><span><Money value={post.price}/> / night</span><p>{post.amenities.join(" · ")}</p></div>:null}
     {post.type==="music"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span></div>:null}
     {post.type==="event"?<div className="nd-post-extra"><strong>{post.title}</strong><span>18 Jan · 10:00 · {post.venue}</span><b><Money value={post.price}/></b></div>:null}
     {post.type==="service"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><small>{post.response}</small><b><Money value={post.price}/></b></div>:null}
     {post.type==="education"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div>:null}
-    <div className="nd-post-actions"><div><button className={liked?"is-liked":""} onClick={()=>onLike(post.id)}><Icon name="heart" size={22} filled={liked}/><span>{post.likes}</span></button><button onClick={()=>onComments(post)}><Icon name="comment" size={22}/><span>{post.comments}</span></button><button onClick={()=>onShare(post)}><Icon name="send" size={22}/></button></div><button className={saved?"is-saved":""} onClick={()=>onSave(post)}><Icon name="bookmark" size={22} filled={saved}/></button></div><p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}</p>
-    {commerce?<div className="nd-transaction-actions"><button className="nd-transaction-primary" onClick={()=>onAction(post,actions[post.type][0])}>{actions[post.type][0]} <b>›</b></button><div>{actions[post.type].slice(1).map(x=><button key={x} onClick={()=>onAction(post,x)}>{x}</button>)}<button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Ask about this post"><Icon name="spark"/></button></div></div>:null}
+    <div className="nd-post-actions">
+      <div>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label="Like post"><Icon name="heart" size={22} filled={liked}/><span>{post.likes}</span></button>
+        <button onClick={()=>onComments(post)} aria-label="Comments"><Icon name="comment" size={22}/><span>{post.comments}</span></button>
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/></button>
+      </div>
+      <button className={saved?"is-saved":""} onClick={()=>onSave(post)} aria-label="Save post"><Icon name="bookmark" size={22} filled={saved}/></button>
+    </div>
+    <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}</p>
+    {commerce?<div className="nd-transaction-actions">
+      {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
+      <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post"><Icon name="chat"/></button>
+    </div>:null}
   </article>;
 }
 
@@ -183,7 +216,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   function notify(s){setToast(s);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
-  function go(p){const target=p.startsWith("/")?p:"/"+p;window.location.hash="#"+(target==="/profile/"?"/profile":target);}
+  function go(p){const raw=p.startsWith("/")?p:"/"+p;const target=raw.length>1?raw.replace(/\/+$/,""):raw;setRoute(target);if(window.location.hash!=="#"+target)window.location.hash="#"+target;}
   function openAssistant(){setAssistantState("popup");setAssistantMenu(false);}
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
   function importMedia(e){const files=Array.from(e.target.files||[]);e.target.value="";files.forEach(file=>{const id="m-"+Date.now()+"-"+Math.random().toString(36).slice(2),url=URL.createObjectURL(file),item={id,name:file.name,type:file.type,url,thumb:url,duration:0};const add=()=>{setMediaItems(s=>[item,...s]);setSelectedMedia(s=>s.length?s:[id]);try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,tx=db.transaction("items","readwrite");tx.objectStore("items").put({id,name:item.name,type:item.type,blob:file,duration:item.duration,createdAt:Date.now(),thumb:item.thumb.startsWith("data:")?item.thumb:null});tx.oncomplete=()=>db.close();};}catch(err){console.warn("Media persistence unavailable",err);}};if(file.type.startsWith("video/")){const v=document.createElement("video");v.preload="metadata";v.muted=true;v.src=url;v.onloadedmetadata=()=>{item.duration=v.duration||0;const cv=document.createElement("canvas");cv.width=320;cv.height=320;try{cv.getContext("2d").drawImage(v,0,0,320,320);item.thumb=cv.toDataURL("image/jpeg",.7);}catch(err){}add();};}else add();});}
@@ -275,7 +308,41 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
-  function Thread(){const id=route.split("/")[2].split("?")[0];const activeChat=chat||chatItems.find(x=>x.id===id)||chatItems[0];const initialDraft=chatText;return <div className="nd-page nd-thread-page"><header className="nd-thread-head"><button onClick={()=>go("/messages")} aria-label="Back"><Icon name="back"/></button><Avatar initials={activeChat.initials} tone={activeChat.tone}/><div><strong>{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div><button aria-label="Voice call" onClick={()=>notify("Call UI is a mock interaction.")}>☎</button><button aria-label="Video call" onClick={()=>notify("Video call UI is a mock interaction.")}>▣</button><button aria-label="Conversation details" onClick={()=>openSheet("conversation-details")}>⚑</button></header>{contextPost?<div className="nd-shared-post-row"><Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account} · <Money value={contextPost.price}/></span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card><div className="nd-shared-post-actions"><button onClick={()=>openSheet("share",{post:contextPost})} aria-label="Forward post">➤</button><button onClick={()=>openAssistant()} aria-label="Ask AI about post">✦</button></div></div>:null}<div className="nd-thread-messages">{(activeChat.messages||[]).map((m,i)=>{const a=typeof m==="string"?{from:"them",text:m}:m;return <div key={i} className={"nd-message-group nd-message-"+(a.from==="me"?"out":"in")}><time>{a.time||"TODAY"}</time>{a.from!=="me"?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}{a.from==="me"?<small>✓✓</small>:null}</div></div>;})}{activeChat.kind==="business"?<div className="nd-ai-reply-card"><small>AI SALES AGENT · APPROVED CATALOGUE</small><p>Thanks for reaching out. The catalogue lists this item; a team member must confirm final availability and delivery.</p><div><button onClick={()=>openSheet("checkout",{post:contextPost||POSTS[1]})}>Order</button><button onClick={()=>openSheet("catalogue")}>View catalogue</button><button onClick={()=>notify("Mossgrove Studio's team has been notified.")}>Talk to team</button></div><em>AI handled · Human handoff available</em><button className="nd-custom-request-button" onClick={()=>openSheet("custom-request")}>Design a custom product</button></div>:null}</div><ChatComposer key={activeChat.id+(contextPost?.id||"")} initialValue={initialDraft} onAttach={()=>openSheet("attach")} onSubmit={text=>{const m={from:"me",text,time:"Now"};setChatItems(rows=>rows.map(x=>x.id===activeChat.id?{...x,messages:[...(x.messages||[]),m],preview:text,time:"Now"}:x));setChatText("");notify("Message stored locally.");}}/></div>;}
+  function Thread(){
+    const id=route.split("/")[2].split("?")[0];
+    const activeChat=chat||chatItems.find(x=>x.id===id)||chatItems[0];
+    const initialDraft=chatText;
+    return <div className="nd-page nd-thread-page">
+      <header className="nd-thread-head">
+        <button className="nd-thread-back" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back"/></button>
+        <Avatar initials={activeChat.initials} tone={activeChat.tone}/>
+        <div className="nd-thread-identity"><strong>{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
+        <div className="nd-thread-header-actions">
+          <button type="button" onClick={()=>notify("Voice calls are not enabled yet.")} aria-label="Voice call"><Icon name="phone"/></button>
+          <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="more"/></button>
+        </div>
+      </header>
+      {contextPost?<div className="nd-shared-post-row"><Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account} · <Money value={contextPost.price}/></span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card><div className="nd-shared-post-actions"><button onClick={()=>openSheet("share",{post:contextPost})} aria-label="Forward post">➤</button><button onClick={()=>openAssistant()} aria-label="Ask AI about post"><Icon name="chat"/></button></div></div>:null}
+      <div className="nd-thread-messages">
+        {(activeChat.messages||[]).map((m,i)=>{
+          const a=typeof m==="string"?{from:"them",text:m}:m;
+          return <div key={i} className={"nd-message-group nd-message-"+(a.from==="me"?"out":"in")}>
+            <time>{a.time||"TODAY"}</time>
+            {a.from!=="me"?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
+            <div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}{a.from==="me"?<small>✓✓</small>:null}</div>
+          </div>;
+        })}
+        {activeChat.kind==="business"?<div className="nd-ai-reply-card"><small>AI SALES AGENT · APPROVED CATALOGUE</small><p>Thanks for reaching out. The catalogue lists this item; a team member must confirm final availability and delivery.</p><div><button onClick={()=>openSheet("checkout",{post:contextPost||POSTS[1]})}>Order</button><button onClick={()=>openSheet("catalogue")}>View catalogue</button><button onClick={()=>notify("Mossgrove Studio's team has been notified.")}>Talk to team</button></div><em>AI handled · Human handoff available</em><button className="nd-custom-request-button" onClick={()=>openSheet("custom-request")}>Design a custom product</button></div>:null}
+      </div>
+      <ChatComposer key={activeChat.id+(contextPost?.id||"")} initialValue={initialDraft} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>{
+        const m={from:"me",text,time:"Now"};
+        setChatItems(rows=>rows.map(x=>x.id===activeChat.id?{...x,messages:[...(x.messages||[]),m],preview:text,time:"Now"}:x));
+        setChatText("");
+        notify("Message stored locally.");
+      }}/>
+      <input id="nd-chat-attachment" type="file" hidden multiple accept="image/*,video/*,.pdf,.doc,.docx,.txt" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value="";if(files.length)notify("Selected for attachment: "+files.map(file=>file.name).join(", ")+". Sending files is not connected yet.");}}/>
+    </div>;
+  }
 
   function Profile({publicProfile=false,publicHandle=""}) {
     const own=!publicProfile;
@@ -346,11 +413,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const hideSidebar=route==="/welcome"||route.startsWith("/onboarding")||route.startsWith("/create")||route.startsWith("/chat/")||route.startsWith("/settings/")||route.startsWith("/studio/")||route.startsWith("/site/")||route==="/publish/preview";
   const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Chats","send"],["explore","Explore","search"],["notifications","Notifications","heart"],["create","Create","plus"],["profile","Profile","user"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(scrolled!==(top>90))setScrolled(top>90);if(route==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
-  function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(route==="/"+id?"is-active":"")} onClick={()=>go(id==="create"?"/create/media":"/"+id)}><Icon name={icon} size={28}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
+  function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(id==="profile"&&route.startsWith("/profile")||route==="/"+id)?"is-active":""} onClick={()=>go(id==="create"?"/create/media":id==="profile"?"/profile":"/"+id)}><Icon name={icon} size={28}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
   return <main className={"nd-app-shell"+(route.startsWith("/site/")||route==="/publish/preview"?" nd-public-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={route} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)}>{Screen()}</RouteErrorBoundary></div>
-    {!hideNav?<div className={"nd-floating-controls"+(scrolled?" is-compact":"")}><nav className="nd-bottom-nav">{[["home","Home"],["reels","Reels"],["messages","Chats"],["profile","Profile"]].map(([id,label])=><button key={id} onClick={()=>go("/"+id)} className={route==="/"+id?"is-active":""} aria-label={label}><Icon name={id==="messages"?"send":id==="profile"?"user":id} size={30}/><span>{label}</span></button>)}</nav><button className="nd-ai-fab" onClick={openAssistant} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} aria-label="Open nodemia AI"><span>n</span><i>.</i><b style={{background:"conic-gradient(#F28C28 "+fabProgress*360+"deg,transparent 0)"}}/></button></div>:null}
+    {!hideNav?<div className={"nd-floating-controls"+(scrolled?" is-compact":"")}><nav className="nd-bottom-nav">{[["home","Home"],["reels","Reels"],["messages","Chats"],["profile","Profile"]].map(([id,label])=><button key={id} onClick={()=>go(id==="profile"?"/profile":"/"+id)} className={(id==="profile"&&route.startsWith("/profile")||route==="/"+id)?"is-active":""} aria-label={label}><Icon name={id==="messages"?"send":id==="profile"?"user":id} size={30}/><span>{label}</span></button>)}</nav><button className="nd-ai-fab" onClick={openAssistant} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} aria-label="Open nodemia AI"><span>n</span><i>.</i><b style={{background:"conic-gradient(#F28C28 "+fabProgress*360+"deg,transparent 0)"}}/></button></div>:null}
     {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>An unexpected browser error occurred.</p><button onClick={()=>{setGlobalError(null);window.location.reload();}}>Retry</button><button onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}{toast?<div className="nd-toast" role="status">{toast}</div>:null}
     {Sheet()}
     {StoryViewer()}
