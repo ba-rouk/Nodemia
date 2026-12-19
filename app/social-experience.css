@@ -809,3 +809,19 @@ button,input,textarea,select { font:inherit; }
   .nd-profile-layout { display:block; }
   .nd-profile-aside { display:none !important; }
 }
+
+
+
+/* Desktop profile: keep the profile identity row on the banner and reserve room for its overlapping portrait. */
+@media (min-width:1024px) {
+  .nd-profile-hero { overflow:visible; margin-bottom:82px; }
+  .nd-profile-cover { overflow:hidden; border-radius:28px; }
+  .nd-profile-cover-overlay { background:linear-gradient(180deg,rgba(10,42,30,.30) 0%,rgba(15,92,66,.55) 58%,rgba(247,250,248,.96) 100%); }
+  .nd-profile-desktop-row { bottom:78px; align-items:flex-end; }
+  .nd-profile-desktop-avatar { position:absolute; left:0; bottom:-82px; }
+  .nd-profile-desktop-details { margin-left:198px; }
+  .nd-profile-desktop-actions { max-width:410px; }
+  .nd-profile-links { padding-top:0; }
+  .nd-profile-page { overflow:visible; }
+  .nd-profile-layout { overflow:visible; }
+}
