@@ -6,6 +6,73 @@ import {
   INTERESTS, NOTIFICATIONS, ORDER_STATUSES, PEOPLE, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
 } from "../lib/mock-data";
 
+
+const PROFILE_PHOTO_SEED = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F28C28"/><stop offset="1" stop-color="#F5B50A"/></linearGradient><linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F5C42"/><stop offset="1" stop-color="#1F7A5C"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="500" cy="130" r="95" fill="#ffffff" opacity=".18"/><path d="M92 640c18-154 112-228 228-228s210 74 228 228" fill="url(#shirt)"/><ellipse cx="320" cy="278" rx="136" ry="160" fill="#8A5438"/><path d="M184 281c-28-152 51-219 148-219 104 0 158 76 129 223-28-47-58-82-117-94-66-14-106 18-160 90Z" fill="#17251e"/><path d="M268 309c15 12 30 18 52 18 22 0 38-6 53-18" fill="none" stroke="#542f25" stroke-width="12" stroke-linecap="round"/><circle cx="270" cy="261" r="10" fill="#17251e"/><circle cx="369" cy="261" r="10" fill="#17251e"/><path d="M278 368c24 26 64 28 88 0" fill="none" stroke="#fff1e3" stroke-width="12" stroke-linecap="round"/></svg>');
+const OTHER_PROFILE_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1F7A5C"/><stop offset="1" stop-color="#0A2A1E"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="90" cy="120" r="110" fill="#E8F0EC" opacity=".14"/><path d="M80 640c24-160 110-226 240-226s216 66 240 226" fill="#F28C28"/><ellipse cx="320" cy="272" rx="135" ry="158" fill="#9b6549"/><path d="M180 268c-9-124 49-207 151-207 107 0 152 81 129 218-36-66-85-96-151-96-48 0-91 26-129 85Z" fill="#17251e"/><circle cx="271" cy="270" r="10" fill="#17251e"/><circle cx="370" cy="270" r="10" fill="#17251e"/><path d="M278 367c25 22 58 22 84 0" stroke="#542f25" stroke-width="12" fill="none" stroke-linecap="round"/></svg>');
+
+function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items" }) {
+  return <div className="nd-search-line nd-stable-search"><Icon name="search"/><input key="stable-search-input" type="search" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} autoComplete="off"/>{rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}</div>;
+}
+function CaptionField(props) { return <Field {...props}/>; }
+function AIInput({ value, onChange }) {
+  return <input key="stable-ai-input" type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
+}
+function CommentInput({ initials, onSubmit, onNotify }) {
+  const [draft,setDraft]=useState("");
+  function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
+  return <div className="nd-comment-composer">
+    <div className="nd-emoji-bar">{["❤️","🔥","👏","😂","⚽","✨"].map(x=><button type="button" key={x} onClick={()=>setDraft(v=>v+x)}>{x}</button>)}</div>
+    <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
+  </div>;
+}
+function CommentSheet({ comments, initials, onAdd, onNotify }) {
+  return <><div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p>{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
+}
+function ChatComposer({ initialValue = "", onSubmit, onAttach }) {
+  const [draft,setDraft]=useState(initialValue);
+  useEffect(()=>{setDraft(initialValue||"");},[initialValue]);
+  function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
+  return <form className="nd-chat-composer" onSubmit={submit}><button type="button" onClick={onAttach} aria-label="Attach"><Icon name="attach"/></button><input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off"/><button type="button" onClick={()=>setDraft(v=>v+" 😊")} aria-label="Add emoji">☺</button><button className={"nd-send-message nd-composer-send"+(draft.trim()?" is-visible":"")} type="submit" aria-label="Send"><Icon name="send"/></button><button type="button" className={"nd-composer-mic"+(draft.trim()?" is-hidden":"")} aria-label="Voice message"><Icon name="mic"/></button></form>;
+}
+function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+  const cover = coverPhoto || profilePhoto;
+  return <section className="nd-profile-hero">
+    <div className="nd-profile-cover">{cover?<img src={cover} alt="" style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
+    <div className="nd-profile-mobile-layout">
+      <div className="nd-profile-top"><button onClick={onAccount}>@{handle} ▾</button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div>
+      <div className="nd-profile-avatar-wrap"><div className="nd-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</div>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","camera")} aria-label="Change profile photo">⌖</button>:null}</div>
+      <h1>{name} {verified?<Verified/>:null}</h1>
+      <p className="nd-profile-role">{bio}</p>
+      <div className="nd-profile-location"><Icon name="user" size={17}/><span>{location}</span></div>
+      <p className="nd-profile-bio">{own?"Creator & Builder in Kigali, building digital products and connected experiences.":bio}</p>
+      <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
+      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button><Button variant="soft" onClick={onCustomize}>Customize with AI</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
+    </div>
+    <div className="nd-profile-desktop-layout">
+      <div className="nd-profile-desktop-top"><button onClick={onAccount}>@{handle} ▾</button>{own?<button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button>:null}</div>
+      <div className="nd-profile-desktop-row">
+        <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
+        <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p>{bio}</p><span><Icon name="user" size={16}/> {location}</span></div>
+        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button><Button variant="soft" onClick={onCustomize}>Customize with AI</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
+      </div>
+      {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
+    </div>
+  </section>;
+}
+function CropEditor({ crop, onChange, onSave, onCancel }) {
+  const drag = useRef(null);
+  const ratio = crop.kind==="profile" ? "1 / 1" : "16 / 10";
+  return <div className="nd-crop-editor">
+    <div className={"nd-crop-preview "+(crop.kind==="cover"?"is-cover":"is-avatar")} style={{aspectRatio:ratio,touchAction:"none"}} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,ox:crop.x||0,oy:crop.y||0};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(!drag.current)return;onChange({...crop,x:drag.current.ox+(e.clientX-drag.current.x),y:drag.current.oy+(e.clientY-drag.current.y)});}} onPointerUp={()=>{drag.current=null;}}>
+      <img src={crop.src} alt="Crop preview" style={{transform:"translate("+crop.x+"px,"+crop.y+"px) scale("+crop.zoom+")"}}/>
+    </div>
+    <p>Drag to reposition. Use the slider to zoom and frame your photo.</p>
+    <label>Zoom <input type="range" min="1" max="3" step=".01" value={crop.zoom} onChange={e=>onChange({...crop,zoom:Number(e.target.value)})}/></label>
+    {crop.kind==="cover"?<label>Cover blur <input type="range" min="0" max="20" step="1" value={crop.blur} onChange={e=>onChange({...crop,blur:Number(e.target.value)})}/></label>:null}
+    <div className="nd-inline-actions"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button onClick={onSave}>Save photo</Button></div>
+  </div>;
+}
+
 function Icon({ name, size = 21, filled = false }) {
   const p = { viewBox: "0 0 24 24", width: size, height: size, fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
   const path = {
