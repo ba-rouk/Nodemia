@@ -12,6 +12,15 @@ const OTHER_PROFILE_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURICompo
 
 class RouteErrorBoundary extends React.Component {constructor(p){super(p);this.state={error:null};}static getDerivedStateFromError(error){return {error};}componentDidCatch(error){this.props.onError?.(error);}render(){if(!this.state.error)return this.props.children;const e=this.state.error,d=(e?.message||String(e))+"\\n"+(e?.stack||"");return <div className="nd-error-card"><b>Something went wrong</b><p>This screen could not be displayed.</p><button onClick={()=>this.setState({error:null},()=>this.props.onRetry?.())}>Retry</button><button onClick={()=>navigator.clipboard?.writeText(d)}>Copy error</button><pre>{d}</pre></div>;}}
 
+function AssistantComposer({onSubmit,onMenu}) {
+ const [draft,setDraft]=useState("");
+ return <form className="nd-assistant-composer" onSubmit={e=>{e.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
+  <button type="button" aria-label="More actions" onClick={onMenu}>＋</button>
+  <input key="stable-ai-popup-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ask nodemia AI" autoComplete="off"/>
+  <button type="button" aria-label="Microphone">♩</button>
+  <button type="submit" aria-label="Send">➤</button>
+ </form>;
+}
 function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items" }) {
   const [draft,setDraft]=useState(value||"");
   useEffect(()=>{setDraft(value||"");},[value]);
@@ -234,7 +243,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="custom-request"){title="Custom product request";body=<><Callout warning>Concept only — not confirmed by the seller. This design is not an order.</Callout><Field label="Size" value={customSize} onChange={setCustomSize}/><Field label="Quantity" value={customQuantity} onChange={setCustomQuantity}/><Field label="Graphic text" value={customGraphic} onChange={setCustomGraphic}/><div className="nd-setting-row"><b>Colour</b><span>Black</span></div><div className="nd-setting-row"><b>Graphic placement</b><span>Front centre</span></div><Card><b>Quotation preview</b><p>Black hoodie · {customSize} · Qty {customQuantity} · Gold graphic “{customGraphic}”</p><strong>Estimated: 38,000 RWF · 5–7 working days</strong><small>Delivery quoted separately by seller.</small></Card><div className="nd-inline-actions"><Button onClick={()=>{setSheet(null);notify("Custom concept shared with seller for review.");}}>Send concept</Button><Button variant="outline" onClick={()=>setSheet(null)}>Cancel</Button></div></>;}
     else if(sheet.kind==="crop-photo"){title=cropData?.kind==="profile"?"Crop profile photo":"Crop cover photo";body=cropData?<CropEditor crop={cropData} onChange={setCropData} onSave={saveCroppedPhoto} onCancel={()=>{setSheet(null);setCropData(null);}}/>:null;}
     else if(sheet.kind==="media-albums"){title="Choose album";body=["Recents","Photos","Videos","Favourites"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{setMediaAlbum(x);setSheet(null);}}>{x}</button> );}
-    else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>notify(x+" opened for this conversation.")}>{x}</button>)}</>; }\n    else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
+    else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>notify(x+" opened for this conversation.")}>{x}</button>)}</>; }
+    else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
     return <div className="nd-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSheet(null);}}><section className="nd-bottom-sheet" role="dialog" aria-modal="true" aria-label={title}><div className="nd-sheet-handle"/><div className="nd-sheet-head"><h2>{title}</h2><button onClick={()=>setSheet(null)} aria-label="Close"><Icon name="close"/></button></div><div className="nd-sheet-body">{body}</div></section></div>;
   }
