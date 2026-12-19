@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import HomeFeed from "./home-feed";
 
 const NAV_ITEMS = [
   { id: "home", label: "Home", description: "Your personalized feed" },
@@ -389,7 +390,7 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
         ) : null}
 
         <div className="shell-content-stage">
-          {active === "profile" ? <ProfilePage user={user} supabase={supabase} /> : <EmptyPanel active={active} username={username} />}
+          {active === "profile" ? <ProfilePage user={user} supabase={supabase} /> : active === "home" ? <HomeFeed user={user} /> : <EmptyPanel active={active} username={username} />}
         </div>
         {active !== "profile" ? (
           <footer className="shell-footer">
