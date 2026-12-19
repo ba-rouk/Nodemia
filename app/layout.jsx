@@ -1,8 +1,9 @@
 import "./globals.css";
+import "./social-experience.css";
 
 export const metadata = {
-  title: "n. — Nodemia",
-  description: "A new space to connect, create, and build together.",
+  title: "nodemia. — Social, programmed",
+  description: "A social network where every profile can become a programmable storefront.",
   applicationName: "Nodemia",
   icons: { icon: "/icon.svg" },
 };
