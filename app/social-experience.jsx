@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState } from "react";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
   INTERESTS, NOTIFICATIONS, ORDER_STATUSES, PEOPLE, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
@@ -81,6 +81,186 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
     <label>Zoom <input type="range" min="1" max="3" step=".01" value={crop.zoom} onChange={e=>onChange({...crop,zoom:Number(e.target.value)})}/></label>
     {crop.kind==="cover"?<label>Cover blur <input type="range" min="0" max="20" step="1" value={crop.blur} onChange={e=>onChange({...crop,blur:Number(e.target.value)})}/></label>:null}
     <div className="nd-inline-actions"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button onClick={onSave}>Save photo</Button></div>
+  </div>;
+}
+
+
+const MEDIA_DB_NAME = "nodemia-media-library";
+const MEDIA_STORE_NAME = "items";
+const PROFILE_STORAGE_VERSION = "3";
+
+function normalizeNodemiaRoute(raw) {
+  const clean = String(raw || "").replace(/^#/, "").split("?")[0].replace(/\/+$/, "") || "/home";
+  if (clean === "/profile" || clean.startsWith("/profile/")) return "/profile";
+  if (clean === "/u" || clean === "/u/") return "/profile";
+  if (clean.startsWith("/u/")) {
+    const id = clean.slice(3).trim();
+    return id ? "/u/" + id : "/profile";
+  }
+  return clean;
+}
+
+function safeErrorText(error) {
+  if (!error) return "Unknown error";
+  if (typeof error === "string") return error;
+  return String(error.message || error.reason || error.toString?.() || "Unknown error");
+}
+function copyErrorText(error) {
+  const text = [safeErrorText(error), error?.stack || ""].filter(Boolean).join("\n\n");
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).catch(()=>{});
+  } else if (typeof document !== "undefined") {
+    const node=document.createElement("textarea");node.value=text;document.body.appendChild(node);node.select();
+    try{document.execCommand("copy");}catch(e){}document.body.removeChild(node);
+  }
+}
+function ErrorCard({ error, onRetry }) {
+  return <section className="nd-error-card" role="alert">
+    <div className="nd-error-icon">!</div>
+    <h2>Something went wrong</h2>
+    <p>Nodemia could not display this screen. Retry it or copy the error details.</p>
+    <pre>{safeErrorText(error)}{error?.stack?"\n"+error.stack:""}</pre>
+    <div><button onClick={onRetry}>Retry</button><button className="is-secondary" onClick={()=>copyErrorText(error)}>Copy error</button></div>
+  </section>;
+}
+class RouteErrorBoundary extends Component {
+  constructor(props){super(props);this.state={error:null};}
+  static getDerivedStateFromError(error){return {error};}
+  componentDidCatch(error,info){this.props.onError?.(error,info);}
+  render(){return this.state.error?<ErrorCard error={this.state.error} onRetry={this.props.onRetry}/>:this.props.children;}
+}
+function RouteRenderer({ renderRoute }) { return renderRoute(); }
+
+function openMediaDb() {
+  return new Promise((resolve,reject)=>{
+    try{
+      if(typeof indexedDB==="undefined"){reject(new Error("IndexedDB is unavailable."));return;}
+      const request=indexedDB.open(MEDIA_DB_NAME,1);
+      request.onupgradeneeded=()=>{try{const db=request.result;if(!db.objectStoreNames.contains(MEDIA_STORE_NAME))db.createObjectStore(MEDIA_STORE_NAME,{keyPath:"id"});}catch(e){reject(e);}};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error("Could not open media library."));
+      request.onblocked=()=>reject(new Error("Media library is blocked by another tab."));
+    }catch(error){reject(error);}
+  });
+}
+async function readMediaLibrary() {
+  try{
+    const db=await openMediaDb();
+    const rows=await new Promise((resolve,reject)=>{
+      const tx=db.transaction(MEDIA_STORE_NAME,"readonly");
+      const request=tx.objectStore(MEDIA_STORE_NAME).getAll();
+      request.onsuccess=()=>resolve(request.result||[]);
+      request.onerror=()=>reject(request.error);
+      tx.onabort=()=>reject(tx.error||new Error("Media library read aborted."));
+    });
+    db.close();
+    return rows.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(row=>({...row,url:row.blob?URL.createObjectURL(row.blob):""}));
+  }catch(error){return [];}
+}
+async function writeMediaLibrary(items) {
+  try{
+    const db=await openMediaDb();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(MEDIA_STORE_NAME,"readwrite"),store=tx.objectStore(MEDIA_STORE_NAME);
+      items.forEach(item=>store.put({id:item.id,name:item.name,type:item.type,blob:item.blob,duration:item.duration||0,thumbnail:item.thumbnail||"",createdAt:item.createdAt||Date.now(),favourite:!!item.favourite}));
+      tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Media library write aborted."));
+    });
+    db.close();return true;
+  }catch(error){return false;}
+}
+function canvasThumbnail(source,width,height) {
+  try{
+    const canvas=document.createElement("canvas"),ratio=Math.min(1,270/Math.max(width,height));
+    canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+    const ctx=canvas.getContext("2d");if(!ctx)return "";
+    ctx.drawImage(source,0,0,canvas.width,canvas.height);return canvas.toDataURL("image/jpeg",.76);
+  }catch(error){return "";}
+}
+async function buildMediaItem(file) {
+  const url=URL.createObjectURL(file),isVideo=file.type.startsWith("video/");
+  let thumbnail="",duration=0;
+  try{
+    if(isVideo){
+      const video=document.createElement("video");video.preload="metadata";video.muted=true;video.playsInline=true;video.src=url;
+      await new Promise(resolve=>{
+        const finish=()=>resolve();
+        video.onloadedmetadata=()=>{duration=Number.isFinite(video.duration)?video.duration:0;try{video.currentTime=Math.min(1,Math.max(.05,duration/5));}catch(e){finish();}};
+        video.onseeked=()=>{thumbnail=canvasThumbnail(video,video.videoWidth||270,video.videoHeight||270);finish();};
+        video.onerror=finish;setTimeout(finish,3500);
+      });
+      video.removeAttribute("src");video.load();
+    }else{
+      const image=new Image();image.src=url;
+      await new Promise(resolve=>{image.onload=()=>{thumbnail=canvasThumbnail(image,image.naturalWidth,image.naturalHeight);resolve();};image.onerror=resolve;setTimeout(resolve,3500);});
+    }
+  }catch(error){}
+  const id=(typeof crypto!=="undefined"&&crypto.randomUUID)?crypto.randomUUID():("media-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+  return {id,name:file.name||"Media",type:file.type||"application/octet-stream",isVideo,duration,thumbnail,url,blob:file,createdAt:Date.now()};
+}
+function formatDuration(seconds) {
+  const safe=Math.max(0,Math.floor(Number(seconds)||0));
+  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
+}
+
+function NewPostPicker({ mediaItems, selectedIds, album, multi, fit, mode, business, onFiles, onToggle, onAlbum, onMulti, onFit, onMode, onNext, onClose, onCamera }) {
+  const [albumOpen,setAlbumOpen]=useState(false);
+  const cameraRef=useRef(null),galleryRef=useRef(null);
+  const chosen=mediaItems.filter(x=>selectedIds.includes(x.id));
+  const preview=chosen[0]||mediaItems[0]||null;
+  const items=mediaItems.filter(x=>album==="Videos"?x.isVideo:album==="Photos"? !x.isVideo:album==="Favourites"?x.favourite:true);
+  return <div className="nd-media-picker">
+    <header className="nd-media-header"><button onClick={onClose} aria-label="Close picker"><Icon name="close"/></button><strong>New post</strong><button className="nd-media-next" onClick={onNext} disabled={!chosen.length}>Next</button></header>
+    <div className={"nd-media-preview "+(fit?"is-fit":"is-fill")}>
+      {preview?(preview.isVideo?<video src={preview.url} muted loop autoPlay playsInline/>:<img src={preview.url} alt="Selected media preview" onError={e=>{e.currentTarget.style.visibility="hidden";}}/>):<div className="nd-media-preview-placeholder"><Icon name="image"/><span>Choose a photo or video</span></div>}
+      <button className="nd-media-fit-toggle" onClick={onFit} aria-label="Toggle fit and fill crop"><Icon name="expand"/></button>
+    </div>
+    <div className="nd-media-recent-row">
+      <button className="nd-recents-button" onClick={()=>setAlbumOpen(v=>!v)}>{album}⌄</button>
+      <button className={"nd-media-select"+(multi?" is-active":"")} onClick={onMulti}><Icon name="select"/>Select</button>
+    </div>
+    {albumOpen?<div className="nd-media-album-menu">{["Recents","Photos","Videos","Favourites"].map(x=><button key={x} className={album===x?"is-active":""} onClick={()=>{onAlbum(x);setAlbumOpen(false);}}>{x}</button>)}</div>:null}
+    <div className="nd-media-grid">
+      <button className="nd-media-grid-tile nd-media-camera-tile" onClick={()=>cameraRef.current?.click()}><Icon name="camera"/><span>Camera</span></button>
+      <button className="nd-media-grid-tile nd-media-access-tile" onClick={()=>galleryRef.current?.click()}><Icon name="image"/><strong>Allow access to photos and videos</strong><small>Choose from your device</small></button>
+      {items.map(item=>{
+        const index=selectedIds.indexOf(item.id);
+        return <button key={item.id} className={"nd-media-grid-tile"+(index>=0?" is-selected":"")} onClick={()=>onToggle(item.id)}>
+          {item.thumbnail?<img src={item.thumbnail} alt={item.name}/>:<div className="nd-media-thumb-fallback"><Icon name={item.isVideo?"reels":"image"}/></div>}
+          {item.isVideo?<small className="nd-media-duration">{formatDuration(item.duration)}</small>:null}
+          {index>=0&&multi?<i className="nd-media-number">{index+1}</i>:index>=0?<i className="nd-media-selected-dot"><Icon name="check"/></i>:null}
+        </button>;
+      })}
+    </div>
+    <div className="nd-media-mode-wrap"><div className="nd-media-mode-switch">{["POST","STORY","REEL","LIVE",...(business?["PRODUCT","SERVICE","EVENT"]:[])].map(label=><button key={label} className={mode===label?"is-active":""} onClick={()=>onMode(label)}>{label}</button>)}</div></div>
+    <input ref={cameraRef} className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>onCamera(e.target.files)}/>
+    <input ref={galleryRef} className="nd-hidden-file" type="file" accept="image/*,video/*" multiple onChange={e=>onFiles(e.target.files)}/>
+  </div>;
+}
+
+function AssistantComposer({ onSend, onPlus, full=false }) {
+  const [draft,setDraft]=useState("");
+  function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSend(text);setDraft("");}
+  return <form className={"nd-assistant-composer"+(full?" is-full":"")} onSubmit={submit}>
+    <button type="button" className="nd-assistant-plus" onClick={onPlus} aria-label="Assistant actions"><Icon name="plus"/></button>
+    <input key="stable-assistant-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ask nodemia AI" autoComplete="off"/>
+    <button type="button" className="nd-assistant-mic" aria-label="Voice input"><Icon name="mic"/></button>
+    <button type="submit" className="nd-assistant-send" aria-label="Send message"><Icon name={draft.trim()?"send":"waveform"}/></button>
+  </form>;
+}
+function AssistantOverlay({ mode, onMode, messages, onSend, onPlus, onNew, onClose }) {
+  const gesture=useRef(null),cardRef=useRef(null),[historyOpen,setHistoryOpen]=useState(false);
+  const setProgress=value=>{if(cardRef.current)cardRef.current.style.setProperty("--ai-progress",String(Math.max(0,Math.min(1,value))));};
+  const start=e=>{const t=e.touches?.[0];if(!t)return;gesture.current={y:t.clientY,time:Date.now(),mode};};
+  const move=e=>{const t=e.touches?.[0],g=gesture.current;if(!t||!g)return;const dy=t.clientY-g.y;if(Math.abs(dy)<5)return;if(g.mode==="popup"&&dy<0){e.preventDefault();setProgress(Math.min(1,Math.abs(dy)/window.innerHeight));}else if(g.mode==="full"&&dy>0){setProgress(Math.max(0,1-dy/window.innerHeight));}};
+  const end=e=>{const g=gesture.current;if(!g)return;const t=e.changedTouches?.[0],dy=t?t.clientY-g.y:0,elapsed=Date.now()-g.time,flick=Math.abs(dy)>50&&elapsed<230;if(g.mode==="popup"&&dy<0&&(Math.abs(dy)/Math.max(1,window.innerHeight)>.35||flick))onMode("full");else if(g.mode==="full"&&dy>0&&(dy/Math.max(1,window.innerHeight)>.35||flick))onMode("popup");else setProgress(mode==="full"?1:0);gesture.current=null;};
+  return <div className={"nd-assistant-overlay is-"+mode} onClick={onClose}>
+    <div ref={cardRef} className="nd-assistant-card" onClick={e=>e.stopPropagation()} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
+      <button className="nd-assistant-grabber" onClick={()=>onMode(mode==="full"?"popup":"full")} aria-label="Expand or collapse assistant"><i/></button>
+      {mode==="full"?<header className="nd-assistant-full-header"><button onClick={()=>setHistoryOpen(v=>!v)} aria-label="Chat history"><Icon name="menu"/></button><div/><button onClick={onNew} aria-label="New chat"><Icon name="plus"/></button><button onClick={onClose} aria-label="Close assistant"><Icon name="close"/></button></header>:null}
+      {mode==="full"&&historyOpen?<aside className="nd-assistant-history"><strong>History</strong><p>No chats yet</p></aside>:null}
+      {messages.length?<div className="nd-assistant-conversation">{messages.map((m,i)=><div key={i} className={"nd-assistant-message is-"+m.role}>{m.content}</div>)}</div>:null}
+      <AssistantComposer full={mode==="full"} onSend={onSend} onPlus={onPlus}/>
+    </div>
   </div>;
 }
 
