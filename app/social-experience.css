@@ -1099,3 +1099,23 @@ body { font-size: 14px; }
   .nd-chat-row small { font-size: calc(38 * var(--u)); }
   .nd-chat-row time { font-size: calc(34 * var(--u)); }
 }
+
+
+/* Keep the slightly enlarged icons usable as touch targets on small screens */
+@media (max-width: 1023px) {
+  .nd-back,
+  .nd-header-action {
+    width: max(44px, calc(60 * var(--u)));
+    height: max(44px, calc(60 * var(--u)));
+    flex-basis: max(44px, calc(60 * var(--u)));
+  }
+  .nd-back svg,
+  .nd-header-action svg { width: max(22px, calc(48 * var(--u))); height: max(22px, calc(48 * var(--u))); }
+  .nd-home-top .nd-top-icon {
+    width: max(44px, calc(60 * var(--u)));
+    height: max(44px, calc(60 * var(--u)));
+  }
+  .nd-home-top .nd-top-icon svg { width: max(24px, calc(60 * var(--u))); height: max(24px, calc(60 * var(--u))); }
+  .nd-post-actions svg { width: max(23px, calc(60 * var(--u))); height: max(23px, calc(60 * var(--u))); }
+  .nd-bottom-nav button svg { width: max(24px, calc(58 * var(--u))); height: max(24px, calc(58 * var(--u))); }
+}
