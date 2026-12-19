@@ -718,3 +718,76 @@ button,input,textarea,select { font:inherit; }
   *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.001ms !important; animation-duration:.001ms !important; animation-iteration-count:1 !important; }
   .nd-chat-stories-area,.nd-chat-stories-row,.nd-chat-story-tile { transition:none !important; }
 }
+
+
+
+/* Final responsive corrections */
+.nd-profile-cover { z-index:0; }
+.nd-profile-cover-overlay { z-index:1; }
+.nd-profile-mobile-layout,.nd-profile-desktop-layout { position:relative; z-index:2; }
+.nd-profile-mobile-layout { min-height:29rem; padding-bottom:4.7rem; }
+.nd-profile-hero { min-height:29rem; }
+.nd-cover-camera-mobile { position:absolute; z-index:4; top:4.4rem; right:1rem; width:2.55rem; min-width:2.55rem; min-height:2.55rem; }
+.nd-profile-location svg { color:#fff; }
+.nd-profile-hero h1,.nd-profile-hero p,.nd-profile-desktop-details { text-shadow:0 1px 5px rgba(5,25,15,.20); }
+.nd-profile-layout { display:block; }
+.nd-profile-aside { display:none !important; }
+.nd-chat-cluster { transition:opacity .2s ease,transform .2s ease; }
+.nd-messages-page.is-expanded .nd-chat-cluster { opacity:0; transform:scale(.72); pointer-events:none; }
+.nd-chat-stories-row { transform:translateY(calc((1 - var(--p)) * -1rem)); }
+.nd-chat-story-tile:nth-child(-n+3) { transform:translateY(calc((1 - var(--p)) * -1.7rem)) scale(calc(.66 + .34 * var(--p))); }
+.nd-chat-story-tile:nth-child(n+4) { transform:translateY(calc((1 - var(--p)) * -.7rem)) scale(calc(.82 + .18 * var(--p))); }
+.nd-chat-stories-area { touch-action:pan-y; overscroll-behavior-y:contain; }
+.nd-chat-stories-area,.nd-chat-stories-row { will-change:height,transform,opacity; }
+.nd-stable-search input,.nd-ai-ask input,.nd-story-full form input { font-size:1.06rem; }
+.nd-comment-pin { margin-left:.3rem; color:var(--nd-orange); }
+.nd-more-replies { margin-top:.4rem; padding:0; border:0; background:none; color:var(--nd-green); font-size:.78rem; font-weight:700; }
+.nd-profile-hero .nd-profile-menu { width:2.9rem; height:2.9rem; padding:0; }
+.nd-profile-desktop-layout { isolation:isolate; }
+.nd-profile-desktop-details h1,.nd-profile-desktop-details p,.nd-profile-desktop-details>span,.nd-profile-desktop-details>b { text-shadow:0 1px 5px rgba(5,25,15,.32); }
+.nd-chat-composer input,.nd-sheet-input input,.nd-search-line input,.nd-field input,.nd-field textarea { font-size:1.06rem; }
+.nd-chat-list-pane { min-width:0; }
+.nd-public-profile-page .nd-profile-mobile-layout { width:100%; }
+.nd-public-profile-page .nd-profile-aside { display:none !important; }
+
+@media (max-width:1023px) {
+  .nd-app-shell { border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+  .nd-profile-mobile-layout { display:flex; }
+  .nd-profile-desktop-layout { display:none; }
+  .nd-profile-hero { border-radius:0 0 1.8rem 1.8rem; }
+  .nd-profile-cover-overlay { background:linear-gradient(180deg,rgba(10,42,30,.30) 0%,rgba(15,92,66,.55) 58%,rgba(247,250,248,.96) 100%); }
+  .nd-profile-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; }
+  .nd-profile-aside { display:none !important; }
+  .nd-desktop-sidebar { display:none !important; }
+  .nd-app-viewport { left:0 !important; width:100% !important; }
+  .nd-no-sidebar .nd-app-viewport { left:0 !important; width:100% !important; }
+  .nd-profile-mood-grid { display:flex; }
+  .nd-chat-desktop-thread { display:none; }
+}
+@media (min-width:1024px) {
+  .nd-no-sidebar .nd-app-viewport,.nd-public-shell .nd-app-viewport { left:0 !important; width:100% !important; }
+  .nd-profile-desktop-layout { display:block; }
+  .nd-profile-mobile-layout { display:none; }
+  .nd-profile-layout { display:block; }
+  .nd-profile-aside { display:none !important; }
+  .nd-profile-hero { margin-bottom:18px; }
+  .nd-profile-page { max-width:1180px; }
+  .nd-profile-hero { min-height:320px; }
+  .nd-profile-desktop-row { bottom:28px; }
+  .nd-profile-desktop-details { text-shadow:0 1px 5px rgba(5,25,15,.36); }
+  .nd-profile-desktop-actions .nd-profile-buttons { flex-wrap:nowrap; }
+  .nd-profile-desktop-actions .nd-profile-buttons .nd-btn { min-width:112px; }
+  .nd-profile-mood-grid { display:grid; }
+  .nd-chat-list-pane .nd-chat-cluster,.nd-chat-list-pane .nd-chat-stories-area { display:none !important; }
+  .nd-chat-desktop-thread { display:flex; }
+  .nd-chat-stories-area { display:none !important; }
+  .nd-bottom-nav,.nd-floating-controls { display:none !important; }
+  .nd-public-profile-page .nd-profile-hero { border-radius:28px; }
+  .nd-crop-preview.is-cover { aspect-ratio:3/1 !important; }
+}
+@media (min-width:1400px) {
+  .nd-profile-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nd-messages-page.is-expanded .nd-chat-cluster,.nd-chat-story-tile,.nd-chat-stories-area,.nd-chat-stories-row { transition:none !important; }
+}
