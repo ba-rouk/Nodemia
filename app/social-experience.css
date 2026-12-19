@@ -791,3 +791,21 @@ button,input,textarea,select { font:inherit; }
 @media (prefers-reduced-motion:reduce) {
   .nd-messages-page.is-expanded .nd-chat-cluster,.nd-chat-story-tile,.nd-chat-stories-area,.nd-chat-stories-row { transition:none !important; }
 }
+
+
+
+/* Precision adjustments for the expanded stories and brand mark */
+.nd-chat-stories-area { height:calc(6.55rem * var(--p)); }
+.nd-chat-stories-row { min-height:6.55rem; }
+.nd-sheet-backdrop { padding-bottom:0; }
+.nd-sidebar-brand .nd-wordmark { display:inline; font-size:0; }
+.nd-sidebar-brand .nd-wordmark::before { content:"n"; color:var(--nd-green); font-size:28px; font-weight:800; letter-spacing:-.08em; }
+.nd-sidebar-brand .nd-wordmark span { font-size:28px; }
+.nd-desktop-sidebar.is-expanded .nd-sidebar-brand .nd-wordmark { font-size:28px; }
+.nd-desktop-sidebar.is-expanded .nd-sidebar-brand .nd-wordmark::before { content:none; }
+.nd-desktop-sidebar.is-expanded .nd-sidebar-brand .nd-wordmark span { font-size:28px; }
+@media (min-width:1024px) {
+  .nd-profile-page { max-width:1180px; }
+  .nd-profile-layout { display:block; }
+  .nd-profile-aside { display:none !important; }
+}
