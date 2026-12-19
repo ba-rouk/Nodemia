@@ -1275,7 +1275,6 @@ html,body { font-family:var(--nd-font) !important; letter-spacing:0 !important; 
 .nd-settings-row { background:#fff; }
 .nd-error-card { max-height:90dvh; overflow:auto; }
 .nd-assistant-overlay.is-popup .nd-assistant-card { max-height:60dvh; }
-.nd-assistant-overlay.is-full .nd-assistant-card { transform:none !important; }
 .nd-chat-composer.has-text .nd-chat-composer-input-tools { visibility:hidden; }
 @media (min-width:1024px) {
   .nd-app-shell { font-size:14px; }
@@ -1286,3 +1285,20 @@ html,body { font-family:var(--nd-font) !important; letter-spacing:0 !important; 
   .nd-dm-header>button svg { width:24px; height:24px; }
   .nd-assistant-card { font-size:14px; }
 }
+
+
+@media (min-width:1024px) {
+  .nd-profile-layout { display:grid !important; grid-template-columns:minmax(0,1fr) 300px; gap:24px; align-items:start; }
+  .nd-profile-aside { display:block !important; }
+  .nd-profile-main { min-width:0; }
+}
+@media (max-width:1023px) {
+  .nd-app-shell { --nd-mobile-font:calc(36 * var(--u)); }
+  .nd-app-shell .nd-empty>span { width:calc(120 * var(--u)); height:calc(120 * var(--u)); border-radius:calc(30 * var(--u)); font-size:calc(52 * var(--u)); }
+  .nd-app-shell .nd-empty strong { font-size:calc(40 * var(--u)); }
+  .nd-app-shell .nd-empty p { font-size:calc(36 * var(--u)); }
+  .nd-app-shell .nd-toast { padding:calc(20 * var(--u)) calc(28 * var(--u)); border-radius:calc(18 * var(--u)); }
+  .nd-app-shell .nd-avatar { border-radius:28%; }
+}
+.nd-assistant-grabber,.nd-assistant-card { touch-action:pan-y; }
+.nd-assistant-conversation { overscroll-behavior:contain; }
