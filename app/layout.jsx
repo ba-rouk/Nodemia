@@ -4,7 +4,7 @@ import "./social-experience.css";
 export const metadata = {
   title: "nodemia. — Social, programmed",
   description: "A social network where every profile can become a programmable storefront.",
-  applicationName: "Nodemia",\n  manifest: "/manifest.webmanifest",
+  applicationName: "Nodemia",
   icons: { icon: "/icon.svg" },
 };
 
