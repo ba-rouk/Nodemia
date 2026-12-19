@@ -404,6 +404,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <div><h1>{name}</h1><p>{subline} · Kigali, Rwanda</p></div>
       </div>
       <p className="nd-creator-bio">{profileBio||"Building digital spaces and custom experiences."}</p>
+      <div className="nd-creator-stats"><span><b>24</b><small>Posts</small></span><span><b>536</b><small>Followers</small></span><span><b>965</b><small>Following</small></span></div>
       <div className="nd-creator-hero-actions">
         <button type="button" className="nd-creator-chat" onClick={onChat}><Icon name="chat" size={16}/> Chat on nodemia</button>
         <button type="button" className="nd-creator-book" onClick={onBook}><Icon name="calendar" size={16}/> Book Consultation</button>
