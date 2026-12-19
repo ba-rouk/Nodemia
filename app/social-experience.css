@@ -1239,3 +1239,50 @@ html,body { font-family:var(--nd-font) !important; letter-spacing:0 !important; 
 @media (prefers-reduced-motion:reduce) {
   .nd-chat-stories-area,.nd-chat-stories-row,.nd-chat-story-tile,.nd-assistant-card { transition:none !important; }
 }
+
+
+
+/* Final type and icon baseline: no legacy micro-labels survive on mobile. */
+@media (max-width:1023px) {
+  .nd-app-shell { font-size:calc(36 * var(--u)); }
+  .nd-app-shell svg { width:calc(34 * var(--u)); height:calc(34 * var(--u)); }
+  .nd-app-shell button { font-size:calc(38 * var(--u)); }
+  .nd-app-shell input,.nd-app-shell textarea,.nd-app-shell select { font-size:calc(40 * var(--u)); }
+  .nd-app-shell p,.nd-app-shell label,.nd-app-shell .nd-list-row,.nd-app-shell .nd-setting-link { font-size:calc(36 * var(--u)); }
+  .nd-app-shell small,.nd-app-shell time,.nd-app-shell em { font-size:max(calc(30 * var(--u)),1px); }
+  .nd-screen-header h1,.nd-chats-head h1,.nd-reels-top h1 { font-size:calc(44 * var(--u)); }
+  .nd-profile-stats b { font-size:calc(52 * var(--u)); }
+  .nd-profile-stats small { font-size:calc(40 * var(--u)); }
+  .nd-settings-icon svg,.nd-settings-row>svg { width:calc(48 * var(--u)); height:calc(48 * var(--u)); }
+  .nd-post-actions svg,.nd-reel-rail svg { width:calc(56 * var(--u)); height:calc(56 * var(--u)); }
+}
+.nd-assistant-card { transform:translate3d(0,0,0); transition:height .25s ease,border-radius .25s ease,transform .25s ease; }
+.nd-profile-cover img { width:100%; height:100%; object-fit:cover; transform:scale(1.15); filter:blur(16px); }
+.nd-profile-cover-fallback { z-index:0; }
+.nd-profile-cover img { position:absolute; inset:-4%; width:108%; height:108%; }
+.nd-profile-cover-overlay { z-index:1; }
+.nd-profile-mobile-layout,.nd-profile-desktop-layout { z-index:2; }
+.nd-profile-avatar { padding:0; }
+.nd-profile-avatar img { width:100%; height:100%; object-fit:cover; }
+.nd-profile-desktop-avatar { padding:0; }
+.nd-profile-desktop-avatar>img { width:100%; height:100%; object-fit:cover; border-radius:24%; }
+.nd-media-picker { color:#fff; }
+.nd-media-grid { padding-bottom:calc(125 * var(--u)); }
+.nd-media-grid-tile { aspect-ratio:1/1; }
+.nd-media-grid-tile>img { display:block; }
+.nd-media-thumb-fallback { display:grid; place-items:center; }
+.nd-media-access-tile strong { max-width:100%; }
+.nd-settings-row { background:#fff; }
+.nd-error-card { max-height:90dvh; overflow:auto; }
+.nd-assistant-overlay.is-popup .nd-assistant-card { max-height:60dvh; }
+.nd-assistant-overlay.is-full .nd-assistant-card { transform:none !important; }
+.nd-chat-composer.has-text .nd-chat-composer-input-tools { visibility:hidden; }
+@media (min-width:1024px) {
+  .nd-app-shell { font-size:14px; }
+  .nd-app-shell svg { width:24px; height:24px; }
+  .nd-app-shell button { font-size:14px; }
+  .nd-app-shell input,.nd-app-shell textarea,.nd-app-shell select { font-size:14px; }
+  .nd-screen-header h1,.nd-section-title h2 { font-size:20px; }
+  .nd-dm-header>button svg { width:24px; height:24px; }
+  .nd-assistant-card { font-size:14px; }
+}
