@@ -11,11 +11,17 @@ const PROFILE_PHOTO_SEED = "data:image/svg+xml;charset=UTF-8," + encodeURICompon
 const OTHER_PROFILE_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1F7A5C"/><stop offset="1" stop-color="#0A2A1E"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="90" cy="120" r="110" fill="#E8F0EC" opacity=".14"/><path d="M80 640c24-160 110-226 240-226s216 66 240 226" fill="#F28C28"/><ellipse cx="320" cy="272" rx="135" ry="158" fill="#9b6549"/><path d="M180 268c-9-124 49-207 151-207 107 0 152 81 129 218-36-66-85-96-151-96-48 0-91 26-129 85Z" fill="#17251e"/><circle cx="271" cy="270" r="10" fill="#17251e"/><circle cx="370" cy="270" r="10" fill="#17251e"/><path d="M278 367c25 22 58 22 84 0" stroke="#542f25" stroke-width="12" fill="none" stroke-linecap="round"/></svg>');
 
 function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items" }) {
-  return <div className="nd-search-line nd-stable-search"><Icon name="search"/><input key="stable-search-input" type="search" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} autoComplete="off"/>{rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}</div>;
+  const [draft,setDraft]=useState(value||"");
+  useEffect(()=>{setDraft(value||"");},[value]);
+  useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),160);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  return <div className="nd-search-line nd-stable-search"><Icon name="search"/><input key="stable-search-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder={placeholder} autoComplete="off"/>{rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}</div>;
 }
 function CaptionField(props) { return <Field {...props}/>; }
 function AIInput({ value, onChange }) {
-  return <input key="stable-ai-input" type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
+  const [draft,setDraft]=useState(value||"");
+  useEffect(()=>{setDraft(value||"");},[value]);
+  useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),180);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  return <input key="stable-ai-input" type="text" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
 }
 function CommentInput({ initials, onSubmit, onNotify }) {
   const [draft,setDraft]=useState("");
@@ -104,7 +110,13 @@ function Toggle({ checked, onChange, label }) { return <button type="button" rol
 function Card({ children, className="" }) { return <section className={"nd-card "+className}>{children}</section>; }
 function Title({ title, action, onAction }) { return <div className="nd-section-title"><h2>{title}</h2>{action?<button onClick={onAction}>{action}</button>:null}</div>; }
 function Header({ title, subtitle, onBack, action, onAction }) { return <header className="nd-screen-header">{onBack?<button className="nd-back" onClick={onBack} aria-label="Back"><Icon name="back"/></button>:null}<div><h1>{title}</h1>{subtitle?<p>{subtitle}</p>:null}</div>{action?<button className="nd-header-action" onClick={onAction}>{action}</button>:null}</header>; }
-function Field({ label, value, onChange, placeholder, type="text", multiline=false, hint }) { return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} value={value} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder}/>:<input type={type} value={value} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder} />}{hint?<small>{hint}</small>:null}</label>; }
+function Field({ label, value, onChange, placeholder, type="text", multiline=false, hint }) {
+  const [draft,setDraft]=useState(value==null?"":String(value));
+  useEffect(()=>{setDraft(value==null?"":String(value));},[value]);
+  useEffect(()=>{const current=value==null?"":String(value);if(draft===current)return;const timer=setTimeout(()=>onChange(draft),160);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  const inputProps={value:draft,onChange:e=>setDraft(e.target.value),onBlur:()=>onChange(draft),placeholder};
+  return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} {...inputProps}/>:<input type={type} {...inputProps}/ >}{hint?<small>{hint}</small>:null}</label>;
+}
 function Callout({ children, warning=false }) { return <div className={"nd-callout"+(warning?" is-warning":"")}>{children}</div>; }
 function Empty({ title, text, action, onAction }) { return <div className="nd-empty"><span>✦</span><strong>{title}</strong><p>{text}</p>{action?<Button onClick={onAction}>{action}</Button>:null}</div>; }
 function Money({ value }) { return <>{Number(value||0).toLocaleString("en-US")} RWF</>; }
