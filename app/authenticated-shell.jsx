@@ -367,7 +367,7 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
         </div>
       </aside>
 
-      {active !== "profile" ? (
+      {active !== "profile" && active !== "home" ? (
         <div className="mobile-shell-topbar">
           <Brand />
           <span className="mobile-user-avatar">{username.slice(0, 1).toUpperCase()}</span>
