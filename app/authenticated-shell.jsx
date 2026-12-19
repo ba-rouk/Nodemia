@@ -9,25 +9,6 @@ const NAV_ITEMS = [
   { id: "profile", label: "Profile", description: "Your account and identity" },
 ];
 
-function Mark() {
-  return (
-    <span className="shell-mark" aria-hidden="true">
-      <svg viewBox="0 0 56 56">
-        <defs>
-          <linearGradient id="shell-nodemia-gradient" x1="8" y1="8" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#B69CFF" />
-            <stop offset=".52" stopColor="#8B7CFF" />
-            <stop offset="1" stopColor="#67C9F6" />
-          </linearGradient>
-        </defs>
-        <path d="M14 42V14L42 42V14" fill="none" stroke="url(#shell-nodemia-gradient)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="14" cy="14" r="4" fill="#C4B5FD" />
-        <circle cx="42" cy="42" r="4" fill="#7DD3FC" />
-      </svg>
-    </span>
-  );
-}
-
 function NavIcon({ name }) {
   const common = {
     viewBox: "0 0 24 24",
@@ -53,9 +34,8 @@ function NavIcon({ name }) {
 
 function Brand() {
   return (
-    <div className="shell-brand">
-      <Mark />
-      <span className="shell-brand-name">nodemia<span>.</span></span>
+    <div className="shell-brand" aria-label="Nodemia">
+      <span className="shell-brand-name" aria-hidden="true"><span className="brand-letter--n">n</span><span className="brand-letter--period">.</span></span>
     </div>
   );
 }
@@ -358,12 +338,12 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
   const activeItem = NAV_ITEMS.find((item) => item.id === active) || NAV_ITEMS[0];
 
   return (
-    <main className={"social-shell" + (active === "profile" ? " social-shell--profile" : "")}>
+    <main className={"social-shell" + (active === "profile" ? " social-shell--profile" : "") + (active === "home" ? " social-shell--home" : "")}>
       <div className="shell-ambient shell-ambient--left" />
       <div className="shell-ambient shell-ambient--right" />
 
       <aside className="desktop-sidebar" aria-label="Main navigation">
-        <div className="desktop-sidebar-brand"><Brand /></div>
+        {active !== "home" ? <div className="desktop-sidebar-brand"><Brand /></div> : null}
         <div className="desktop-nav-caption">WORKSPACE</div>
         <nav className="desktop-navigation">
           {NAV_ITEMS.map((item) => (
@@ -398,7 +378,7 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
         {active !== "profile" ? (
           <header className="shell-page-header">
             <div>
-              <p className="shell-eyebrow">N O D E M I A <span className="header-separator">/</span> {activeItem.label.toUpperCase()}</p>
+              <p className="shell-eyebrow">{activeItem.label.toUpperCase()}</p>
               <h1>{activeItem.label}<span>.</span></h1>
               <p>{activeItem.description}</p>
             </div>
