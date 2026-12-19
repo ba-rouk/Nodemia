@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import HomeFeed from "./home-feed";
 
 const NAV_ITEMS = [
   { id: "home", label: "Home", description: "Your personalized feed" },
@@ -375,7 +376,7 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
       ) : null}
 
       <section className="shell-main-content">
-        {active !== "profile" ? (
+        {active !== "profile" && active !== "home" ? (
           <header className="shell-page-header">
             <div>
               <p className="shell-eyebrow">{activeItem.label.toUpperCase()}</p>
@@ -389,9 +390,9 @@ export default function AuthenticatedShell({ session, onSignOut, busy, supabase 
         ) : null}
 
         <div className="shell-content-stage">
-          {active === "profile" ? <ProfilePage user={user} supabase={supabase} /> : <EmptyPanel active={active} username={username} />}
+          {active === "profile" ? <ProfilePage user={user} supabase={supabase} /> : active === "home" ? <HomeFeed user={user} /> : <EmptyPanel active={active} username={username} />}
         </div>
-        {active !== "profile" ? (
+        {active !== "profile" && active !== "home" ? (
           <footer className="shell-footer">
             <span>© {new Date().getFullYear()} Nodemia</span>
             <span>WHERE PEOPLE AND IDEAS CONNECT</span>
