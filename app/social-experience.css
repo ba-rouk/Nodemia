@@ -1005,3 +1005,13 @@ button,input,textarea,select { font:inherit; }
   .nd-reel-stage { height:min(72vh,780px); }
   .nd-profile-top>div { display:flex;gap:10px; }
 }
+
+@media (max-width:1023px) {
+  .nd-assistant-backdrop { padding-bottom:calc(38 * var(--u) + env(safe-area-inset-bottom) + var(--kb,0px)); }
+  .nd-assistant-card.is-full { padding-bottom:calc(12 * var(--u) + var(--kb,0px)); }
+  .nd-thread-page .nd-chat-composer { position:sticky;bottom:calc(20 * var(--u) + env(safe-area-inset-bottom) + var(--kb,0px));z-index:16; }
+  .nd-settings-page .nd-screen-header { position:sticky;top:0; }
+}
+.nd-profile-avatar:focus-visible { outline:3px solid #F28C28;outline-offset:3px; }
+.nd-profile-avatar-wrap { cursor:pointer; }
+.nd-media-picker button { touch-action:manipulation; }
