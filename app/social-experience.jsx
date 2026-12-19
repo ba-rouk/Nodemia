@@ -399,6 +399,64 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
   function saveCroppedPhoto(){if(!cropData?.src)return;const image=new Image();image.onload=()=>{const isProfile=cropData.kind==="profile";const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);const width=isProfile?1000:1600,height=Math.round(width/ratio);const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);const dw=image.width*scale,dh=image.height*scale;const dx=(width-dw)/2+(cropData.x||0)*(width/320);const dy=(height-dh)/2+(cropData.y||0)*(height/(isProfile?320:200));ctx.drawImage(image,dx,dy,dw,dh);const result=canvas.toDataURL("image/jpeg",.85);try{if(isProfile){window.localStorage.setItem("nodemia.profilePhoto",result);setProfilePhoto(result);}else{window.localStorage.setItem("nodemia.coverPhoto",result);window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));setCoverPhoto(result);setCoverBlur(cropData.blur);}}catch(e){notify("Photo is ready, but browser storage is full. Try a smaller image.");return;}setSheet(null);setCropData(null);notify("Profile photo updated on this device.");};image.onerror=()=>notify("Unable to crop this image.");image.src=cropData.src;}
 
+
+  function openSettings() { setSettingsReturnTo(normalizeNodemiaRoute(route)==="/settings"?"/profile":normalizeNodemiaRoute(route));setSettingsQuery("");setSheet(null);go("/settings"); }
+  function importMediaFiles(fileList) {
+    const files=Array.from(fileList||[]).filter(file=>file&&(/^(image|video)\//).test(file.type||""));
+    if(!files.length)return;
+    Promise.all(files.map(buildMediaItem)).then(async imported=>{
+      const sorted=[...imported,...mediaItems].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+      setMediaItems(sorted);
+      setMediaAlbum("Recents");
+      setMediaSelected(current=>current.length?current:sorted.slice(0,1).map(item=>item.id));
+      await writeMediaLibrary(sorted);
+    }).catch(()=>notify("Some selected files could not be imported."));
+  }
+  function toggleMediaItem(id) {
+    setMediaSelected(current=>{
+      if(!mediaMulti)return [id];
+      return current.includes(id)?current.filter(x=>x!==id):[...current,id];
+    });
+  }
+  function chooseCreateMode(label) {
+    setCreateMode(label);
+    if(label==="PRODUCT")setCreateType("product");
+    else if(label==="SERVICE")setCreateType("service");
+    else if(label==="EVENT")setCreateType("event");
+    else if(label==="REEL")setCreateType("reel");
+    else if(label==="STORY")setCreateType("story");
+    else if(label==="LIVE")setCreateType("live");
+    else setCreateType("ordinary");
+  }
+  async function sendAssistantMessage(text) {
+    const clean=String(text||"").trim();if(!clean||assistantBusy)return;
+    const history=[...assistantMessages,{role:"user",content:clean}];
+    setAssistantMessages(history);setAssistantBusy(true);
+    try{
+      if(!supabase?.functions?.invoke)throw new Error("Nodemia AI requires an authenticated Supabase session.");
+      const {data,error}=await supabase.functions.invoke("nodemia-ai",{body:{provider:assistantProvider,messages:history.map(m=>({role:m.role,content:m.content}))}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      const reply=String(data?.reply||"The AI provider returned an empty response.");
+      setAssistantMessages(rows=>[...rows,{role:"assistant",content:reply}]);
+    }catch(error){setAssistantMessages(rows=>[...rows,{role:"assistant",content:"AI connection error: "+safeErrorText(error)}]);}
+    finally{setAssistantBusy(false);}
+  }
+  function handleAssistantMenu(action) {
+    setAssistantMenu(false);setAssistantMode("closed");
+    if(action==="Attach photo")go("/create");
+    else if(action==="Feed preferences")go("/ai");
+    else if(action==="Customize my profile")go("/customize");
+    else if(action==="Draft a post"){setCreateType("ordinary");setCreateMode("POST");go("/create/details");}
+  }
+  function resetAssistant() { setAssistantMessages([]);setAssistantBusy(false); }
+  function retryCurrentRoute() { setGlobalError(null);setRouteRetry(v=>v+1);setRoute(normalizeNodemiaRoute(window.location.hash)); }
+  function onMessageLongPress(message,index) {
+    if(longPressRef.current)window.clearTimeout(longPressRef.current);
+    longPressRef.current=window.setTimeout(()=>setActiveMessageActions({message,index}),450);
+  }
+  function cancelMessageLongPress() { if(longPressRef.current)window.clearTimeout(longPressRef.current); }
+
   function StoryViewer(){if(!story)return null;return <div className="nd-story-overlay" onClick={()=>setStory(null)}><div className="nd-story-full" onClick={e=>e.stopPropagation()}><div className="nd-story-progress">{STORIES.slice(0,5).map((s,i)=><i key={s.id} className={i<=storyIndex?"is-done":""}/>)}</div><header><Avatar initials={story.initials} tone={story.tone} size="xs"/><strong>{story.name}</strong><button onClick={()=>setStory(null)}><Icon name="close"/></button></header><div className={"nd-story-content nd-story-"+story.tone} onClick={()=>setStoryIndex(i=>(i+1)%5)}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div><StoryReplyInput onSubmit={()=>{setStory(null);notify("Story reply saved locally.");}}/></div></div>;}
 
   function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
