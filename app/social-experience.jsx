@@ -246,8 +246,8 @@ function NewPostPicker({ mediaItems, selectedIds, album, multi, fit, mode, busin
       })}
     </div>
     <div className="nd-media-mode-wrap"><div className="nd-media-mode-switch">{["POST","STORY","REEL","LIVE",...(business?["PRODUCT","SERVICE","EVENT"]:[])].map(label=><button key={label} className={mode===label?"is-active":""} onClick={()=>onMode(label)}>{label}</button>)}</div></div>
-    <input ref={cameraRef} className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>onCamera(e.target.files)}/>
-    <input ref={galleryRef} className="nd-hidden-file" type="file" accept="image/*,video/*" multiple onChange={e=>onFiles(e.target.files)}/>
+    <input ref={cameraRef} className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>{onCamera(e.target.files);e.target.value="";}}/>
+    <input ref={galleryRef} className="nd-hidden-file" type="file" accept="image/*,video/*" multiple onChange={e=>{onFiles(e.target.files);e.target.value="";}}/>
   </div>;
 }
 
