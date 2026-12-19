@@ -10,14 +10,14 @@ function BrandMark({ size = "normal" }) {
       <svg viewBox="0 0 56 56" role="presentation">
         <defs>
           <linearGradient id="nodemia-gradient" x1="8" y1="8" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#B69CFF" />
-            <stop offset="0.52" stopColor="#8B7CFF" />
-            <stop offset="1" stopColor="#67C9F6" />
+            <stop stopColor="#FFB15C" />
+            <stop offset="0.52" stopColor="#F28C28" />
+            <stop offset="1" stopColor="#D96F12" />
           </linearGradient>
         </defs>
         <path d="M14 42V14L42 42V14" fill="none" stroke="url(#nodemia-gradient)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="14" cy="14" r="4" fill="#C4B5FD" />
-        <circle cx="42" cy="42" r="4" fill="#7DD3FC" />
+        <circle cx="14" cy="14" r="4" fill="#FFB15C" />
+        <circle cx="42" cy="42" r="4" fill="#D96F12" />
       </svg>
     </span>
   );
