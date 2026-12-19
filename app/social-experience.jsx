@@ -45,13 +45,19 @@ function ChatComposer({ initialValue = "", onSubmit, onAttach }) {
   function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
   return <form className="nd-chat-composer" onSubmit={submit}><button type="button" onClick={onAttach} aria-label="Attach"><Icon name="attach"/></button><input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off"/><button type="button" onClick={()=>setDraft(v=>v+" 😊")} aria-label="Add emoji">☺</button><button className={"nd-send-message nd-composer-send"+(draft.trim()?" is-visible":"")} type="submit" aria-label="Send"><Icon name="send"/></button><button type="button" className={"nd-composer-mic"+(draft.trim()?" is-hidden":"")} aria-label="Voice message"><Icon name="mic"/></button></form>;
 }
+function ProfileImage({ src, name, initials, tone="sunset", className="" }) {
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{setFailed(false);},[src]);
+  if(!src||failed)return <Avatar initials={initials||"ND"} tone={tone} size="xl"/>;
+  return <img className={className} src={src} alt={name||"Profile photo"} onError={()=>setFailed(true)}/>;
+}
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
   const cover = coverPhoto || profilePhoto;
   return <section className="nd-profile-hero">
-    <div className="nd-profile-cover">{cover?<img src={cover} alt="" style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
+    <div className="nd-profile-cover"><div className="nd-profile-cover-fallback"/>{cover?<img src={cover} alt="" style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}} onError={e=>{e.currentTarget.style.display="none";}}/>:null}<div className="nd-profile-cover-overlay"/></div>
     <div className="nd-profile-mobile-layout">
       <div className="nd-profile-top"><button onClick={onAccount}>@{handle} ▾</button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
-      <div className="nd-profile-avatar-wrap"><div className="nd-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</div>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","camera")} aria-label="Change profile photo">⌖</button>:null}</div>
+      <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label={own?"Choose profile photo":"Profile photo"}><ProfileImage src={profilePhoto} name={name+" profile photo"} initials={initials}/></button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","camera")} aria-label="Take profile photo">⌖</button>:null}</div>
       <h1>{name} {verified?<Verified/>:null}</h1>
       <p className="nd-profile-role">{bio}</p>
       <div className="nd-profile-location"><Icon name="user" size={17}/><span>{location}</span></div>
@@ -62,7 +68,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
     <div className="nd-profile-desktop-layout">
       <div className="nd-profile-desktop-top"><button onClick={onAccount}>@{handle} ▾</button>{own?<button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button>:null}</div>
       <div className="nd-profile-desktop-row">
-        <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
+        <button type="button" className="nd-profile-desktop-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label={own?"Choose profile photo":"Profile photo"}><ProfileImage src={profilePhoto} name={name+" profile photo"} initials={initials}/>{own?<span className="nd-photo-camera" onClick={e=>{e.stopPropagation();onPhoto("profile","camera");}}>⌖</span>:null}</button>
         <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p>{bio}</p><span><Icon name="user" size={16}/> {location}</span></div>
         <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button><Button variant="soft" onClick={onCustomize}>Customize with AI</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
       </div>
@@ -514,14 +520,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function Profile({publicProfile=false,publicHandle=""}) {
     const own=!publicProfile;
-    const profileHandle=publicProfile?publicHandle:username;
-    const name=publicProfile?"Mugambi N.":(accountType==="Business"?"Mossgrove Studio":profileName);
+    const profileHandle=publicProfile?(publicHandle||username||DEMO_USER.handle):(username||handle||DEMO_USER.handle);
+    const name=publicProfile?"Mugambi N.":(accountType==="Business"?"Mossgrove Studio":(profileName||DEMO_USER.name));
     const photo=publicProfile?OTHER_PROFILE_PHOTO:profilePhoto;
     const profileInitials=publicProfile?"MN":initials;
     const profileBio=publicProfile?"Creator & photographer":(accountType==="Business"?"Independent objects and considered design from Kigali.":"Creator & Builder");
     const openPhoto=(kind,mode)=>openPhotoPicker(kind,mode);
     return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
-      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":"965"} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} onFollow={()=>notify("Followed in this demo.")} onSayHi={()=>openChat(chatItems[0])}/>
+      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":"965"} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={openSettings} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} onFollow={()=>notify("Followed in this demo.")} onSayHi={()=>openChat(chatItems?.[0]||CHATS[0])}/>
       <div className="nd-profile-links"><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button>{own?<button onClick={()=>go("/publish")}>Publish ↗</button>:null}</div>
       <section className="nd-content-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button></div></section>
       {own?<section className="nd-content-section"><Title title="Highlights" action="New" onAction={()=>openSheet("create")}/><div className="nd-highlight-row"><button onClick={()=>openSheet("create")}>＋<small>New</small></button><button>✦<small>Work</small></button><button>♫<small>Music</small></button></div></section>:null}
