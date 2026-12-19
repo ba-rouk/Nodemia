@@ -1898,3 +1898,35 @@ body { font-size: 14px; }
   .nd-publish-brand .nd-wordmark { font-size:18px; }
   .nd-publish-brand small { font-size:7px; }
 }
+
+
+/* Publishing is a full workspace on tablets and desktop, not a 480px phone shell. */
+@media (min-width:768px) and (max-width:1023px) {
+  .nd-publish-shell .nd-publish-page {
+    width:100%;
+    max-width:1100px;
+    padding:18px 22px 34px;
+  }
+  .nd-publish-shell .nd-publish-preview-stage {
+    min-height:680px;
+    padding:18px;
+  }
+  .nd-publish-shell .nd-publish-preview-stage.is-desktop .nd-publish-device {
+    width:min(100%,900px);
+  }
+  .nd-publish-shell .nd-publish-device-screen { height:680px; }
+}
+@media (min-width:1024px) {
+  .nd-publish-shell .nd-app-viewport { background:#F8F7F4; }
+  .nd-publish-shell .nd-publish-page {
+    width:100%;
+    max-width:1360px;
+    min-height:100%;
+  }
+  .nd-publish-shell .nd-publish-preview-stage {
+    min-height:700px;
+  }
+  .nd-publish-shell .nd-publish-preview-stage.is-desktop .nd-publish-device-screen {
+    height:720px;
+  }
+}
