@@ -689,7 +689,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function SavedPage(){
     const rows=allPosts.filter(post=>saved[post.id]);
-    return <div className="nd-page"><Header title="Saved" onBack={()=>go("/settings")}/>{rows.length?<div className="nd-profile-grid">{rows.map((post,i)=><button key={post.id} className={"nd-profile-tile nd-tile-"+(i%5)} onClick={()=>openSheet("details",{post})}/>)}</div>:<Empty title="Nothing saved yet" text="Saved posts and products will appear here."/ >}</div>;
+    return <div className="nd-page"><Header title="Saved" onBack={()=>go("/settings")}/>{rows.length?<div className="nd-profile-grid">{rows.map((post,i)=><button key={post.id} className={"nd-profile-tile nd-tile-"+(i%5)} onClick={()=>openSheet("details",{post})}/>)}</div>:<Empty title="Nothing saved yet" text="Saved posts and products will appear here."/>}</div>;
   }
 
   function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
