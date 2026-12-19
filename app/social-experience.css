@@ -1886,3 +1886,15 @@ body { font-size: 14px; }
   .nd-live-creator-page .nd-creator-products { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .nd-live-creator-page .nd-creator-product-art { height:170px; }
 }
+
+
+@media (max-width:430px) {
+  .nd-publish-toolbar { gap:5px; }
+  .nd-publish-back { width:31px; height:31px; flex-basis:31px; }
+  .nd-publish-domain-card { gap:4px; padding:4px; }
+  .nd-publish-domain-card b { max-width:80px; font-size:9px; }
+  .nd-publish-domain-card>button { min-height:28px; padding:0 6px; font-size:7px; }
+  .nd-publish-brand { gap:2px; }
+  .nd-publish-brand .nd-wordmark { font-size:18px; }
+  .nd-publish-brand small { font-size:7px; }
+}
