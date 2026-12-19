@@ -16,7 +16,7 @@ function normalizeRoutePath(value) {
   const pathname = queryAt >= 0 ? raw.slice(0, queryAt) : raw;
   const query = queryAt >= 0 ? raw.slice(queryAt) : "";
   const withSlash = pathname.startsWith("/") ? pathname : "/"+pathname;
-  const normalized = withSlash.length > 1 ? withSlash.replace(/\\/+$/, "") : withSlash;
+  const normalized = withSlash.length > 1 ? withSlash.replace(/\/+$/, "") : withSlash;
   return (normalized || "/home") + query;
 }
 
@@ -334,7 +334,47 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function Explore(){const results=PEOPLE.filter(p=>!search||p.handle.includes(search.toLowerCase()));return <div className="nd-page"><Header title="Explore" subtitle="Discover accounts, businesses and ideas."/><SearchBar value={search} onChange={setSearch} placeholder="Search people, places, products…" rightAction={()=>openSheet("saved-posts")}/><div className="nd-scroll-chips">{["For you","Premier League","Gospel Music","FC Barcelona","Kigali"].map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}</div>{search?<div className="nd-tabs">{["Top","Accounts","Businesses","Products","Places","Audio"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div>:null}<div className="nd-explore-grid">{POSTS.concat(POSTS.slice(1,4)).map((p,i)=><button key={p.id+i} className={"nd-explore-tile nd-explore-"+p.media} onClick={()=>openSheet("details",{post:p})}><span>{p.account}</span><small><Icon name="eye" size={13}/> {["997K","82K","12.4K","4.1K"][i%4]}</small></button>)}</div><Title title="People to discover" action="See all" onAction={()=>setSearch("m")}/>{results.map(p=><div className="nd-person-row" key={p.handle}><Avatar initials={p.initials} tone={p.tone}/><div><b>@{p.handle}</b><small>{p.followers} followers</small></div><Button variant="soft" onClick={()=>notify("Follow saved locally.")}>Follow</Button></div>)}</div>;}
 
-  function Reels(){return <div className="nd-page nd-reels-page"><div className="nd-reel-bg"/><header className="nd-reels-top"><h1>Reels</h1><button onClick={()=>go("/create/media")}><Icon name="plus"/></button></header><div className="nd-reel-stage"><div className="nd-reel-art"><span>n.</span><strong>CREATE<br/>WITHOUT<br/>LIMITS</strong></div><div className="nd-reel-rail"><button onClick={()=>notify("Reel liked.")}><Icon name="heart" size={28}/><b>223K</b></button><button onClick={()=>openSheet("comments")}><Icon name="comment" size={27}/><b>531</b></button><button onClick={()=>notify("Repost added.")}>⟳<b>8</b></button><button onClick={()=>openSheet("share")}><Icon name="send" size={27}/><b>99</b></button><button onClick={()=>notify("Reel saved.")}><Icon name="bookmark" size={27}/><b>Save</b></button></div></div><div className="nd-reel-footer"><div><Avatar initials="TJ" tone="sunset"/><strong>tristanj22 <Verified/></strong><button onClick={()=>notify("Follow saved locally.")}>Follow</button></div><p>Building programmable social storefronts in light mode ✧ #nodemia</p><small>♫ Original audio · tristanj22</small></div><div className="nd-reel-extra"><Button variant="soft" onClick={()=>askPost(POSTS[1])}>Shop</Button></div></div>;}
+  function Reels(){
+    return <div className="nd-page nd-reels-page">
+      <header className="nd-reels-top">
+        <div className="nd-reels-heading">
+          <h1>Reels</h1>
+          <span>Discover · Create · Share</span>
+        </div>
+        <button type="button" onClick={()=>go("/create/media")} aria-label="Create a reel"><Icon name="plus"/></button>
+      </header>
+      <section className="nd-reels-layout">
+        <div className="nd-reel-stage">
+          <div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
+            <span>n.</span>
+            <div className="nd-reel-copy">
+              <small>NODEMIA ORIGINAL</small>
+              <strong>CREATE<br/>WITHOUT<br/>LIMITS</strong>
+              <p>Ideas in motion.</p>
+            </div>
+            <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
+          </div>
+          <div className="nd-reel-rail">
+            <button type="button" onClick={()=>notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>223K</b></button>
+            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>531</b></button>
+            <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
+            <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
+            <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+          </div>
+        </div>
+        <div className="nd-reel-footer">
+          <div className="nd-reel-author">
+            <Avatar initials="TJ" tone="sunset"/>
+            <strong>tristanj22 <Verified/></strong>
+            <button type="button" onClick={()=>notify("Follow saved locally.")}>Follow</button>
+          </div>
+          <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
+          <small>♫ Original audio · tristanj22</small>
+          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])}><Icon name="cart" size={15}/> Shop featured item</button>
+        </div>
+      </section>
+    </div>;
+  }
 
   function Messages(){
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
