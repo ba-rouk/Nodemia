@@ -115,7 +115,7 @@ function Field({ label, value, onChange, placeholder, type="text", multiline=fal
   useEffect(()=>{setDraft(value==null?"":String(value));},[value]);
   useEffect(()=>{const current=value==null?"":String(value);if(draft===current)return;const timer=setTimeout(()=>onChange(draft),160);return()=>clearTimeout(timer);},[draft,value,onChange]);
   const inputProps={value:draft,onChange:e=>setDraft(e.target.value),onBlur:()=>onChange(draft),placeholder};
-  return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} {...inputProps}/>:<input type={type} {...inputProps}/ >}{hint?<small>{hint}</small>:null}</label>;
+  return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} {...inputProps}/>:<input type={type} {...inputProps}/>}{hint?<small>{hint}</small>:null}</label>;
 }
 function Callout({ children, warning=false }) { return <div className={"nd-callout"+(warning?" is-warning":"")}>{children}</div>; }
 function Empty({ title, text, action, onAction }) { return <div className="nd-empty"><span>✦</span><strong>{title}</strong><p>{text}</p>{action?<Button onClick={onAction}>{action}</Button>:null}</div>; }
