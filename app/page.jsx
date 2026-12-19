@@ -39,18 +39,13 @@ function Spinner({ small = false }) {
 function LoadingScreen() {
   return (
     <main className="loading-screen" aria-live="polite" aria-label="Loading Nodemia">
-      <div className="loading-aura" />
       <div className="loading-content">
-        <div className="loading-logo-wrap">
-          <span className="loading-orbit loading-orbit--one" />
-          <span className="loading-orbit loading-orbit--two" />
-          <BrandMark size="large" />
+        <div className="loading-wordmark" aria-label="Nodemia">
+          <span className="loading-letter loading-letter--sun">n</span>od
+          <span className="loading-letter loading-letter--orange">e</span>mia<span className="loading-letter loading-letter--orange">.</span>
         </div>
-        <div className="loading-wordmark">nodemia<span>.</span></div>
-        <p className="loading-caption">A space to connect.</p>
         <div className="loading-indicator" aria-hidden="true"><i /><i /><i /></div>
       </div>
-      <div className="loading-footer">YOUR NEXT CONNECTION STARTS HERE</div>
     </main>
   );
 }
