@@ -174,6 +174,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       caption: postCaption.trim() || "A new moment from my Nodemia profile.",
       headline: selectedFile ? selectedFile : "A new moment, shared on Nodemia",
       local: true,
+      aiAssisted: aiLabel,
     };
     setPublishedPost(newPost);
     setCreateOpen(false);
@@ -317,7 +318,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 </div>
                 <button type="button" className={saved[post.id] ? "is-saved" : ""} onClick={() => toggleSaved(post.id)} aria-label="Save post"><Icon name="bookmark" size={22} filled={!!saved[post.id]} /></button>
               </div>
-              <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}{post.local && aiLabel ? <span className="nd-ai-label">AI-assisted</span> : null}</p>
+              <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}{post.local && post.aiAssisted ? <span className="nd-ai-label">AI-assisted</span> : null}</p>
             </article>
           ))}
           {!searchResults.length ? <div className="nd-empty-search">No posts match “{searchTerm}”.</div> : null}
