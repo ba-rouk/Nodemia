@@ -120,6 +120,11 @@ function Icon({ name, size = 21, filled = false }) {
     mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
     chat:<path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/>,
     phone:<path d="M7.2 3.8 4.8 5a2 2 0 0 0-1 2.2c1.4 6.1 6.2 10.9 12.3 12.3a2 2 0 0 0 2.2-1l1.2-2.4-4.1-2-1.6 1.8a13.4 13.4 0 0 1-4.9-4.9l1.8-1.6-2-4.1Z"/>,
+    info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
+    globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
+    smartphone:<><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></>,
+    monitor:<><rect x="2.5" y="3" width="19" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
+    calendar:<><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M8 2.5v4m8-4v4M3 9h18m-13 4h3m-3 4h3"/></>,
     attach:<path d="m8 12.5 6.9-6.9a3 3 0 0 1 4.2 4.2L10 19a4.5 4.5 0 0 1-6.4-6.4l9.2-9.2"/>,
   };
   return <svg {...p}>{path[name] || <circle cx="12" cy="12" r="8"/>}</svg>;
@@ -209,7 +214,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
-  const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
+  const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantState,setAssistantState]=useState("closed"),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   const holdTimer=useRef(null),holdStart=useRef(0);
 
@@ -387,12 +392,124 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page"><Header title="Studio integrations" subtitle="Connect the services your business uses."/><Button onClick={()=>go("/integrations")}>Open integrations and developer</Button></div>;
   }
 
-  function Publishing(){if(route==="/publish/domain")return <div className="nd-page"><Header title="Custom domain" subtitle="Connect a domain you own."/><Field label="Domain name" value={domainName} onChange={setDomainName}/><div className="nd-steps">{["Domain","Verify","DNS","HTTPS"].map((x,i)=><span className={domainStep>=i?"is-active":""} key={x}>{i+1}. {x}</span>)}</div><Card><b>{["Add your domain","Verify ownership","Update DNS records","Connection status"][domainStep]}</b><p>{["Enter the domain you control.","Add the TXT record shown below.","Add the DNS records with your provider.","DNS found · HTTPS pending · Renewal monitoring enabled."][domainStep]}</p>{domainStep===1?<pre>TXT nodemia-verification=demo-8f40</pre>:null}{domainStep===2?<div className="nd-table"><b>Type</b><b>Name</b><b>Value</b><span>CNAME</span><span>www</span><span>sites.nodemia.com</span><span>TXT</span><span>@</span><span>nodemia-domain=demo</span></div>:null}</Card><div className="nd-inline-actions"><Button variant="outline" onClick={()=>setDomainStep(v=>Math.max(0,v-1))}>Back</Button><Button onClick={()=>setDomainStep(v=>Math.min(3,v+1))}>Continue</Button></div></div>;
-    if(route==="/publish/preview")return <PublicSite handle={username} onChat={()=>{setChat(chatItems[0]);go("/chat/yael");}}/>;
-    return <div className="nd-page"><Header title="Publish center" subtitle="Every profile can become a website."/><Card className="nd-address-card"><small>YOUR PUBLIC ADDRESS</small><h2>{domainName}</h2><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Address copied.")}>Copy</Button><Button variant="outline" onClick={()=>go("/publish/preview")}>Open preview</Button></div><div className="nd-setting-row"><b>Published</b><Toggle checked={published} onChange={v=>openSheet("approval",{title:v?"Unpublish website":"Publish website",action:"publish",before:published?"Public":"Unpublished",after:v?"Unpublished":"Public",risk:"Public pages may be available to search engines. Confirm page visibility before publishing."})}/></div></Card><div className="nd-tabs"><button className="is-active">Mobile preview</button><button onClick={()=>notify("Desktop preview selected.")}>Desktop preview</button></div><Title title="Pages and visibility"/>{["Home","Products","Bookings","About"].map(x=><div className="nd-setting-row" key={x}><div><b>{x}</b><small>Public · Search indexing on</small></div><button onClick={()=>notify(x+" visibility options opened.")}>Edit</button></div>)}<div className="nd-setting-row"><b>Allow search indexing</b><Toggle checked onChange={()=>notify("Indexing preference changed.")}/></div><Title title="Custom domain"/><div className="nd-list-row">{domainName}<button onClick={()=>go("/publish/domain")}>Configure ›</button></div><Title title="SEO settings"/><Field label="SEO title" value={profileName+" — Nodemia"} onChange={()=>{}}/><Field label="Description" value={profileBio} onChange={()=>{}}/><div className="nd-setting-row"><b>Structured data</b><Toggle checked onChange={()=>notify("Structured data toggled.")}/></div><Card><b>Social share preview</b><p>{profileName} — Nodemia · https://{domainName}</p></Card><Callout>Publishing makes your page available to search engines. It does not guarantee indexing, ranking or traffic.</Callout><Button variant="soft" onClick={()=>openSheet("viewer",{title:"sitemap.xml / robots.txt",content:"https://"+domainName+"/sitemap.xml"})}>View sitemap.xml / robots.txt</Button></div>;
-  }
+  function CreatorSurface({handle:publicHandle,onChat,onBook,showDomainControls=false,preview=false}) {
+  const name=profileName||"Creator";
+  const subline=accountType==="Business"?"Business owner":"Creator & Designer";
+  const items=preview?productItems:productItems.filter(p=>p.status==="Published");
+  return <div className="nd-creator-store">
+    <header className="nd-creator-web-header"><Wordmark/><span>@{publicHandle}</span></header>
+    <section className="nd-creator-hero">
+      <div className="nd-creator-identity">
+        <span className="nd-creator-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" avatar"}/>:initials}</span>
+        <div><h1>{name}</h1><p>{subline} · Kigali, Rwanda</p></div>
+      </div>
+      <p className="nd-creator-bio">{profileBio||"Building digital spaces and custom experiences."}</p>
+      <div className="nd-creator-hero-actions">
+        <button type="button" className="nd-creator-chat" onClick={onChat}><Icon name="chat" size={16}/> Chat on nodemia</button>
+        <button type="button" className="nd-creator-book" onClick={onBook}><Icon name="calendar" size={16}/> Book Consultation</button>
+      </div>
+    </section>
+    {showDomainControls?<div className="nd-domain-pills">
+      <span><Icon name="globe" size={14}/> Custom Domain: {domainName}</span>
+      <button type="button" onClick={()=>go("/publish/domain")}>Edit Custom Domain / DNS</button>
+    </div>:null}
+    <section className="nd-creator-section">
+      <div className="nd-creator-section-title"><h2>Mood boards</h2></div>
+      <div className="nd-creator-moods">
+        <div className="mood-one"><span>▦</span><b>UI | UX</b></div>
+        <div className="mood-two"><span>▤</span><b>Forms</b></div>
+        <div className="mood-three"><span>▧</span><b>Photos</b></div>
+      </div>
+    </section>
+    <section className="nd-creator-section">
+      <div className="nd-creator-section-title"><h2>Highlights</h2><button type="button" onClick={()=>notify("Highlight editor opened in the preview.")}>New</button></div>
+      <div className="nd-creator-highlights">
+        <div><span>＋</span><small>New</small></div>
+        <div><span>✦</span><small>Work</small></div>
+        <div><span>♫</span><small>Music</small></div>
+      </div>
+    </section>
+    <section className="nd-creator-section nd-creator-products-section">
+      <div className="nd-creator-section-title"><h2>Products</h2><span>{items.filter(p=>p.status==="Published").length} published</span></div>
+      <div className="nd-creator-products">
+        {items.map(p=><article className={"nd-creator-product "+(p.status==="Draft"?"is-draft":"")} key={p.id}>
+          <div className={"nd-creator-product-art nd-product-art-"+p.id}><span>{p.id==="lamp"?"L":p.id==="chair"?"A":p.id==="tray"?"S":"N"}</span></div>
+          <div className="nd-creator-product-copy">
+            {p.status==="Draft"?<small className="nd-product-draft-label">Draft · not public</small>:null}
+            <strong>{p.title}</strong>
+            <b><Money value={p.price}/></b>
+            <button type="button" disabled={p.status==="Draft"} onClick={onChat}>Ask about item</button>
+          </div>
+        </article>)}
+      </div>
+      {preview&&items.some(p=>p.status==="Draft")?<p className="nd-draft-note">Draft items are visible in this editor preview only. They are hidden from visitors until published.</p>:null}
+    </section>
+    <footer className="nd-creator-footer">© Nodemia · {publicHandle}.nodemia.com</footer>
+  </div>;
+}
 
-  function PublicSite({handle:publicHandle,onChat}){const own=publicHandle===username;return <div className="nd-public-page nd-public-profile-page"><ProfileHeader handle={publicHandle} name={own?profileName:"Mugambi N."} bio={own?"Creator & Builder":"Creator & photographer"} location="Kigali, Rwanda" initials={own?initials:"MN"} profilePhoto={own?profilePhoto:OTHER_PROFILE_PHOTO} coverPhoto={own?coverPhoto:OTHER_PROFILE_PHOTO} coverBlur={coverBlur} own={false} followers={own?"536":"12.4K"} following={own?"965":"321"} posts={own?"24":"86"} onAccount={()=>openSheet("accounts")} onMenu={()=>notify("Public profile menu opened.")} onFollow={()=>notify("Followed in this demo.")} onSayHi={onChat}/><section className="nd-public-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button></div></section><section className="nd-public-section"><Title title="Products"/><div className="nd-public-products">{PRODUCTS.map(p=><Card key={p.id}><div className="nd-product-thumb">▧</div><b>{p.title}</b><span><Money value={p.price}/></span><Button variant="soft" onClick={onChat}>Ask about item</Button></Card>)}</div></section><section className="nd-public-cta"><Button onClick={onChat}>Chat on nodemia</Button><Button variant="white" onClick={()=>notify("Booking request is a demo.")}>Book</Button></section><footer>© Nodemia · {publicHandle}.nodemia.com</footer></div>;}
+function Publishing(){
+  if(route==="/publish/domain")return <div className="nd-page nd-domain-setup">
+    <Header title="Custom domain" subtitle="Connect a domain you own." onBack={()=>go("/publish")}/>
+    <Field label="Domain name" value={domainName} onChange={setDomainName}/>
+    <div className="nd-steps">{["Domain","Verify","DNS","HTTPS"].map((x,i)=><span className={domainStep>=i?"is-active":""} key={x}>{i+1}. {x}</span>)}</div>
+    <Card>
+      <b>{["Add your domain","Verify ownership","Update DNS records","Connection status"][domainStep]}</b>
+      <p>{["Enter the domain you control.","Add the TXT record shown below.","Add the DNS records with your provider.","DNS and HTTPS status have not been verified by Nodemia yet."][domainStep]}</p>
+      {domainStep===1?<pre>TXT nodemia-verification=demo-8f40</pre>:null}
+      {domainStep===2?<div className="nd-table"><b>Type</b><b>Name</b><b>Value</b><span>CNAME</span><span>www</span><span>sites.nodemia.com</span><span>TXT</span><span>@</span><span>nodemia-domain=demo</span></div>:null}
+    </Card>
+    <Callout warning>DNS records and status on this screen are illustrative demo values. Nodemia has not queried your DNS provider or issued an SSL certificate.</Callout>
+    <div className="nd-inline-actions"><Button variant="outline" onClick={()=>setDomainStep(v=>Math.max(0,v-1))}>Back</Button><Button onClick={()=>setDomainStep(v=>Math.min(3,v+1))}>{domainStep===3?"Done":"Continue"}</Button></div>
+    <Button variant="soft" className="nd-full" onClick={()=>go("/publish")}>Back to preview</Button>
+  </div>;
+  if(route==="/publish/preview")return <PublicSite handle={username} onChat={()=>{setChat(chatItems[0]);go("/chat/"+chatItems[0].id);}}/>;
+  const chatCreator=()=>{setChat(chatItems[0]);setContextPost(null);go("/chat/"+chatItems[0].id);};
+  const bookCreator=()=>notify("Booking requests are a visual preview only; connect a booking provider to accept real bookings.");
+  const publishNotice=()=>notify("Live publishing is not connected yet. Complete real DNS/SSL verification and connect the publishing backend first.");
+  return <div className="nd-page nd-publish-page">
+    <div className="nd-publish-statusbar">
+      <div><Icon name="info" size={16}/><span>Reviewing preview for <b>{domainName}</b> before publishing. All changes remain staged.</span></div>
+      <span className="nd-publish-status-pending">DNS &amp; SSL not verified</span>
+    </div>
+    <header className="nd-publish-toolbar">
+      <button className="nd-publish-back" onClick={()=>go("/profile")} aria-label="Back to profile"><Icon name="back"/></button>
+      <div className="nd-publish-brand"><Wordmark/><small>Domain Preview · Publishing Draft</small></div>
+      <div className="nd-publish-domain-card">
+        <div><b>{domainName}</b><small>Verification required</small></div>
+        <button type="button" onClick={publishNotice}>Publish Live</button>
+      </div>
+    </header>
+    <div className="nd-publish-device-switch">
+      <button className={publishDevice==="mobile"?"is-active":""} onClick={()=>setPublishDevice("mobile")}><Icon name="smartphone" size={16}/> Mobile Preview</button>
+      <button className={publishDevice==="desktop"?"is-active":""} onClick={()=>setPublishDevice("desktop")}><Icon name="monitor" size={16}/> Desktop Preview</button>
+    </div>
+    <section className={"nd-publish-preview-stage "+(publishDevice==="desktop"?"is-desktop":"is-mobile")}>
+      <div className="nd-publish-device">
+        <div className="nd-publish-device-top"><span/><i/><span/></div>
+        <div className="nd-publish-device-screen">
+          <CreatorSurface handle={username} onChat={chatCreator} onBook={bookCreator} showDomainControls preview/>
+        </div>
+      </div>
+      <p className="nd-publish-device-caption">{publishDevice==="mobile"?"Mobile preview · 390 × 844":"Desktop preview · responsive layout"}</p>
+    </section>
+    <footer className="nd-publish-footer">
+      <div><b>Ready to publish to: {domainName}</b><small>Subdomain: {username}.nodemia.com · DNS and SSL verification still required.</small></div>
+      <div className="nd-publish-footer-actions">
+        <button className="is-primary" onClick={publishNotice}><Icon name="check" size={15}/> Publish to Web</button>
+        <button onClick={()=>go("/customize")}>Edit Customizations</button>
+        <button onClick={()=>go("/settings")}>Settings</button>
+      </div>
+    </footer>
+  </div>;
+}
+
+function PublicSite({handle:publicHandle,onChat}){
+  const onBook=()=>notify("Booking requests are a preview only; connect a booking provider before accepting appointments.");
+  return <div className="nd-public-page nd-live-creator-page">
+    <CreatorSurface handle={publicHandle} onChat={onChat} onBook={onBook}/>
+  </div>;
+}
 
   function Import(){return <div className="nd-page"><Header title="Import a website" subtitle="Import only content you own or may use."/><Field label="Website URL" value={importUrl} onChange={setImportUrl} placeholder="https://example.com"/><Card><Title title="1. Verify ownership"/><p>Choose an ownership proof: HTML meta tag, sitemap, official API or authorized connector.</p><Button onClick={()=>{if(!importUrl.startsWith("https://"))notify("Enter a valid HTTPS URL.");else{setImportVerified(true);notify("Ownership marked verified in demo.");}}}>Verify website</Button><span className="nd-status">{importVerified?"Verified · demo":"Needs verification"}</span></Card><Card><Title title="2. AI scan"/><Callout warning>Unverified websites are not scanned. This prototype does not crawl external pages.</Callout><Button disabled={!importVerified} onClick={()=>setImportScanned(true)}>Start mock scan</Button>{importScanned?<div className="nd-progress-meter"><i/></div>:null}<small>Respects robots rules and site terms; no external site has been fetched.</small></Card>{importScanned?<><Title title="3. Asset picker"/>{["Homepage hero image","Minimal desk lamp","About page photograph"].map(x=><div className="nd-setting-row" key={x}><label><input type="checkbox" defaultChecked/> {x}</label><small>Source URL retained · Attribution required</small></div>)}<Title title="4. Draft posts"/><Card><b>Draft from imported content</b><p>Nothing publishes without approval.</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve imported draft",risk:"No imported content is published before approval."})}>Approve</Button><Button variant="outline" onClick={()=>notify("Draft editor opened.")}>Edit</Button><Button variant="ghost" onClick={()=>notify("Draft discarded.")}>Discard</Button></div></Card><div className="nd-setting-row"><b>Keep approved price and availability in sync</b><Toggle checked={false} onChange={()=>notify("Sync is a mock control.")}/></div></>:null}</div>;}
 
