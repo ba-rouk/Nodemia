@@ -192,7 +192,7 @@ export default function Home() {
           <div className="intro-decoration" aria-hidden="true">
             <div className="network-ring network-ring--outer" />
             <div className="network-ring network-ring--inner" />
-            <div className="network-core"><BrandMark size="large" /></div>
+            <div className="network-core"><span className="brand-word">n<span className="brand-period">.</span></span></div>
             <span className="network-node network-node--one" />
             <span className="network-node network-node--two" />
             <span className="network-node network-node--three" />
