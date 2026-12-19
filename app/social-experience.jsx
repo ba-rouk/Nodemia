@@ -39,7 +39,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
     <div className="nd-profile-mobile-layout">
-      <div className="nd-profile-top"><button onClick={onAccount}>@{handle} ▾</button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div>
+      <div className="nd-profile-top"><button onClick={onAccount}>@{handle} ▾</button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
       <div className="nd-profile-avatar-wrap"><div className="nd-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</div>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","camera")} aria-label="Change profile photo">⌖</button>:null}</div>
       <h1>{name} {verified?<Verified/>:null}</h1>
       <p className="nd-profile-role">{bio}</p>
@@ -64,7 +64,7 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
   const ratio = crop.kind==="profile" ? "1 / 1" : "16 / 10";
   return <div className="nd-crop-editor">
     <div className={"nd-crop-preview "+(crop.kind==="cover"?"is-cover":"is-avatar")} style={{aspectRatio:ratio,touchAction:"none"}} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,ox:crop.x||0,oy:crop.y||0};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(!drag.current)return;onChange({...crop,x:drag.current.ox+(e.clientX-drag.current.x),y:drag.current.oy+(e.clientY-drag.current.y)});}} onPointerUp={()=>{drag.current=null;}}>
-      <img src={crop.src} alt="Crop preview" style={{transform:"translate("+crop.x+"px,"+crop.y+"px) scale("+crop.zoom+")"}}/>
+      <img src={crop.src} alt="Crop preview" style={{transform:"translate("+crop.x+"px,"+crop.y+"px) scale("+crop.zoom+")",filter:crop.kind==="cover"?"blur("+crop.blur+"px)":"none"}}/>
     </div>
     <p>Drag to reposition. Use the slider to zoom and frame your photo.</p>
     <label>Zoom <input type="range" min="1" max="3" step=".01" value={crop.zoom} onChange={e=>onChange({...crop,zoom:Number(e.target.value)})}/></label>
@@ -226,7 +226,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const start=e=>{if(window.matchMedia("(min-width: 1024px)").matches||e.target.closest("input,textarea,select"))return;const t=e.touches?.[0];if(!t)return;const view=e.currentTarget.closest(".nd-app-viewport");chatTouchRef.current={y:t.clientY,x:t.clientX,time:Date.now(),scrollTop:view?.scrollTop||0};};
     const move=e=>{const t=e.touches?.[0],start=chatTouchRef.current;if(!t||!start)return;const dy=t.clientY-start.y;if(Math.abs(dy)<8)return;const view=e.currentTarget.closest(".nd-app-viewport");const top=view?.scrollTop||0;if(dy>0&&!chatStoriesExpanded&&top<=0){e.preventDefault();setProgress(Math.min(1,dy/118));}else if(dy<0&&chatStoriesExpanded){setProgress(Math.max(0,1+dy/118));}};
     const end=e=>{const start=chatTouchRef.current;if(!start)return;const t=e.changedTouches?.[0];const dy=t?t.clientY-start.y:0;const elapsed=Date.now()-start.time;const progress=Math.min(1,Math.max(0,dy/118));if(!chatStoriesExpanded&&dy>0&&(progress>=.4||(dy>32&&elapsed<220)))expand();else if(chatStoriesExpanded&&dy<0)collapse();else setProgress(chatStoriesExpanded?1:0);chatTouchRef.current=null;};
-    return <div className="nd-page nd-messages-page" onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
+    return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
       <div className="nd-messages-layout"><section className="nd-chat-list-pane">
         <header className="nd-chats-head"><h1>Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
         <div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
@@ -321,5 +321,4 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     {Sheet()}
     {StoryViewer()}
   </main>;
-}
 }
