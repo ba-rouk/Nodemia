@@ -1015,3 +1015,21 @@ button,input,textarea,select { font:inherit; }
 .nd-profile-avatar:focus-visible { outline:3px solid #F28C28;outline-offset:3px; }
 .nd-profile-avatar-wrap { cursor:pointer; }
 .nd-media-picker button { touch-action:manipulation; }
+
+.nd-profile-cover { background:linear-gradient(135deg,#0A2A1E,#1F7A5C); }
+.nd-shared-post-row { display:flex;align-items:center;gap:12px;max-width:100%; }
+.nd-shared-post-row .nd-context-card { flex:1;min-width:0; }
+.nd-shared-post-actions { display:flex;flex-direction:column;gap:12px; }
+.nd-shared-post-actions button { width:48px;height:48px;border:0;border-radius:50%;background:#EFF1F3;color:#0F5C42;font-size:20px; }
+.nd-message-group { display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:8px;margin:18px 0;max-width:88%; }
+.nd-message-group time { grid-column:1/-1;text-align:center;margin:14px 0;color:#737373;font-size:12px;letter-spacing:.04em; }
+.nd-message-group .nd-bubble { grid-column:2; }
+.nd-message-group .nd-avatar { grid-column:1;grid-row:2;width:38px;height:38px; }
+.nd-message-out { margin-left:auto;grid-template-columns:minmax(0,1fr); }
+.nd-message-out .nd-bubble { grid-column:1;justify-self:end; }
+@media (max-width:1023px) {
+  .nd-shared-post-actions button { width:calc(70 * var(--u));height:calc(70 * var(--u));font-size:calc(34 * var(--u)); }
+  .nd-message-group { gap:calc(12 * var(--u));margin:calc(40 * var(--u)) 0;max-width:90%; }
+  .nd-message-group time { font-size:calc(32 * var(--u));margin:calc(40 * var(--u)) 0; }
+  .nd-message-group .nd-avatar { width:calc(62 * var(--u));height:calc(62 * var(--u)); }
+}
