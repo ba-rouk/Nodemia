@@ -1,15 +1,15 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Nodemia — Where people and ideas connect",
+  title: "n. — Nodemia",
   description: "A new space to connect, create, and build together.",
   applicationName: "Nodemia",
   icons: { icon: "/icon.svg" },
 };
 
 export const viewport = {
-  themeColor: "#080910",
-  colorScheme: "dark",
+  themeColor: "#F7FAF8",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }) {

@@ -4,30 +4,12 @@ import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "../lib/supabase/client";
 import AuthenticatedShell from "./authenticated-shell";
 
-function BrandMark({ size = "normal" }) {
-  return (
-    <span className={"brand-mark brand-mark--" + size} aria-hidden="true">
-      <svg viewBox="0 0 56 56" role="presentation">
-        <defs>
-          <linearGradient id="nodemia-gradient" x1="8" y1="8" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#FFB15C" />
-            <stop offset="0.52" stopColor="#F28C28" />
-            <stop offset="1" stopColor="#D96F12" />
-          </linearGradient>
-        </defs>
-        <path d="M14 42V14L42 42V14" fill="none" stroke="url(#nodemia-gradient)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="14" cy="14" r="4" fill="#FFB15C" />
-        <circle cx="42" cy="42" r="4" fill="#D96F12" />
-      </svg>
-    </span>
-  );
-}
-
 function Brand() {
   return (
-    <div className="brand">
-      <BrandMark />
-      <span className="brand-word">nodemia<span className="brand-period">.</span></span>
+    <div className="brand" aria-label="Nodemia">
+      <span className="brand-word" aria-hidden="true">
+        <span className="brand-letter brand-letter--n">n</span><span className="brand-period">.</span>
+      </span>
     </div>
   );
 }
@@ -138,28 +120,37 @@ export default function Home() {
       } else {
         const normalizedEmail = email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-          throw new Error("Enter a valid email address so you can verify and recover your account.");
+          throw new Error("Enter a valid email address.");
         }
 
-        const { data, error: signupError } = await supabase.auth.signUp({
-          email: normalizedEmail,
-          password,
-          options: {
-            data: { username: normalizedUsername },
-            emailRedirectTo: window.location.origin + "/",
+        const { data, error: signupError } = await supabase.functions.invoke("username-signup", {
+          body: {
+            username: normalizedUsername,
+            email: normalizedEmail,
+            password,
           },
         });
 
-        if (signupError) throw signupError;
-
-        if (data.session) {
-          setSession(data.session);
-        } else {
-          setMode("login");
-          setUsername(normalizedUsername);
-          setPassword("");
-          setNotice("We sent a verification link to " + normalizedEmail + ". Verify your email, then log in with your username.");
+        if (signupError) {
+          let message = data && typeof data.error === "string" ? data.error : "";
+          const response = signupError.context;
+          if (!message && response && typeof response.clone === "function") {
+            const payload = await response.clone().json().catch(() => null);
+            if (payload && typeof payload.error === "string") message = payload.error;
+          }
+          throw new Error(message || signupError.message || "Your account could not be created. Please try again.");
         }
+
+        if (!data || data.success !== true) {
+          throw new Error((data && data.error) || "Your account could not be created. Please try again.");
+        }
+
+        setMode("login");
+        setUsername(normalizedUsername);
+        setEmail("");
+        setPassword("");
+        setShowPassword(false);
+        setNotice("Account created. Log in with your username and password.");
       }
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : "Something went wrong. Please try again.";
@@ -201,7 +192,7 @@ export default function Home() {
           <div className="intro-decoration" aria-hidden="true">
             <div className="network-ring network-ring--outer" />
             <div className="network-ring network-ring--inner" />
-            <div className="network-core"><BrandMark size="large" /></div>
+            <div className="network-core"><span className="brand-word"><span className="brand-letter--n">n</span><span className="brand-letter--period">.</span></span></div>
             <span className="network-node network-node--one" />
             <span className="network-node network-node--two" />
             <span className="network-node network-node--three" />
