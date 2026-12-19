@@ -101,6 +101,8 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
 
 const MEDIA_DB_NAME = "nodemia-media-library";
 const MEDIA_STORE_NAME = "items";
+const MEDIA_META_STORE = "meta";
+const MEDIA_SCHEMA_VERSION = 1;
 const PROFILE_STORAGE_VERSION = "4";
 
 function normalizeNodemiaRoute(raw) {
@@ -149,8 +151,8 @@ function openMediaDb() {
   return new Promise((resolve,reject)=>{
     try{
       if(typeof indexedDB==="undefined"){reject(new Error("IndexedDB is unavailable."));return;}
-      const request=indexedDB.open(MEDIA_DB_NAME,1);
-      request.onupgradeneeded=()=>{try{const db=request.result;if(!db.objectStoreNames.contains(MEDIA_STORE_NAME))db.createObjectStore(MEDIA_STORE_NAME,{keyPath:"id"});}catch(e){reject(e);}};
+      const request=indexedDB.open(MEDIA_DB_NAME,2);
+      request.onupgradeneeded=()=>{try{const db=request.result;if(!db.objectStoreNames.contains(MEDIA_STORE_NAME))db.createObjectStore(MEDIA_STORE_NAME,{keyPath:"id"});if(!db.objectStoreNames.contains(MEDIA_META_STORE))db.createObjectStore(MEDIA_META_STORE,{keyPath:"key"});}catch(e){reject(e);}};
       request.onsuccess=()=>resolve(request.result);
       request.onerror=()=>reject(request.error||new Error("Could not open media library."));
       request.onblocked=()=>reject(new Error("Media library is blocked by another tab."));
@@ -160,23 +162,42 @@ function openMediaDb() {
 async function readMediaLibrary() {
   try{
     const db=await openMediaDb();
-    const rows=await new Promise((resolve,reject)=>{
-      const tx=db.transaction(MEDIA_STORE_NAME,"readonly");
-      const request=tx.objectStore(MEDIA_STORE_NAME).getAll();
-      request.onsuccess=()=>resolve(request.result||[]);
-      request.onerror=()=>reject(request.error);
+    const result=await new Promise((resolve,reject)=>{
+      const tx=db.transaction([MEDIA_STORE_NAME,MEDIA_META_STORE],"readwrite");
+      const itemsStore=tx.objectStore(MEDIA_STORE_NAME),metaStore=tx.objectStore(MEDIA_META_STORE);
+      const metaRequest=metaStore.get("schema"),rowsRequest=itemsStore.getAll();
+      let meta=null,rows=[];
+      metaRequest.onsuccess=()=>{meta=metaRequest.result||null;};
+      rowsRequest.onsuccess=()=>{rows=rowsRequest.result||[];};
+      tx.oncomplete=()=>{
+        if(meta?.version!==MEDIA_SCHEMA_VERSION){
+          try{
+            const reset=db.transaction([MEDIA_STORE_NAME,MEDIA_META_STORE],"readwrite");
+            reset.objectStore(MEDIA_STORE_NAME).clear();
+            reset.objectStore(MEDIA_META_STORE).put({key:"schema",version:MEDIA_SCHEMA_VERSION});
+            reset.oncomplete=()=>resolve([]);
+            reset.onerror=()=>reject(reset.error);
+            reset.onabort=()=>reject(reset.error||new Error("Media schema reset aborted."));
+          }catch(error){reject(error);}
+        }else resolve(rows);
+      };
+      metaRequest.onerror=()=>reject(metaRequest.error);
+      rowsRequest.onerror=()=>reject(rowsRequest.error);
+      tx.onerror=()=>reject(tx.error);
       tx.onabort=()=>reject(tx.error||new Error("Media library read aborted."));
     });
     db.close();
-    return rows.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(row=>({...row,url:row.blob?URL.createObjectURL(row.blob):""}));
+    return result.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(row=>({...row,url:row.blob?URL.createObjectURL(row.blob):""}));
   }catch(error){return [];}
 }
 async function writeMediaLibrary(items) {
   try{
     const db=await openMediaDb();
     await new Promise((resolve,reject)=>{
-      const tx=db.transaction(MEDIA_STORE_NAME,"readwrite"),store=tx.objectStore(MEDIA_STORE_NAME);
+      const tx=db.transaction([MEDIA_STORE_NAME,MEDIA_META_STORE],"readwrite");
+      const store=tx.objectStore(MEDIA_STORE_NAME),meta=tx.objectStore(MEDIA_META_STORE);
       items.forEach(item=>store.put({id:item.id,name:item.name,type:item.type,blob:item.blob,duration:item.duration||0,thumbnail:item.thumbnail||"",createdAt:item.createdAt||Date.now(),favourite:!!item.favourite}));
+      meta.put({key:"schema",version:MEDIA_SCHEMA_VERSION});
       tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Media library write aborted."));
     });
     db.close();return true;
