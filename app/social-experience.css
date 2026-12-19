@@ -2390,3 +2390,8 @@ body { font-size: 14px; }
   .nd-reel-rail { gap:6px; }
   .nd-reel-rail button { min-height:36px; }
 }
+
+@media (min-width:1024px) {
+  .nd-reels-page { max-width:none !important; }
+  .nd-reels-layout { max-width:1240px; }
+}
