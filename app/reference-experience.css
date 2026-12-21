@@ -650,9 +650,9 @@ html,body{max-width:100%;overflow-x:hidden;}
 .nr-reel-sound-control{width:48px;height:48px}
 .nr-reel-resume-control{width:72px;height:72px}
 .nr-reel-resume-control svg{width:30px;height:30px}
-.nr-photo-real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nr-photo-real{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover}
 .nr-photo>svg{position:relative;z-index:0}
-.nr-photo-overlay{z-index:1}
+.nr-photo-overlay{z-index:2}
 
 /* Narrower phone border in the domain's mobile preview only. */
 .nr-publish-workspace.is-mobile .nr-preview-phone{border-width:5px;padding:9px 5px 6px}
