@@ -233,7 +233,7 @@ function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, 
     {post.type==="music"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span></div>:null}
     {post.type==="event"?<div className="nd-post-extra"><strong>{post.title}</strong><span>18 Jan · 10:00 · {post.venue}</span><b><Money value={post.price}/></b></div>:null}
     {post.type==="service"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><small>{post.response}</small><b><Money value={post.price}/></b></div>:null}
-    {post.type==="education"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></div>:null}
+    {post.type==="education"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div>:null}
   </article>;
 }
 
