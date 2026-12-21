@@ -243,7 +243,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){like(item);}else{togglePlayback(item);}lastTap.current=now;}}
             onDoubleClick={()=>like(item)}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
-            <video data-src={item.videoSrc || ""} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
+            <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
             {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
