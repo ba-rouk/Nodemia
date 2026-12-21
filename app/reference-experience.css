@@ -556,3 +556,8 @@ html,body{max-width:100%;overflow-x:hidden;}
 .nr-chat-circle{width:44px;height:44px;min-width:44px;}
 .nd-unified-bottom-nav .nd-unified-ai{flex-basis:44px;width:44px;height:44px;}
 .nr-reel-frame-top button,.nr-reel-action-rail button{min-width:48px;min-height:48px;}
+
+
+@media(max-width:699px){
+  .nd-thread-page .nd-chat-composer{bottom:calc(64px + env(safe-area-inset-bottom));}
+}
