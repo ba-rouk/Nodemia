@@ -6,6 +6,8 @@ const paths = {
   search: <><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4"/></>,
   heart: <path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z"/>,
   heartFill: <path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z" fill="currentColor"/>,
+  bookmark: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/>,
+  bookmarkFill: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z" fill="currentColor"/>,
   message: <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.3-.7L4 20l1.5-4A7.5 7.5 0 1 1 20 11.5Z"/>,
   send: <><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="m10.1 13.9 5-5"/></>,
   cart: <><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
@@ -123,12 +125,16 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
+  const advanceResumeTimer = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [liked, setLiked] = useState({});
   const [saved, setSaved] = useState({});
   const [following, setFollowing] = useState({});
   const [paused, setPaused] = useState({});
   const [muted, setMuted] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.muted") !== "false"; } catch(e) { return true; } });
+  const [autoScroll, setAutoScroll] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.autoScroll") !== "false"; } catch(e) { return true; } });
+  const [interactionPaused, setInteractionPaused] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
   const [tab, setTab] = useState("For you");
   const [commentReel, setCommentReel] = useState(null);
   const [comments, setComments] = useState({});
@@ -138,7 +144,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const [actionSheet, setActionSheet] = useState(null);
 
   const scrollTo = (index) => {
-    const next = Math.max(0, Math.min(REEL_ITEMS.length - 1, index));
+    const next = ((index % REEL_ITEMS.length) + REEL_ITEMS.length) % REEL_ITEMS.length;
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
   const showHeartBurst = (item) => {
@@ -160,6 +166,31 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     window.setTimeout(() => setFlashId(current => current === item.id ? "" : current), 480);
   };
   const toggleMute = () => setMuted(v => { const next = !v; try { window.localStorage.setItem("nodemia.reels.muted", String(next)); } catch(e) {} return next; });
+  const toggleAutoScroll = () => {
+    const next = !autoScroll;
+    setAutoScroll(next);
+    try { window.localStorage.setItem("nodemia.reels.autoScroll", String(next)); } catch(e) {}
+    onNotify?.(next ? "Auto-scroll on." : "Auto-scroll off.");
+  };
+  const pauseAutoAdvance = () => {
+    window.clearTimeout(advanceResumeTimer.current);
+    setInteractionPaused(true);
+  };
+  const resumeAutoAdvance = () => {
+    window.clearTimeout(advanceResumeTimer.current);
+    setInteractionPaused(true);
+    advanceResumeTimer.current = window.setTimeout(() => setInteractionPaused(false), 1000);
+  };
+
+  useEffect(() => {
+    const updateVisibility = () => setTabVisible(!document.hidden);
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+      window.clearTimeout(advanceResumeTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     const root = feedRef.current;
@@ -175,10 +206,12 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
           const video = node.querySelector("video");
           if (!video) return;
           const source = video.dataset.src || "";
-          if (nodeIndex === index && source) {
+          if (nodeIndex === index && source && tabVisible) {
             if (!video.src) video.src = source;
+            video.loop = !autoScroll;
             video.muted = muted;
             if (!(paused[REEL_ITEMS[index].id] ?? false)) video.play().catch(() => {});
+            else video.pause();
           } else {
             video.pause();
           }
@@ -190,20 +223,31 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
           if(progress)progress.classList.toggle("is-inactive",nodeIndex!==index);
         });
       });
-    }, {root, threshold:[.58,.72]});
+    }, {root, threshold:[.4,.58,.72]});
     nodes.forEach(node => observer.observe(node));
     return () => { observer.disconnect(); nodes.forEach(node => node.querySelector("video")?.pause()); };
-  }, [muted, paused]);
+  }, [muted, paused, autoScroll, tabVisible]);
 
   useEffect(() => {
+    const item = REEL_ITEMS[activeIndex];
     const node = itemRefs.current[activeIndex];
     const video = node?.querySelector("video");
-    if (video?.src) {
-      video.muted = muted;
-      if (paused[REEL_ITEMS[activeIndex].id]) video.pause();
-      else video.play().catch(() => {});
-    }
-  }, [activeIndex, muted, paused]);
+    if (!item || !video) return;
+    video.loop = !autoScroll;
+    video.muted = muted;
+    if (video.dataset.src && !video.src) video.src = video.dataset.src;
+    if (!tabVisible || paused[item.id] || !video.dataset.src) video.pause();
+    else video.play().catch(() => {});
+  }, [activeIndex, muted, paused, autoScroll, tabVisible]);
+
+  useEffect(() => {
+    const item = REEL_ITEMS[activeIndex];
+    if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden && !commentReel && !actionSheet && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -241,10 +285,14 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     <div className="nr-reels-topbar">
       <h1>Reels</h1>
       <div className="nr-reels-top-tabs"><button className={tab==="For you"?"is-active":""} onClick={()=>setTab("For you")}>For you</button><span>|</span><button className={tab==="Following"?"is-active":""} onClick={()=>setTab("Following")}>Following</button></div>
-      <button aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
+      <button type="button" className="nr-auto-scroll-toggle" aria-label="Auto-scroll" aria-pressed={autoScroll} title={autoScroll ? "Auto-scroll on" : "Auto-scroll off"} onClick={toggleAutoScroll}><span aria-hidden="true">↻</span></button>
+      <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
     <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
-    <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed">
+    <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed"
+      onTouchStart={pauseAutoAdvance} onTouchEnd={resumeAutoAdvance} onTouchCancel={resumeAutoAdvance}
+      onPointerDown={pauseAutoAdvance} onPointerUp={resumeAutoAdvance} onPointerCancel={resumeAutoAdvance}
+      onScroll={resumeAutoAdvance}>
       {REEL_ITEMS.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
         <div className="nr-reel-frame">
           <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
@@ -252,7 +300,8 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){like(item);}else{togglePlayback(item);}lastTap.current=now;}}
             onDoubleClick={()=>like(item)}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
-            <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
+            <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop={!autoScroll} playsInline preload="metadata" aria-hidden="true"
+              onEnded={()=>{if(autoScroll && tabVisible && !interactionPaused && !commentReel && !actionSheet && !(paused[item.id] ?? false) && activeIndex===index) scrollTo(index+1);}}/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
             {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
@@ -262,24 +311,25 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             <button type="button" className="nr-reel-sound-control" aria-label={muted?"Unmute reel":"Mute reel"} onClick={e=>{e.stopPropagation();toggleMute();}}><Icon name={muted?"volumeMute":"volume"} size={22}/></button>
             <button type="button" className="nr-reel-resume-control" aria-label="Resume reel" onClick={e=>{e.stopPropagation();setPaused(v=>({...v,[item.id]:false}));}}><Icon name="play" size={26}/></button>
           </div> : null}
-          <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span></div>
-          <div className="nr-reel-content">
-            <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
-            <p>{item.caption}</p>
-            <small>{item.category} · {item.title}</small>
-            <div className="nr-reel-category-actions">
-              {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
-              {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
+          <div className="nr-reel-bottom-overlay">
+            <div className="nr-reel-content">
+              <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button aria-label={"Follow "+item.account} aria-pressed={!!following[item.id]} onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
+              <p>{item.caption}</p>
+              <small>{item.category} · {item.title}</small>
+              <div className="nr-reel-category-actions">
+                {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button><button type="button" className="nr-reel-chat" aria-label="Chat with Mossgrove Studio" onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
+                {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button><button type="button" className="nr-reel-chat" aria-label="Chat with Kivu View Lodge" onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
+              </div>
             </div>
+            <aside className="nr-reel-action-rail" aria-label="Reel actions">
+              <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
+              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
+              <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
+              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
+              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>setActionSheet({action:"More",item})}><span aria-hidden="true">···</span></button>
+            </aside>
           </div>
-          <aside className="nr-reel-action-rail" aria-label="Reel actions">
-            <button aria-label="More reel options" title="More" onClick={()=>setActionSheet({action:"More",item})}><span aria-hidden="true">···</span><b>More</b></button>
-            <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name="bookmark" size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-            <button aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
-            <button aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
-            <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
-          </aside>
-          <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
+          <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
     </main>
