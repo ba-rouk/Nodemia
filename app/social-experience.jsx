@@ -411,7 +411,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="more"/></button>
         </div>
       </header>
-      {contextPost?<div className="nd-shared-post-row"><Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account} · <Money value={contextPost.price}/></span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card><div className="nd-shared-post-actions"><button onClick={()=>openSheet("share",{post:contextPost})} aria-label="Forward post">➤</button><button onClick={()=>openAssistant()} aria-label="Ask AI about post"><Icon name="chat"/></button></div></div>:null}
+      {contextPost?<div className="nd-shared-post-row"><Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account}{contextPost.price ? <> · <Money value={contextPost.price}/></> : " · Shared post"}</span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card><div className="nd-shared-post-actions"><button onClick={()=>openSheet("share",{post:contextPost})} aria-label="Forward post">➤</button><button onClick={()=>openAssistant()} aria-label="Ask AI about post"><Icon name="chat"/></button></div></div>:null}
       <div className="nd-thread-messages">
         {(activeChat.messages||[]).map((m,i)=>{
           const a=typeof m==="string"?{from:"them",text:m}:m;
@@ -621,16 +621,19 @@ function PublicSite({handle:publicHandle,onChat}){
           product:{id:"reference-lamp",type:"product",title:"Minimal Desk Lamp",account:"Mossgrove Studio",price:75000,description:"Warm emerald anodized finish"},
           hotel:{id:"reference-hotel",type:"hotel",title:"Lake Kivu Garden Suite",account:"Kivu View Lodge",price:185000,description:"Wi-Fi · Breakfast · Lake view"},
           creator:{id:"reference-creator",type:"ordinary",title:"Ba R",account:"nodemia creator"},
+          music:{id:"reference-music",type:"ordinary",title:"A little music for the day",account:"Aline K."},
+          local:{id:"reference-local",type:"ordinary",title:"Made locally, made with care",account:"Kigali Makers"},
           chair:{id:"reference-chair",type:"product",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000},
           tray:{id:"reference-tray",type:"product",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000}
         };
         const targetPost=referencePosts[target]||referencePosts.product;
-        const conversationId=target==="hotel"?"kivu-view":target==="creator"?"nodemia-creator":"mossgrove";
+        const conversationId=target==="hotel"?"kivu-view":target==="creator"?"nodemia-creator":target==="music"?"aline-music":target==="local"?"kigali-makers":"mossgrove";
         let conversation=chatItems.find(item=>item.id===conversationId);
         if(!conversation){
-          conversation=target==="hotel"
-            ? {id:"kivu-view",name:"Kivu View Lodge",initials:"KV",tone:"green",preview:"Ask about Lake Kivu Garden Suite",time:"Now",unread:0,kind:"business",messages:[]}
-            : {id:"nodemia-creator",name:"nodemia creator",initials:"BR",tone:"forest",preview:"Start a conversation",time:"Now",unread:0,kind:"person",messages:[]};
+          if(target==="hotel")conversation={id:"kivu-view",name:"Kivu View Lodge",initials:"KV",tone:"green",preview:"Ask about Lake Kivu Garden Suite",time:"Now",unread:0,kind:"business",messages:[]};
+          else if(target==="music")conversation={id:"aline-music",name:"Aline K.",initials:"AK",tone:"sunset",preview:"Start a conversation",time:"Now",unread:0,kind:"person",messages:[]};
+          else if(target==="local")conversation={id:"kigali-makers",name:"Kigali Makers",initials:"KM",tone:"green",preview:"Ask Kigali Makers a question",time:"Now",unread:0,kind:"business",messages:[]};
+          else conversation={id:"nodemia-creator",name:"nodemia creator",initials:"BR",tone:"forest",preview:"Start a conversation",time:"Now",unread:0,kind:"person",messages:[]};
           setChatItems(rows=>[conversation,...rows]);
         }
         openChat(conversation,targetPost);
