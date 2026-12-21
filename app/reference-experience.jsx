@@ -126,6 +126,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
+  const reelTapTimer = useRef(null);
   const advanceResumeTimer = useRef(null);
   const endedReelsRef = useRef({});
   const [activeIndex, setActiveIndex] = useState(0);
@@ -188,6 +189,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     return () => {
       document.removeEventListener("visibilitychange", updateVisibility);
       window.clearTimeout(advanceResumeTimer.current);
+      window.clearTimeout(reelTapTimer.current);
     };
   }, []);
 
@@ -199,7 +201,12 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (!entry.isIntersecting || entry.intersectionRatio < .58) {
-          if (entry.intersectionRatio < .4) entry.target.querySelector("video")?.pause();
+          if (entry.intersectionRatio < .4) {
+            entry.target.querySelector("video")?.pause();
+            if (Number(entry.target.dataset.index) === activeIndex) {
+              nodes.forEach(node => node.querySelector("video")?.pause());
+            }
+          }
           return;
         }
         const index = Number(entry.target.dataset.index);
@@ -306,8 +313,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
         <div className="nr-reel-frame">
           <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
             role="button" tabIndex={0} aria-label={(paused[item.id] ?? false) ? "Play reel" : "Pause reel"}
-            onClick={()=>{const now=Date.now();if(now-lastTap.current<320){like(item);}else{togglePlayback(item);}lastTap.current=now;}}
-            onDoubleClick={()=>like(item)}
+            onClick={()=>{const now=Date.now();if(now-lastTap.current<320){window.clearTimeout(reelTapTimer.current);lastTap.current=0;like(item);}else{lastTap.current=now;reelTapTimer.current=window.setTimeout(()=>{togglePlayback(item);lastTap.current=0;},320);}}}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
             <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop={!autoScroll} playsInline preload="metadata" aria-hidden="true"
               onEnded={()=>{endedReelsRef.current[item.id]=true;if(autoScroll && tabVisible && !interactionPaused && !commentReel && !actionSheet && !(paused[item.id] ?? false) && activeIndex===index){delete endedReelsRef.current[item.id];scrollTo(index+1);}}}/>
