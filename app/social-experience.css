@@ -2440,3 +2440,34 @@ body { font-size: 14px; }
   .nd-media.nd-media-uploaded{min-height:0 !important}
   .nd-profile-mood-grid .nd-mood-media{width:100%;height:auto;min-width:0;aspect-ratio:1.25;flex:initial}
 }
+
+/* Unified post header and engagement row */
+.nd-post-head > .nd-avatar { width:43px; height:43px; border-radius:13px; }
+.nd-post-who { gap:3px; }
+.nd-post-who strong { font-size:15px; font-weight:650; line-height:1.35; letter-spacing:0; }
+.nd-post-actions { display:flex; width:100%; min-width:0; align-items:center; justify-content:space-between; gap:5px; padding:5px 13px 4px; }
+.nd-post-actions > .nd-post-social-actions { display:flex; flex:0 0 auto; align-items:center; gap:6px; min-width:0; }
+.nd-post-social-actions button { min-width:30px; min-height:36px; gap:4px; }
+.nd-post-actions > .nd-transaction-actions { display:flex; width:auto; min-width:0; flex:1 1 auto; align-items:center; justify-content:flex-end; flex-wrap:nowrap; gap:4px; margin:0; padding:0 !important; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+.nd-post-actions > .nd-transaction-actions::-webkit-scrollbar { display:none; }
+.nd-post-actions .nd-transaction-chip { min-width:0; min-height:36px; flex:0 0 auto; padding:0 8px; border:0; border-radius:999px; background:#EDEEF0; color:#26352D; font-size:11px; font-weight:750; white-space:nowrap; }
+.nd-post-actions .nd-transaction-chip--1 { background:#DCE8FB; color:#2F5FC4; }
+.nd-post-actions .nd-transaction-chip--2 { background:#FDE6CF; color:#C2610C; }
+.nd-post-actions .nd-transaction-cart,
+.nd-post-actions .nd-ask-round { width:36px; height:36px; min-width:36px; flex:0 0 36px; }
+.nd-post-actions .nd-transaction-cart { background:#F1F5F2; color:#176447; }
+.nd-post-actions .nd-ask-round { margin:0; background:#3AA76D; color:#fff; }
+.nd-post-caption { margin:0; padding:0 13px 9px; color:#33483D; font-size:13px; line-height:1.5; }
+@media (max-width:390px) {
+  .nd-post-actions { gap:3px; padding-left:8px; padding-right:8px; }
+  .nd-post-actions > .nd-post-social-actions { gap:3px; }
+  .nd-post-social-actions button { min-width:27px; gap:3px; font-size:11px; }
+  .nd-post-actions > .nd-transaction-actions { gap:3px; }
+  .nd-post-actions .nd-transaction-chip { min-height:34px; padding:0 6px; font-size:10px; }
+  .nd-post-actions .nd-transaction-cart,
+  .nd-post-actions .nd-ask-round { width:34px; height:34px; min-width:34px; flex-basis:34px; }
+}
+
+/* Center the Home wordmark over the actual viewport width. */
+.nd-home-top { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+.nd-home-top > .nd-wordmark { justify-self:center; }
