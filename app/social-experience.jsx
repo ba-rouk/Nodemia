@@ -230,11 +230,11 @@ function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onM
       <button className={saved?"is-saved":""} onClick={()=>onSave(post)} aria-label="Save post"><Icon name="bookmark" size={22} filled={saved}/></button>
     </div>
     <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}</p>
-    <div className="nd-transaction-actions">
+    {commerce?<div className="nd-transaction-actions">
       {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
       {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart"><Icon name="cart"/></button>:null}
       <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
-    </div>
+    </div>:null}
   </article>;
 }
 
@@ -328,7 +328,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
   const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
-  const feedPosts=useMemo(()=>activeFeed==="For you"?allPosts.filter(p=>["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):allPosts.filter(p=>p.category===activeFeed),[allPosts,activeFeed]);
+  const feedPosts=useMemo(()=>activeFeed==="For you"?allPosts.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):allPosts.filter(p=>p.category===activeFeed),[allPosts,activeFeed]);
   const homeStories=useMemo(()=>[
     ...userStories.map(story=>{const media=mediaItems.find(item=>item.id===story.mediaItemId);return {...story,mediaUrl:media?.url||story.mediaUrl,mediaType:media?.type||story.mediaType,mediaThumb:media?.thumb||story.mediaThumb};}),
     ...(userStories.length?STORIES.filter(story=>!story.own):STORIES)
@@ -339,7 +339,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
   function openChat(c,p){setChat(c);setContextPost(p||null);setChatText(p?(p.type==="product"?"Hi, is the "+p.title+" still available?":"Hi, I'd like more information about "+(p.title||p.account)+"."):"");go("/chat/"+c.id+(p?"?post="+p.id:""));}
-  function askPost(p){openChat(chatItems.find(c=>c.id==="mossgrove")||chatItems[0],p);}
+  function askPost(p){
+    const targetName=String(p.account||"Creator").trim();
+    let conversation=chatItems.find(c=>c.name.toLowerCase()===targetName.toLowerCase());
+    if(!conversation){
+      const conversationId="post-"+String(p.id||targetName).toLowerCase().replace(/[^a-z0-9-]+/g,"-");
+      conversation={id:conversationId,name:targetName,initials:p.initials||"ND",tone:p.tone||"forest",preview:"Ask about "+(p.title||"this post"),time:"Now",unread:0,kind:p.type==="ordinary"?"person":"business",messages:[]};
+      setChatItems(rows=>[conversation,...rows]);
+    }
+    openChat(conversation,p);
+  }
   function sendChat(){if(!chatText.trim()||!chat)return;const m={from:"me",text:chatText.trim(),time:"Now"};setChatItems(rows=>rows.map(c=>c.id===chat.id?{...c,messages:[...(c.messages||[]),m],preview:m.text,time:"Now"}:c));setChatText("");notify("Message added to this mock conversation.");}
   function postAction(p,a){
     if(a==="Follow"){setFollowing(v=>({...v,[p.id]:!v[p.id]}));notify("Follow changed in this demo.");}
