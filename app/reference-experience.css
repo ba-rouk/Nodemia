@@ -1200,3 +1200,18 @@ html,body{max-width:100%;overflow-x:hidden;}
     margin-top: auto !important;
   }
 }
+
+
+/* Reels controls and action rail layout */
+.nr-auto-scroll-toggle{position:relative;display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid #ffffff40!important;border-radius:14px!important;background:#ffffff18!important;color:#fff!important;}
+.nr-auto-scroll-toggle[aria-pressed="true"]{background:#ffffff30!important;border-color:#ffffff9c!important;}
+.nr-reel-bottom-overlay{position:absolute;z-index:8;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:end;column-gap:20px;padding:0 12px 22px;pointer-events:none;}
+.nr-reel-content{position:relative;inset:auto;min-width:0;align-self:end;pointer-events:auto;}
+.nr-reel-action-rail{position:relative;inset:auto;display:grid;grid-template-columns:44px 44px;grid-auto-rows:44px;align-content:end;justify-items:center;gap:20px 0;width:44px;margin-bottom:0;pointer-events:auto;}
+.nr-reel-action-rail button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;}
+.nr-reel-action-rail .nr-reel-more{grid-column:2;grid-row:1;align-self:center;justify-self:center;font-size:27px;line-height:1;}
+.nr-reel-action-rail button b{font-size:10px;}
+.nr-reel-category-actions{min-height:44px;}
+.nr-reel-category-actions button{min-height:40px;}
+@media(max-width:699px){.nr-reel-bottom-overlay{grid-template-columns:minmax(0,1fr) 44px;column-gap:20px;padding:0 12px calc(22px + env(safe-area-inset-bottom));}.nr-reel-content{left:auto;right:auto;bottom:auto;}.nr-reel-action-rail{right:auto;bottom:auto;}}
+@media(prefers-reduced-motion:reduce){.nr-reel-progress i{animation:none!important;}}
