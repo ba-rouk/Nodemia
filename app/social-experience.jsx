@@ -77,7 +77,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{} }) {
   function toggleLike(e){e.preventDefault();e.stopPropagation();onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
   return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
     <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Reply to story…" autoComplete="off"/>
-    <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
+    <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label={liked?"Unlike story":"Like story"} aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
     <button type="submit" aria-label="Send story reply"><Icon name="send"/></button>
   </form>;
 }
@@ -1098,7 +1098,7 @@ function PublicSite({handle:publicHandle,onChat}){
 
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
   const sharedNavRoute=mainTab||routePath==="/publish";
-  const hideNav=!routeReady||routePath==="/publish"||!sharedNavRoute||routePath.startsWith("/create");
+  const hideNav=!routeReady||routePath==="/publish"||!sharedNavRoute||routePath.startsWith("/create")||routePath.startsWith("/chat/");
   const hideSidebar=sharedNavRoute||routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/chat/")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
   const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Chats","send"],["explore","Explore","search"],["notifications","Notifications","heart"],["create","Create","plus"],["profile","Profile","user"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(scrolled!==(top>90))setScrolled(top>90);if(routePath==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
