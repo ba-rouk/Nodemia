@@ -658,3 +658,34 @@ html,body{max-width:100%;overflow-x:hidden;}
 .nr-publish-workspace.is-mobile .nr-preview-phone{border-width:5px;padding:9px 5px 6px}
 .nr-publish-workspace.is-mobile .nr-preview-island{top:8px}
 .nr-publish-workspace.is-mobile .nr-preview-scroll{border-radius:34px 34px 26px 26px}
+
+/* Post identity tiles match the rounded-square story containers. */
+.nr-post-head > .nr-avatar { width:42px; height:42px; border-radius:14px; }
+.nr-post-author strong { font-size:15px; font-weight:650; line-height:1.35; }
+
+/* Keep the Nodemia wordmark geometrically centered between header controls. */
+.nr-site-header-inner { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important; }
+.nr-site-wordmark { left:50% !important; top:50% !important; transform:translate(-50%,-50%) !important; }
+
+/* Reel commerce buttons and engagement icons share one horizontal action row. */
+.nr-reel-content { left:14px; right:12px; bottom:22px; }
+.nr-reel-bottom-row { display:flex; width:100%; min-width:0; min-height:38px; align-items:center; justify-content:space-between; gap:5px; margin-top:8px; }
+.nr-reel-bottom-row .nr-reel-category-actions { display:flex; min-width:0; flex:1 1 auto; align-items:center; flex-wrap:nowrap; gap:4px; margin:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+.nr-reel-bottom-row .nr-reel-category-actions::-webkit-scrollbar { display:none; }
+.nr-reel-bottom-row .nr-reel-category-actions button { min-height:34px; flex:0 0 auto; padding:0 7px; font-size:11px; }
+.nr-reel-action-rail { position:static !important; right:auto !important; bottom:auto !important; display:flex; min-width:0; flex:0 0 auto; flex-direction:row !important; align-items:center; justify-content:flex-end; gap:2px; }
+.nr-reel-action-rail button { display:grid; width:29px; min-width:29px; height:36px; min-height:36px; flex:0 0 29px; place-items:center; padding:0; border:0; background:transparent; color:#fff; text-shadow:0 1px 6px #000b; }
+.nr-reel-action-rail button b { display:none; }
+.nr-reel-action-rail button.is-liked { color:#ff5974; }
+.nr-reel-action-rail button.is-saved { color:#f8bf5a; }
+.nr-reel-action-rail button .nr-reel-bookmark { font-size:22px; }
+.nr-post-options .nr-dialog-actions { display:grid; grid-template-columns:1fr; gap:7px; }
+.nr-post-options .nr-dialog-actions button { min-height:42px; }
+@media (max-width:390px) {
+  .nr-reel-content { left:10px; right:8px; bottom:18px; }
+  .nr-reel-bottom-row { gap:3px; }
+  .nr-reel-bottom-row .nr-reel-category-actions { gap:3px; }
+  .nr-reel-bottom-row .nr-reel-category-actions button { min-height:32px; padding:0 5px; font-size:10px; }
+  .nr-reel-action-rail { gap:0; }
+  .nr-reel-action-rail button { width:26px; min-width:26px; flex-basis:26px; height:34px; min-height:34px; }
+}
