@@ -279,7 +279,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             <button aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
             <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
           </aside>
-          </div>
           <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
         </div>
       </article>)}
