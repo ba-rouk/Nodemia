@@ -756,3 +756,68 @@ html,body{max-width:100%;overflow-x:hidden;}
     min-width: 25px;
   }
 }
+
+
+/* Alignment pass: a stacked action rail on every Reel and consistent Home cards. */
+.nr-site-header-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr) !important;
+  align-items: center;
+}
+.nr-site-wordmark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  justify-self: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.nr-reel-content { left: 14px; right: 72px; bottom: 20px; }
+.nr-reel-category-actions { margin-top: 9px; flex-wrap: nowrap; gap: 5px; }
+.nr-reel-category-actions button { flex: 0 0 auto; }
+.nr-reel-action-rail {
+  position: absolute !important;
+  z-index: 9;
+  top: auto;
+  right: 7px !important;
+  bottom: 132px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px !important;
+  width: 48px;
+  min-width: 48px;
+}
+.nr-reel-action-rail button {
+  display: flex !important;
+  width: 48px !important;
+  min-width: 48px !important;
+  height: 43px !important;
+  min-height: 43px !important;
+  flex: 0 0 43px !important;
+  flex-direction: column !important;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 1px 0;
+  line-height: 1;
+  text-shadow: 0 1px 6px #000b;
+}
+.nr-reel-action-rail button > span { font-size: 23px; font-weight: 750; letter-spacing: -3px; line-height: 18px; }
+.nr-reel-action-rail button > b {
+  display: block !important;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 12px;
+}
+.nr-reel-action-rail button.is-liked { color: #ff5974; }
+.nr-reel-action-rail button.is-saved { color: #f8bf5a; }
+@media (max-width: 699px) {
+  .nr-reel-content { left: 11px; right: 65px; bottom: 18px; }
+  .nr-reel-action-rail { right: 4px !important; bottom: 118px !important; gap: 5px !important; }
+  .nr-reel-action-rail button { width: 44px !important; min-width: 44px !important; flex-basis: 41px !important; height: 41px !important; min-height: 41px !important; }
+}
