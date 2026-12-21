@@ -909,4 +909,10 @@ html,body{max-width:100%;overflow-x:hidden;}
   .nr-publish-workspace.is-mobile .nr-preview-phone {
     width: 280px;
   }
+  .nr-publish-action-panel {
+    left: 50% !important;
+    right: auto !important;
+    width: min(760px, calc(100% - 32px)) !important;
+    transform: translateX(-50%) !important;
+  }
 }
