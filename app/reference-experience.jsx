@@ -107,7 +107,8 @@ const REEL_ITEMS = [
   {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",videoSrc:"",chatTarget:"creator"},
   {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"ordinary",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"music"},
   {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"},
-  {id:"video-demo",account:"nodemia sample",initials:"N",verified:false,title:"Video playback test",caption:"A sample clip for checking reel playback, pause controls and sound settings.",category:"Video demo",type:"ordinary",likes:28,comments:4,shares:2,scene:"local",price:"",videoSrc:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",videoPoster:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
+  {id:"video-demo",account:"nodemia sample",initials:"N",verified:false,title:"Video playback test",caption:"A sample clip for checking reel playback, pause controls and sound settings.",category:"Video demo",type:"ordinary",likes:28,comments:4,shares:2,scene:"local",price:"",videoSrc:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",videoPoster:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"},
+  {id:"sintel-demo",account:"Blender Foundation sample",initials:"BF",verified:false,title:"Sintel trailer sample",caption:"A public Blender Foundation trailer clip used for video testing. © Blender Foundation · CC BY 3.0.",category:"Animation",type:"ordinary",likes:14,comments:2,shares:1,scene:"design",price:"",videoSrc:"https://media.w3.org/2010/05/sintel/trailer.mp4",videoPoster:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
 ];
 
 function ReelsPage({ onChat, onNotify, onNavigate }) {
@@ -256,6 +257,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
           <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span></div>
           <aside className="nr-reel-action-rail">
             <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={27}/><b>{(item.likes+(liked[item.id]?1:0)).toLocaleString("en-US")}</b></button>
+            <button aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={25}/><b>Chat</b></button>
             <button aria-label="Open comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={26}/><b>{item.comments+(comments[item.id]?.length||0)}</b></button>
             <button aria-label="Copy reel link" onClick={()=>share(item)}><Icon name="send" size={25}/><b>{item.shares}</b></button>
             <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><span className="nr-reel-bookmark">▱</span><b>Save</b></button>
@@ -268,7 +270,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             <div className="nr-reel-category-actions">
               {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
               {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
-              <button className="nr-reel-chat" aria-label={"Chat with " + item.account} onClick={()=>chat(item)}><Icon name="chat" size={20}/></button>
             </div>
           </div>
           <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
