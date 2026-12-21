@@ -97,11 +97,11 @@ function ProductCard({ title, price, slot, kind, onAsk }) {
 
 
 const REEL_ITEMS = [
-  {id:"mossgrove",account:"Mossgrove Studio",initials:"MS",verified:true,title:"Minimal Desk Lamp",caption:"A considered light for focused work. Warm emerald anodized finish.",category:"Product",type:"product",likes:2230,comments:86,shares:42,scene:"lamp",price:"75,000 RWF",chatTarget:"product"},
-  {id:"kivu",account:"Kivu View Lodge",initials:"KV",verified:true,title:"Escape to the water",caption:"A quiet stay on the shores of Lake Kivu. Your view is waiting.",category:"Hotel",type:"hotel",likes:1204,comments:26,shares:19,scene:"lake",price:"185,000 RWF / night",chatTarget:"hotel"},
-  {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",chatTarget:"creator"},
-  {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"ordinary",likes:532,comments:21,shares:8,scene:"music",price:"",chatTarget:"creator"},
-  {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",chatTarget:"creator"}
+  {id:"mossgrove",account:"Mossgrove Studio",initials:"MS",verified:true,title:"Minimal Desk Lamp",caption:"A considered light for focused work. Warm emerald anodized finish.",category:"Product",type:"product",likes:2230,comments:86,shares:42,scene:"lamp",price:"75,000 RWF",videoSrc:"",chatTarget:"product"},
+  {id:"kivu",account:"Kivu View Lodge",initials:"KV",verified:true,title:"Escape to the water",caption:"A quiet stay on the shores of Lake Kivu. Your view is waiting.",category:"Hotel",type:"hotel",likes:1204,comments:26,shares:19,scene:"lake",price:"185,000 RWF / night",videoSrc:"",chatTarget:"hotel"},
+  {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",videoSrc:"",chatTarget:"creator"},
+  {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"ordinary",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"creator"},
+  {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"creator"}
 ];
 
 function ReelsPage({ onChat, onNotify, onNavigate }) {
@@ -119,20 +119,31 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const [comments, setComments] = useState({});
   const [commentDraft, setCommentDraft] = useState("");
   const [burstId, setBurstId] = useState("");
+  const [flashId, setFlashId] = useState("");
   const [actionSheet, setActionSheet] = useState(null);
-  const [activeVideoAvailable, setActiveVideoAvailable] = useState(false);
 
   const scrollTo = (index) => {
     const next = Math.max(0, Math.min(REEL_ITEMS.length - 1, index));
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
-  const toggleLike = (item) => setLiked(v => ({...v, [item.id]: !v[item.id]}));
-  const like = (item) => {
-    setLiked(v => ({...v, [item.id]: true}));
+  const showHeartBurst = (item) => {
     setBurstId(item.id);
     window.setTimeout(() => setBurstId(current => current === item.id ? "" : current), 650);
   };
-  const togglePlayback = (item) => setPaused(v => ({...v, [item.id]: !(v[item.id] ?? false)}));
+  const toggleLike = (item) => setLiked(v => {
+    const next = !v[item.id];
+    if (next) showHeartBurst(item);
+    return {...v, [item.id]: next};
+  });
+  const like = (item) => {
+    setLiked(v => ({...v, [item.id]: true}));
+    showHeartBurst(item);
+  };
+  const togglePlayback = (item) => {
+    setPaused(v => ({...v, [item.id]: !(v[item.id] ?? false)}));
+    setFlashId(item.id);
+    window.setTimeout(() => setFlashId(current => current === item.id ? "" : current), 480);
+  };
   const toggleMute = () => setMuted(v => { const next = !v; try { window.localStorage.setItem("nodemia.reels.muted", String(next)); } catch(e) {} return next; });
 
   useEffect(() => {
@@ -157,7 +168,12 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             video.pause();
           }
         });
-        setActiveVideoAvailable(Boolean(nodes[index]?.querySelector("video")?.dataset.src));
+        nodes.forEach((node,nodeIndex)=>{
+          const scene=node.querySelector(".nr-reel-visual");
+          const progress=node.querySelector(".nr-reel-progress");
+          if(scene)scene.classList.toggle("is-inactive",nodeIndex!==index);
+          if(progress)progress.classList.toggle("is-inactive",nodeIndex!==index);
+        });
       });
     }, {root, threshold:[.58,.72]});
     nodes.forEach(node => observer.observe(node));
@@ -221,16 +237,16 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){like(item);}else{togglePlayback(item);}lastTap.current=now;}}
             onDoubleClick={()=>like(item)}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
-            <video data-src="" muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
+            <video data-src={item.videoSrc || ""} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
-            {(paused[item.id] ?? false) ? <span className="nr-reel-pause-indicator">▶</span> : null}
+            {flashId===item.id ? <span className="nr-reel-pause-indicator">{(paused[item.id] ?? false) ? "▶" : "Ⅱ"}</span> : null}
             {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
           </div>
           <div className="nr-reels-gradient"/>
           <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span><button aria-label={muted?"Unmute reels":"Mute reels"} onClick={toggleMute}>{muted?"◖×":"◖"}</button></div>
           <aside className="nr-reel-action-rail">
-            <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} onClick={()=>toggleLike(item)}><Icon name="heart" size={27}/><b>{(item.likes+(liked[item.id]?1:0)).toLocaleString("en-US")}</b></button>
+            <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={27}/><b>{(item.likes+(liked[item.id]?1:0)).toLocaleString("en-US")}</b></button>
             <button aria-label="Open comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={26}/><b>{item.comments+(comments[item.id]?.length||0)}</b></button>
             <button aria-label="Copy reel link" onClick={()=>share(item)}><Icon name="send" size={25}/><b>{item.shares}</b></button>
             <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><span className="nr-reel-bookmark">▱</span><b>Save</b></button>
