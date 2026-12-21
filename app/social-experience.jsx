@@ -222,19 +222,18 @@ function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onM
     {post.type==="service"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><small>{post.response}</small><b><Money value={post.price}/></b></div>:null}
     {post.type==="education"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div>:null}
     <div className="nd-post-actions">
-      <div>
+      <div className="nd-post-social-actions">
         <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label="Like post"><Icon name="heart" size={22} filled={liked}/><span>{post.likes}</span></button>
         <button onClick={()=>onComments(post)} aria-label="Comments"><Icon name="comment" size={22}/><span>{post.comments}</span></button>
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/></button>
       </div>
-      <button className={saved?"is-saved":""} onClick={()=>onSave(post)} aria-label="Save post"><Icon name="bookmark" size={22} filled={saved}/></button>
+      {commerce?<div className="nd-transaction-actions">
+        {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
+        {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart"><Icon name="cart"/></button>:null}
+        <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
+      </div>:null}
     </div>
     <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}</p>
-    {commerce?<div className="nd-transaction-actions">
-      {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
-      {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart"><Icon name="cart"/></button>:null}
-      <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
-    </div>:null}
   </article>;
 }
 
