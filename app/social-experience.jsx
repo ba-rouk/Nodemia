@@ -244,6 +244,11 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
   const revealControls = () => {
     setControlsVisible(true);
     window.clearTimeout(hideTimerRef.current);
+    if (playing && !seeking && !hasFocus) {
+      hideTimerRef.current = window.setTimeout(() => {
+        if (!seeking && !hasFocus) setControlsVisible(false);
+      }, 3000);
+    }
   };
   const playVideo = (manual = false) => {
     const record = recordRef.current;
@@ -365,7 +370,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
       window.clearTimeout(hideTimerRef.current);
       homeVideoRegistry.delete(record);
       if (activeHomeVideoRecord === record) activeHomeVideoRecord = null;
-      record.pause();
+      video.pause();
       syncHomeVideoPlayback();
     };
   }, [url]);
@@ -382,7 +387,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
   }, [playing,controlsVisible,seeking,hasFocus]);
 
   return <div ref={wrapRef} className={"nd-home-video-wrap"+(controlsVisible?" controls-visible":"")+(playBlocked?" is-play-blocked":"")} style={{aspectRatio:ratio||"4 / 5"}}
-    onClick={toggleControls} onPointerMove={revealControls}
+    onClick={toggleControls}
     onFocusCapture={()=>{setHasFocus(true);revealControls();}}
     onBlurCapture={()=>window.setTimeout(()=>{const focused=!!wrapRef.current?.contains(document.activeElement);setHasFocus(focused);if(!focused)scheduleHide();},0)}>
     <video ref={videoRef} className="nd-home-video" src={url} poster={poster||undefined} muted={muted} loop playsInline preload="metadata"
