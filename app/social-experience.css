@@ -2583,3 +2583,499 @@ body { font-size: 14px; }
 .nd-app-shell[data-route="publish"] .nd-sidebar-ai {
   display: none !important;
 }
+
+
+/* Home feed video: reserved media ratio and lightweight, tap-revealed controls. */
+.nd-media.nd-media-uploaded.is-video {
+  position: relative;
+  aspect-ratio: var(--nd-media-aspect, 4 / 5) !important;
+  overflow: hidden;
+}
+.nd-media.nd-media-uploaded.is-video .nd-home-video-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+}
+.nd-home-video-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.nd-home-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+.nd-home-video-controls {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.nd-home-video-controls::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(180deg, transparent 0%, transparent 48%, rgba(0,0,0,.38) 100%);
+  pointer-events: none;
+}
+.nd-home-video-wrap.controls-visible .nd-home-video-controls,
+.nd-home-video-wrap:focus-within .nd-home-video-controls,
+.nd-home-video-controls.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.nd-home-video-center {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 64px;
+  min-width: 64px;
+  height: 64px;
+  min-height: 64px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #ffffffd9;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+  transform: translate(-50%,-50%);
+}
+.nd-home-video-bottom {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+.nd-home-video-time {
+  flex: 0 0 auto;
+  color: white;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #0008;
+}
+.nd-home-video-seek {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  flex: 1 1 auto;
+  margin: 0;
+  accent-color: var(--nd-green);
+  cursor: pointer;
+}
+.nd-home-video-control {
+  display: grid;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-home-video-controls { transition: none; }
+}
+
+/* Story reply actions and double-tap like feedback. */
+.nd-story-reply-form {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.nd-story-reply-form input {
+  min-width: 0;
+  min-height: 44px;
+}
+.nd-story-reply-form button {
+  display: grid;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+}
+.nd-story-reply-form .nd-story-like-button {
+  border: 1px solid #ffffffcc;
+  background: transparent;
+  color: white;
+}
+.nd-story-reply-form .nd-story-like-button.is-liked {
+  color: #FF3040;
+}
+.nd-story-reply-form .nd-story-like-button.is-liked svg {
+  fill: #FF3040;
+  stroke: #FF3040;
+}
+.nd-story-reply-form .nd-story-like-button.is-pop svg {
+  animation: nd-story-heart-pop 200ms ease-out;
+}
+@keyframes nd-story-heart-pop {
+  0% { transform: scale(1); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.nd-story-full { position: relative; }
+.nd-story-full>header button {
+  display: grid;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  place-items: center;
+}
+.nd-story-like-burst {
+  position: absolute;
+  z-index: 8;
+  top: 50%;
+  left: 50%;
+  color: #FF3040;
+  font-size: 92px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 4px 22px #0006;
+  transform: translate(-50%,-50%);
+  animation: nd-story-like-burst 650ms ease-out both;
+}
+@keyframes nd-story-like-burst {
+  0% { opacity: 0; transform: translate(-50%,-50%) scale(.35); }
+  25% { opacity: 1; transform: translate(-50%,-50%) scale(1.18); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1); }
+}
+
+/* Five equal mobile navigation slots keep the Nodemia launcher inside the safe edge. */
+.nd-unified-nav-wrap {
+  position: fixed;
+  z-index: 60;
+  right: 0;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, calc(12px + env(safe-area-inset-right, 0px)));
+  pointer-events: none;
+}
+.nd-unified-bottom-nav {
+  display: grid;
+  width: min(480px, 100%);
+  min-width: 0;
+  min-height: 56px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  pointer-events: auto;
+}
+.nd-unified-bottom-nav > button {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  min-height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--nd-muted);
+}
+.nd-unified-bottom-nav > button.is-active {
+  background: transparent;
+  color: var(--nd-green);
+}
+.nd-unified-bottom-nav > button svg {
+  width: 27px;
+  height: 27px;
+}
+.nd-unified-bottom-nav > .nd-unified-ai {
+  display: grid;
+  justify-self: center;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  place-items: center;
+  overflow: visible;
+  border: 0;
+  border-radius: 50%;
+  background: var(--nd-green);
+  color: white;
+}
+.nd-unified-ai span {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -.06em;
+}
+@media (min-width: 1024px) {
+  .nd-unified-nav-wrap { display: none; }
+}
+@media (max-width: 380px) {
+  .nd-unified-nav-wrap {
+    padding-left: 12px;
+    padding-right: calc(12px + env(safe-area-inset-right, 0px));
+  }
+  .nd-unified-bottom-nav { gap: 2px; }
+}
+.nd-app-shell[data-route^="/chat/"] {
+  --nav-h: 0px;
+  --nr-nav-height: 0px;
+  --nd-nav-height: 0px;
+}
+.nd-app-shell[data-route^="/chat/"] .nd-unified-nav-wrap,
+.nd-app-shell[data-route^="/chat/"] .nd-floating-controls {
+  display: none !important;
+}
+
+/* Chat threads use the full mobile visual viewport and keep the composer last. */
+.nd-thread-with-list {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.nd-thread-desktop-list { display: none; }
+.nd-thread-composer-wrap {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+@media (max-width: 699px) {
+  .nd-app-shell[data-route^="/chat/"] .nd-app-viewport {
+    position: fixed !important;
+    top: var(--nd-chat-vv-top, 0px) !important;
+    right: 0 !important;
+    bottom: auto !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: var(--nd-chat-vh, 100dvh) !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-with-list {
+    position: relative !important;
+    display: flex !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-desktop-list {
+    display: none !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-page {
+    position: relative !important;
+    display: flex !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-head {
+    position: relative !important;
+    top: auto !important;
+    z-index: 12;
+    min-height: calc(65px + env(safe-area-inset-top)) !important;
+    height: calc(65px + env(safe-area-inset-top));
+    flex: 0 0 calc(65px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 12px 0 !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-head>button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-head>.nd-thread-header-actions button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-shared-post-row {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-messages {
+    display: flex;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 15px 13px 20px !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-composer-wrap {
+    position: relative;
+    z-index: 16;
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-page .nd-chat-composer {
+    position: relative !important;
+    bottom: auto !important;
+    min-height: 54px !important;
+    margin: 0 !important;
+    padding: 5px 6px !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-page .nd-chat-composer button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-page .nd-chat-composer input {
+    min-height: 44px !important;
+  }
+}
+@media (min-width: 700px) {
+  .nd-thread-with-list {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .nd-thread-desktop-list {
+    display: block;
+    min-width: 0;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .nd-thread-page {
+    width: 100%;
+    max-width: none !important;
+    height: 100%;
+    min-height: 0 !important;
+    padding: 18px 28px 24px !important;
+    margin: 0;
+    overflow: hidden;
+  }
+  .nd-thread-messages {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto;
+  }
+  .nd-thread-composer-wrap {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding-top: 8px;
+  }
+  .nd-thread-page .nd-chat-composer {
+    position: relative !important;
+    bottom: auto !important;
+    margin: 0 !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-story-reply-form .nd-story-like-button.is-pop svg,
+  .nd-story-like-burst { animation: none !important; }
+}
+
+
+/* Home videos: reduced-motion and Save-Data users get a centered poster play action. */
+.nd-home-video-wrap.is-autoplay-disabled .nd-home-video-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+.nd-home-video-wrap.is-autoplay-disabled .nd-home-video-bottom {
+  display: none;
+}
+
+/* Icon-only controls keep a full 44px tap target in the updated feed and thread UI. */
+.nd-post-social-actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.nd-post-actions .nd-transaction-cart,
+.nd-post-actions .nd-ask-round {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex-basis: 44px;
+}
+.nd-post-head .nd-icon-quiet {
+  display: grid;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  place-items: center;
+}
+.nd-thread-page .nd-chat-composer button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+}
+
+/* An open chat thread occupies the mobile visual viewport above the keyboard. */
+@media (max-width: 699px) {
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-page {
+    position: fixed !important;
+    inset: var(--nd-chat-vv-top, 0px) 0 auto 0 !important;
+    display: flex !important;
+    width: 100vw !important;
+    height: var(--nd-chat-vh, 100dvh) !important;
+    min-height: 0 !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    z-index: 20;
+  }
+}
+
+
+/* Keep the five-slot mobile navigation clear of the device safe-area inset. */
+@media(max-width:699px){.nd-unified-nav-wrap{padding-right:calc(14px + env(safe-area-inset-right,0px));padding-left:14px;}.nd-unified-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));min-width:0;}}
