@@ -223,7 +223,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
             <video data-src="" muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
-            <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS<br/>VISIBLE":item.scene==="music"?"FEEL THE<br/>RHYTHM":"LOCAL MAKERS.<br/>REAL STORIES."}</strong></div>
+            <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
             {(paused[item.id] ?? false) ? <span className="nr-reel-pause-indicator">▶</span> : null}
             {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
           </div>
@@ -247,7 +247,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             </div>
           </div>
           <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
-          <video className="nr-reel-video-source" data-src="" muted={muted} loop playsInline preload="metadata" aria-label={"Video for " + item.title}/>
         </div>
       </article>)}
     </main>
