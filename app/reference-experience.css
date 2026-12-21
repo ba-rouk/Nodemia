@@ -555,9 +555,6 @@ html,body{max-width:100%;overflow-x:hidden;}
 .nr-action-pill{min-height:44px;}
 .nr-chat-circle{width:44px;height:44px;min-width:44px;}
 .nd-unified-bottom-nav .nd-unified-ai{flex-basis:44px;width:44px;height:44px;}
-.nr-reel-frame-top button,
-
-
 @media(max-width:699px){
   .nd-thread-page .nd-chat-composer{bottom:0;}
 }
