@@ -620,12 +620,19 @@ function PublicSite({handle:publicHandle,onChat}){
         const referencePosts={
           product:{id:"reference-lamp",type:"product",title:"Minimal Desk Lamp",account:"Mossgrove Studio",price:75000,description:"Warm emerald anodized finish"},
           hotel:{id:"reference-hotel",type:"hotel",title:"Lake Kivu Garden Suite",account:"Kivu View Lodge",price:185000,description:"Wi-Fi · Breakfast · Lake view"},
-          creator:{id:"reference-creator",type:"ordinary",title:"Ba R",account:"nodemia"},
+          creator:{id:"reference-creator",type:"ordinary",title:"Ba R",account:"nodemia creator"},
           chair:{id:"reference-chair",type:"product",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000},
           tray:{id:"reference-tray",type:"product",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000}
         };
         const targetPost=referencePosts[target]||referencePosts.product;
-        const conversation=chatItems.find(item=>item.id==="mossgrove")||chatItems[0];
+        const conversationId=target==="hotel"?"kivu-view":target==="creator"?"nodemia-creator":"mossgrove";
+        let conversation=chatItems.find(item=>item.id===conversationId);
+        if(!conversation){
+          conversation=target==="hotel"
+            ? {id:"kivu-view",name:"Kivu View Lodge",initials:"KV",tone:"green",preview:"Ask about Lake Kivu Garden Suite",time:"Now",unread:0,kind:"business",messages:[]}
+            : {id:"nodemia-creator",name:"nodemia creator",initials:"BR",tone:"forest",preview:"Start a conversation",time:"Now",unread:0,kind:"person",messages:[]};
+          setChatItems(rows=>[conversation,...rows]);
+        }
         openChat(conversation,targetPost);
       }}
       published={published}
