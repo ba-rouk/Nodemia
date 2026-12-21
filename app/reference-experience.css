@@ -1139,3 +1139,64 @@ html,body{max-width:100%;overflow-x:hidden;}
   min-height: 44px;
   flex: 0 0 auto;
 }
+
+
+/* Open chat threads have no bottom-navigation reservation at any width. */
+.nd-app-shell[data-route^="/chat/"] .nd-thread-with-list {
+  min-height: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+@media (max-width: 699px) {
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-with-list {
+    display: flex !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
+@media (min-width: 700px) {
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-with-list {
+    display: grid !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 18px;
+    margin: 0 !important;
+    padding: 20px 18px 0 !important;
+    box-sizing: border-box;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-desktop-list {
+    display: block !important;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-page {
+    display: flex !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 18px 28px 24px !important;
+    overflow: hidden !important;
+    flex-direction: column !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-messages {
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+  }
+  .nd-app-shell[data-route^="/chat/"] .nd-thread-composer-wrap {
+    flex: 0 0 auto !important;
+    margin-top: auto !important;
+  }
+}
