@@ -77,7 +77,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{} }) {
   function toggleLike(e){e.preventDefault();e.stopPropagation();onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
   return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
     <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Reply to story…" autoComplete="off"/>
-    <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label={liked?"Unlike story":"Like story"} aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
+    <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
     <button type="submit" aria-label="Send story reply"><Icon name="send"/></button>
   </form>;
 }
