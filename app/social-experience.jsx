@@ -395,7 +395,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
       onLoadedMetadata={e=>setDuration(e.currentTarget.duration||0)}
       onTimeUpdate={e=>{setCurrentTime(e.currentTarget.currentTime||0);setDuration(e.currentTarget.duration||0);}}
       onError={()=>{setPlayBlocked(true);setControlsVisible(true);}}/>
-    {(!autoplayAllowed||playBlocked||controlsVisible) ? <div className={"nd-home-video-controls"+(controlsVisible||!autoplayAllowed||playBlocked?" is-visible":"")} onClick={e=>e.stopPropagation()}>
+    <div className={"nd-home-video-controls"+(controlsVisible||!autoplayAllowed||playBlocked?" is-visible":"")} onClick={e=>e.stopPropagation()}>
       <button type="button" className="nd-home-video-center" aria-label={playing?"Pause video":"Play video"} onClick={togglePlayback}>
         <Icon name={playing?"pause":"play"} size={28}/>
       </button>
@@ -409,7 +409,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
         <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();onMutedChange(!muted);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
         <button type="button" className="nd-home-video-control" aria-label="Toggle fullscreen" onClick={toggleFullscreen}><Icon name="fullscreen" size={19}/></button>
       </div>
-    </div> : null}
+    </div>
   </div>;
 }
 
