@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import ReferenceExperience from "./reference-experience";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
   INTERESTS, NOTIFICATIONS, ORDER_STATUSES, PEOPLE, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
@@ -608,7 +609,27 @@ function PublicSite({handle:publicHandle,onChat}){
   function Cart(){const lines=cart.length?cart:[POSTS[1]],total=lines.reduce((s,p)=>s+Number(p.price||75000),0);return <div className="nd-page"><Header title="Your cart" subtitle="Review items before checkout."/>{lines.map((p,i)=><Card key={p.id+i}><div className="nd-row-between"><b>{p.title||p.headline}</b><button onClick={()=>setCart(v=>v.filter((_,n)=>n!==i))}>Remove</button></div><p>{p.account} · Qty 1</p><Money value={p.price||75000}/></Card>)}<Card><div className="nd-row-between"><b>Total</b><b><Money value={total}/></b></div></Card><Button className="nd-full" onClick={()=>openSheet("checkout",{post:lines[0],total})}>Checkout</Button><Callout warning>Payments are simulated. No payment provider is contacted.</Callout></div>;}
 
   const routePath=normalizeRoutePath(route).split("?")[0];
+  const referenceScreen = ["/home", "/profile", "/publish"].includes(routePath);
   function Screen(){
+    if(referenceScreen)return <ReferenceExperience
+      route={routePath}
+      onNavigate={go}
+      onOpenAI={openAssistant}
+      onChat={(target)=>{
+        const referencePosts={
+          product:{id:"reference-lamp",type:"product",title:"Minimal Desk Lamp",account:"Mossgrove Studio",price:75000,description:"Warm emerald anodized finish"},
+          hotel:{id:"reference-hotel",type:"hotel",title:"Lake Kivu Garden Suite",account:"Kivu View Lodge",price:185000,description:"Wi-Fi · Breakfast · Lake view"},
+          creator:{id:"reference-creator",type:"ordinary",title:"Ba R",account:"nodemia"},
+          chair:{id:"reference-chair",type:"product",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000},
+          tray:{id:"reference-tray",type:"product",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000}
+        };
+        const targetPost=referencePosts[target]||referencePosts.product;
+        const conversation=chatItems.find(item=>item.id==="mossgrove")||chatItems[0];
+        openChat(conversation,targetPost);
+      }}
+      published={published}
+      setPublished={setPublished}
+    />;
     if(routePath==="/home")return Home();
     if(routePath==="/explore")return Explore();
     if(routePath==="/reels")return Reels();
@@ -632,12 +653,12 @@ function PublicSite({handle:publicHandle,onChat}){
   }
 
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
-  const hideNav=!mainTab||routePath.startsWith("/create")||routePath.startsWith("/chat/");
-  const hideSidebar=routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/chat/")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
+  const hideNav=referenceScreen||!mainTab||routePath.startsWith("/create")||routePath.startsWith("/chat/");
+  const hideSidebar=referenceScreen||routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/chat/")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
   const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Chats","send"],["explore","Explore","search"],["notifications","Notifications","heart"],["create","Create","plus"],["profile","Profile","user"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(scrolled!==(top>90))setScrolled(top>90);if(routePath==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
   function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(id==="profile"&&routePath.startsWith("/profile")||routePath==="/"+id)?"is-active":""} onClick={()=>go(id==="create"?"/create/media":id==="profile"?"/profile":"/"+id)}><Icon name={icon} size={28}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
-  return <main className={"nd-app-shell"+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
+  return <main className={"nd-app-shell"+(referenceScreen?" nd-reference-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
     {!hideNav?<div className={"nd-floating-controls"+(scrolled?" is-compact":"")}><nav className="nd-bottom-nav">{[["home","Home"],["reels","Reels"],["messages","Chats"],["profile","Profile"]].map(([id,label])=><button key={id} onClick={()=>go(id==="profile"?"/profile":"/"+id)} className={(id==="profile"&&routePath.startsWith("/profile")||routePath==="/"+id)?"is-active":""} aria-label={label}><Icon name={id==="messages"?"send":id==="profile"?"user":id} size={30}/><span>{label}</span></button>)}</nav><button className="nd-ai-fab" onClick={openAssistant} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} aria-label="Open nodemia AI"><span>n</span><i>.</i><b style={{background:"conic-gradient(#F28C28 "+fabProgress*360+"deg,transparent 0)"}}/></button></div>:null}
