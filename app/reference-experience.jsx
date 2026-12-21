@@ -324,7 +324,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       )}
     </nav>
     <main className="nr-feed-grid">
-      <article className="nr-post">
+      {(category==="For you"||category==="Local business")?<article className="nr-post">
         <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
@@ -341,8 +341,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </div>
         </div>
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
-      </article>
-      <article className="nr-post">
+      </article>:null}
+      {(category==="For you"||category==="Local business")?<article className="nr-post">
         <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
         <LakeArtwork/>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
@@ -360,8 +360,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </div>
         </div>
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
-      </article>
-      {posts.map(post => renderPost ? renderPost(post) : null)}
+      </article>:null}
+      {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
     {dialog==="product-details" || dialog==="hotel-details" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>{dialog==="product-details"?"Minimal Desk Lamp":"Lake Kivu Garden Suite"}</h2><p>{dialog==="product-details"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setDialog(null);onChat?.(dialog==="product-details"?"product":"hotel");}}>Ask seller</button></div></section></div> : null}
   </div>;
