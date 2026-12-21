@@ -111,6 +111,14 @@ const REEL_ITEMS = [
   {id:"sintel-demo",account:"Blender Foundation sample",initials:"BF",verified:false,title:"Sintel trailer sample",caption:"A public Blender Foundation trailer clip used for video testing. © Blender Foundation · CC BY 3.0.",category:"Animation",type:"ordinary",likes:14,comments:2,shares:1,scene:"design",price:"",videoSrc:"https://media.w3.org/2010/05/sintel/trailer.mp4",videoPoster:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
 ];
 
+const formatReelCount = value => {
+  const amount = Math.max(0, Number(value) || 0);
+  const compact = number => Number(number.toFixed(1)).toString();
+  if (amount >= 1_000_000) return `${compact(amount / 1_000_000)}M`;
+  if (amount >= 1_000) return `${compact(amount / 1_000)}K`;
+  return String(amount);
+};
+
 function ReelsPage({ onChat, onNotify, onNavigate }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
@@ -259,20 +267,18 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
             <p>{item.caption}</p>
             <small>{item.category} · {item.title}</small>
-            <div className="nr-reel-bottom-row">
-              <div className="nr-reel-category-actions">
-                {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
-                {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
-              </div>
-              <aside className="nr-reel-action-rail" aria-label="Reel actions">
-                <button aria-label="More reel options" title="More" onClick={()=>setActionSheet({action:"More",item})}>···</button>
-                <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name="bookmark" size={21}/></button>
-                <button aria-label="Copy reel link" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/></button>
-                <button aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/></button>
-                <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/></button>
-              </aside>
+            <div className="nr-reel-category-actions">
+              {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
+              {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
             </div>
           </div>
+          <aside className="nr-reel-action-rail" aria-label="Reel actions">
+            <button aria-label="More reel options" title="More" onClick={()=>setActionSheet({action:"More",item})}><span aria-hidden="true">···</span><b>More</b></button>
+            <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name="bookmark" size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
+            <button aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
+            <button aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
+            <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
+          </aside>
           <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
         </div>
       </article>)}
@@ -347,7 +353,6 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       {(category==="For you"||category==="Local business")?<article className="nr-post">
         <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("hotel-options")}>···</button></header>
         <LakeArtwork/>
-        <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
         <div className="nr-actions">
           <div className="nr-social-actions">
             <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
@@ -362,6 +367,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </div>
         </div>
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
+        <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
       </article>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
