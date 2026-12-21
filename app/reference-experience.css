@@ -274,7 +274,7 @@
 .nr-site-header{position:sticky;top:0;z-index:40;width:100%;height:68px;background:#fff;border-bottom:1px solid #eceeeb;}
 .nr-site-header-inner{position:relative;width:100%;max-width:1280px;height:68px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:48px 1fr 96px;align-items:center;}
 .nr-home-create,.nr-site-tools button{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#151c18;}
-.nr-site-wordmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;line-height:1;font-weight:750;letter-spacing:-1.35px;color:#111;}
+.nr-site-wordmark{font-size:26px;line-height:1;font-weight:750;letter-spacing:-1.35px;color:#111;}
 .nr-site-wordmark span{color:#2E9E78;}
 .nr-site-tools{justify-self:end;display:flex;align-items:center;gap:4px;}
 .nr-chip-row.nr-sticky-chips{position:sticky;top:68px;z-index:39;width:100%;height:56px;min-height:56px;overflow-x:auto;overflow-y:hidden;padding:0 16px 9px;display:flex;align-items:center;gap:8px;white-space:nowrap;background:#fff;border-bottom:1px solid #ededeb;scrollbar-width:none;}
@@ -665,7 +665,7 @@ html,body{max-width:100%;overflow-x:hidden;}
 
 /* Keep the Nodemia wordmark geometrically centered between header controls. */
 .nr-site-header-inner { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important; }
-.nr-site-wordmark { left:50% !important; top:50% !important; transform:translate(-50%,-50%) !important; }
+
 
 /* Reel commerce buttons and engagement icons share one horizontal action row. */
 .nr-reel-content { left:14px; right:12px; bottom:22px; }
@@ -696,7 +696,7 @@ html,body{max-width:100%;overflow-x:hidden;}
   grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr) !important;
 }
 .nr-home-create { grid-column: 1; justify-self: start; }
-.nr-site-wordmark { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important; text-align: center; }
+.nr-site-wordmark { text-align: center; }
 .nr-site-tools { grid-column: 3; justify-self: end; }
 .nr-post-head > .nr-avatar {
   width: 42px;
@@ -765,15 +765,7 @@ html,body{max-width:100%;overflow-x:hidden;}
   grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr) !important;
   align-items: center;
 }
-.nr-site-wordmark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  justify-self: center;
-  text-align: center;
-  white-space: nowrap;
-}
+.nr-site-wordmark { justify-self: center; text-align: center; white-space: nowrap; }
 .nr-reel-content { left: 14px; right: 72px; bottom: 20px; }
 .nr-reel-category-actions { margin-top: 9px; flex-wrap: nowrap; gap: 5px; }
 .nr-reel-category-actions button { flex: 0 0 auto; }
@@ -1132,4 +1124,18 @@ html,body{max-width:100%;overflow-x:hidden;}
 }
 @media (prefers-reduced-motion: reduce) {
   .nr-reel-progress.is-auto i { animation: none !important; }
+}
+
+/* Keep the Reels creator row and Follow action inside the left grid column. */
+.nr-reel-account strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nr-reel-account > button {
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 auto;
 }
