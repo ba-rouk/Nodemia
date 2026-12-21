@@ -2395,3 +2395,13 @@ body { font-size: 14px; }
   .nd-reels-page { max-width:none !important; }
   .nd-reels-layout { max-width:1240px; }
 }
+
+
+/* The screenshot-matched routes own their compact navigation and desktop framing. */
+.nd-reference-shell { background:#f1f2ef !important; color:#111827 !important; }
+.nd-reference-shell .nd-app-viewport { inset:0 !important; width:100% !important; min-height:100svh; overflow-x:hidden; background:#f1f2ef !important; }
+.nd-reference-shell .nd-app-viewport > .nr-publish-screen { min-height:100svh; }
+@media (max-width: 720px) {
+  .nd-reference-shell, .nd-reference-shell .nd-app-viewport { background:#fff !important; }
+  .nd-reference-shell .nd-app-viewport { height:100svh; }
+}
