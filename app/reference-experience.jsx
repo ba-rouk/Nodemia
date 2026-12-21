@@ -23,6 +23,7 @@ const paths = {
   arrowLeft: <path d="m15 18-6-6 6-6M9 12h12"/>,
   check: <path d="m5 12 4 4L19 6"/>,
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></>,
+  refresh: <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
   phone: <><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></>,
   monitor: <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
@@ -293,7 +294,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     <div className="nr-reels-topbar">
       <h1>Reels</h1>
       <div className="nr-reels-top-tabs"><button className={tab==="For you"?"is-active":""} onClick={()=>setTab("For you")}>For you</button><span>|</span><button className={tab==="Following"?"is-active":""} onClick={()=>setTab("Following")}>Following</button></div>
-      <button type="button" className="nr-auto-scroll-toggle" aria-label="Auto-scroll" aria-pressed={autoScroll} title={autoScroll ? "Auto-scroll on" : "Auto-scroll off"} onClick={toggleAutoScroll}><span aria-hidden="true">↻</span></button>
+      <button type="button" className="nr-auto-scroll-toggle" aria-label="Auto-scroll" aria-pressed={autoScroll} title={autoScroll ? "Auto-scroll on" : "Auto-scroll off"} onClick={toggleAutoScroll}><Icon name="refresh" size={22}/></button>
       <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
     <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
