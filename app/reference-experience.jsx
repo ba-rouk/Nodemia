@@ -9,6 +9,9 @@ const paths = {
   message: <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.3-.7L4 20l1.5-4A7.5 7.5 0 1 1 20 11.5Z"/>,
   send: <><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="m10.1 13.9 5-5"/></>,
   cart: <><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
+  volume: <><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></>,
+  volumeMute: <><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
+  play: <path d="m8 5 12 7-12 7V5Z" fill="currentColor"/>,
   chat: <path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.8L3 21l1.8-4.4A8.5 8.5 0 1 1 20.5 11.5Z"/>,
   home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" fill="currentColor"/>,
   reels: <><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 9 5 3-5 3V9Z"/><path d="M7 4 10 8M14 4l3 4"/></>,
@@ -47,7 +50,8 @@ function StatusBar({ profile = false }) {
 
 function LampArtwork() {
   return <div className="nr-photo nr-lamp-photo" data-slot="home-product-lamp">
-    {/* Replace this illustration with the Mossgrove desk-lamp photograph. */}
+    <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85" alt="Desk lamp product photograph" loading="lazy"/>
+    {/* Vector fallback remains behind the photo. */}
     <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <linearGradient id="nrLampWall" x2="0" y2="1"><stop stopColor="#b9b3a9"/><stop offset=".74" stopColor="#ded3bd"/><stop offset="1" stopColor="#b48c64"/></linearGradient>
@@ -68,7 +72,8 @@ function LampArtwork() {
 
 function LakeArtwork() {
   return <div className="nr-photo nr-lake-photo" data-slot="home-lake-kivu">
-    {/* Replace this illustration with the Lake Kivu lodge photograph. */}
+    <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85" alt="Beach and water travel photograph" loading="lazy"/>
+    {/* Vector fallback remains behind the photo. */}
     <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="nrSky" y2="1"><stop stopColor="#8ec4e7"/><stop offset="1" stopColor="#dceaf0"/></linearGradient><linearGradient id="nrLake" y2="1"><stop stopColor="#4d91ae"/><stop offset="1" stopColor="#164f69"/></linearGradient><linearGradient id="nrHill" y2="1"><stop stopColor="#5a8061"/><stop offset="1" stopColor="#254f3d"/></linearGradient></defs>
       <rect width="780" height="210" fill="url(#nrSky)"/><g fill="#fff" opacity=".65"><ellipse cx="170" cy="58" rx="68" ry="13"/><ellipse cx="207" cy="50" rx="42" ry="16"/><ellipse cx="615" cy="80" rx="75" ry="12"/></g>
@@ -101,7 +106,9 @@ const REEL_ITEMS = [
   {id:"kivu",account:"Kivu View Lodge",initials:"KV",verified:true,title:"Escape to the water",caption:"A quiet stay on the shores of Lake Kivu. Your view is waiting.",category:"Hotel",type:"hotel",likes:1204,comments:26,shares:19,scene:"lake",price:"185,000 RWF / night",videoSrc:"",chatTarget:"hotel"},
   {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",videoSrc:"",chatTarget:"creator"},
   {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"ordinary",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"music"},
-  {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"}
+  {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"},
+  {id:"video-demo",account:"nodemia sample",initials:"N",verified:false,title:"Video playback test",caption:"A sample clip for checking reel playback, pause controls and sound settings.",category:"Video demo",type:"ordinary",likes:28,comments:4,shares:2,scene:"local",price:"",videoSrc:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",videoPoster:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"},
+  {id:"sintel-demo",account:"Blender Foundation sample",initials:"BF",verified:false,title:"Sintel trailer sample",caption:"A public Blender Foundation trailer clip used for video testing. © Blender Foundation · CC BY 3.0.",category:"Animation",type:"ordinary",likes:14,comments:2,shares:1,scene:"design",price:"",videoSrc:"https://media.w3.org/2010/05/sintel/trailer.mp4",videoPoster:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
 ];
 
 function ReelsPage({ onChat, onNotify, onNavigate }) {
@@ -237,16 +244,20 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){like(item);}else{togglePlayback(item);}lastTap.current=now;}}
             onDoubleClick={()=>like(item)}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
-            <video data-src={item.videoSrc || ""} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
+            <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
-            {flashId===item.id ? <span className="nr-reel-pause-indicator">{(paused[item.id] ?? false) ? "▶" : "Ⅱ"}</span> : null}
             {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
           </div>
           <div className="nr-reels-gradient"/>
-          <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span><button aria-label={muted?"Unmute reels":"Mute reels"} onClick={toggleMute}>{muted?"◖×":"◖"}</button></div>
+          {(paused[item.id] ?? false) ? <div className="nr-reel-playback-controls" aria-label="Paused reel controls">
+            <button type="button" className="nr-reel-sound-control" aria-label={muted?"Unmute reel":"Mute reel"} onClick={e=>{e.stopPropagation();toggleMute();}}><Icon name={muted?"volumeMute":"volume"} size={22}/></button>
+            <button type="button" className="nr-reel-resume-control" aria-label="Resume reel" onClick={e=>{e.stopPropagation();setPaused(v=>({...v,[item.id]:false}));}}><Icon name="play" size={26}/></button>
+          </div> : null}
+          <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span></div>
           <aside className="nr-reel-action-rail">
             <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={27}/><b>{(item.likes+(liked[item.id]?1:0)).toLocaleString("en-US")}</b></button>
+            <button aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={25}/><b>Chat</b></button>
             <button aria-label="Open comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={26}/><b>{item.comments+(comments[item.id]?.length||0)}</b></button>
             <button aria-label="Copy reel link" onClick={()=>share(item)}><Icon name="send" size={25}/><b>{item.shares}</b></button>
             <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><span className="nr-reel-bookmark">▱</span><b>Save</b></button>
@@ -259,7 +270,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             <div className="nr-reel-category-actions">
               {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
               {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
-              <button className="nr-reel-chat" aria-label={"Chat with " + item.account} onClick={()=>chat(item)}><Icon name="chat" size={20}/></button>
             </div>
           </div>
           <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
@@ -271,7 +281,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, stories = [], onOpenStory, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, stories = [], onOpenStory, posts = [], renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -283,7 +293,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
   const likeCount = (key, initial) => Number(initial) + (liked[key] ? 1 : 0);
 
-  const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
+  const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} title={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
+  const CartButton = () => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={19}/></button>;
 
 
   const Home = () => <div className="nr-home-page">
@@ -298,9 +309,9 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       </div>
     </header>
     <div className="nr-stories-row" aria-label="Stories">
-      {stories.slice(0, 5).map((story, index) => <button type="button" key={story.id} onClick={() => onOpenStory?.(story, index)}>
-        <span className={"nr-story-ring " + (story.seen ? "is-seen" : "is-new")}>
-          <span className={"nr-story-avatar nr-story-tone-" + (story.tone || "mint")}>{story.initials}</span>
+      {stories.map((story, index) => <button type="button" key={story.id} onClick={() => onOpenStory?.(story, index)}>
+        <span className={"nr-story-square tone-" + (story.tone || "mint") + (story.seen ? " is-seen" : " is-new")}>
+          {story.mediaUrl ? <img src={story.mediaUrl} alt="" /> : <b>{story.initials}</b>}
           {story.own ? <i>+</i> : null}
         </span>
         <small>{story.own ? "My story" : story.name}</small>
@@ -324,8 +335,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
-            <button className="nr-action-pill nr-cart-pill" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={17}/>Cart{cart ? " " + cart : ""}</button>
             <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
+            <CartButton/>
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
         </div>
@@ -344,11 +355,13 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
             <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
+            <CartButton/>
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
         </div>
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
       </article>
+      {posts.map(post => renderPost ? renderPost(post) : null)}
     </main>
     {dialog==="product-details" || dialog==="hotel-details" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>{dialog==="product-details"?"Minimal Desk Lamp":"Lake Kivu Garden Suite"}</h2><p>{dialog==="product-details"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setDialog(null);onChat?.(dialog==="product-details"?"product":"hotel");}}>Ask seller</button></div></section></div> : null}
   </div>;

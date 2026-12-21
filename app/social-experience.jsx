@@ -179,6 +179,14 @@ function Empty({ title, text, action, onAction }) { return <div className="nd-em
 function Money({ value }) { return <>{Number(value||0).toLocaleString("en-US")} RWF</>; }
 
 function Media({ post }) {
+  const url=post.mediaUrl||(post.videoUrl||post.imageUrl||"");
+  const isVideo=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl;
+  if(url){
+    const ratio=post.mediaWidth&&post.mediaHeight?post.mediaWidth+" / "+post.mediaHeight:undefined;
+    return <div className="nd-media nd-media-uploaded" style={ratio?{aspectRatio:ratio}:undefined}>
+      {isVideo?<video src={url} poster={post.mediaThumb||post.imageUrl||undefined} controls playsInline preload="metadata" width={post.mediaWidth||undefined} height={post.mediaHeight||undefined}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy"/>}
+    </div>;
+  }
   const m=post.media;
   if(m==="match") return <div className="nd-media nd-media-match"><span>LIVE MATCHDAY</span><strong>{post.headline}</strong></div>;
   if(m==="product") return <div className="nd-media nd-media-product"><div className="nd-lamp-art"><i/><b/></div><span>MOSSGROVE OBJECTS</span></div>;
@@ -191,11 +199,11 @@ function Media({ post }) {
 function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onMenu, onAction, onAsk }) {
   const commerce=post.type!=="ordinary";
   const actions={
-    product:[["Details","View details"],["Cart","Add to cart"],["Buy","Buy"]],
+    product:[["Details","View details"],["Buy","Buy"]],
     hotel:[["Check","Check availability"],["Book","Book"]],
     music:[["Listen","Listen"],["Playlist","Open playlist"]],
     event:[["Join","Register"],["Ticket","Buy ticket"]],
-    service:[["Quote","Request a quote"],["Book","Book appointment"],["Chat","Contact"]],
+    service:[["Quote","Request a quote"],["Book","Book appointment"]],
     education:[["Course","Explore course"],["Enroll","Enrol"],["Ask","Ask for information"]]
   };
   const actionItems=actions[post.type]||[];
@@ -222,10 +230,11 @@ function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onM
       <button className={saved?"is-saved":""} onClick={()=>onSave(post)} aria-label="Save post"><Icon name="bookmark" size={22} filled={saved}/></button>
     </div>
     <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}</p>
-    {commerce?<div className="nd-transaction-actions">
+    <div className="nd-transaction-actions">
       {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
-      <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post"><Icon name="chat"/></button>
-    </div>:null}
+      {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart"><Icon name="cart"/></button>:null}
+      <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
+    </div>
   </article>;
 }
 
@@ -235,7 +244,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
-  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState([]);
+  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState([]),[addStoryToMood,setAddStoryToMood]=useState(true);
+  const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
+  const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
   const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(DEMO_USER.handle),[profileName,setProfileName]=useState(DEMO_USER.name),[profileBio,setProfileBio]=useState(DEMO_USER.bio),[interestList,setInterestList]=useState(["Football","Music"]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
@@ -259,7 +270,44 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
     function openAssistant(){setAssistantState("popup");setAssistantMenu(false);}
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
-  function importMedia(e){const files=Array.from(e.target.files||[]);e.target.value="";files.forEach(file=>{const id="m-"+Date.now()+"-"+Math.random().toString(36).slice(2),url=URL.createObjectURL(file),item={id,name:file.name,type:file.type,url,thumb:url,duration:0};const add=()=>{setMediaItems(s=>[item,...s]);setSelectedMedia(s=>s.length?s:[id]);try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,tx=db.transaction("items","readwrite");tx.objectStore("items").put({id,name:item.name,type:item.type,blob:file,duration:item.duration,createdAt:Date.now(),thumb:item.thumb.startsWith("data:")?item.thumb:null});tx.oncomplete=()=>db.close();};}catch(err){console.warn("Media persistence unavailable",err);}};if(file.type.startsWith("video/")){const v=document.createElement("video");v.preload="metadata";v.muted=true;v.src=url;v.onloadedmetadata=()=>{item.duration=v.duration||0;const cv=document.createElement("canvas");cv.width=320;cv.height=320;try{cv.getContext("2d").drawImage(v,0,0,320,320);item.thumb=cv.toDataURL("image/jpeg",.7);}catch(err){}add();};}else add();});}
+  function importMedia(e){
+    const files=Array.from(e.target.files||[]);
+    e.target.value="";
+    files.forEach(file=>{
+      const id="m-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+      const url=URL.createObjectURL(file);
+      const item={id,name:file.name,type:file.type,url,thumb:url,duration:0,width:0,height:0};
+      const add=()=>{
+        setMediaItems(s=>[item,...s]);
+        setSelectedMedia(s=>s.length?s:[id]);
+        try{
+          const req=indexedDB.open("nodemia-media",1);
+          req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
+          req.onsuccess=()=>{
+            const db=req.result,tx=db.transaction("items","readwrite");
+            tx.objectStore("items").put({id,name:item.name,type:item.type,blob:file,duration:item.duration,width:item.width,height:item.height,createdAt:Date.now(),thumb:item.thumb.startsWith("data:")?item.thumb:null});
+            tx.oncomplete=()=>db.close();
+            tx.onerror=()=>db.close();
+          };
+        }catch(err){console.warn("Media persistence unavailable",err);}
+      };
+      if(file.type.startsWith("video/")){
+        const v=document.createElement("video");v.preload="metadata";v.muted=true;v.src=url;
+        v.onloadedmetadata=()=>{
+          item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;
+          const cv=document.createElement("canvas"),scale=Math.min(1,320/Math.max(1,item.width,item.height));
+          cv.width=Math.max(1,Math.round(item.width*scale));cv.height=Math.max(1,Math.round(item.height*scale));
+          try{cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);item.thumb=cv.toDataURL("image/jpeg",.75);}catch(err){}
+          add();
+        };
+        v.onerror=()=>add();
+      }else{
+        const image=new Image();
+        image.onload=()=>{item.width=image.naturalWidth||0;item.height=image.naturalHeight||0;add();};
+        image.onerror=()=>add();image.src=url;
+      }
+    });
+  }
 
   useEffect(()=>{
     const read=()=>{
@@ -273,12 +321,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>window.removeEventListener("hashchange",read);
   },[]);
     useEffect(()=>{const err=e=>setGlobalError(e.error||new Error(e.message||"Browser error")),rej=e=>setGlobalError(e.reason instanceof Error?e.reason:new Error(String(e.reason||"Unhandled rejection")));window.addEventListener("error",err);window.addEventListener("unhandledrejection",rej);return()=>{window.removeEventListener("error",err);window.removeEventListener("unhandledrejection",rej);};},[]);
-  useEffect(()=>{try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();q.onsuccess=()=>{const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));setMediaItems(rows.map(x=>({id:x.id,name:x.name,type:x.type,duration:x.duration||0,url:URL.createObjectURL(x.blob),thumb:x.thumb||URL.createObjectURL(x.blob)})));db.close();};};}catch(err){console.warn("Media library unavailable",err);}},[]);
+  useEffect(()=>{try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();q.onsuccess=()=>{const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));setMediaItems(rows.map(x=>({id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url:URL.createObjectURL(x.blob),thumb:x.thumb||URL.createObjectURL(x.blob)})));db.close();};};}catch(err){console.warn("Media library unavailable",err);}},[]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
   const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
   const feedPosts=useMemo(()=>activeFeed==="For you"?allPosts.filter(p=>["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):allPosts.filter(p=>p.category===activeFeed),[allPosts,activeFeed]);
+  const homeStories=useMemo(()=>[
+    ...userStories.map(story=>{const media=mediaItems.find(item=>item.id===story.mediaItemId);return {...story,mediaUrl:media?.url||story.mediaUrl,mediaType:media?.type||story.mediaType,mediaThumb:media?.thumb||story.mediaThumb};}),
+    ...(userStories.length?STORIES.filter(story=>!story.own):STORIES)
+  ],[userStories,mediaItems]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){setSheet({kind,...data});}
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
@@ -295,7 +349,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
     else openSheet("details",{post:p});
   }
-  function publishMock(){const p={id:"local-"+Date.now(),type:createType,category:"Local business",account:profileName,initials,tone:"forest",detail:"Just now · "+createLocation,verified:false,likes:"0",comments:"0",media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",title:createTitle||"New "+createType,description:createCaption||"A new item from Nodemia.",price:Number(createPrice)||75000,stock:Number(createStock)||1,caption:createCaption||"A new moment shared with my community.",suggested:false,response:"Usually replies in 1 hour",rating:"4.8",amenities:["Wi-Fi","Breakfast"],venue:createLocation,aiAssisted:createAiLabel};setPostsAdded(v=>[p,...v]);go("/home");notify("Your draft post is visible in this preview.");}
+  function publishMock(){
+    const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
+    const media=selected[0]||null;
+    if(createType==="story"){
+      if(!media){notify("Choose a photo or video before sharing your story.");go("/create/media");return;}
+      const story={id:"story-"+Date.now(),name:"My story",initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaType:media.type,createdAt:Date.now()};
+      setUserStories(rows=>[story,...rows]);
+      if(addStoryToMood)setMoodMediaIds(rows=>rows.includes(media.id)?rows:[media.id,...rows]);
+      setSelectedMedia([]);
+      setCreateCaption("");
+      go("/home");
+      notify(addStoryToMood?"Story shared and added to your Mood boards.":"Story shared.");
+      return;
+    }
+    const p={id:"local-"+Date.now(),type:createType,category:"Local business",account:profileName,initials,tone:"forest",detail:"Just now · "+createLocation,verified:false,likes:"0",comments:"0",media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",title:createTitle||"New "+createType,description:createCaption||"A new item from Nodemia.",price:Number(createPrice)||75000,stock:Number(createStock)||1,caption:createCaption||"A new moment shared with my community.",suggested:false,response:"Usually replies in 1 hour",rating:"4.8",amenities:["Wi-Fi","Breakfast"],venue:createLocation,aiAssisted:createAiLabel,...(media?{mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb}))}:{})};
+    setPostsAdded(v=>[p,...v]);
+    setSelectedMedia([]);
+    go("/home");
+    notify("Your post is visible in this preview.");
+  }
   function startHold(){holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);setFabProgress(0);openAssistant();}},60);}
   function endHold(){if(holdTimer.current)window.clearInterval(holdTimer.current);setFabProgress(0);}
   function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
@@ -303,7 +376,20 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
   function saveCroppedPhoto(){if(!cropData?.src)return;const image=new Image();image.onload=()=>{const isProfile=cropData.kind==="profile";const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);const width=isProfile?1000:1600,height=Math.round(width/ratio);const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);const dw=image.width*scale,dh=image.height*scale;const dx=(width-dw)/2+(cropData.x||0)*(width/320);const dy=(height-dh)/2+(cropData.y||0)*(height/(isProfile?320:200));ctx.drawImage(image,dx,dy,dw,dh);const result=canvas.toDataURL("image/jpeg",.85);try{if(isProfile){window.localStorage.setItem("nodemia.profilePhoto",result);setProfilePhoto(result);}else{window.localStorage.setItem("nodemia.coverPhoto",result);window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));setCoverPhoto(result);setCoverBlur(cropData.blur);}}catch(e){notify("Photo is ready, but browser storage is full. Try a smaller image.");return;}setSheet(null);setCropData(null);notify("Profile photo updated on this device.");};image.onerror=()=>notify("Unable to crop this image.");image.src=cropData.src;}
 
-  function StoryViewer(){if(!story)return null;return <div className="nd-story-overlay" onClick={()=>setStory(null)}><div className="nd-story-full" onClick={e=>e.stopPropagation()}><div className="nd-story-progress">{STORIES.slice(0,5).map((s,i)=><i key={s.id} className={i<=storyIndex?"is-done":""}/>)}</div><header><Avatar initials={story.initials} tone={story.tone} size="xs"/><strong>{story.name}</strong><button onClick={()=>setStory(null)}><Icon name="close"/></button></header><div className={"nd-story-content nd-story-"+story.tone} onClick={()=>setStoryIndex(i=>(i+1)%5)}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div><StoryReplyInput onSubmit={()=>{setStory(null);notify("Story reply saved locally.");}}/></div></div>;}
+  function StoryViewer(){
+    if(!story)return null;
+    const storyMedia=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb}:mediaItems.find(item=>item.id===story.mediaItemId);
+    const alreadyInMood=!!story.mediaItemId&&moodMediaIds.includes(story.mediaItemId);
+    return <div className="nd-story-overlay" onClick={()=>setStory(null)}>
+      <div className="nd-story-full" onClick={e=>e.stopPropagation()}>
+        <div className="nd-story-progress">{homeStories.slice(0,5).map((s,i)=><i key={s.id} className={i<=storyIndex?"is-done":""}/>)}</div>
+        <header><Avatar initials={story.initials} tone={story.tone} size="xs"/><strong>{story.name}</strong><button onClick={()=>setStory(null)}><Icon name="close"/></button></header>
+        {storyMedia?.url ? <div className="nd-story-media">{String(storyMedia.type||"").startsWith("video/")?<video src={storyMedia.url} poster={storyMedia.thumb||undefined} controls playsInline autoPlay muted/>:<img src={storyMedia.url} alt="Uploaded story"/>}</div> : <div className={"nd-story-content nd-story-"+story.tone} onClick={()=>setStoryIndex(i=>(i+1)%Math.max(1,homeStories.length))}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
+        {story.own&&story.mediaItemId?<button type="button" className="nd-story-mood-action" disabled={alreadyInMood} onClick={()=>{setMoodMediaIds(ids=>ids.includes(story.mediaItemId)?ids:[story.mediaItemId,...ids]);notify("Story added to your profile Mood boards.");}}>{alreadyInMood?"✓ Added to Mood boards":"＋ Add to Mood boards"}</button>:null}
+        <StoryReplyInput onSubmit={()=>{setStory(null);notify("Story reply saved locally.");}}/>
+      </div>
+    </div>;
+  }
 
   function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
     if(sheet.kind==="create"){title="Create something";body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span>{["▧","▶","◫","●","▦","✦","▣","▤","◉","↗"][i]}</span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;}
@@ -445,7 +531,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
       <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":"965"} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} onFollow={()=>notify("Followed in this demo.")} onSayHi={()=>openChat(chatItems[0])}/>
       <div className="nd-profile-links"><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button>{own?<button onClick={()=>go("/publish")}>Publish ↗</button>:null}</div>
-      <section className="nd-content-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button></div></section>
+      <section className="nd-content-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button>{own?moodMediaIds.map(id=>{const item=mediaItems.find(media=>media.id===id);return item?<button type="button" key={id} className="nd-mood nd-mood-media"><img src={item.thumb||item.url} alt="Saved story from your media"/><span>Story</span></button>:null;}):null}</div></section>
       {own?<section className="nd-content-section"><Title title="Highlights" action="New" onAction={()=>go("/create/media")}/><div className="nd-highlight-row"><button onClick={()=>openSheet("create")}>＋<small>New</small></button><button>✦<small>Work</small></button><button>♫<small>Music</small></button></div></section>:null}
       <div className="nd-tabs nd-profile-tabs">{["Posts","Reels","Tagged",...(accountType==="Business"||!own?["Storefront"]:[])].map(x=><button key={x} className={profileTab===x?"is-active":""} onClick={()=>setProfileTab(x)}>{x}</button>)}</div>
       {profileTab==="Storefront"?<div className="nd-product-grid">{PRODUCTS.map(p=><Card key={p.id}><div className="nd-product-thumb">▧</div><b>{p.title}</b><span><Money value={p.price}/></span></Card>)}</div>:<div className="nd-profile-grid">{Array.from({length:9},(_,i)=><button key={i} className={"nd-profile-tile nd-tile-"+(i%5)} onClick={()=>openSheet("details",{post:POSTS[i%POSTS.length]})}/>)}</div>}
@@ -463,7 +549,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function Create(){if(route==="/create"){go("/create/media");return null;}
     if(route==="/create/media")return <div className="nd-media-picker"><header><button onClick={()=>go("/home")}>×</button><b>New post</b><button onClick={()=>go("/create/details")}>Next</button></header><div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}}/>:<div className="nd-picker-empty"><b>Allow access to photos and videos</b><button onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Choose photos and videos</button></div>}<button onClick={()=>setCropFill(v=>!v)}>⛶</button></div><div className="nd-picker-toolbar"><button onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div><input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/><div className="nd-picker-grid"><button onClick={()=>document.getElementById("nd-camera-picker")?.click()}>📷<small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):[...v,x.id]):[x.id])}><img src={x.thumb}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}<button onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>＋<small>Allow access to photos and videos</small></button></div><div className="nd-picker-modes">{["POST","STORY","REEL","LIVE",...(accountType==="Business"?["PRODUCT","SERVICE","EVENT"]:[])].map(x=><button key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div></div>;
-    return <div className="nd-page"><Header title="Post details" subtitle="Select a template and prepare your post."/><CaptionField label="Caption" value={createCaption} onChange={setCreateCaption} multiline placeholder="Write a caption…"/><Field label="Title" value={createTitle} onChange={setCreateTitle} placeholder="Product or post title"/><Title title="Post type"/><div className="nd-choice-chips">{["ordinary","product","hotel","music","event","service","education"].map(x=><Chip key={x} active={createType===x} onClick={()=>setCreateType(x)}>{x==="ordinary"?"Ordinary":x[0].toUpperCase()+x.slice(1)}</Chip>)}</div>{createType!=="ordinary"?<><Field label="Price (RWF)" value={createPrice} onChange={setCreatePrice}/><Field label="Stock / quantity" value={createStock} onChange={setCreateStock}/></>:null}<div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Audio picker opened.")}>＋ Add audio</Button><Button variant="soft" onClick={()=>notify("Tag people opened.")}>Tag people</Button></div><Field label="Location" value={createLocation} onChange={setCreateLocation}/><div className="nd-setting-row"><div><b>AI label</b><small>Required for realistic photos and videos made with AI.</small></div><Toggle checked={createAiLabel} onChange={setCreateAiLabel}/></div><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(x=><Chip key={x} active={createAudience===x} onClick={()=>setCreateAudience(x)}>{x}</Chip>)}</div><div className="nd-setting-row"><b>Also share on…</b><span>Off</span></div><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Poll selected.")}>Poll</Button><Button variant="soft" onClick={()=>notify("Prompt selected.")}>Prompt</Button><Button variant="soft" onClick={()=>notify("More options selected.")}>More options</Button></div><Card><small>PREVIEW · {createType}</small><b>{createTitle||"Your post title"}</b><p>{createCaption||"Your caption will appear here."}</p></Card><Button className="nd-full" onClick={publishMock}>Share</Button></div>;}
+    return <div className="nd-page"><Header title="Post details" subtitle="Select a template and prepare your post."/><CaptionField label="Caption" value={createCaption} onChange={setCreateCaption} multiline placeholder="Write a caption…"/><Field label="Title" value={createTitle} onChange={setCreateTitle} placeholder="Product or post title"/><Title title="Post type"/><div className="nd-choice-chips">{["ordinary","story","product","hotel","music","event","service","education"].map(x=><Chip key={x} active={createType===x} onClick={()=>setCreateType(x)}>{x==="ordinary"?"Ordinary":x[0].toUpperCase()+x.slice(1)}</Chip>)}</div>{createType==="story"?<div className="nd-setting-row"><div><b>Add to Mood boards</b><small>Show this story in the Mood boards section on your profile.</small></div><Toggle checked={addStoryToMood} onChange={setAddStoryToMood}/></div>:null}{!["ordinary","story"].includes(createType)?<><Field label="Price (RWF)" value={createPrice} onChange={setCreatePrice}/><Field label="Stock / quantity" value={createStock} onChange={setCreateStock}/></>:null}<div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Audio picker opened.")}>＋ Add audio</Button><Button variant="soft" onClick={()=>notify("Tag people opened.")}>Tag people</Button></div><Field label="Location" value={createLocation} onChange={setCreateLocation}/><div className="nd-setting-row"><div><b>AI label</b><small>Required for realistic photos and videos made with AI.</small></div><Toggle checked={createAiLabel} onChange={setCreateAiLabel}/></div><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(x=><Chip key={x} active={createAudience===x} onClick={()=>setCreateAudience(x)}>{x}</Chip>)}</div><div className="nd-setting-row"><b>Also share on…</b><span>Off</span></div><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Poll selected.")}>Poll</Button><Button variant="soft" onClick={()=>notify("Prompt selected.")}>Prompt</Button><Button variant="soft" onClick={()=>notify("More options selected.")}>More options</Button></div><Card><small>PREVIEW · {createType}</small><b>{createTitle||"Your post title"}</b><p>{createCaption||"Your caption will appear here."}</p></Card><Button className="nd-full" onClick={publishMock}>Share</Button></div>;}
 
   function Customize(){return <div className="nd-page"><Header title="Customize with AI" subtitle="Your profile is a programmable space."/><div className="nd-custom-preview" style={{background:profileTheme==="Warm orange"?"linear-gradient(145deg,#F28C28,#F5B50A)":"linear-gradient(145deg,#528A74,#1F5242)"}}><Avatar initials={initials} tone="sunset" size="xl"/><h2>{profileName}</h2><p>{profileBio}</p><small>{handle}.nodemia.com</small></div><div className="nd-tabs">{["AI builder","Manual","History"].map(x=><button key={x} className={customTab===x?"is-active":""} onClick={()=>setCustomTab(x)}>{x}</button>)}</div>{customTab==="AI builder"?<><Field label="Describe the change you want…" value={aiPrompt} onChange={setAiPrompt} multiline placeholder="Make my profile feel like a digital design portfolio…"/><div className="nd-choice-chips">{["Make it a portfolio","Add a booking button","Use a warm orange theme","Show my products first"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>setProposal(true)}>Generate proposal</Button>{proposal?<Card><Title title="Before / after proposal"/><p>Before: {profileBio}</p><p>After: {aiPrompt||"A portfolio-led profile with featured work and contact options."}</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve profile changes",action:"profile",before:profileBio,after:aiPrompt,risk:"Only the profile fields shown will be updated."})}>Approve</Button><Button variant="outline" onClick={()=>setProposal(false)}>Discard</Button></div></Card>:null}</>:customTab==="Manual"?<><Title title="Theme swatches"/><div className="nd-choice-chips">{["Evergreen","Warm orange","Minimal","Midnight"].map(x=><Chip key={x} active={profileTheme===x} onClick={()=>setProfileTheme(x)}>{x}</Chip>)}</div><Title title="Layout"/><div className="nd-choice-chips">{["Grid","List","Magazine"].map(x=><Chip key={x} onClick={()=>notify(x+" layout selected.")}>{x}</Chip>)}</div><Title title="Widgets"/>{["Links","Mood boards","Products","Booking","Music","Map"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x==="Links"||x==="Mood boards"} onChange={()=>notify(x+" widget changed.")}/></div>)}<Title title="Navigation items"/>{["Posts","Reels","Storefront"].map(x=><div className="nd-list-row" key={x}>{x} <span>☷</span></div>)}<Button variant="soft" onClick={()=>go("/integrations")}>Developer mode ↗</Button></>:<Card><Title title="Version history"/>{["Current · Evergreen","Portfolio layout · 18 Dec","Original profile · 12 Dec"].map(x=><div className="nd-list-row" key={x}>{x}<button onClick={()=>notify("Version restored in preview.")}>Restore</button></div>)}</Card>}</div>;}
 
@@ -639,7 +725,9 @@ function PublicSite({handle:publicHandle,onChat}){
         }
         openChat(conversation,targetPost);
       }}
-      stories={STORIES}
+      stories={homeStories}
+      posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} onLike={toggleLike} onSave={savePost} onComments={post=>openSheet("comments",{post})} onShare={post=>openSheet("share",{post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
       onOpenStory={(story,index)=>{setStory(story);setStoryIndex(index);}}
       published={published}
       setPublished={setPublished}

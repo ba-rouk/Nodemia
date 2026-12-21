@@ -608,3 +608,53 @@ html,body{max-width:100%;overflow-x:hidden;}
 .nr-profile-sheet-wide .nr-profile-tabs{margin:15px 0 0}
 .nr-profile-sheet-wide .nr-profile-grid{margin:4px 0 0}
 @media(max-width:699px){.nr-profile-sheet-wide{max-width:none;margin-top:-25px}}
+
+
+/* Home stories use the square cards shared with the Chats story row. */
+.nr-stories-row{gap:12px;min-height:94px;padding:10px 14px 12px}
+.nr-stories-row>button{flex:0 0 64px;min-width:64px;gap:6px}
+.nr-story-square{position:relative;display:grid;width:64px;height:64px;place-items:center;overflow:visible;border:2px solid #16865e;border-radius:14px;background:linear-gradient(145deg,#0A2A1E,#1F7A5C);color:#fff}
+.nr-story-square.is-seen{border-color:#d7e8de}
+.nr-story-square.tone-sunset{background:linear-gradient(145deg,#F28C28,#F5B50A)}
+.nr-story-square.tone-green{background:linear-gradient(145deg,#1F7A5C,#0F5C42)}
+.nr-story-square.tone-mint{background:linear-gradient(145deg,#e7f2eb,#c8e3d3);color:#0F5C42}
+.nr-story-square img{width:100%;height:100%;object-fit:cover;border-radius:11px}
+.nr-story-square>b{font-size:17px;font-weight:800}
+.nr-story-square>i{position:absolute;right:-6px;bottom:-6px;display:grid;width:21px;height:21px;place-items:center;border:2px solid #fff;border-radius:50%;background:#0F8A5E;color:white;font-size:15px;font-style:normal;line-height:1}
+.nr-stories-row small{width:64px;font-size:10px}
+
+/* Circle actions follow the rectangular booking/details actions on the right. */
+.nr-cart-circle,.nr-chat-circle{display:grid;width:40px;height:40px;min-width:40px;flex:0 0 40px;place-items:center;border:0;border-radius:50%;background:#F1F5F2;color:#176447}
+.nr-chat-circle{background:#3AA76D;color:#fff}
+.nr-cart-circle svg,.nr-chat-circle svg{width:19px;height:19px}
+.nr-business-actions{gap:6px;flex-wrap:nowrap}
+.nr-business-actions .nr-action-pill{height:40px;min-width:54px;padding:0 12px;font-size:12px}
+.nr-business-actions .nr-buy-pill{min-width:46px}
+@media(max-width:390px){
+  .nr-actions{padding-left:8px;padding-right:8px;gap:3px}
+  .nr-social-actions,.nr-business-actions{gap:3px}
+  .nr-social-actions .nr-metric{min-width:30px;font-size:10px}
+  .nr-business-actions .nr-action-pill{min-width:44px;padding:0 8px;font-size:10px}
+  .nr-cart-circle,.nr-chat-circle{width:36px;height:36px;min-width:36px;flex-basis:36px}
+}
+
+/* Reel header tabs sit in the visual center; the action rail starts lower. */
+.nr-reels-topbar{position:absolute}
+.nr-reels-top-tabs{position:absolute;left:50%;top:50%;width:max-content;max-width:60%;transform:translate(-50%,-50%);flex:0 0 auto;justify-content:center;gap:10px}
+.nr-reels-topbar>button{margin-left:auto}
+.nr-reel-frame-top{right:12px}
+.nr-reel-frame-top .nr-reel-category{margin-right:auto}
+.nr-reel-action-rail{bottom:86px;flex-direction:column-reverse;gap:5px}
+.nr-reel-playback-controls{position:absolute;z-index:11;left:50%;top:48%;display:flex;flex-direction:column;align-items:center;gap:12px;transform:translate(-50%,-50%);pointer-events:none}
+.nr-reel-playback-controls button{display:grid;place-items:center;border:1px solid #ffffff8a;border-radius:50%;background:#08150edb;color:#fff;backdrop-filter:blur(12px);pointer-events:auto}
+.nr-reel-sound-control{width:48px;height:48px}
+.nr-reel-resume-control{width:72px;height:72px}
+.nr-reel-resume-control svg{width:30px;height:30px}
+.nr-photo-real{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover}
+.nr-photo>svg{position:relative;z-index:0}
+.nr-photo-overlay{z-index:2}
+
+/* Narrower phone border in the domain's mobile preview only. */
+.nr-publish-workspace.is-mobile .nr-preview-phone{border-width:5px;padding:9px 5px 6px}
+.nr-publish-workspace.is-mobile .nr-preview-island{top:8px}
+.nr-publish-workspace.is-mobile .nr-preview-scroll{border-radius:34px 34px 26px 26px}
