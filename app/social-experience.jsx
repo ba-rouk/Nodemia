@@ -427,7 +427,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {} }) {
   if(m==="match") return <div className="nd-media nd-media-match"><span>LIVE MATCHDAY</span><strong>{post.headline}</strong></div>;
   if(m==="product") return <div className="nd-media nd-media-product"><div className="nd-lamp-art"><i/><b/></div><span>MOSSGROVE OBJECTS</span></div>;
   if(m==="hotel") return <div className="nd-media nd-media-hotel"><small>LAKE KIVU · RWANDA</small><strong>Escape to the water</strong></div>;
-  if(m==="music") return <div className="nd-media nd-media-music"><b>▶</b><strong>{post.title}</strong><div className="nd-wave">{Array.from({length:25},(_,i)=><i key={i} style={{height:(8+(i*11)%24)+"px"}/>)}</div></div>;
+  if(m==="music") return <div className="nd-media nd-media-music"><b>▶</b><strong>{post.title}</strong><div className="nd-wave">{Array.from({length:25},(_,i)=><i key={i} style={{height:(8+(i*11)%24)+"px"}}/>)}</div></div>;
   if(m==="event") return <div className="nd-media nd-media-event"><small>UP NEXT · KIGALI</small><strong>DESIGN<br/>SYSTEMS</strong><span>01 / 18 · KIGALI</span></div>;
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
