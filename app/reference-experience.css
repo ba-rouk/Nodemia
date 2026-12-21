@@ -537,3 +537,22 @@ html,body{max-width:100%;overflow-x:hidden;}
     max-height:calc(100dvh - 108px);
   }
 }
+
+
+/* Align content widths across the feed and the sticky header. */
+@media(min-width:700px) and (max-width:1199px){
+  .nr-feed-grid{max-width:1100px;}
+  .nr-site-header-inner{max-width:1100px;}
+}
+@media(min-width:1200px){
+  .nr-feed-grid{max-width:1280px;}
+  .nr-site-header-inner{max-width:1280px;}
+}
+@media(max-width:699px){
+  .nr-feed-grid{padding:10px 10px 30px;gap:10px;}
+  .nr-feed-grid .nr-post{border:1px solid #E5E7EB;border-radius:16px;}
+}
+.nr-action-pill{min-height:44px;}
+.nr-chat-circle{width:44px;height:44px;min-width:44px;}
+.nd-unified-bottom-nav .nd-unified-ai{flex-basis:44px;width:44px;height:44px;}
+.nr-reel-frame-top button,.nr-reel-action-rail button{min-width:48px;min-height:48px;}
