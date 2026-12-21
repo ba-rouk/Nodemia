@@ -271,7 +271,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, stories = [], onOpenStory, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -297,6 +297,15 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
+    <div className="nr-stories-row" aria-label="Stories">
+      {stories.slice(0, 5).map((story, index) => <button type="button" key={story.id} onClick={() => onOpenStory?.(story, index)}>
+        <span className={"nr-story-ring " + (story.seen ? "is-seen" : "is-new")}>
+          <span className={"nr-story-avatar nr-story-tone-" + (story.tone || "mint")}>{story.initials}</span>
+          {story.own ? <i>+</i> : null}
+        </span>
+        <small>{story.own ? "My story" : story.name}</small>
+      </button>)}
+    </div>
     <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
         <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")}
@@ -308,14 +317,17 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
-          <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
-          <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
-          <button className="nr-metric" aria-label="Share product post" onClick={() => {navigator.clipboard?.writeText(window.location.origin + "/#/" + "home?post=product");}}><Icon name="send" size={22}/><span>7</span></button>
-          <span className="nr-action-spacer"/>
-          <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
-          <button className="nr-action-pill nr-cart-pill" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={17}/>Cart{cart ? " " + cart : ""}</button>
-          <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
-          <ChatButton target="product" label="Chat with Mossgrove Studio"/>
+          <div className="nr-social-actions">
+            <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
+            <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
+            <button className="nr-metric" aria-label="Share product post" onClick={() => {navigator.clipboard?.writeText(window.location.origin + "/#/" + "home?post=product");}}><Icon name="send" size={22}/><span>7</span></button>
+          </div>
+          <div className="nr-business-actions">
+            <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
+            <button className="nr-action-pill nr-cart-pill" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={17}/>Cart{cart ? " " + cart : ""}</button>
+            <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
+            <ChatButton target="product" label="Chat with Mossgrove Studio"/>
+          </div>
         </div>
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>
@@ -324,13 +336,16 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <LakeArtwork/>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
         <div className="nr-actions">
-          <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
-          <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
-          <button className="nr-metric" aria-label="Share hotel post" onClick={() => {navigator.clipboard?.writeText(window.location.href);}}><Icon name="send" size={22}/></button>
-          <span className="nr-action-spacer"/>
-          <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
-          <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
-          <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
+          <div className="nr-social-actions">
+            <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
+            <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
+            <button className="nr-metric" aria-label="Share hotel post" onClick={() => {navigator.clipboard?.writeText(window.location.href);}}><Icon name="send" size={22}/></button>
+          </div>
+          <div className="nr-business-actions">
+            <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
+            <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
+            <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
+          </div>
         </div>
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
       </article>
@@ -342,7 +357,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>
       <div className="nr-profile-stats"><div><strong>24</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>965</strong><small>Following</small></div></div>
       <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button><button onClick={() => { if (typeof navigator !== "undefined" && navigator.share) navigator.share({ title: "nodemia", url: "https://barouk.nodemia.com" }).catch(()=>{}); else if (typeof navigator !== "undefined") navigator.clipboard?.writeText("https://barouk.nodemia.com"); }}>Share profile</button></div>
-      <button className="nr-customize-ai" onClick={onOpenAI}><Icon name="sparkle" size={16}/>Customize with AI</button>
+
     </header>
     <main className="nr-profile-sheet nr-profile-sheet-wide">
       <div className="nr-profile-url"><span><Icon name="globe" size={16}/>barouk.nodemia.com</span><button onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
