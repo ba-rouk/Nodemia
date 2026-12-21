@@ -255,21 +255,22 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             <button type="button" className="nr-reel-resume-control" aria-label="Resume reel" onClick={e=>{e.stopPropagation();setPaused(v=>({...v,[item.id]:false}));}}><Icon name="play" size={26}/></button>
           </div> : null}
           <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span></div>
-          <aside className="nr-reel-action-rail">
-            <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={27}/><b>{(item.likes+(liked[item.id]?1:0)).toLocaleString("en-US")}</b></button>
-            <button aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={25}/><b>Chat</b></button>
-            <button aria-label="Open comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={26}/><b>{item.comments+(comments[item.id]?.length||0)}</b></button>
-            <button aria-label="Copy reel link" onClick={()=>share(item)}><Icon name="send" size={25}/><b>{item.shares}</b></button>
-            <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><span className="nr-reel-bookmark">▱</span><b>Save</b></button>
-            <button aria-label="More reel options" onClick={()=>setActionSheet({action:"More",item})}>···</button>
-          </aside>
           <div className="nr-reel-content">
             <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
             <p>{item.caption}</p>
             <small>{item.category} · {item.title}</small>
-            <div className="nr-reel-category-actions">
-              {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
-              {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
+            <div className="nr-reel-bottom-row">
+              <div className="nr-reel-category-actions">
+                {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
+                {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
+              </div>
+              <aside className="nr-reel-action-rail" aria-label="Reel actions">
+                <button aria-label="More reel options" title="More" onClick={()=>setActionSheet({action:"More",item})}>···</button>
+                <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name="bookmark" size={21}/></button>
+                <button aria-label="Copy reel link" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/></button>
+                <button aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/></button>
+                <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/></button>
+              </aside>
             </div>
           </div>
           <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
@@ -277,7 +278,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
       </article>)}
     </main>
     {commentReel ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCommentReel(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label="Reel comments"><header><strong>Comments</strong><button aria-label="Close comments" onClick={()=>setCommentReel(null)}>×</button></header><div className="nr-reel-comments-list">{(comments[commentReel]||[]).map((comment,i)=><p key={i}><b>You</b> {comment}</p>)}{!(comments[commentReel]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div><form onSubmit={addComment}><input aria-label="Write a comment" value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form></section></div> : null}
-    {actionSheet ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setActionSheet(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label={actionSheet.action}><header><strong>{actionSheet.action==="More"?"Reel options":actionSheet.action+" · "+actionSheet.item.title}</strong><button aria-label="Close" onClick={()=>setActionSheet(null)}>×</button></header><p>{actionSheet.action==="More"?"Save, share or report this reel.":actionSheet.item.title+" · "+(actionSheet.item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button onClick={()=>{setActionSheet(null);chat(actionSheet.item);}}>Chat with creator</button><button onClick={()=>setActionSheet(null)}>Close</button></div></section></div> : null}
+    {actionSheet ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setActionSheet(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label={actionSheet.action}><header><strong>{actionSheet.action==="More"?"Reel options":actionSheet.action+" · "+actionSheet.item.title}</strong><button aria-label="Close" onClick={()=>setActionSheet(null)}>×</button></header><p>{actionSheet.action==="More"?"Save, share or report this reel.":actionSheet.item.title+" · "+(actionSheet.item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button onClick={()=>{const item=actionSheet.item;const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[actionSheet.item.id]?"Remove from Saved":"Save reel"}</button><button onClick={()=>{setActionSheet(null);chat(actionSheet.item);}}>Chat with creator</button><button onClick={()=>setActionSheet(null)}>Close</button></div></section></div> : null}
   </div>;
 }
 
@@ -288,6 +289,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [profileTab, setProfileTab] = useState("Posts");
   const [cart, setCart] = useState(0);
   const [dialog, setDialog] = useState(null);
+  const [savedPosts, setSavedPosts] = useState({});
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
@@ -325,7 +327,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </nav>
     <main className="nr-feed-grid">
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("product-options")}>···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
@@ -343,7 +345,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("hotel-options")}>···</button></header>
         <LakeArtwork/>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
         <div className="nr-actions">
@@ -363,6 +365,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       </article>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
+    {dialog==="product-options" || dialog==="hotel-options" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog nr-post-options" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Post options</h2><p>{dialog==="product-options"?"Mossgrove Studio":"Kivu View Lodge"}</p><div className="nr-dialog-actions"><button onClick={()=>{const key=dialog==="product-options"?"product":"hotel";const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));setDialog(null);onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[dialog==="product-options"?"product":"hotel"]?"Remove from Saved":"Save post"}</button><button onClick={()=>{const key=dialog==="product-options"?"product":"hotel";navigator.clipboard?.writeText(window.location.origin+"/#/home?post="+key);setDialog(null);onNotify?.("Post link copied.");}}>Share post</button><button onClick={()=>{setDialog(null);onNotify?.("Post reported.");}}>Report</button><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
     {dialog==="product-details" || dialog==="hotel-details" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>{dialog==="product-details"?"Minimal Desk Lamp":"Lake Kivu Garden Suite"}</h2><p>{dialog==="product-details"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setDialog(null);onChat?.(dialog==="product-details"?"product":"hotel");}}>Ask seller</button></div></section></div> : null}
   </div>;
 
