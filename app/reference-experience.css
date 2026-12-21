@@ -713,11 +713,6 @@ html,body{max-width:100%;overflow-x:hidden;}
 }
 
 
-/* Final Home and Reel alignment pass. */
-
-.nr-home-create { grid-column: 1; justify-self: start; }
-
-
 .nr-post-head > .nr-avatar {
   width: 42px;
   height: 42px;
