@@ -126,6 +126,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
   const advanceResumeTimer = useRef(null);
+  const endedReelsRef = useRef({});
   const [activeIndex, setActiveIndex] = useState(0);
   const [liked, setLiked] = useState({});
   const [saved, setSaved] = useState({});
@@ -199,7 +200,10 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     if (!nodes.length) return;
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (!entry.isIntersecting || entry.intersectionRatio < .58) return;
+        if (!entry.isIntersecting || entry.intersectionRatio < .58) {
+          if (entry.intersectionRatio < .4) entry.target.querySelector("video")?.pause();
+          return;
+        }
         const index = Number(entry.target.dataset.index);
         setActiveIndex(index);
         nodes.forEach((node, nodeIndex) => {
@@ -247,6 +251,13 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
       if (!document.hidden && !commentReel && !actionSheet && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
     }, 8000);
     return () => window.clearTimeout(timer);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
+
+  useEffect(() => {
+    const item = REEL_ITEMS[activeIndex];
+    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
+    delete endedReelsRef.current[item.id];
+    scrollTo(activeIndex + 1);
   }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
@@ -301,7 +312,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             onDoubleClick={()=>like(item)}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
             <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop={!autoScroll} playsInline preload="metadata" aria-hidden="true"
-              onEnded={()=>{if(autoScroll && tabVisible && !interactionPaused && !commentReel && !actionSheet && !(paused[item.id] ?? false) && activeIndex===index) scrollTo(index+1);}}/>
+              onEnded={()=>{endedReelsRef.current[item.id]=true;if(autoScroll && tabVisible && !interactionPaused && !commentReel && !actionSheet && !(paused[item.id] ?? false) && activeIndex===index){delete endedReelsRef.current[item.id];scrollTo(index+1);}}}/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
             {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
@@ -329,7 +340,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
               <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>setActionSheet({action:"More",item})}><span aria-hidden="true">···</span></button>
             </aside>
           </div>
-          <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
+          <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
     </main>
