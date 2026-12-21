@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const paths = {
   search: <><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4"/></>,
@@ -95,7 +95,183 @@ function ProductCard({ title, price, slot, kind, onAsk }) {
   </article>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, published = false, setPublished = () => {} }) {
+
+const REEL_ITEMS = [
+  {id:"mossgrove",account:"Mossgrove Studio",initials:"MS",verified:true,title:"Minimal Desk Lamp",caption:"A considered light for focused work. Warm emerald anodized finish.",category:"Product",type:"product",likes:2230,comments:86,shares:42,scene:"lamp",price:"75,000 RWF",videoSrc:"",chatTarget:"product"},
+  {id:"kivu",account:"Kivu View Lodge",initials:"KV",verified:true,title:"Escape to the water",caption:"A quiet stay on the shores of Lake Kivu. Your view is waiting.",category:"Hotel",type:"hotel",likes:1204,comments:26,shares:19,scene:"lake",price:"185,000 RWF / night",videoSrc:"",chatTarget:"hotel"},
+  {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",videoSrc:"",chatTarget:"creator"},
+  {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"ordinary",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"music"},
+  {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"}
+];
+
+function ReelsPage({ onChat, onNotify, onNavigate }) {
+  const feedRef = useRef(null);
+  const itemRefs = useRef([]);
+  const lastTap = useRef(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [liked, setLiked] = useState({});
+  const [saved, setSaved] = useState({});
+  const [following, setFollowing] = useState({});
+  const [paused, setPaused] = useState({});
+  const [muted, setMuted] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.muted") !== "false"; } catch(e) { return true; } });
+  const [tab, setTab] = useState("For you");
+  const [commentReel, setCommentReel] = useState(null);
+  const [comments, setComments] = useState({});
+  const [commentDraft, setCommentDraft] = useState("");
+  const [burstId, setBurstId] = useState("");
+  const [flashId, setFlashId] = useState("");
+  const [actionSheet, setActionSheet] = useState(null);
+
+  const scrollTo = (index) => {
+    const next = Math.max(0, Math.min(REEL_ITEMS.length - 1, index));
+    itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+  };
+  const showHeartBurst = (item) => {
+    setBurstId(item.id);
+    window.setTimeout(() => setBurstId(current => current === item.id ? "" : current), 650);
+  };
+  const toggleLike = (item) => setLiked(v => {
+    const next = !v[item.id];
+    if (next) showHeartBurst(item);
+    return {...v, [item.id]: next};
+  });
+  const like = (item) => {
+    setLiked(v => ({...v, [item.id]: true}));
+    showHeartBurst(item);
+  };
+  const togglePlayback = (item) => {
+    setPaused(v => ({...v, [item.id]: !(v[item.id] ?? false)}));
+    setFlashId(item.id);
+    window.setTimeout(() => setFlashId(current => current === item.id ? "" : current), 480);
+  };
+  const toggleMute = () => setMuted(v => { const next = !v; try { window.localStorage.setItem("nodemia.reels.muted", String(next)); } catch(e) {} return next; });
+
+  useEffect(() => {
+    const root = feedRef.current;
+    if (!root) return;
+    const nodes = Array.from(root.querySelectorAll(".nr-reel-item"));
+    if (!nodes.length) return;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting || entry.intersectionRatio < .58) return;
+        const index = Number(entry.target.dataset.index);
+        setActiveIndex(index);
+        nodes.forEach((node, nodeIndex) => {
+          const video = node.querySelector("video");
+          if (!video) return;
+          const source = video.dataset.src || "";
+          if (nodeIndex === index && source) {
+            if (!video.src) video.src = source;
+            video.muted = muted;
+            if (!(paused[REEL_ITEMS[index].id] ?? false)) video.play().catch(() => {});
+          } else {
+            video.pause();
+          }
+        });
+        nodes.forEach((node,nodeIndex)=>{
+          const scene=node.querySelector(".nr-reel-visual");
+          const progress=node.querySelector(".nr-reel-progress");
+          if(scene)scene.classList.toggle("is-inactive",nodeIndex!==index);
+          if(progress)progress.classList.toggle("is-inactive",nodeIndex!==index);
+        });
+      });
+    }, {root, threshold:[.58,.72]});
+    nodes.forEach(node => observer.observe(node));
+    return () => { observer.disconnect(); nodes.forEach(node => node.querySelector("video")?.pause()); };
+  }, [muted, paused]);
+
+  useEffect(() => {
+    const node = itemRefs.current[activeIndex];
+    const video = node?.querySelector("video");
+    if (video?.src) {
+      video.muted = muted;
+      if (paused[REEL_ITEMS[activeIndex].id]) video.pause();
+      else video.play().catch(() => {});
+    }
+  }, [activeIndex, muted, paused]);
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
+      if (event.key === "ArrowDown" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
+      else if (event.key === "ArrowUp" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
+      else if (event.code === "Space") { event.preventDefault(); togglePlayback(REEL_ITEMS[activeIndex]); }
+      else if (event.key.toLowerCase() === "m") { event.preventDefault(); toggleMute(); }
+      else if (event.key.toLowerCase() === "l") { event.preventDefault(); like(REEL_ITEMS[activeIndex]); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeIndex, muted, paused]);
+
+  const share = async (item) => {
+    const url = window.location.origin + "/#/reels?reel=" + item.id;
+    try { await navigator.clipboard.writeText(url); onNotify?.("Reel link copied."); }
+    catch(e) { onNotify?.(url); }
+  };
+  const addComment = (event) => {
+    event.preventDefault();
+    const text = commentDraft.trim();
+    if (!text || !commentReel) return;
+    setComments(v => ({...v, [commentReel]: [...(v[commentReel] || []), text]}));
+    setCommentDraft("");
+    onNotify?.("Comment added.");
+  };
+  const chat = (item) => onChat?.(item.chatTarget);
+  const selectAction = (action, item) => {
+    if (action === "Cart") { onNotify?.(item.title + " added to cart."); return; }
+    setActionSheet({action, item});
+  };
+
+  return <div className="nr-reels-page">
+    <div className="nr-reels-topbar">
+      <h1>Reels</h1>
+      <div className="nr-reels-top-tabs"><button className={tab==="For you"?"is-active":""} onClick={()=>setTab("For you")}>For you</button><span>|</span><button className={tab==="Following"?"is-active":""} onClick={()=>setTab("Following")}>Following</button></div>
+      <button aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
+    </div>
+    <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
+    <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed">
+      {REEL_ITEMS.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
+        <div className="nr-reel-frame">
+          <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
+            role="button" tabIndex={0} aria-label={(paused[item.id] ?? false) ? "Play reel" : "Pause reel"}
+            onClick={()=>{const now=Date.now();if(now-lastTap.current<320){like(item);}else{togglePlayback(item);}lastTap.current=now;}}
+            onDoubleClick={()=>like(item)}
+            onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
+            <video data-src={item.videoSrc || ""} muted={muted} loop playsInline preload="metadata" aria-hidden="true"/>
+            <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
+            <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
+            {flashId===item.id ? <span className="nr-reel-pause-indicator">{(paused[item.id] ?? false) ? "▶" : "Ⅱ"}</span> : null}
+            {burstId===item.id ? <span className="nr-reel-heart-burst">♥</span> : null}
+          </div>
+          <div className="nr-reels-gradient"/>
+          <div className="nr-reel-frame-top"><span className="nr-reel-category">{item.category}</span><button aria-label={muted?"Unmute reels":"Mute reels"} onClick={toggleMute}>{muted?"◖×":"◖"}</button></div>
+          <aside className="nr-reel-action-rail">
+            <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={27}/><b>{(item.likes+(liked[item.id]?1:0)).toLocaleString("en-US")}</b></button>
+            <button aria-label="Open comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={26}/><b>{item.comments+(comments[item.id]?.length||0)}</b></button>
+            <button aria-label="Copy reel link" onClick={()=>share(item)}><Icon name="send" size={25}/><b>{item.shares}</b></button>
+            <button className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><span className="nr-reel-bookmark">▱</span><b>Save</b></button>
+            <button aria-label="More reel options" onClick={()=>setActionSheet({action:"More",item})}>···</button>
+          </aside>
+          <div className="nr-reel-content">
+            <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
+            <p>{item.caption}</p>
+            <small>{item.category} · {item.title}</small>
+            <div className="nr-reel-category-actions">
+              {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button></> : null}
+              {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button></> : null}
+              <button className="nr-reel-chat" aria-label={"Chat with " + item.account} onClick={()=>chat(item)}><Icon name="chat" size={20}/></button>
+            </div>
+          </div>
+          <div className={"nr-reel-progress" + ((paused[item.id] ?? false)?" is-paused":"")}><i/></div>
+        </div>
+      </article>)}
+    </main>
+    {commentReel ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCommentReel(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label="Reel comments"><header><strong>Comments</strong><button aria-label="Close comments" onClick={()=>setCommentReel(null)}>×</button></header><div className="nr-reel-comments-list">{(comments[commentReel]||[]).map((comment,i)=><p key={i}><b>You</b> {comment}</p>)}{!(comments[commentReel]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div><form onSubmit={addComment}><input aria-label="Write a comment" value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form></section></div> : null}
+    {actionSheet ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setActionSheet(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label={actionSheet.action}><header><strong>{actionSheet.action==="More"?"Reel options":actionSheet.action+" · "+actionSheet.item.title}</strong><button aria-label="Close" onClick={()=>setActionSheet(null)}>×</button></header><p>{actionSheet.action==="More"?"Save, share or report this reel.":actionSheet.item.title+" · "+(actionSheet.item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button onClick={()=>{setActionSheet(null);chat(actionSheet.item);}}>Chat with creator</button><button onClick={()=>setActionSheet(null)}>Close</button></div></section></div> : null}
+  </div>;
+}
+
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -109,46 +285,73 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
   const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
 
-  const Home = () => <div className="nr-device-stage"><div className="nr-device-frame"><div className="nr-device-screen">
-    <StatusBar/>
-    <header className="nr-home-top"><div className="nr-wordmark">nodemia<span>.</span></div><div className="nr-top-actions"><button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={25}/></button><button aria-label="Notifications" onClick={() => go("/notifications")}><Icon name="heart" size={26}/></button></div></header>
-    <nav className="nr-chip-row" aria-label="Feed categories">{["For you", "Football", "Music", "Tech", "Local business", "+"].map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")} aria-pressed={category === item} onClick={() => item === "+" ? go("/settings/feed") : setCategory(item)}>{item}</button>)}</nav>
-    <main className="nr-feed-scroll">
+
+  const Home = () => <div className="nr-home-page">
+    <header className="nr-site-header">
+      <div className="nr-site-header-inner">
+        <button className="nr-home-create" aria-label="Create a post" onClick={() => go("/create/media")}><Icon name="plus" size={25}/></button>
+        <div className="nr-site-wordmark">nodemia<span>.</span></div>
+        <div className="nr-site-tools">
+          <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={24}/></button>
+          <button aria-label="Likes and notifications" onClick={() => go("/notifications")}><Icon name="heart" size={25}/></button>
+        </div>
+      </div>
+    </header>
+    <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+      {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
+        <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")}
+          aria-pressed={category === item} onClick={() => item === "+" ? go("/settings/feed") : setCategory(item)}>{item}</button>
+      )}
+    </nav>
+    <main className="nr-feed-grid">
       <article className="nr-post">
         <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
         <LampArtwork/>
-        <div className="nr-actions"><button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button><button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button><button className="nr-metric" aria-label="Share post"><Icon name="send" size={22}/><span>7</span></button><span className="nr-action-spacer"/><button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button><button className="nr-action-pill nr-cart-pill" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={17}/>Cart{cart ? " " + cart : ""}</button><button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button><ChatButton target="product" label="Chat with Mossgrove Studio"/></div>
+        <div className="nr-actions">
+          <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
+          <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
+          <button className="nr-metric" aria-label="Share product post" onClick={() => {navigator.clipboard?.writeText(window.location.origin + "/#/" + "home?post=product");}}><Icon name="send" size={22}/><span>7</span></button>
+          <span className="nr-action-spacer"/>
+          <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
+          <button className="nr-action-pill nr-cart-pill" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={17}/>Cart{cart ? " " + cart : ""}</button>
+          <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
+          <ChatButton target="product" label="Chat with Mossgrove Studio"/>
+        </div>
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>
       <article className="nr-post">
         <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options">···</button></header>
         <LakeArtwork/>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
-        <div className="nr-actions"><button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button><button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button><button className="nr-metric" aria-label="Share hotel post"><Icon name="send" size={22}/></button><span className="nr-action-spacer"/><button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button><button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button><ChatButton target="hotel" label="Chat with Kivu View Lodge"/></div>
+        <div className="nr-actions">
+          <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
+          <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
+          <button className="nr-metric" aria-label="Share hotel post" onClick={() => {navigator.clipboard?.writeText(window.location.href);}}><Icon name="send" size={22}/></button>
+          <span className="nr-action-spacer"/>
+          <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
+          <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
+          <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
+        </div>
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
       </article>
     </main>
-    <nav className="nr-home-nav" aria-label="Main navigation"><button className="is-active" aria-label="Home" aria-current="page"><Icon name="home" size={26}/></button><button aria-label="Reels" onClick={() => go("/reels")}><Icon name="reels" size={26}/></button><button aria-label="Messages" onClick={() => go("/messages")}><Icon name="message" size={26}/></button><button aria-label="Profile" onClick={() => go("/profile")}><Icon name="user" size={26}/></button><button aria-label="Nodemia AI" onClick={onOpenAI} onPointerDown={(e)=>{e.currentTarget.dataset.holdTimer=String(window.setTimeout(()=>onOpenAI?.(),4000));}} onPointerUp={(e)=>window.clearTimeout(Number(e.currentTarget.dataset.holdTimer))} onPointerLeave={(e)=>window.clearTimeout(Number(e.currentTarget.dataset.holdTimer))}><span className="nr-nav-n">n</span></button></nav>
-  </div></div></div>;
+    {dialog==="product-details" || dialog==="hotel-details" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>{dialog==="product-details"?"Minimal Desk Lamp":"Lake Kivu Garden Suite"}</h2><p>{dialog==="product-details"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setDialog(null);onChat?.(dialog==="product-details"?"product":"hotel");}}>Ask seller</button></div></section></div> : null}
+  </div>;
 
-  const Profile = () => <div className="nr-device-stage"><div className="nr-device-frame"><div className="nr-device-screen nr-profile-screen">
-    <StatusBar profile/>
+  const Profile = () => <div className="nr-profile-page">
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>
       <div className="nr-profile-stats"><div><strong>24</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>965</strong><small>Following</small></div></div>
       <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button><button onClick={() => { if (typeof navigator !== "undefined" && navigator.share) navigator.share({ title: "nodemia", url: "https://barouk.nodemia.com" }).catch(()=>{}); else if (typeof navigator !== "undefined") navigator.clipboard?.writeText("https://barouk.nodemia.com"); }}>Share profile</button></div>
       <button className="nr-customize-ai" onClick={onOpenAI}><Icon name="sparkle" size={16}/>Customize with AI</button>
     </header>
-    <main className="nr-profile-sheet">
+    <main className="nr-profile-sheet nr-profile-sheet-wide">
       <div className="nr-profile-url"><span><Icon name="globe" size={16}/>barouk.nodemia.com</span><button onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
       <section className="nr-profile-section"><h2>Mood boards</h2><div className="nr-mood-row"><div className="nr-mood nr-mood-ui">UI | UX</div><div className="nr-mood nr-mood-forms">Forms</div><div className="nr-mood nr-mood-photos">Photos</div><div className="nr-mood nr-mood-type">Type</div></div></section>
       <section className="nr-profile-section"><div className="nr-section-heading"><h2>Highlights</h2><button onClick={() => go("/create/media")}>New</button></div><div className="nr-highlights"><button onClick={() => go("/create/media")}><span><Icon name="plus" size={23}/></span><small>New</small></button><button onClick={() => setProfileTab("Posts")}><span className="is-filled"><Icon name="sparkle" size={23}/></span><small>Work</small></button><button onClick={() => setProfileTab("Reels")}><span><Icon name="music" size={23}/></span><small>Music</small></button></div></section>
       <div className="nr-profile-tabs" role="tablist">{["Posts","Reels","Tagged"].map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab}</button>)}</div>
       <div className="nr-profile-grid" aria-label={profileTab + " grid"}><div className="nr-grid-tile nr-grid-green"><div className="nr-abstract-ui"/></div><div className="nr-grid-tile nr-grid-orange"/><div className="nr-grid-tile nr-grid-grey"><div className="nr-pedestal"/></div><div className="nr-grid-tile nr-grid-green"><div className="nr-abstract-ui"/></div><div className="nr-grid-tile nr-grid-sage"/><div className="nr-grid-tile nr-grid-grey"><div className="nr-pedestal"/></div></div>
     </main>
-    <div className="nr-profile-bottom"><nav className="nr-profile-dock" aria-label="Profile navigation"><button aria-label="Home" onClick={() => go("/home")}><Icon name="home" size={24}/></button><button aria-label="Reels" onClick={() => go("/reels")}><Icon name="reels" size={24}/></button><button aria-label="Messages" onClick={() => go("/messages")}><Icon name="send" size={23}/></button><button className="is-active" aria-label="Profile" aria-current="page"><Icon name="user" size={24}/></button></nav><button className="nr-profile-n" aria-label="Nodemia AI" onClick={onOpenAI} onPointerDown={(e)=>{e.currentTarget.dataset.holdTimer=String(window.setTimeout(()=>onOpenAI?.(),4000));}} onPointerUp={(e)=>window.clearTimeout(Number(e.currentTarget.dataset.holdTimer))} onPointerLeave={(e)=>window.clearTimeout(Number(e.currentTarget.dataset.holdTimer))}>n<sup>•</sup></button></div>
-    <div className="nr-home-indicator"/>
-  </div></div></div>;
-
+  </div>;
   const PublicProfile = () => <div className="nr-public-site">
     <div className="nr-public-top"><div className="nr-public-wordmark">nodemia<span>.</span></div><span>@nodemia</span></div>
     <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={() => setDialog("book") }><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
@@ -170,8 +373,9 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     {dialog==="book" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Book a consultation</h2><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
   </div>;
 
-  if (route === "/profile") return <Profile/>;
-  if (route === "/publish") return <Publish/>;
-  if (route === "/home") return <Home/>;
+  if (route === "/profile") return Profile();
+  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go}/>;
+  if (route === "/publish") return Publish();
+  if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;
 }
