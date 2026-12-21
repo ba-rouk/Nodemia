@@ -101,14 +101,14 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
       <div className="nd-profile-location"><Icon name="user" size={17}/><span>{location}</span></div>
       <p className="nd-profile-bio">{own?"Creator & Builder in Kigali, building digital products and connected experiences.":bio}</p>
       <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
-      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button><Button variant="soft" onClick={onCustomize}>Customize with AI</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
+      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
     </div>
     <div className="nd-profile-desktop-layout">
       <div className="nd-profile-desktop-top"><button onClick={onAccount}>@{handle} ▾</button>{own?<button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button>:null}</div>
       <div className="nd-profile-desktop-row">
         <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
         <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p>{bio}</p><span><Icon name="user" size={16}/> {location}</span></div>
-        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button><Button variant="soft" onClick={onCustomize}>Customize with AI</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
+        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
       </div>
       {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
     </div>
@@ -143,6 +143,7 @@ function Icon({ name, size = 21, filled = false }) {
     cart:<><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
     image:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
     more:<><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
+    moreVertical:<><circle cx="12" cy="5" r="1.25" fill="currentColor"/><circle cx="12" cy="12" r="1.25" fill="currentColor"/><circle cx="12" cy="19" r="1.25" fill="currentColor"/></>,
     spark:<path d="m12 2 1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-2.8L12 2Z"/>,
     eye:<><path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.7"/></>,
     mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
@@ -408,7 +409,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <div className="nd-thread-identity"><strong>{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
         <div className="nd-thread-header-actions">
           <button type="button" onClick={()=>notify("Voice calls are not enabled yet.")} aria-label="Voice call"><Icon name="phone"/></button>
-          <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="more"/></button>
+          <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="moreVertical"/></button>
         </div>
       </header>
       {contextPost?<div className="nd-shared-post-row"><Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account}{contextPost.price ? <> · <Money value={contextPost.price}/></> : " · Shared post"}</span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card><div className="nd-shared-post-actions"><button onClick={()=>openSheet("share",{post:contextPost})} aria-label="Forward post">➤</button><button onClick={()=>openAssistant()} aria-label="Ask AI about post"><Icon name="chat"/></button></div></div>:null}
@@ -638,6 +639,8 @@ function PublicSite({handle:publicHandle,onChat}){
         }
         openChat(conversation,targetPost);
       }}
+      stories={STORIES}
+      onOpenStory={(story,index)=>{setStory(story);setStoryIndex(index);}}
       published={published}
       setPublished={setPublished}
     />;
@@ -664,7 +667,7 @@ function PublicSite({handle:publicHandle,onChat}){
   }
 
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
-  const sharedNavRoute=mainTab||routePath==="/publish"||routePath.startsWith("/chat/");
+  const sharedNavRoute=mainTab||routePath==="/publish";
   const hideNav=!sharedNavRoute||routePath.startsWith("/create");
   const hideSidebar=sharedNavRoute||routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/chat/")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
   const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Chats","send"],["explore","Explore","search"],["notifications","Notifications","heart"],["create","Create","plus"],["profile","Profile","user"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
