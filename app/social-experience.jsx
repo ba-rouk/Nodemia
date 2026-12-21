@@ -179,7 +179,7 @@ function Empty({ title, text, action, onAction }) { return <div className="nd-em
 function Money({ value }) { return <>{Number(value||0).toLocaleString("en-US")} RWF</>; }
 
 function Media({ post }) {
-  const url=post.mediaUrl||post.imageUrl||post.videoUrl||"";
+  const url=post.mediaUrl||(post.videoUrl||post.imageUrl||"");
   const isVideo=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl;
   if(url){
     const ratio=post.mediaWidth&&post.mediaHeight?post.mediaWidth+" / "+post.mediaHeight:undefined;
