@@ -3077,13 +3077,5 @@ body { font-size: 14px; }
 }
 
 
-/* Mobile conversation view: edge-to-edge thread with composer above the keyboard. */
-@media(max-width:699px){
- .nd-thread-with-list{position:fixed;z-index:70;top:var(--nd-chat-vv-top,0px);left:0;right:0;width:100%;height:var(--nd-chat-vh,100dvh);min-height:0;padding:0!important;overflow:hidden;display:block;}
- .nd-thread-with-list>.nd-thread-page{width:100%;height:100%;min-height:0;max-height:100%;padding:0!important;overflow:hidden;border:0;border-radius:0;display:flex;flex-direction:column;}
- .nd-thread-page .nd-thread-head{position:relative;top:auto;flex:0 0 calc(60px + env(safe-area-inset-top));min-height:calc(60px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);}
- .nd-thread-page .nd-thread-messages{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding-bottom:14px;}
- .nd-thread-composer-wrap{position:relative;z-index:30;flex:0 0 auto;margin-top:auto;padding-bottom:env(safe-area-inset-bottom);background:#fffffff5;}
- .nd-thread-page .nd-chat-composer{position:relative;bottom:auto!important;margin:0;padding:8px 10px 8px;}
-}
-@media(min-width:700px){.nd-thread-with-list{padding-bottom:0;}}
+/* Keep the five-slot mobile navigation clear of the device safe-area inset. */
+@media(max-width:699px){.nd-unified-nav-wrap{padding-right:calc(14px + env(safe-area-inset-right,0px));padding-left:14px;}.nd-unified-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));min-width:0;}}
