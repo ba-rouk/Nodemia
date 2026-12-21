@@ -196,7 +196,7 @@ function Media({ post }) {
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
 }
-function PostCard({ post, liked, saved, onLike, onSave, onComments, onShare, onMenu, onAction, onAsk }) {
+function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, onAsk }) {
   const commerce=post.type!=="ordinary";
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
