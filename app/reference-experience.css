@@ -527,3 +527,13 @@ html,body{max-width:100%;overflow-x:hidden;}
 @media(prefers-reduced-motion:reduce){
   .nr-reel-visual:before{transform:none!important;}
 }
+
+
+@media(min-width:700px){
+  .nr-reel-frame{
+    width:min(420px,calc((100dvh - 108px)*0.5625));
+    height:auto;
+    aspect-ratio:9/16;
+    max-height:calc(100dvh - 108px);
+  }
+}
