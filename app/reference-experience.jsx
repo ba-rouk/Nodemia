@@ -141,7 +141,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const [comments, setComments] = useState({});
   const [commentDraft, setCommentDraft] = useState("");
   const [burstId, setBurstId] = useState("");
-  const [flashId, setFlashId] = useState("");
   const [actionSheet, setActionSheet] = useState(null);
 
   const scrollTo = (index) => {
@@ -163,8 +162,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   };
   const togglePlayback = (item) => {
     setPaused(v => ({...v, [item.id]: !(v[item.id] ?? false)}));
-    setFlashId(item.id);
-    window.setTimeout(() => setFlashId(current => current === item.id ? "" : current), 480);
   };
   const toggleMute = () => setMuted(v => { const next = !v; try { window.localStorage.setItem("nodemia.reels.muted", String(next)); } catch(e) {} return next; });
   const toggleAutoScroll = () => {
