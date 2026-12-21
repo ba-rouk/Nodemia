@@ -2566,3 +2566,20 @@ body { font-size: 14px; }
   .nd-post-actions > .nd-post-social-actions button svg { width: 19px; height: 19px; }
   .nd-post-actions > .nd-transaction-actions { gap: 4px; }
 }
+
+
+/* The Publish route uses its own bottom action panel, not the shared navigation. */
+.nd-app-shell[data-route="publish"] {
+  --nav-h: 0px;
+  --nr-nav-height: 0px;
+}
+.nd-app-shell[data-route="publish"] .nd-app-viewport {
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+}
+.nd-app-shell[data-route="publish"] .nd-unified-nav-wrap,
+.nd-app-shell[data-route="publish"] .nd-floating-controls,
+.nd-app-shell[data-route="publish"] .nd-ai-fab,
+.nd-app-shell[data-route="publish"] .nd-sidebar-ai {
+  display: none !important;
+}
