@@ -2471,3 +2471,43 @@ body { font-size: 14px; }
 /* Center the Home wordmark over the actual viewport width. */
 .nd-home-top { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
 .nd-home-top > .nd-wordmark { justify-self:center; }
+
+
+/* Final feed consistency: rounded-square identity tiles, aligned captions and one-line actions. */
+.nd-post-head > .nd-avatar {
+  width: 43px;
+  height: 43px;
+  flex: 0 0 43px;
+  border-radius: 13px !important;
+}
+.nd-post-who strong {
+  font-size: 15px !important;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.nd-post-actions {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.nd-post-actions > .nd-post-social-actions {
+  flex: 0 0 auto;
+}
+.nd-post-social-actions button:first-child {
+  justify-content: flex-start;
+}
+.nd-post-actions > .nd-transaction-actions {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+}
+.nd-post-caption {
+  padding-left: 13px !important;
+}
+
+/* Keep the Home wordmark on the viewport centerline, independent of control widths. */
+.nd-home-top {
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr) !important;
+}
+.nd-home-top > button:first-child { grid-column: 1; justify-self: start; }
+.nd-home-top > .nd-wordmark { grid-column: 2; justify-self: center; text-align: center; }
+.nd-home-top > div:last-child { grid-column: 3; justify-self: end; }
