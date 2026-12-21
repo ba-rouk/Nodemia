@@ -989,6 +989,8 @@ function PublicSite({handle:publicHandle,onChat}){
   const routePath=normalizeRoutePath(route).split("?")[0];
   useEffect(()=>{
     if(!routePath.startsWith("/chat/"))return;
+    const appViewport=document.querySelector(".nd-app-viewport");
+    if(appViewport)appViewport.scrollTop=0;
     const node=threadMessagesRef.current;
     if(!node)return;
     const frame=window.requestAnimationFrame(()=>{node.scrollTo({top:node.scrollHeight,behavior:"auto"});});
