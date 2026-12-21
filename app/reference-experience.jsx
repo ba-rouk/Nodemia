@@ -373,9 +373,9 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     {dialog==="book" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Book a consultation</h2><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
   </div>;
 
-  if (route === "/profile") return <Profile/>;
+  if (route === "/profile") return Profile();
   if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go}/>;
-  if (route === "/publish") return <Publish/>;
-  if (route === "/home") return <Home/>;
+  if (route === "/publish") return Publish();
+  if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;
 }
