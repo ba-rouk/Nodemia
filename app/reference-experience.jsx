@@ -113,7 +113,7 @@ const REEL_ITEMS = [
 
 const formatReelCount = value => {
   const amount = Math.max(0, Number(value) || 0);
-  const compact = number => Number(number.toFixed(number >= 10 ? 0 : 1)).toString();
+  const compact = number => Number(number.toFixed(1)).toString();
   if (amount >= 1_000_000) return `${compact(amount / 1_000_000)}M`;
   if (amount >= 1_000) return `${compact(amount / 1_000)}K`;
   return String(amount);
