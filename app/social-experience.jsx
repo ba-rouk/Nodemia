@@ -238,7 +238,7 @@ function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, 
 }
 
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
-  const [route,setRoute]=useState("/home"),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
+  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState({});
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS);
@@ -267,7 +267,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-    function openAssistant(){setAssistantState("popup");setAssistantMenu(false);}
+    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantState("popup");setAssistantMenu(false);}
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
   function importMedia(e){
     const files=Array.from(e.target.files||[]);
@@ -312,6 +312,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const read=()=>{
       const next=normalizeRoutePath(window.location.hash.replace(/^#/,"")||"/home");
       setRoute(next);
+      setRouteReady(true);
       setGlobalError(null);
     };
     if(!window.location.hash)window.location.hash="#/home";
@@ -377,7 +378,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     go("/home");
     notify("Your post is visible in this preview.");
   }
-  function startHold(){holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);setFabProgress(0);openAssistant();}},60);}
+  function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);setFabProgress(0);openAssistant();}},60);}
   function endHold(){if(holdTimer.current)window.clearInterval(holdTimer.current);setFabProgress(0);}
   function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
@@ -704,6 +705,22 @@ function PublicSite({handle:publicHandle,onChat}){
   function Cart(){const lines=cart.length?cart:[POSTS[1]],total=lines.reduce((s,p)=>s+Number(p.price||75000),0);return <div className="nd-page"><Header title="Your cart" subtitle="Review items before checkout."/>{lines.map((p,i)=><Card key={p.id+i}><div className="nd-row-between"><b>{p.title||p.headline}</b><button onClick={()=>setCart(v=>v.filter((_,n)=>n!==i))}>Remove</button></div><p>{p.account} · Qty 1</p><Money value={p.price||75000}/></Card>)}<Card><div className="nd-row-between"><b>Total</b><b><Money value={total}/></b></div></Card><Button className="nd-full" onClick={()=>openSheet("checkout",{post:lines[0],total})}>Checkout</Button><Callout warning>Payments are simulated. No payment provider is contacted.</Callout></div>;}
 
   const routePath=normalizeRoutePath(route).split("?")[0];
+  useEffect(()=>{
+    if(routePath==="/publish"){
+      document.body.dataset.route="publish";
+      setAssistantState("closed");
+      setAssistantMenu(false);
+      setSheet(null);
+      setStory(null);
+      setToast("");
+      endHold();
+    }else if(document.body.dataset.route==="publish"){
+      delete document.body.dataset.route;
+    }
+    return ()=>{
+      if(document.body.dataset.route==="publish")delete document.body.dataset.route;
+    };
+  },[routePath]);
   const referenceScreen = ["/home", "/profile", "/publish", "/reels"].includes(routePath);
   function Screen(){
     if(referenceScreen)return <ReferenceExperience
@@ -764,18 +781,18 @@ function PublicSite({handle:publicHandle,onChat}){
 
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
   const sharedNavRoute=mainTab||routePath==="/publish";
-  const hideNav=!sharedNavRoute||routePath.startsWith("/create");
+  const hideNav=!routeReady||routePath==="/publish"||!sharedNavRoute||routePath.startsWith("/create");
   const hideSidebar=sharedNavRoute||routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/chat/")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
   const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Chats","send"],["explore","Explore","search"],["notifications","Notifications","heart"],["create","Create","plus"],["profile","Profile","user"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(scrolled!==(top>90))setScrolled(top>90);if(routePath==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
   function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(id==="profile"&&routePath.startsWith("/profile")||routePath==="/"+id)?"is-active":""} onClick={()=>go(id==="create"?"/create/media":id==="profile"?"/profile":"/"+id)}><Icon name={icon} size={28}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
-  return <main className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
+  return <main data-route={routePath==="/publish"?"publish":undefined} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
     {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistant} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
-    {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>An unexpected browser error occurred.</p><button onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}{toast?<div className="nd-toast" role="status">{toast}</div>:null}
-    {Sheet()}
-    {StoryViewer()}
-    {assistantState!=="closed"?<div className="nd-assistant-backdrop" onClick={()=>setAssistantState("closed")}><section className={"nd-assistant-card "+(assistantState==="full"?"is-full":"is-popup")} onClick={e=>e.stopPropagation()} onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy<-40)setAssistantState("full");if(dy>60)setAssistantState(assistantState==="full"?"popup":"closed");}}><button className="nd-assistant-grabber" onClick={()=>setAssistantState(v=>v==="full"?"popup":"full")}/>{assistantState==="full"?<header><button onClick={()=>notify("No chats yet.")}>☰</button><span/><button onClick={()=>setAssistantMessages([])}>＋</button><button onClick={()=>setAssistantState("closed")}>×</button></header>:null}<div className="nd-assistant-conversation">{assistantMessages.map(m=><p key={m.id}>{m.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([x,fn])=><button key={x} onClick={()=>{setAssistantMenu(false);fn();}}>{x}</button>)}</div>:null}<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/><input id="nd-ai-photo" hidden type="file" accept="image/*"/></section></div>:null}
+    {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>An unexpected browser error occurred.</p><button onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}{routePath!=="/publish"&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
+    {routePath!=="/publish"?Sheet():null}
+    {routePath!=="/publish"?StoryViewer():null}
+    {routePath!=="/publish"&&assistantState!=="closed"?<div className="nd-assistant-backdrop" onClick={()=>setAssistantState("closed")}><section className={"nd-assistant-card "+(assistantState==="full"?"is-full":"is-popup")} onClick={e=>e.stopPropagation()} onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy<-40)setAssistantState("full");if(dy>60)setAssistantState(assistantState==="full"?"popup":"closed");}}><button className="nd-assistant-grabber" onClick={()=>setAssistantState(v=>v==="full"?"popup":"full")}/>{assistantState==="full"?<header><button onClick={()=>notify("No chats yet.")}>☰</button><span/><button onClick={()=>setAssistantMessages([])}>＋</button><button onClick={()=>setAssistantState("closed")}>×</button></header>:null}<div className="nd-assistant-conversation">{assistantMessages.map(m=><p key={m.id}>{m.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([x,fn])=><button key={x} onClick={()=>{setAssistantMenu(false);fn();}}>{x}</button>)}</div>:null}<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/><input id="nd-ai-photo" hidden type="file" accept="image/*"/></section></div>:null}
   </main>;
 }

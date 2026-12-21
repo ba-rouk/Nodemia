@@ -288,6 +288,50 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   </div>;
 }
 
+function ScaledPhonePreview({ children }) {
+  const screenRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [scale, setScale] = useState(1);
+  const [scaledHeight, setScaledHeight] = useState(0);
+
+  useEffect(() => {
+    const screen = screenRef.current;
+    const canvas = canvasRef.current;
+    if (!screen || !canvas) return;
+
+    let frame = 0;
+    const measure = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const nextScale = Math.min(1, (screen.clientWidth || 390) / 390);
+        const contentHeight = canvas.scrollHeight || canvas.offsetHeight || 0;
+        setScale(nextScale);
+        setScaledHeight(Math.ceil(contentHeight * nextScale));
+      });
+    };
+
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(screen);
+    observer?.observe(canvas);
+    window.addEventListener("resize", measure);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  return <div className="nr-preview-scroll" ref={screenRef}>
+    <div className="nr-preview-scale-wrap" style={{ width: 390 * scale, height: scaledHeight, "--s": scale }}>
+      <div className="nr-preview-canvas" ref={canvasRef}>
+        {children}
+      </div>
+    </div>
+  </div>;
+}
+
 export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, stories = [], onOpenStory, posts = [], renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
@@ -402,11 +446,10 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     <header className="nr-publish-header"><button className="nr-back-button" aria-label="Back to profile" onClick={() => go("/profile")}><Icon name="arrowLeft" size={19}/></button><div className="nr-publish-brand"><strong>nodemia</strong><small>Domain Preview • Publishing Draft</small></div><div className="nr-domain-status"><strong>nodemia.com</strong><small><span>●</span>{published ? "Preview marked live" : "Verification required"}</small></div><button className="nr-publish-live" disabled={published} onClick={() => setDialog("publish")}>{published ? "Preview marked live" : "Publish Live"}</button></header>
     <div className="nr-preview-controls"><div className="nr-segmented"><button className={publishMode==="mobile"?"is-active":""} onClick={()=>setPublishMode("mobile")}><Icon name="phone" size={15}/>Mobile Preview</button><button className={publishMode==="desktop"?"is-active":""} onClick={()=>setPublishMode("desktop")}><Icon name="monitor" size={15}/>Desktop Preview</button></div></div>
     <main className={"nr-publish-workspace " + (publishMode==="desktop"?"is-desktop":"is-mobile")}>
-      {publishMode==="desktop" ? <div className="nr-browser-frame"><div className="nr-browser-bar"><i/><i/><i/><span>https://nodemia.com</span></div><PublicProfile/></div> : <div className="nr-preview-phone"><div className="nr-preview-island"/><div className="nr-preview-scroll"><PublicProfile/></div></div>}
+      {publishMode==="desktop" ? <div className="nr-browser-frame"><div className="nr-browser-bar"><i/><i/><i/><span>https://nodemia.com</span></div><PublicProfile/></div> : <div className="nr-preview-phone"><div className="nr-preview-island"/><ScaledPhonePreview><PublicProfile/></ScaledPhonePreview></div>}
     </main>
-    <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={() => setDialog("publish")}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button><button onClick={() => setDialog("settings")}>Settings</button></div></footer>
+    <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={() => setDialog("publish")}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button>{published ? <a href="#/publish" className="nr-publish-unpublish-link" onClick={event => {event.preventDefault();setPublished(false);}}>Unpublish</a> : null}</div></footer>
     {dialog==="publish" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" aria-labelledby="nr-publish-confirm-title" onClick={e=>e.stopPropagation()}><h2 id="nr-publish-confirm-title">Publish nodemia.com?</h2><p>This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Cancel</button><button className="is-primary" onClick={()=>{setPublished(true);setDialog(null);}}>Confirm preview</button></div></section></div> : null}
-    {dialog==="settings" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" aria-labelledby="nr-settings-title" onClick={e=>e.stopPropagation()}><h2 id="nr-settings-title">Publishing settings</h2><p>Manage the current preview state. Public deployment and custom-domain verification are not connected.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setPublished(false);setDialog(null);}}>Unpublish preview</button></div></section></div> : null}
     {dialog==="book" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Book a consultation</h2><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
   </div>;
 
