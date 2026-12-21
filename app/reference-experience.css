@@ -821,3 +821,92 @@ html,body{max-width:100%;overflow-x:hidden;}
   .nr-reel-action-rail { right: 4px !important; bottom: 118px !important; gap: 5px !important; }
   .nr-reel-action-rail button { width: 44px !important; min-width: 44px !important; flex-basis: 41px !important; height: 41px !important; min-height: 41px !important; }
 }
+
+
+/* Publish page: compact handset preview and route-local action panel. */
+.nr-publish-screen {
+  min-height: 100dvh;
+  padding-bottom: 0 !important;
+}
+.nr-publish-workspace.is-mobile {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6px 0 0;
+}
+.nr-publish-workspace.is-mobile .nr-preview-phone {
+  box-sizing: border-box;
+  width: min(250px, 68vw);
+  height: auto;
+  aspect-ratio: 1 / 2;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+  border-width: 6px;
+  border-radius: 34px;
+  box-shadow: 0 4px 14px #0000001a;
+}
+.nr-publish-workspace.is-mobile .nr-preview-island {
+  top: 8px;
+  width: 64px;
+  height: 18px;
+}
+.nr-publish-workspace.is-mobile .nr-preview-scroll {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 28px;
+  -webkit-overflow-scrolling: touch;
+}
+.nr-preview-scale-wrap {
+  position: relative;
+  min-width: 0;
+}
+.nr-preview-canvas {
+  width: 390px;
+  min-width: 390px;
+  max-width: none;
+  transform: scale(var(--s, 1));
+  transform-origin: top left;
+}
+.nr-publish-action-panel {
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  transform: none !important;
+  padding: 12px clamp(14px, 3vw, 30px) calc(env(safe-area-inset-bottom) + 12px) !important;
+}
+.nr-publish-actions {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nr-publish-actions > button {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  justify-content: center;
+  padding: 7px 10px;
+  line-height: 1.2;
+  white-space: normal;
+}
+.nr-publish-unpublish-link {
+  display: inline-flex;
+  min-height: 24px;
+  flex: 0 0 auto;
+  align-items: center;
+  font-size: 11px;
+  text-decoration: underline;
+}
+@media (min-width: 700px) {
+  .nr-publish-workspace.is-mobile .nr-preview-phone {
+    width: 280px;
+  }
+}
