@@ -227,6 +227,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
   const mutedRef = useRef(muted);
   const hideTimerRef = useRef(null);
   const [autoplayAllowed, setAutoplayAllowed] = useState(true);
+  const [manualPlaybackStarted, setManualPlaybackStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [playBlocked, setPlayBlocked] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(false);
@@ -255,6 +256,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
     const video = videoRef.current;
     if (!video) return;
     if (manual) {
+      setManualPlaybackStarted(true);
       record.userPaused = false;
       homeVideoRegistry.forEach(other => { if (other !== record) other.pause(); });
       activeHomeVideoRecord = record;
@@ -386,7 +388,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
     return () => window.clearTimeout(hideTimerRef.current);
   }, [playing,controlsVisible,seeking,hasFocus]);
 
-  return <div ref={wrapRef} className={"nd-home-video-wrap"+(controlsVisible?" controls-visible":"")+(playBlocked?" is-play-blocked":"")+(!autoplayAllowed&&!playing?" is-autoplay-disabled":"")} style={{aspectRatio:ratio||"4 / 5"}}
+  return <div ref={wrapRef} className={"nd-home-video-wrap"+(controlsVisible?" controls-visible":"")+(playBlocked?" is-play-blocked":"")+(!autoplayAllowed&&!manualPlaybackStarted?" is-autoplay-disabled":"")} style={{aspectRatio:ratio||"4 / 5"}}
     onClick={toggleControls}
     onFocusCapture={()=>{setHasFocus(true);revealControls();}}
     onBlurCapture={()=>window.setTimeout(()=>{const focused=!!wrapRef.current?.contains(document.activeElement);setHasFocus(focused);if(!focused)scheduleHide();},0)}>
