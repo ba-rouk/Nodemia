@@ -41,6 +41,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const [locationFallback, setLocationFallback] = useState("");
   const [locationStatus, setLocationStatus] = useState("");
   const [flowValues, setFlowValues] = useState({});
+  const [activeFlowId,setActiveFlowId] = useState(flowId(message));
   const [flowStep, setFlowStep] = useState(0);
   const [flowError, setFlowError] = useState("");
 
@@ -63,8 +64,8 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const buttonsTooMany = (message.buttons || []).length > 3;
   const isQuickReply = message.type === "quickReplies" || message.type === "quick-replies";
   const flow = message.flow || {};
-  const fields = flow.fields || (flow.id === "custom-product" || flowId(message) === "custom-product" ? [
-    { id: "description", label: "Describe the product", type: "text", required: true },
+  const fields = flow.fields || (flow.id === "custom-product" || activeFlowId === "custom-product" ? [
+    { id: "description", label: "Describe the product", type: "textarea", required: true },
     { id: "size", label: "Size", type: "text", required: false },
     { id: "colour", label: "Colour", type: "text", required: false },
     { id: "budget", label: "Budget", type: "text", required: true },
@@ -106,7 +107,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     if (type === "order") { setSheet("order"); return; }
     if (type === "book") { setBookingMode(params.mode || "booking"); setSheet("booking"); return; }
     if (type === "location") { setLocationConsent(false); setLocationStatus(""); setSheet("location"); return; }
-    if (type === "flow") { setFlowValues({}); setFlowStep(0); setFlowError(""); setSheet("flow"); return; }
+    if (type === "flow") { setActiveFlowId(params.flowId || flowId(message)); setFlowValues({}); setFlowStep(0); setFlowError(""); setSheet("flow"); return; }
     onAction({ ...item, action, message });
   }
   async function copyText(value) {
@@ -153,9 +154,9 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     event.preventDefault();
     const missing = fields.find(field => field.required && !String(flowValues[field.id] || "").trim());
     if (missing) { setFlowError(missing.label + " is required."); return; }
-    const summary = (message.flow?.title || (flowId(message) === "custom-product" ? "Custom product request" : "Request")) + ":\n" +
+    const summary = (message.flow?.title || (activeFlowId === "custom-product" ? "Custom product request" : "Request")) + ":\n" +
       fields.map(field => field.label + ": " + (flowValues[field.id] || "Not provided")).join("\n");
-    onReply(summary + (flowId(message) === "custom-product" ? "\nA concept is only a concept until the seller confirms it." : ""));
+    onReply(summary + (activeFlowId === "custom-product" ? "\nA concept is only a concept until the seller confirms it." : ""));
     setSheet("");
     onNotify("Your request was sent for business review.");
   }
@@ -271,7 +272,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
         </div> : null}
         {sheet === "flow" ? <form className="nd-business-form-sheet" onSubmit={submitFlow}>
           {fields.slice(flowStep, flowStep + 1).map(field => <label key={field.id}>{field.label}{field.required ? " *" : " (optional)"}
-            {field.type === "choice" ? <select required={!!field.required} value={flowValues[field.id] || ""} onChange={event => setFlowValues(value => ({ ...value, [field.id]: event.target.value }))}><option value="">Choose…</option>{(field.options || []).map(option => <option key={option} value={option}>{option}</option>)}</select> :
+            {field.type === "choice" ? <select required={!!field.required} value={flowValues[field.id] || ""} onChange={event => setFlowValues(value => ({ ...value, [field.id]: event.target.value }))}><option value="">Choose…</option>{(field.options || []).map(option => <option key={option} value={option}>{option}</option>)}</select> : field.type === "textarea" ? <textarea required={!!field.required} value={flowValues[field.id] || ""} onChange={event => setFlowValues(value => ({ ...value, [field.id]: event.target.value }))}/> :
               <input required={!!field.required} type={field.type === "phone" ? "tel" : field.type === "date" ? "date" : "text"} value={flowValues[field.id] || ""} onChange={event => setFlowValues(value => ({ ...value, [field.id]: event.target.value }))}/>}
           </label>)}
           {flowError ? <small role="alert">{flowError}</small> : null}
@@ -280,7 +281,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
             {flowStep < fields.length - 1 ? <button type="button" onClick={() => { const field = fields[flowStep]; if (field.required && !String(flowValues[field.id] || "").trim()) { setFlowError(field.label + " is required."); return; } setFlowError(""); setFlowStep(step => step + 1); }}>Next</button> :
               <button type="submit">Send request</button>}
           </div>
-          {flowId(message) === "custom-product" ? <small>A concept is only a concept until the seller confirms it.</small> : null}
+          {activeFlowId === "custom-product" ? <small>A concept is only a concept until the seller confirms it.</small> : null}
         </form> : null}
       </section>
     </div> : null}
@@ -288,7 +289,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
 }
 
 function flowId(message) {
-  return message?.flow?.id || message?.flowId || (message?.buttons || []).find(item => item.action?.type === "flow")?.action?.params?.flowId || "";
+  return message?.flow?.id || message?.flowId || [...(message?.buttons || []), ...(message?.secondaryButtons || [])].find(item => item.action?.type === "flow")?.action?.params?.flowId || "";
 }
 
 function OrderSummary({ message, quantities, setQuantities, onAction, onNotify }) {
