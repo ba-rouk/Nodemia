@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReferenceExperience from "./reference-experience";
-import { buildPostMessage, getButtonSets, getPostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger } from "../lib/chat-buttons";
+import { buildPostMessage, getButtonSets, getPostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
@@ -694,7 +694,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const clean=String(text||"").trim();
     if(!clean||!activeChat)return;
     const oldMessages=activeChat.messages||[];
-    const customerCount=oldMessages.filter(item=>typeof item==="string"||(!item.system&&item.from==="me")).length;
+    const customerCount=oldMessages.filter(item=>item&&typeof item==="object"&&!item.system&&item.from==="me").length;
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost);
     const accountId=businessAccountId(activeChat.name);
     const now=Date.now();
@@ -708,15 +708,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       id:attachedPost.id,type:attachedPost.type,category:attachedPost.category,
       title:attachedPost.title||attachedPost.headline,headline:attachedPost.headline,
       price:attachedPost.price,stock:attachedPost.stock,description:attachedPost.description,
-      account:attachedPost.account,imageUrl:attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"",
+      account:attachedPost.account,imageUrl:(isSafeUrl(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"","https:")?(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl):""),
       currency:"RWF"
     }:null;
     const additions=[{from:"me",text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
     const cooldowns={...(activeChat.triggerCooldowns||{})};
-    let status=activeChat.status||"ai";
+    let status=activeChat.status||"";
     if(match){
       const businessMessage=resolveBusinessMessage(match.set.message,attachedPost,activeChat.name);
-      businessMessage.source=match.handoff?"Business":"AI sales agent";
+      businessMessage.source=match.set.createdBy==="ai"?"AI sales agent":"Business";
       businessMessage.triggerReason=match.reason;
       additions.push({from:"them",businessMessage,time:"Now",source:businessMessage.source,buttonSetId:match.set.id,triggerReason:match.reason});
       cooldowns[match.set.id]=now;
@@ -950,7 +950,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
             {a.text?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
-                {a.attachedPost.imageUrl?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
+                {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
               </div>:null}
               {a.from==="me"?<small>✓✓</small>:null}
