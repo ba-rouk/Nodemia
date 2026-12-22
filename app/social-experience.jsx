@@ -536,12 +536,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const active=document.activeElement;
     const scrollY=window.scrollY||0;
     const body=document.body;
-    const saved={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width,overflow:body.style.overflow};
+    const saved={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width,overflow:body.style.overflow,paddingRight:body.style.paddingRight};
+    const scrollbarGap=Math.max(0,window.innerWidth-document.documentElement.clientWidth);
     const appHidden=app?.getAttribute("aria-hidden"),navHidden=nav?.getAttribute("aria-hidden");
     const appInert=!!app?.inert,navInert=!!nav?.inert;
     if(app){app.inert=true;app.setAttribute("aria-hidden","true");}
     if(nav){nav.inert=true;nav.setAttribute("aria-hidden","true");}
-    body.style.position="fixed";body.style.top="-"+scrollY+"px";body.style.left="0";body.style.right="0";body.style.width="100%";body.style.overflow="hidden";
+    body.style.position="fixed";body.style.top="-"+scrollY+"px";body.style.left="0";body.style.right="0";body.style.width="100%";body.style.overflow="hidden";if(scrollbarGap)body.style.paddingRight=scrollbarGap+"px";
     const viewport=window.visualViewport;
     const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
     updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
@@ -1434,7 +1435,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="conversation-details"){title="Conversation details";body={<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>}; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
-    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onMouseDown={e=>{if(e.target===e.currentTarget){setSheet(null);sheet.onClose?.();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){setSheet(null);sheet.onClose?.();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={()=>{setSheet(null);sheet.onClose?.();}} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
+    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){setSheet(null);sheet.onClose?.();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){setSheet(null);sheet.onClose?.();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={()=>{setSheet(null);sheet.onClose?.();}} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
   function Home(){return <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}><header className="nd-home-top"><button className="nd-top-icon" onClick={()=>go("/create/media")}><Icon name="plus" size={26}/></button><Wordmark/><div><button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button><button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button></div></header><div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
