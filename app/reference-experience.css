@@ -1218,7 +1218,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 @media(min-width:700px) and (max-width:1023px){
   .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{
     right:auto!important;left:50%!important;width:min(560px,calc(100% - 32px))!important;
-    padding:0 9px!important;transform:translateX(-50%)!important;
+    padding:0 9px env(safe-area-inset-bottom,0px)!important;transform:translateX(-50%)!important;
     border-radius:28px!important;
   }
 }
