@@ -77,8 +77,8 @@
 .nr-profile-stats>div{display:flex;flex-direction:column;gap:2px;min-width:65px}
 .nr-profile-stats strong{font-size:16px;font-weight:700;color:#fff}
 .nr-profile-stats small{font-size:11px;color:#d7e8df}
-.nr-profile-buttons{position:relative;z-index:1;display:flex;justify-content:center;gap:10px}
-.nr-profile-buttons button{height:35px;min-width:112px;padding:0 13px;border:1px solid #ffffff42;border-radius:999px;background:#ffffff35;color:#123e2d;font-size:12px;font-weight:700;box-shadow:0 5px 13px #153d2a24}
+.nr-profile-buttons{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.nr-profile-buttons button{height:35px;min-width:112px;flex:0 1 112px;padding:0 13px;border:1px solid #ffffff42;border-radius:999px;background:#ffffff35;color:#123e2d;font-size:12px;font-weight:700;box-shadow:0 5px 13px #153d2a24}
 .nr-profile-buttons button+button{background:#fff;border-color:#fff}
 .nr-customize-ai{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:37px;margin-top:10px;padding:0 16px;border:1px solid #ffffff45;border-radius:999px;background:#ffffff19;color:#fff;font-size:12px;font-weight:650}
 .nr-profile-sheet{position:relative;z-index:2;flex:1;min-height:0;margin-top:-1px;padding:14px 16px 74px;overflow-y:auto;border-radius:28px 28px 0 0;background:#fff;scrollbar-width:none}
@@ -1225,8 +1225,9 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 @media(min-width:1024px){
   .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{display:none!important}
 }
-.nr-product-card-actions{display:flex;min-width:0;align-items:center;gap:8px}
-.nr-product-card-actions .nr-chat-circle{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center}
+.nr-product-card-actions{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:8px}
+.nr-product-card-actions>button:first-child{min-width:0;max-width:100%;height:auto;min-height:32px;flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}
+.nr-product-card-actions .nr-chat-circle{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;place-items:center;margin-top:0;border:0;background:#3AA76D;color:#fff}
 
 .nr-mood.has-story-media{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;padding:7px;overflow:hidden}
 .nr-mood-story-preview{display:block;width:100%;height:39px;min-height:0;flex:0 0 39px;object-fit:cover;border-radius:8px}
