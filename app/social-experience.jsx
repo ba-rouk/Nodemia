@@ -1317,6 +1317,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function StoryViewer(){
     if(!story||route.startsWith("/create/")&&storyAddMode)return null;
     const storyId=story.id||story.mediaItemId||story.name;
+    const storyToken=storyGenerationRef.current;
     const itemCount=Math.max(1,storyGroup.length);
     const menuOpen=storyMenuOpen;
     const ownStory=!!story.own;
@@ -1339,7 +1340,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       transform:"translate3d("+storyDrag.x+"px,"+storyDrag.y+"px,0) scale("+Math.max(.9,1-Math.max(0,storyDrag.y)/1800)+")",
       opacity:Math.max(.78,1-Math.max(0,storyDrag.y)/650)
     };
-    const onVideoEnd=()=>advanceStory(storyId,storyGenerationRef.current);
+    const onVideoEnd=()=>advanceStory(storyId,storyToken);
     const onVideoTime=e=>{
       const duration=Math.min(60,Math.max(1,Number(e.currentTarget.duration)||60));
       const current=Math.min(60,Math.max(0,Number(e.currentTarget.currentTime)||0));
@@ -1374,7 +1375,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {storyMedia?.url?
               <div className="nd-story-media">
                 {isVideo?
-                  <video ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
+                  <video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
                     playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
                     onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/>
                   :<img src={storyMedia.url} alt="Uploaded story" draggable="false"/>}
@@ -2171,7 +2172,7 @@ function PublicSite({handle:publicHandle,onChat}){
     };
   },[routePath]);
 
-  useEffect(()=>()=>{window.clearTimeout(storyTapRef.current.timer);window.clearTimeout(storyBurstTimerRef.current);},[]);
+  useEffect(()=>()=>{window.clearTimeout(storyTapRef.current.timer);window.clearTimeout(storyBurstTimerRef.current);window.clearTimeout(storyHoldTimerRef.current);window.clearTimeout(storySwipeTimerRef.current);},[]);
   useEffect(()=>()=>{window.clearTimeout(storyTapRef.current.timer);},[story?.id]);
 
   useEffect(()=>{
