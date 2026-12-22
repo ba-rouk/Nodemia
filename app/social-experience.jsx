@@ -163,7 +163,7 @@ function Icon({ name, size = 21, filled = false }) {
     reelsActive:<path d="M6 2.8H18A3.2 3.2 0 0 1 21.2 6V18A3.2 3.2 0 0 1 18 21.2H6A3.2 3.2 0 0 1 2.8 18V6A3.2 3.2 0 0 1 6 2.8ZM10 8.3V15.7L16.2 12 10 8.3Z" fill="currentColor" stroke="none" fillRule="evenodd"/>,
     user:<><circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"/></>,
     edit:<><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z"/><path d="m14.8 6 3.2 3.2"/></>,
-    menu:<path d="M4 6h16M4 12h16M4 18h16"/>, close:<path d="m6 6 12 12M18 6 6 18"/>, back:<path d="M19 12H5m7 7-7-7 7-7"/>, check:<path d="m5 12 4 4L19 6"/>,
+    menu:<path d="M4 6h16M4 12h16M4 18h16"/>, close:<path d="m6 6 12 12M18 6 6 18"/>, back:<path d="M19 12H5m7 7-7-7 7-7"/>, arrowRight:<path d="M5 12h14m-7-7 7 7-7 7"/>, check:<path d="m5 12 4 4L19 6"/>,
     cart:<><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
     image:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
     more:<><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
@@ -545,7 +545,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const viewport=window.visualViewport;
     const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
     updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
-    const getScope=()=>overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
+    const getScope=()=> (overlayStateRef.current?.storyMenuOpen?overlayRoot.querySelector(".nd-story-owner-menu"):null)||overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
     const frame=window.requestAnimationFrame(()=>{
       const scope=getScope();
       const target=scope.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
