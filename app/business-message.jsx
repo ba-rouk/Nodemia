@@ -45,7 +45,9 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const [flowError, setFlowError] = useState("");
 
   const carouselRef = useRef(null);
-  const rowList = Array.isArray(message.rows) ? message.rows : [];
+  const [activeRows,setActiveRows] = useState(Array.isArray(message.rows) ? message.rows : []);
+  const [activeListTitle,setActiveListTitle] = useState(message.listTitle || "Choose an option");
+  const rowList = activeRows;
   const cards = Array.isArray(message.cards) && message.cards.length ? message.cards : (message.products || products);
   const catalogue = (message.products || products || []).filter(item => item && item.id && item.title);
   const filteredCatalogue = useMemo(() => catalogue.filter(item => (item.title + " " + (item.description || "")).toLowerCase().includes(search.toLowerCase())), [catalogue, search]);
@@ -100,7 +102,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
       return;
     }
     if (type === "catalogue") { setSearch(""); setSheet("catalogue"); return; }
-    if (type === "list") { setSelectedRow(""); setSheet("list"); return; }
+    if (type === "list") { setActiveRows(Array.isArray(params.rows) ? params.rows : (message.rows || [])); setActiveListTitle(params.listTitle || message.listTitle || item.label || "Choose an option"); setSelectedRow(""); setSheet("list"); return; }
     if (type === "order") { setSheet("order"); return; }
     if (type === "book") { setBookingMode(params.mode || "booking"); setSheet("booking"); return; }
     if (type === "location") { setLocationConsent(false); setLocationStatus(""); setSheet("location"); return; }
