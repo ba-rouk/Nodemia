@@ -617,8 +617,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       announceStory("Story deleted.");
       window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()));
     }else{
-      setStory(null);setStoryGroup([]);setStoryIndex(0);setStoryAnnouncement("Story deleted.");
+      setStory(null);setStoryGroup([]);setStoryIndex(0);announceStory("Story deleted.");
       go("/home");
+      window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>document.querySelector(".nr-story-add")?.focus()));
     }
   }
   function handleStoryTap(advanceSingle=true){
