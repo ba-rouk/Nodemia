@@ -1006,7 +1006,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-story-overlay" onClick={closeOrMenu}>
       <div className="nd-story-full" onClick={event=>{event.stopPropagation();if(menuOpen&&!event.target.closest(".nd-story-owner-menu,.nd-story-owner-menu-trigger"))closeStoryMenu();}}>
         <div className="nd-story-progress" aria-label={itemCount+" stories"}>
-          {storyGroup.map((item,index)=><i key={item.id||index} className={index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming"}/>)}
+          {storyGroup.map((item,index)=><i key={item.id||index} className={(index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming")+(storyMenuOpen||storyDialog||storyAddMode?" is-paused":"")}/>)}
         </div>
         <header>
           <Avatar initials={story.initials} tone={story.tone} size="xs"/>
