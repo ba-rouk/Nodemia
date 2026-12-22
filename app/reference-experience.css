@@ -77,8 +77,8 @@
 .nr-profile-stats>div{display:flex;flex-direction:column;gap:2px;min-width:65px}
 .nr-profile-stats strong{font-size:16px;font-weight:700;color:#fff}
 .nr-profile-stats small{font-size:11px;color:#d7e8df}
-.nr-profile-buttons{position:relative;z-index:1;display:flex;justify-content:center;gap:10px}
-.nr-profile-buttons button{height:35px;min-width:112px;padding:0 13px;border:1px solid #ffffff42;border-radius:999px;background:#ffffff35;color:#123e2d;font-size:12px;font-weight:700;box-shadow:0 5px 13px #153d2a24}
+.nr-profile-buttons{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.nr-profile-buttons button{height:35px;min-width:112px;flex:0 1 112px;padding:0 13px;border:1px solid #ffffff42;border-radius:999px;background:#ffffff35;color:#123e2d;font-size:12px;font-weight:700;box-shadow:0 5px 13px #153d2a24}
 .nr-profile-buttons button+button{background:#fff;border-color:#fff}
 .nr-customize-ai{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:37px;margin-top:10px;padding:0 16px;border:1px solid #ffffff45;border-radius:999px;background:#ffffff19;color:#fff;font-size:12px;font-weight:650}
 .nr-profile-sheet{position:relative;z-index:2;flex:1;min-height:0;margin-top:-1px;padding:14px 16px 74px;overflow-y:auto;border-radius:28px 28px 0 0;background:#fff;scrollbar-width:none}
@@ -1160,3 +1160,75 @@ html,body{max-width:100%;overflow-x:hidden;}
 .nr-reel-category-actions button{min-height:40px;}
 @media(max-width:699px){.nr-reel-bottom-overlay{grid-template-columns:minmax(0,1fr) 44px;column-gap:20px;padding:0 12px calc(22px + env(safe-area-inset-bottom));}.nr-reel-content{left:auto;right:auto;bottom:auto;}.nr-reel-action-rail{right:auto;bottom:auto;}}
 @media(prefers-reduced-motion:reduce){.nr-reel-progress i{animation:none!important;}}
+
+
+/* One bounded Home story tile per account; preview media never affects tile sizing. */
+.nr-stories-row{height:104px;min-height:104px;max-height:104px;box-sizing:border-box;align-items:flex-start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+.nr-story-tile{position:relative;display:block;width:58px;height:76px;min-width:58px;flex:0 0 58px;overflow:visible}
+.nr-story-tile-open{display:flex;width:58px;min-width:58px;height:76px;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:transparent;color:#202520}
+.nr-story-square{position:relative;display:grid;width:58px;height:58px;min-width:58px;min-height:58px;flex:0 0 58px;place-items:center;overflow:hidden;border-radius:14px}
+.nr-story-square>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.nr-story-tile-open>small{position:relative;display:block;width:58px;height:13px;overflow:hidden;margin:0;color:#555e58;font-size:10px;line-height:13px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+.nr-story-add{position:absolute;z-index:4;top:34px;right:-22px;display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:#fff}
+.nr-story-add>svg{display:block;width:22px;height:22px;padding:3px;border:2px solid #fff;border-radius:50%;background:var(--nd-green)}
+@media(prefers-reduced-motion:reduce){.nr-story-tile-open,.nr-story-add{scroll-behavior:auto;transition:none}}
+
+
+/* Reels occupies the viewport exactly up to the measured navigation edge. */
+body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
+.nd-app-shell.nd-reels-shell{height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;margin-bottom:0!important;padding-bottom:0!important;overflow:hidden!important}
+.nd-app-shell.nd-reels-shell .nd-app-viewport{height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:0!important;overflow:hidden!important}
+.nd-app-shell.nd-reels-shell .nr-reels-page{position:fixed!important;z-index:20;top:0!important;right:0!important;bottom:var(--nav-h,0px)!important;left:0!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important}
+.nd-app-shell.nd-reels-shell .nr-reels-feed{position:fixed!important;top:0!important;right:0!important;bottom:var(--nav-h,0px)!important;left:0!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow-x:hidden!important;overflow-y:auto!important;scroll-snap-type:y mandatory}
+.nd-app-shell.nd-reels-shell .nr-reel-item{width:100%!important;height:100%!important;min-height:100%!important;max-height:100%!important;scroll-snap-align:start}
+.nd-app-shell.nd-reels-shell .nr-reel-frame{height:100%!important;min-height:100%!important;max-height:100%!important}
+.nd-app-shell.nd-reels-shell .nr-reel-progress{height:2px!important;bottom:0!important}
+.nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay{bottom:calc(2px + 8px)!important;margin:0!important;padding:0!important}
+.nd-app-shell.nd-reels-shell .nr-reel-content{margin:0!important;padding:0!important}
+.nd-app-shell.nd-reels-shell .nr-reel-category-actions{min-height:44px!important;margin-bottom:0!important;padding-bottom:0!important}
+.nd-app-shell.nd-reels-shell .nr-reel-action-rail{margin-bottom:0!important;padding-bottom:0!important}
+.nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{
+  position:fixed!important;z-index:110!important;right:0!important;bottom:0!important;left:0!important;
+  width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0 0 env(safe-area-inset-bottom,0px)!important;transform:none!important;box-sizing:border-box;
+  display:flex!important;align-items:flex-start!important;justify-content:center!important;
+}
+.nd-app-shell.nd-reels-shell .nd-unified-bottom-nav{
+  width:min(480px,100%)!important;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;gap:4px;box-sizing:border-box;
+}
+.nd-app-shell.nd-reels-shell .nd-unified-bottom-nav>button{
+  height:48px!important;min-height:48px!important;max-height:48px!important;margin:0!important;
+}
+.nd-app-shell.nd-reels-shell .nd-unified-bottom-nav>.nd-unified-ai{
+  width:48px!important;min-width:48px!important;height:48px!important;min-height:48px!important;
+}
+@media(min-width:700px){
+  .nd-app-shell.nd-reels-shell .nr-reel-item{display:flex!important;align-items:stretch!important;justify-content:center!important}
+  .nd-app-shell.nd-reels-shell .nr-reel-frame{
+    width:min(420px,calc((100dvh - var(--nav-h,0px))*0.5625))!important;
+    height:100%!important;min-height:100%!important;max-height:none!important;aspect-ratio:auto!important;
+    margin:0!important;border-radius:22px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .nd-app-shell.nd-reels-shell .nr-reel-item{scroll-behavior:auto}
+}
+
+@media(min-width:700px) and (max-width:1023px){
+  .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{
+    right:auto!important;left:50%!important;width:min(560px,calc(100% - 32px))!important;
+    padding:0 9px env(safe-area-inset-bottom,0px)!important;transform:translateX(-50%)!important;
+    border-radius:28px!important;
+  }
+}
+@media(min-width:1024px){
+  .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{display:none!important}
+}
+.nr-product-card-actions{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:8px}
+.nr-product-card-actions>button:first-child{min-width:0;max-width:100%;height:auto;min-height:32px;flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}
+.nr-product-card-actions .nr-chat-circle{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;place-items:center;margin-top:0;border:0;background:#3AA76D;color:#fff}
+
+.nr-mood.has-story-media{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;padding:7px;overflow:hidden}
+.nr-mood-story-preview{display:block;width:100%;height:39px;min-height:0;flex:0 0 39px;object-fit:cover;border-radius:8px}
+.nr-mood.has-story-media>span{position:relative;display:block;font-size:10px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
