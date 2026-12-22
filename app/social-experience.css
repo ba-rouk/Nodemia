@@ -3480,3 +3480,15 @@ body { font-size: 14px; }
 /* A nested sheet/confirm must paint above the full-screen story viewer. */
 .nd-sheet-backdrop.is-nested{z-index:calc(var(--z-sheet) + 10)!important}
 .nd-sheet-backdrop.is-nested .nd-bottom-sheet{z-index:calc(var(--z-sheet) + 20)!important}
+
+
+/* Shared overlay geometry: centered desktop panels and a pinned AI composer. */
+.nd-sheet-body.is-assistant{display:flex;flex-direction:column;overflow:hidden}
+.nd-sheet-body.is-assistant .nd-assistant-conversation{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.nd-sheet-body.is-assistant .nd-assistant-menu{flex:none}
+.nd-sheet-footer .nd-assistant-composer{display:flex;align-items:center;gap:6px;margin:0}
+.nd-sheet-footer .nd-assistant-composer input{min-width:0;min-height:44px;flex:1}
+.nd-sheet-footer .nd-assistant-composer button{width:44px;height:44px;min-width:44px;min-height:44px}
+@media(min-width:700px){
+ .nd-bottom-sheet,.nd-business-sheet{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 48px));max-height:85dvh}
+}
