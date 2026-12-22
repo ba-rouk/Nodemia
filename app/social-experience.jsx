@@ -501,7 +501,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
-  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions());
+  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
   const followingRef=useRef(following);
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(true),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
@@ -1089,15 +1089,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     notify(next[id]?"Following updated.":"Unfollowed.");
     return !!next[id];
   }
+  const suggestionUser=useMemo(()=>({id:user?.id,handle:username,username,name:profileName,interests:interestList,city:String(createLocation||"Kigali, Rwanda").split(",")[0].trim()}),[user?.id,username,profileName,interestList,createLocation]);
+  const allEligibleSuggestions=useMemo(()=>getFollowSuggestions({currentUser:suggestionUser,following:{},dismissed:dismissedSuggestions}),[suggestionUser,dismissedSuggestions]);
+  function toggleSuggestionFollow(value){
+    const id=resolveFollowId(value);
+    const wasFollowing=!!followingRef.current[id];
+    const isFollowing=toggleFollow(id);
+    setPinnedSuggestionIds(current=>wasFollowing?current.filter(item=>item!==id):[id,...current.filter(item=>item!==id)].slice(0,12));
+    return isFollowing;
+  }
   function dismissSuggestion(value){
-    const next=dismissFollowSuggestion(value);
+    const id=resolveFollowId(value);
+    const next=dismissFollowSuggestion(id);
     setDismissedSuggestions(next);
+    setPinnedSuggestionIds(current=>current.filter(item=>item!==id));
     notify("Suggestion dismissed.");
   }
-  const followSuggestions=useMemo(()=>getFollowSuggestions({
-    currentUser:{id:user?.id,handle:username,username,name:profileName,interests:interestList,city:"Kigali"},
-    following,dismissed:dismissedSuggestions
-  }),[user?.id,username,profileName,interestList,following,dismissedSuggestions]);
+  const followSuggestions=useMemo(()=>{
+    const ranked=getFollowSuggestions({currentUser:suggestionUser,following,dismissed:dismissedSuggestions});
+    const pinned=allEligibleSuggestions.filter(item=>pinnedSuggestionIds.includes(item.id)&&!!following[item.id]);
+    const pinnedIds=new Set(pinned.map(item=>item.id));
+    return [...pinned,...ranked.filter(item=>!pinnedIds.has(item.id))].slice(0,12);
+  },[suggestionUser,following,dismissedSuggestions,allEligibleSuggestions,pinnedSuggestionIds]);
   const followCount=Object.values(following||{}).filter(Boolean).length;
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
@@ -2195,6 +2208,7 @@ function PublicSite({handle:publicHandle,onChat}){
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
+      onToggleSuggestionFollow={toggleSuggestionFollow}
       onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
       onChat={(target)=>{
