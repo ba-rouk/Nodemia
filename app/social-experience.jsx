@@ -704,13 +704,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       storyTapRef.current.timer=null;storyTapRef.current.last=0;
       if(zone==="previous")previousStory();
       else advanceStory(storyId,token);
-    },220);
+    },300);
   }
   function beginStoryPointer(event){
     if(!story||event.target?.closest?.("button,input,textarea,select,.nd-story-reply-form,.nd-story-owner-menu"))return;
     if(event.pointerType==="mouse"&&event.button!==0)return;
     const target=event.currentTarget;
     storyGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,time:Date.now(),held:false,moved:false};
+    setStoryDrag({x:0,y:0,active:true,transition:false});
     try{target.setPointerCapture?.(event.pointerId);}catch(error){}
     window.clearTimeout(storyHoldTimerRef.current);
     storyHoldTimerRef.current=window.setTimeout(()=>{
@@ -1030,6 +1031,20 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{
+    if(!story)return;
+    const onKey=event=>{
+      if(event.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+      if(sheet||storyMenuOpen||storyDialog||storyAddMode)return;
+      if(event.key==="ArrowRight"){event.preventDefault();advanceStory(story.id,storyGenerationRef.current);}
+      else if(event.key==="ArrowLeft"){event.preventDefault();previousStory();}
+      else if(event.code==="Space"){event.preventDefault();toggleStoryPlayback();}
+      else if(event.key.toLowerCase()==="m"&&String(story?.mediaType||mediaItems.find(item=>item.id===story?.mediaItemId)?.type||"").startsWith("video")){event.preventDefault();toggleStoryMute();}
+      else if(event.key==="Escape"){event.preventDefault();closeStoryViewer();}
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[story?.id,storyIndex,storyAccountIndex,storyMuted,storyManualPaused,sheet,storyMenuOpen,storyDialog,storyAddMode]);
+  useEffect(()=>{
     const isOpen=!!sheet;
     if(isOpen&&!wasSheetOpenRef.current){sheetFocusRef.current=document.activeElement;wasSheetOpenRef.current=true;}
     if(!isOpen&&wasSheetOpenRef.current){
@@ -1286,50 +1301,84 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function StoryViewer(){
     if(!story||route.startsWith("/create/")&&storyAddMode)return null;
     const storyId=story.id||story.mediaItemId||story.name;
-    const mediaItem=mediaItems.find(item=>item.id===story.mediaItemId);
-    const storyMedia=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb}:mediaItem;
+    const itemCount=Math.max(1,storyGroup.length);
     const menuOpen=storyMenuOpen;
     const ownStory=!!story.own;
-    const itemCount=Math.max(1,storyGroup.length);
-    function closeOrMenu(){
-      if(menuOpen){closeStoryMenu();return;}
-      if(storyDialog){setStoryDialog("");return;}
-      setStory(null);setStoryGroup([]);
-    }
-    return <div className="nd-story-overlay" onClick={closeOrMenu}>
-      <div className="nd-story-full" onClick={event=>{event.stopPropagation();if(menuOpen&&!event.target.closest(".nd-story-owner-menu,.nd-story-owner-menu-trigger"))closeStoryMenu();}}>
-        <div className="nd-story-progress" aria-label={itemCount+" stories"}>
-          {storyGroup.map((item,index)=><i key={item.id||index} className={(index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming")+(storyMenuOpen||storyDialog||storyAddMode?" is-paused":"")}/>)}
+    const resolveMedia=item=>{
+      if(!item)return null;
+      const media=mediaItems.find(row=>row.id===item.mediaItemId);
+      if(item.mediaUrl)return {url:item.mediaUrl,type:item.mediaType,thumb:item.mediaThumb||media?.thumb||""};
+      if(media)return {url:media.url,type:media.type,thumb:media.thumb||""};
+      if(item.mediaThumb)return {url:item.mediaThumb,type:"image",thumb:item.mediaThumb};
+      return null;
+    };
+    const storyMedia=resolveMedia(story);
+    const isVideo=String(storyMedia?.type||"").startsWith("video");
+    const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
+    const nextMedia=resolveMedia(nextItem);
+    const storyLabel="Story by "+(story.own?(profileName||"you"):story.name||"account")+", "+(storyIndex+1)+" of "+itemCount;
+    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode||storyHeld||storyManualPaused||storyInputFocused||!storyWindowActive;
+    const transitionClass=storyDrag.transition?" is-transitioning":"";
+    const stageStyle={
+      transform:"translate3d("+storyDrag.x+"px,"+storyDrag.y+"px,0) scale("+Math.max(.9,1-Math.max(0,storyDrag.y)/1800)+")",
+      opacity:Math.max(.78,1-Math.max(0,storyDrag.y)/650)
+    };
+    const onVideoEnd=()=>advanceStory(storyId,storyGenerationRef.current);
+    const onVideoTime=e=>{
+      const duration=Math.min(60,Math.max(1,Number(e.currentTarget.duration)||60));
+      const current=Math.min(60,Math.max(0,Number(e.currentTarget.currentTime)||0));
+      setStoryVideoProgress(Math.min(1,current/duration));
+    };
+    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()}>
+      <div className={"nd-story-full"+(storyHeld?" is-held":"")} onClick={event=>event.stopPropagation()}>
+        <div className="nd-story-stage"+transitionClass} style={stageStyle}
+          onPointerDown={beginStoryPointer}
+          onPointerMove={moveStoryPointer}
+          onPointerUp={endStoryPointer}
+          onPointerCancel={cancelStoryPointer}>
+          <div className={"nd-story-progress"+(paused?" is-paused":"")} aria-label={itemCount+" stories"}>
+            {storyGroup.map((item,index)=><i key={item.id||index}
+              className={(index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming")+(paused?" is-paused":"")+(index===storyIndex&&isVideo?" is-video":"")}
+              style={index===storyIndex&&isVideo?{"--story-progress":(storyVideoProgress*100)+"%"}:undefined}/>)}
+          </div>
+          <header className="nd-story-viewer-header">
+            <Avatar initials={story.initials} tone={story.tone} size="xs"/>
+            <strong>{story.own?"My story":story.name}</strong>
+            <span className="nd-story-header-spacer"/>
+            {isVideo?<button type="button" className="nd-story-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
+            {ownStory?<button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>:null}
+            <button type="button" className="nd-story-control" aria-label="Close story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}><Icon name="close"/></button>
+            {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1} onPointerDown={e=>e.stopPropagation()}>
+              <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
+              <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
+              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
+            </div>:null}
+          </header>
+          <div className="nd-story-stage-content">
+            {storyMedia?.url?
+              <div className="nd-story-media">
+                {isVideo?
+                  <video ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
+                    playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
+                    onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/>
+                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false"/>}
+              </div>:
+              <div className={"nd-story-content nd-story-"+(story.tone||"forest")}>
+                <strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong>
+                <small>Tap to continue</small>
+              </div>}
+            {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
+          </div>
+          {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
+          {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
         </div>
-        <header>
-          <Avatar initials={story.initials} tone={story.tone} size="xs"/>
-          <strong>{story.own?"My story":story.name}</strong>
-          {ownStory?<button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={event=>{event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>:null}
-          <button type="button" aria-label="Close story" onClick={event=>{event.stopPropagation();setStory(null);setStoryGroup([]);setStoryMenuOpen(false);setStoryDialog("");}}><Icon name="close"/></button>
-          {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1}>
-            <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
-            <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
-          </div>:null}
-        </header>
-        {storyMedia?.url?<div className="nd-story-media" onClick={event=>{event.stopPropagation();handleStoryTap(false);}} onDoubleClick={event=>{event.stopPropagation();likeStory();}}>
-          {String(storyMedia.type||"").startsWith("video/")?<video ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined} controls playsInline autoPlay={!menuOpen&&!storyDialog&&!storyAddMode} muted onEnded={advanceStory}/>:<img src={storyMedia.url} alt="Uploaded story"/>}
-        </div>:<div className={"nd-story-content nd-story-"+story.tone} onClick={event=>{event.stopPropagation();handleStoryTap(true);}}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
-        {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
-        <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);setStoryGroup([]);announceStory("Story reply saved locally.");}}/>
-        {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)dismissStoryDialog();}}>
-          <section className="nd-story-dialog" role="dialog" aria-modal="true" aria-label="Choose a Mood board">
-            <strong>Add to Mood boards</strong>{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>addStoryToBoard(board.id)}>{board.name}</button>)}
-            <button type="button" onClick={dismissStoryDialog}>Cancel</button>
-          </section>
-        </div>:null}
-        {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}}>
-          <section className="nd-story-dialog" role="alertdialog" aria-modal="true" aria-label="Delete story">
-            <strong>Delete this story?</strong>
-            <p>This story will be removed from your tray.</p>
-            <div><button type="button" onClick={dismissStoryDialog}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
-          </section>
-        </div>:null}
+        <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
+          <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
+            onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
+            onSubmit={()=>closeStoryViewer("Story reply saved locally.")}/>
+        </div>
+        <button type="button" className="nd-story-desktop-nav is-previous" aria-label="Previous story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();previousStory();}}><Icon name="back" size={26}/></button>
+        <button type="button" className="nd-story-desktop-nav is-next" aria-label="Next story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();advanceStory(storyId,storyGenerationRef.current);}}><Icon name="arrowRight" size={26}/></button>
       </div>
     </div>;
   }
