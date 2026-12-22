@@ -210,7 +210,15 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
           {item.imageUrl ? <img src={isSafeUrl(item.imageUrl, "https:") ? item.imageUrl : undefined} alt={item.title || "Product"} loading="lazy"/> : <div className="nd-business-product-image" aria-label="Product image unavailable"/>}
           <strong>{item.title}</strong><b>{money(item)}</b>
           <small className="nd-business-stock">{item.stock == null ? "Availability on request" : item.stock + " in stock"}</small>
-          <div className="nd-business-product-actions"><button type="button" onClick={() => productAction("addToCart", item)}>Add to cart</button><button type="button" onClick={() => productAction("reply", item)}>Details</button></div>
+          <div className="nd-business-product-actions">
+            {(Array.isArray(item.buttons) && item.buttons.length ? item.buttons.slice(0, 2) : [
+              { id: "add-" + item.id, label: "Add to cart", action: { type: "addToCart", params: { product: item } } },
+              { id: "details-" + item.id, label: "Details", action: { type: "reply", params: { text: "I'd like details about " + item.title + "." } } }
+            ]).map((cardButton, buttonIndex) => <button key={cardButton.id || buttonIndex} type="button" onClick={() => {
+              const action = cardButton.action || { type: "reply", params: { text: cardButton.label || "Tell me about " + item.title } };
+              handleButton({ ...cardButton, action: { ...action, params: { ...(action.params || {}), product: action.type === "addToCart" ? item : undefined } } });
+            }}>{cardButton.label}</button>)}
+          </div>
         </section>)}
       </div>
       <div className="nd-business-carousel-dots" aria-label={"Showing product " + (carouselIndex + 1) + " of " + cards.length}>{cards.map((item, index) => <button key={item.id || index} type="button" aria-label={"Show product " + (index + 1)} aria-pressed={carouselIndex === index} onClick={() => { setCarouselIndex(index); carouselRef.current?.children[index]?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" }); }}/>)}</div>
