@@ -515,7 +515,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [profilePhoto,setProfilePhoto]=useState(PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
-  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1);
+  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null);
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantState,setAssistantState]=useState("closed"),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
@@ -620,6 +620,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function closeStoryViewer(message=""){
     window.clearTimeout(storyHoldTimerRef.current);
+    window.clearTimeout(storySwipeTimerRef.current);
     window.clearTimeout(storyTapRef.current.timer);
     setStoryDrag({x:0,y:0,active:false,transition:false});
     setStoryHeld(false);
@@ -641,19 +642,35 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function switchStoryAccount(direction,swipe=false){
     const nextAccountIndex=storyAccountIndex+direction;
+    const reduceMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    window.clearTimeout(storySwipeTimerRef.current);
     if(nextAccountIndex<0){
-      if(!swipe)setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
-      setStoryDrag({x:0,y:0,active:false,transition:true});
+      if(!swipe){
+        setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+        return;
+      }
+      setStoryDrag({x:Math.min(120,window.innerWidth*.22),y:0,active:false,transition:true});
+      storySwipeTimerRef.current=window.setTimeout(()=>setStoryDrag({x:0,y:0,active:false,transition:true}),reduceMotion?0:250);
       return;
     }
     if(nextAccountIndex>=storyAccounts.length){
-      if(direction>0)closeStoryViewer();
+      if(direction>0&&swipe&&!reduceMotion){
+        setStoryManualPaused(true);
+        setStoryDrag({x:-window.innerWidth,y:0,active:false,transition:true});
+        storySwipeTimerRef.current=window.setTimeout(()=>closeStoryViewer(),250);
+      }else if(direction>0)closeStoryViewer();
       else setStoryDrag({x:0,y:0,active:false,transition:true});
       return;
     }
     const nextGroup=storyAccounts[nextAccountIndex];
-    setCurrentStoryItem(nextGroup, direction>0?firstUnseenIndex(nextGroup):nextGroup.items.length-1, nextAccountIndex);
-    setStoryDrag({x:0,y:0,active:false,transition:true});
+    const nextIndex=direction>0?firstUnseenIndex(nextGroup):nextGroup.items.length-1;
+    setCurrentStoryItem(nextGroup,nextIndex,nextAccountIndex);
+    if(swipe&&!reduceMotion){
+      setStoryDrag({x:direction>0?window.innerWidth:-window.innerWidth,y:0,active:false,transition:false});
+      window.requestAnimationFrame(()=>setStoryDrag({x:0,y:0,active:false,transition:true}));
+    }else{
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+    }
   }
   function openStoryGroup(group){
     const items=Array.isArray(group?.items)?group.items:[group];
