@@ -47,11 +47,22 @@ await context.addInitScript(({ savedSession }) => {
 
 const page = await context.newPage();
 const failures = [];
-page.on("pageerror", error => failures.push(error.message));
+page.on("pageerror", error => failures.push("pageerror: " + error.message));
+page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
+page.on("requestfailed", request => failures.push("request failed: " + request.url() + " " + (request.failure()?.errorText || "")));
 
 try {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-app-shell", { timeout: 30000 });
+  await page.waitForTimeout(2500);
+  const initialState = await page.evaluate(() => ({
+    title: document.title,
+    body: (document.body?.innerText || "").slice(0, 1200),
+    storageKeys: Object.keys(localStorage),
+    appShell: !!document.querySelector(".nd-app-shell"),
+    authScreen: !!document.querySelector(".auth-screen"),
+    loadingScreen: !!document.querySelector(".loading-screen")
+  }));
+  if (!initialState.appShell) throw new Error("Synthetic auth session was not accepted: " + JSON.stringify({ initialState, failures }));
   await page.waitForSelector(".nr-stories-row", { timeout: 15000 });
   await page.waitForSelector(".nr-suggestions-block", { timeout: 15000 });
 
