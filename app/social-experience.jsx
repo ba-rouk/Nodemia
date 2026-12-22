@@ -510,7 +510,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [profilePhoto,setProfilePhoto]=useState(PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
-  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null);
+  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:6000,startedAt:0,handle:null});
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantState,setAssistantState]=useState("closed"),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
@@ -597,6 +597,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(!stillUsed){
         const media=mediaItems.find(item=>item.id===current.mediaItemId);
         if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
+        if(media?.thumb?.startsWith("blob:")&&media.thumb!==media.url)URL.revokeObjectURL(media.thumb);
         setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
         setMoodMediaIds(ids=>ids.filter(id=>id!==current.mediaItemId));
         setMoodBoardMedia(rows=>Object.fromEntries(Object.entries(rows).map(([key,ids])=>[key,(ids||[]).filter(id=>id!==current.mediaItemId)])));
@@ -696,7 +697,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
   useEffect(()=>{if(storyDialog){window.requestAnimationFrame(()=>document.querySelector(".nd-story-dialog button")?.focus());}},[storyDialog]);
-  useEffect(()=>{if(!storyMenuOpen&&!storyDialog)return;const handler=event=>{if(event.key==="Escape"){event.preventDefault();if(storyDialog)setStoryDialog("");else closeStoryMenu();}};document.addEventListener("keydown",handler);return()=>document.removeEventListener("keydown",handler);},[storyMenuOpen,storyDialog]);
+  useEffect(()=>{
+    if(!storyMenuOpen&&!storyDialog)return;
+    const onEscape=event=>{
+      if(event.key==="Escape"){
+        event.preventDefault();
+        if(storyDialog){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
+        else closeStoryMenu();
+      }
+    };
+    const onOutside=event=>{
+      if(!storyMenuOpen)return;
+      const target=event.target;
+      if(storyMenuRef.current?.contains(target)||storyMenuButtonRef.current?.contains(target))return;
+      closeStoryMenu();
+    };
+    document.addEventListener("keydown",onEscape);
+    document.addEventListener("pointerdown",onOutside,true);
+    return()=>{
+      document.removeEventListener("keydown",onEscape);
+      document.removeEventListener("pointerdown",onOutside,true);
+    };
+  },[storyMenuOpen,storyDialog]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
   const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
@@ -732,12 +754,40 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodBoards",JSON.stringify(moodBoards));}catch(e){}},[moodBoards]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodBoardMedia",JSON.stringify(moodBoardMedia));}catch(e){}},[moodBoardMedia]);
   useEffect(()=>{
-    if(!story)return;
-    if(storyMenuOpen||storyDialog||storyAddMode){storyVideoRef.current?.pause();return;}
+    const timerState=storyTimerRef.current;
+    if(timerState.handle){window.clearTimeout(timerState.handle);timerState.handle=null;}
+    if(!story){timerState.storyId=null;timerState.remaining=6000;timerState.startedAt=0;return;}
+    if(timerState.storyId!==story.id){
+      timerState.storyId=story.id;
+      timerState.remaining=6000;
+      timerState.startedAt=0;
+    }
+    const paused=storyMenuOpen||!!storyDialog||storyAddMode;
+    if(paused){
+      if(timerState.startedAt){
+        timerState.remaining=Math.max(0,timerState.remaining-(Date.now()-timerState.startedAt));
+        timerState.startedAt=0;
+      }
+      storyVideoRef.current?.pause();
+      return;
+    }
     const video=storyVideoRef.current;
     if(video){video.play().catch(()=>{});return ()=>video.pause();}
-    const timer=window.setTimeout(()=>advanceStory(),6000);
-    return ()=>window.clearTimeout(timer);
+    const duration=Math.max(0,timerState.remaining);
+    timerState.startedAt=Date.now();
+    timerState.handle=window.setTimeout(()=>{
+      timerState.handle=null;timerState.startedAt=0;timerState.remaining=6000;advanceStory();
+    },duration);
+    return ()=>{
+      if(timerState.handle){
+        window.clearTimeout(timerState.handle);
+        timerState.handle=null;
+        if(timerState.startedAt){
+          timerState.remaining=Math.max(0,timerState.remaining-(Date.now()-timerState.startedAt));
+          timerState.startedAt=0;
+        }
+      }
+    };
   },[story?.id,storyIndex,storyMenuOpen,storyDialog,storyAddMode]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){setSheet({kind,...data});}
