@@ -1694,7 +1694,8 @@ function PublicSite({handle:publicHandle,onChat}){
       stories={homeStories}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
       renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openSheet("share",{post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
-      onOpenStory={(story,index)=>{setStory(story);setStoryIndex(index);}}
+      onOpenStory={story=>openStoryGroup(story)}
+      onAddStory={()=>startStoryPicker("home")}
       published={published}
       setPublished={setPublished}
     />;
