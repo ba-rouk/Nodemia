@@ -1430,7 +1430,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     function applySuggestedKeywords(){
       if(!aiDraft)return;
       const current=aiDraft.set.trigger.keywords||[];
-      const additions=aiSelectedSuggestions.filter(item=>!current.some(old=>normaliseTriggerText(old)===normaliseTriggerText(item)));
+      const seen=new Set(current.map(item=>normaliseTriggerText(item)));
+      const additions=aiSelectedSuggestions.filter(item=>{const key=normaliseTriggerText(item);if(!key||seen.has(key))return false;seen.add(key);return true;});
       setAiDraft(value=>({...value,set:{...value.set,trigger:{...value.set.trigger,keywords:[...current,...additions]}}}));setAiSelectedSuggestions([]);
     }
     function publishAiDraft(){
