@@ -878,7 +878,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       conversation={id:contact.id,name:contact.name,handle:contact.handle,initials:contact.initials,tone:contact.tone,verified:contact.verified,kind:contact.kind||"person",preview:"Shared a post",time:"Now",unread:0,messages:[]};
       setChatItems(rows=>[conversation,...rows]);
     }
-    sendCustomerMessage(conversation,message||"Shared a post with you.",post,"sharedPost");
+    sendCustomerMessage(conversation,message||"",post,"sharedPost");
   }
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
@@ -946,8 +946,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return resolved;
   }
   function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text"){
-    const clean=String(text||(attachedPost?"Shared a post with you.":"")).trim();
-    if(!clean||!activeChat)return;
+    const clean=String(text??"").trim();
+    if((!clean&&!(messageType==="sharedPost"&&attachedPost))||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
@@ -983,7 +983,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setChatItems(rows=>{
       const index=rows.findIndex(item=>item.id===activeChat.id);
       if(index<0)return rows;
-      const updated={...rows[index],messages:[...(rows[index].messages||[]),...additions],preview:clean,time:"Now",triggerCooldowns:cooldowns,status};
+      const updated={...rows[index],messages:[...(rows[index].messages||[]),...additions],preview:clean||(messageType==="sharedPost"?"Shared a post":""),time:"Now",triggerCooldowns:cooldowns,status};
       return [updated,...rows.filter(item=>item.id!==activeChat.id)];
     });
     recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
@@ -1261,7 +1261,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
             <time>{a.time||"TODAY"}</time>
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            {a.text?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}
+            {a.text||a.attachedPost?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?<span>{a.text}</span>:null}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
