@@ -221,7 +221,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
           </div>
         </section>)}
       </div>
-      <div className="nd-business-carousel-dots" aria-label={"Showing product " + (carouselIndex + 1) + " of " + cards.length}>{cards.map((item, index) => <button key={item.id || index} type="button" aria-label={"Show product " + (index + 1)} aria-pressed={carouselIndex === index} onClick={() => { setCarouselIndex(index); carouselRef.current?.children[index]?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" }); }}/>)}</div>
+      <div className="nd-business-carousel-dots" aria-label={"Showing product " + (carouselIndex + 1) + " of " + cards.length}>{cards.map((item, index) => <button key={item.id || index} type="button" aria-label={"Show product " + (index + 1)} aria-pressed={carouselIndex === index} onClick={() => { setCarouselIndex(index); carouselRef.current?.children[index]?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "start", block: "nearest" }); }}/>)}</div>
     </div> : null}
     {message.type === "orderSummary" || message.type === "order-summary" ? <OrderSummary message={message} quantities={quantities} setQuantities={setQuantities} onAction={onAction} onNotify={onNotify}/> : null}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
