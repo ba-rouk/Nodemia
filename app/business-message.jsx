@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { isSafeUrl } from "../lib/chat-buttons";
 
 function BusinessIcon({ name, size = 17 }) {
@@ -26,11 +27,12 @@ const money = item => {
 const safeHref = (value, protocol) => isSafeUrl(value, protocol);
 const displayLabelError = label => String(label || "").length > 20;
 
-function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {} }) {
+function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {}, overlayRoot = null, onOverlayOpenChange = () => {} }) {
   const [selectedReply, setSelectedReply] = useState("");
   const [copied, setCopied] = useState("");
   const [copyFallback, setCopyFallback] = useState("");
   const [sheet, setSheet] = useState("");
+  useEffect(()=>{onOverlayOpenChange(!!sheet);return()=>onOverlayOpenChange(false);},[sheet,onOverlayOpenChange]);
   const [search, setSearch] = useState("");
   const [selectedRow, setSelectedRow] = useState("");
   const [carouselIndex, setCarouselIndex] = useState(0);
