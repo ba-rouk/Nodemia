@@ -86,15 +86,25 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{} }) {
 function CommentSheet({ comments, initials, onAdd, onNotify }) {
   return <><div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p>{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ initialValue = "", onSubmit, onAttach, onVoice }) {
-  const [draft,setDraft]=useState(initialValue);
-  useEffect(()=>{setDraft(initialValue||"");},[initialValue]);
-  function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
+function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach, onVoice }) {
+  const inputRef=useRef(null);
+  useEffect(()=>{
+    if(!focusAtEnd||!value)return;
+    const frame=window.requestAnimationFrame(()=>{
+      const input=inputRef.current;
+      if(!input)return;
+      input.focus();
+      const end=input.value.length;
+      input.setSelectionRange(end,end);
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[focusAtEnd]);
+  function submit(e){e.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
   return <form className="nd-chat-composer" onSubmit={submit}>
     <button type="button" className="nd-composer-icon nd-composer-attach" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus"/></button>
-    <input key="stable-chat-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    <input ref={inputRef} value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
     <button type="button" className="nd-composer-icon nd-composer-mic" onClick={onVoice} aria-label="Record voice message"><Icon name="mic"/></button>
-    <button type="submit" className="nd-composer-icon nd-send-message" aria-label="Send message" disabled={!draft.trim()}><Icon name="send"/></button>
+    <button type="submit" className="nd-composer-icon nd-send-message" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="send"/></button>
   </form>;
 }
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
@@ -921,6 +931,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const id=route.split("/")[2]?.split("?")[0]||"";
     const activeChat=chatItems.find(x=>x.id===id)||chatItems.find(x=>x.id===chat?.id)||chat||chatItems[0]||{id:"conversation",name:"Conversation",initials:"ND",tone:"forest",kind:"person",messages:[]};
     const initialDraft=chatText;
+    const accountId=businessAccountId(activeChat.name);
     return <div className="nd-thread-with-list"><aside className="nd-thread-desktop-list">{Messages()}</aside><div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
         <button className="nd-thread-back" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back"/></button>
@@ -931,25 +942,43 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="moreVertical"/></button>
         </div>
       </header>
-      <div className="nd-thread-messages" ref={threadMessagesRef}>
-      {contextPost?<div className="nd-shared-post-row"><Card className="nd-context-card"><small>POST ATTACHED</small><b>{contextPost.title||contextPost.headline}</b><span>{contextPost.account}{contextPost.price ? <> · <Money value={contextPost.price}/></> : " · Shared post"}</span><button onClick={()=>openSheet("details",{post:contextPost})}>View post</button></Card><div className="nd-shared-post-actions"><button onClick={()=>openSheet("share",{post:contextPost})} aria-label="Forward post">➤</button><button onClick={()=>openAssistant()} aria-label="Ask AI about post"><Icon name="chat"/></button></div></div>:null}
+      <div className="nd-thread-messages" ref={threadMessagesRef} role="log" aria-live="polite" aria-relevant="additions text">
         {(activeChat.messages||[]).map((m,i)=>{
           const a=typeof m==="string"?{from:"them",text:m}:m;
-          return <div key={i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
+          return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
             <time>{a.time||"TODAY"}</time>
-            {a.from!=="me"&&!a.system?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            <div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}{a.from==="me"?<small>✓✓</small>:null}</div>
+            {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
+            {a.text?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}
+              {a.attachedPost?<div className="nd-attached-post-in-bubble">
+                {a.attachedPost.imageUrl?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
+                <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
+              </div>:null}
+              {a.from==="me"?<small>✓✓</small>:null}
+            </div>:null}
+            {a.businessMessage?<div className="nd-ai-reply-card nd-business-message-card">
+              <small>{["AI sales agent","Business","Team"].includes(a.businessMessage.source)?a.businessMessage.source:(a.source||"Business")}</small>
+              {renderBusinessMessage(a.businessMessage,{
+                products:a.businessMessage.products||getApprovedCatalogue(accountId),
+                onReply:text=>sendCustomerMessage(activeChat,text,null),
+                onAction:payload=>handleBusinessAction(activeChat,payload),
+                onNotify:notify
+              })}
+              {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
+            </div>:null}
           </div>;
         })}
-        {activeChat.kind==="business"?<div className="nd-ai-reply-card"><small>AI SALES AGENT · APPROVED CATALOGUE</small><p>Thanks for reaching out. The catalogue lists this item; a team member must confirm final availability and delivery.</p><div><button onClick={()=>contextPost?.type==="hotel"?openSheet("booking",{post:contextPost}):openSheet("checkout",{post:contextPost||POSTS[1]})}>Order</button><button onClick={()=>openSheet("catalogue")}>View catalogue</button><button onClick={()=>{setChatItems(rows=>rows.map(x=>x.id===activeChat.id?{...x,messages:[...(x.messages||[]),{from:"them",text:"Team notified, a person will reply",time:"Now",system:true}],preview:"Team notified, a person will reply",time:"Now"}:x));notify("Team notified, a person will reply");}}>Talk to team</button></div><em>AI handled · Human handoff available</em><button className="nd-custom-request-button" onClick={()=>openSheet("custom-request")}>Design a custom product</button></div>:null}
       </div>
       <div className="nd-thread-composer-wrap">
-      <ChatComposer key={activeChat.id+(contextPost?.id||"")} initialValue={initialDraft} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>{
-        const m={from:"me",text,time:"Now"};
-        setChatItems(rows=>rows.map(x=>x.id===activeChat.id?{...x,messages:[...(x.messages||[]),m,...(activeChat.kind==="business"?[{from:"them",text:"Thanks for reaching out. Choose an option below to keep going.",time:"Now"}]:[])],preview:text,time:"Now"}:x));
-        setChatText("");
-        notify("Message stored locally.");
-      }}/>
+        {pendingDraftChoice?.threadId===activeChat.id?<div className="nd-draft-conflict-banner" role="status">
+          <span>You already have an unsent draft. Replace it with the post enquiry?</span>
+          <div><button type="button" onClick={replacePreparedDraft}>Replace draft</button><button type="button" onClick={keepExistingDraft}>Keep my draft</button></div>
+        </div>:null}
+        {contextPost?<div className="nd-attached-post-chip">
+          {contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
+          <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
+          <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
+        </div>:null}
+        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendCustomerMessage(activeChat,text,contextPost)}/>
       </div>
       <input id="nd-chat-attachment" type="file" hidden multiple accept="image/*,video/*,.pdf,.doc,.docx,.txt" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value="";if(files.length)notify("Selected for attachment: "+files.map(file=>file.name).join(", ")+". Sending files is not connected yet.");}}/>
     </div></div>;
