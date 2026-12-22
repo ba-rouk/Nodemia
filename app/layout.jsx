@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./social-experience.css";
 import "./reference-experience.css";
+import "./media-picker.css";
 
 export const metadata = {
   title: "nodemia. — Social, programmed",
@@ -21,7 +22,7 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<div id="overlay-root" /></body>
     </html>
   );
 }
