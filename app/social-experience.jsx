@@ -528,7 +528,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantState,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
-  const overlayOpen=!!(sheet||(story&&!storyAddMode)||assistantState!=="closed"||globalError||businessOverlayOpen);
+  const overlayOpen=!!(sheet||(story&&!storyAddMode)||globalError||businessOverlayOpen);
   useEffect(()=>{
     if(!overlayRoot||!overlayOpen)return;
     const app=document.querySelector(".nd-app-shell");
@@ -876,7 +876,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantState("popup");setAssistantMenu(false);}
+    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantState("popup");setAssistantMenu(false);setSheet({kind:"assistant",title:"nodemia AI",render:()=> <div className="nd-assistant-conversation">{assistantMessages.map(m=><p key={m.id}>{m.text}</p>)}</div>,footer:<><AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>});}
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
   function importMedia(e){
     const files=Array.from(e.target.files||[]);
@@ -1400,7 +1400,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const suggested=getRankedContacts(8,contacts);
       body=<ShareSheet post={p} contacts={contacts} suggested={suggested} link={buildShareLink(sheet.shareType||"post",sheet.shareId||p.id)} onSend={sendSharedPost} onToast={notify}/>;
     }
-    else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=typeof sheet.render==="function"?sheet.render():null;}\n    else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);action.onClick?.();sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
 
     else if(sheet.kind==="post-menu"){title="Post options";body=<div className="nd-sheet-option-list">{["Why am I seeing this?","Show more like this","Show less","Mute topic",saved[p.id]?"Remove from Saved":"Save","Copy link","Report"].map(x=><button key={x} className={x==="Report"?"is-danger":""} onClick={()=>{if(x==="Why am I seeing this?")setSheet({kind:"why",post:p});else if(x==="Save"||x==="Remove from Saved"){setSheet(null);savePost(p);}else if(x==="Copy link"){const link=buildShareLink(p.type==="reel"?"reel":p.type==="product"||p.type==="hotel"?"product":"post",p.id);setSheet(null);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(link).then(()=>notify("Link copied.")).catch(()=>notify(link));else notify(link);}else{setSheet(null);notify(x+" setting updated locally.");}}}>{x}</button>)}</div>; }
@@ -2278,7 +2278,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
       {routePath!=="/publish"?Sheet():null}
       {routePath!=="/publish"?StoryViewer():null}
-      {routePath!=="/publish"&&assistantState!=="closed"?<div className="nd-assistant-backdrop" onClick={()=>setAssistantState("closed")}><section className={"nd-assistant-card "+(assistantState==="full"?"is-full":"is-popup")} role="dialog" aria-modal="true" aria-labelledby="nd-assistant-title" onClick={e=>e.stopPropagation()} onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy<-40)setAssistantState("full");if(dy>60)setAssistantState(assistantState==="full"?"popup":"closed");}}><button className="nd-assistant-grabber" aria-label="Expand assistant" onClick={()=>setAssistantState(v=>v==="full"?"popup":"full")}/><header><strong id="nd-assistant-title">nodemia AI</strong><span/><button type="button" aria-label="Close assistant" onClick={()=>setAssistantState("closed")}>×</button></header><div className="nd-assistant-conversation">{assistantMessages.map(m=><p key={m.id}>{m.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([x,fn])=><button key={x} onClick={()=>{setAssistantMenu(false);fn();}}>{x}</button>)}</div>:null}<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/><input id="nd-ai-photo" hidden type="file" accept="image/*"/></section></div>:null}
+
       {!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
     </>,overlayRoot):null}
