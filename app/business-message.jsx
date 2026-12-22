@@ -169,19 +169,26 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     child?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest", inline: "start" });
   }
   function productAction(action, product) {
-    onAction({ action: { type: action, params: { productId: product.id, product } }, label: action === "addToCart" ? "Add to cart" : "Ask about item", product, message });
+    const label = action === "addToCart" ? "Add to cart" : "Ask about item";
+    onAction({
+      action: { type: action, params: { productId: product.id, product, text: "I'd like to ask about " + product.title + "." } },
+      label, product, message
+    });
   }
-  const actionButtons = allButtons.map((item, index) => {
+  function renderActionButton(item, index) {
     const action = item.action || {};
     if (action.type === "url" && safeHref(action.params?.url, "https:")) {
       return <a key={item.id || index} className="nd-business-action" href={action.params.url} target="_blank" rel="noopener noreferrer">{item.label}<BusinessIcon name="external"/></a>;
     }
     if (action.type === "call" && safeHref(action.params?.phone, "tel:")) {
-      const href = action.params.phone.startsWith("tel:") ? action.params.phone : "tel:" + action.params.phone;
+      const phone = String(action.params.phone || "");
+      const href = phone.startsWith("tel:") ? phone : "tel:" + phone;
       return <a key={item.id || index} className="nd-business-action" href={href}>{item.label}</a>;
     }
     return <button key={item.id || index} type="button" className="nd-business-action" onClick={() => handleButton(item)}>{item.label}</button>;
-  });
+  }
+  const primaryActionButtons = (message.buttons || []).map(renderActionButton);
+  const secondaryActionButtons = (message.secondaryButtons || []).map((item, index) => renderActionButton(item, "secondary-" + index));
 
   return <article className="nd-business-message">
     {header ? <small className="nd-business-message-header">{header}</small> : null}
@@ -210,7 +217,8 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     </div> : null}
     {message.type === "orderSummary" || message.type === "order-summary" ? <OrderSummary message={message} quantities={quantities} setQuantities={setQuantities} onAction={onAction} onNotify={onNotify}/> : null}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
-    {actionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{actionButtons}</div> : null}
+    {primaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{primaryActionButtons}</div> : null}
+    {secondaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
     {footer ? <small className="nd-business-message-footer">{footer}</small> : null}
     {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
