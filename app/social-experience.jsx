@@ -579,6 +579,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setStoryAnnouncement("Story added to "+(moodBoards.find(board=>board.id===boardId)?.name||"Mood board")+".");
     }
     setStoryDialog("");
+    window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
   }
   function requestAddToMoodBoards(){
     closeStoryMenu(true);
@@ -610,6 +611,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setStoryGroup(nextItems);setStoryIndex(nextIndex);setStory(nextItems[nextIndex]);
       markStorySeen(nextItems[nextIndex]);
       setStoryAnnouncement("Story deleted.");
+      window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()));
     }else{
       setStory(null);setStoryGroup([]);setStoryIndex(0);setStoryAnnouncement("Story deleted.");
       go("/home");
@@ -968,14 +970,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
           <section className="nd-story-dialog" role="dialog" aria-modal="true" aria-label="Choose a Mood board">
             <strong>Add to Mood boards</strong>{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>addStoryToBoard(board.id)}>{board.name}</button>)}
-            <button type="button" onClick={()=>setStoryDialog("")}>Cancel</button>
+            <button type="button" onClick={()=>{setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}>Cancel</button>
           </section>
         </div>:null}
         {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
           <section className="nd-story-dialog" role="alertdialog" aria-modal="true" aria-label="Delete story">
             <strong>Delete this story?</strong>
             <p>This story will be removed from your tray.</p>
-            <div><button type="button" onClick={()=>setStoryDialog("")}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
+            <div><button type="button" onClick={()=>{setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
           </section>
         </div>:null}
       </div>
