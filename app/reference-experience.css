@@ -1289,3 +1289,11 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 @media(prefers-reduced-motion:reduce){
  .nr-suggestions-track{scroll-behavior:auto}
 }
+
+/* Each account has one fixed-size story tile; the + control stays within it. */
+.nr-story-tile{overflow:hidden!important;flex:0 0 58px}
+.nr-story-tile-open{height:76px!important;min-height:76px!important}
+.nr-story-square{overflow:hidden!important}
+.nr-story-square>img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important}
+.nr-story-tile-open>small{position:relative!important;z-index:2;flex:none}
+.nr-story-add{top:auto!important;right:0!important;bottom:18px!important;z-index:5}
