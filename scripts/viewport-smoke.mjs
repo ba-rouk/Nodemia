@@ -123,6 +123,13 @@ try {
 
   const storyTile = page.locator(".nr-story-tile-open").nth(1);
   await storyTile.click();
+  await page.waitForTimeout(500);
+  const storyDebug = await page.evaluate(() => ({
+    storyTiles: [...document.querySelectorAll(".nr-story-tile-open")].map(node => ({ label: node.innerText, disabled: node.disabled, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() })),
+    storyOverlay: (() => { const node = document.querySelector(".nd-story-overlay[role=dialog]"); return node ? { label: node.getAttribute("aria-label"), display: getComputedStyle(node).display, visibility: getComputedStyle(node).visibility, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() } : null; })(),
+    bodyText: (document.body.innerText || "").slice(-1200)
+  }));
+  if (!storyDebug.storyOverlay) throw new Error("Story tile click did not open viewer: " + JSON.stringify({ storyDebug, failures }));
   await page.waitForSelector(".nd-story-overlay[role=dialog]", { timeout: 8000 });
   await page.keyboard.press("Escape");
   await page.waitForSelector(".nd-story-overlay", { state: "detached", timeout: 5000 });
