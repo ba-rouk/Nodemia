@@ -801,7 +801,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function requestAddToMoodBoards(){
     closeStoryMenu(true);
     if(moodBoards.length>1){
-      openSheet({title:"Add to Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);addStoryToBoard(board.id);}}>{board.name}</button>)}</div>});
+      openSheet({title:"Add to Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);addStoryToBoard(board.id);}}>{board.name}</button>)}</div>,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())});
       return;
     }
     if(moodBoards[0])addStoryToBoard(moodBoards[0].id);
@@ -1037,7 +1037,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       else if(event.key==="ArrowLeft"){event.preventDefault();previousStory();}
       else if(event.code==="Space"){event.preventDefault();toggleStoryPlayback();}
       else if(event.key.toLowerCase()==="m"&&String(story?.mediaType||mediaItems.find(item=>item.id===story?.mediaItemId)?.type||"").startsWith("video")){event.preventDefault();toggleStoryMute();}
-      else if(event.key==="Escape"){event.preventDefault();closeStoryViewer();}
     };
     window.addEventListener("keydown",onKey);
     return()=>window.removeEventListener("keydown",onKey);
@@ -1351,7 +1350,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1} onPointerDown={e=>e.stopPropagation()}>
               <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
               <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
+              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()),actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
             </div>:null}
           </header>
           <div className="nd-story-stage-content">
