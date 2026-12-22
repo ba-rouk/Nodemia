@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReferenceExperience from "./reference-experience";
+import { buildPostMessage, getButtonSets, getPostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger } from "../lib/chat-buttons";
+import { renderBusinessMessage } from "./business-message";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
   INTERESTS, NOTIFICATIONS, ORDER_STATUSES, PEOPLE, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
@@ -476,13 +478,18 @@ function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, 
 }
 
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
+  const storageAccountId = String(user?.id || user?.email || "demo-account");
+  const [threadsLoaded,setThreadsLoaded]=useState(false);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
+  useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
+  useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
+  useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState({});
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0);
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS);
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState([]),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
@@ -616,8 +623,37 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
-  function openChat(c,p){setChat(c);setContextPost(p||null);setChatText(p?(p.type==="product"?"Hi, is the "+p.title+" still available?":"Hi, I'd like more information about "+(p.title||p.account)+"."):"");go("/chat/"+c.id+(p?"?post="+p.id:""));}
+  function businessAccountId(name) {
+    const value=String(name||"").toLowerCase();
+    if(value.includes("mossgrove"))return "mossgrove-studio";
+    if(value.includes("kivu view"))return "kivu-view-lodge";
+    return String(name||"business").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"business";
+  }
+  function isOwnPost(post) {
+    if(!post)return false;
+    const owner=String(post.account||"").trim().toLowerCase();
+    const ownNames=[profileName,username,user?.user_metadata?.full_name].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+    return (post.ownerId&&post.ownerId===user?.id)||ownNames.includes(owner)||(accountType==="Business"&&owner===String(profileName||"").trim().toLowerCase());
+  }
+  function openChat(c,p){
+    if(p&&isOwnPost(p)){notify("You cannot start a chat with your own account.");return;}
+    const currentDraft=(chat?.id===c.id&&chatText.trim())?chatText:(threadDrafts[c.id]||"");
+    const prepared=p?buildPostMessage(p,getPostTemplates(businessAccountId(p.account)),typeof window!=="undefined"&&window.location.protocol==="https:"?window.location.origin+"/#/home?post="+encodeURIComponent(p.id||""):""):"";
+    setChat(c);
+    setContextPost(p||null);
+    if(p&&currentDraft.trim()&&currentDraft!==prepared){
+      setChatText(currentDraft);
+      setPendingDraftChoice({threadId:c.id,prepared,draft:currentDraft,postId:p.id});
+    }else{
+      const nextDraft=p?prepared:currentDraft;
+      setChatText(nextDraft);
+      setPendingDraftChoice(null);
+      setThreadDrafts(rows=>({...rows,[c.id]:nextDraft}));
+    }
+    go("/chat/"+c.id+(p?"?post="+p.id:""));
+  }
   function askPost(p){
+    if(!p||isOwnPost(p)){notify("You cannot start a chat with your own account.");return;}
     const targetName=String(p.account||"Creator").trim();
     let conversation=chatItems.find(c=>c.name.toLowerCase()===targetName.toLowerCase());
     if(!conversation){
@@ -627,7 +663,115 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     openChat(conversation,p);
   }
-  function sendChat(){if(!chatText.trim()||!chat)return;const m={from:"me",text:chatText.trim(),time:"Now"};setChatItems(rows=>rows.map(c=>c.id===chat.id?{...c,messages:[...(c.messages||[]),m],preview:m.text,time:"Now"}:c));setChatText("");notify("Message added to this mock conversation.");}
+  function resolveBusinessMessage(message,post,businessName){
+    const approved=getApprovedCatalogue(businessAccountId(businessName));
+    const safePost=post||{};
+    const price=safePost.price==null?"price to be confirmed":(Number(safePost.price).toLocaleString("en-US")+" RWF");
+    const values={
+      customer_name:String(profileName||username||"Customer"),
+      business_name:String(businessName||"the business"),
+      post_title:String(safePost.title||safePost.headline||"this item"),
+      post_price:price,
+      post_stock:safePost.stock==null?"":String(safePost.stock)
+    };
+    const source=JSON.parse(JSON.stringify(message||{}));
+    const replace=value=>typeof value==="string"?value.replace(/\{(customer_name|business_name|post_title|post_price|post_stock)\}/g,(_,key)=>values[key]||""):Array.isArray(value)?value.map(replace):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,replace(item)])):value;
+    const resolved=replace(source);
+    if(!resolved.products?.length&&approved.length)resolved.products=approved;
+    return resolved;
+  }
+  function sendCustomerMessage(activeChat,text,attachedPost=contextPost){
+    const clean=String(text||"").trim();
+    if(!clean||!activeChat)return;
+    const oldMessages=activeChat.messages||[];
+    const customerCount=oldMessages.filter(item=>typeof item==="string"||(!item.system&&item.from==="me")).length;
+    const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost);
+    const accountId=businessAccountId(activeChat.name);
+    const now=Date.now();
+    const match=matchTrigger(clean,attachedPost,getButtonSets(accountId),{
+      sender:"customer",isCustomerMessage:true,isBusinessMessage:false,isAIMessage:false,
+      isFirstMessage:customerCount===0,isNewChat:oldMessages.length===0,
+      isFirstMessageWithPost:firstPostMessage,isBusinessOpen:activeChat.isBusinessOpen,
+      cooldowns:activeChat.triggerCooldowns||{},now,accountId
+    });
+    const postSnapshot=attachedPost?{
+      id:attachedPost.id,type:attachedPost.type,category:attachedPost.category,
+      title:attachedPost.title||attachedPost.headline,headline:attachedPost.headline,
+      price:attachedPost.price,stock:attachedPost.stock,description:attachedPost.description,
+      account:attachedPost.account,imageUrl:attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"",
+      currency:"RWF"
+    }:null;
+    const additions=[{from:"me",text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
+    const cooldowns={...(activeChat.triggerCooldowns||{})};
+    let status=activeChat.status||"ai";
+    if(match){
+      const businessMessage=resolveBusinessMessage(match.set.message,attachedPost,activeChat.name);
+      businessMessage.source=match.handoff?"Business":"AI sales agent";
+      businessMessage.triggerReason=match.reason;
+      additions.push({from:"them",businessMessage,time:"Now",source:businessMessage.source,buttonSetId:match.set.id,triggerReason:match.reason});
+      cooldowns[match.set.id]=now;
+      if(match.handoff){
+        status="needsHuman";
+        additions.push({from:"them",text:"Team notified, a person will reply",time:"Now",system:true});
+      }
+    }
+    setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{
+      ...item,messages:[...(item.messages||[]),...additions],preview:clean,time:"Now",
+      triggerCooldowns:cooldowns,status
+    }:item));
+    setChat({...activeChat,messages:[...oldMessages,...additions],triggerCooldowns:cooldowns,status});
+    setChatText("");
+    setThreadDrafts(rows=>({...rows,[activeChat.id]:""}));
+    setContextPost(null);
+    setPendingDraftChoice(null);
+    if(match&&match.handoff)notify("Team notified. This conversation needs a human reply.");
+    else if(match)notify("Business buttons sent: "+match.set.name+".");
+  }
+  function handoffChat(activeChat){
+    if(!activeChat)return;
+    const text="Team notified, a person will reply";
+    setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{
+      ...item,status:"needsHuman",preview:text,time:"Now",
+      messages:[...(item.messages||[]),{from:"them",text,time:"Now",system:true}]
+    }:item));
+    setChat(current=>current?.id===activeChat.id?{...current,status:"needsHuman",messages:[...(current.messages||[]),{from:"them",text,time:"Now",system:true}]}:current);
+    notify(text);
+  }
+  function handleBusinessAction(activeChat,payload){
+    const action=payload?.action||payload?.button?.action||{};
+    const type=action.type;
+    const params=action.params||{};
+    if(type==="handoff"){handoffChat(activeChat);return;}
+    if(type==="addToCart"){
+      const product=payload.product||params.product;
+      if(product){setCart(rows=>[...rows,product]);notify(product.title+" added to cart.");}
+      return;
+    }
+    if(type==="reply"){
+      sendCustomerMessage(activeChat,params.text||payload.label||"I'd like more information.",null);
+      return;
+    }
+    if(type==="goToSet"){
+      const target=getButtonSets(businessAccountId(activeChat.name)).find(item=>item.id===params.setId&&item.status==="published");
+      if(target){
+        const msg=resolveBusinessMessage(target.message,null,activeChat.name);
+        msg.source="Business";
+        setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{...item,messages:[...(item.messages||[]),{from:"them",businessMessage:msg,time:"Now",buttonSetId:target.id}]}:item));
+      }else notify("That published button set could not be found.");
+      return;
+    }
+    if(type==="order"){notify("Order request sent, awaiting business confirmation.");return;}
+    if(type==="aiCustom"){notify("Custom AI action is not connected yet.");return;}
+    if(type==="book"||type==="flow"){notify("Request sent for business confirmation.");return;}
+  }
+  function sendChat(){if(!chatText.trim()||!chat)return;sendCustomerMessage(chat,chatText,contextPost);}
+  function replacePreparedDraft(){
+    if(!pendingDraftChoice||pendingDraftChoice.threadId!==chat?.id)return;
+    setChatText(pendingDraftChoice.prepared);
+    setThreadDrafts(rows=>({...rows,[chat.id]:pendingDraftChoice.prepared}));
+    setPendingDraftChoice(null);
+  }
+  function keepExistingDraft(){setPendingDraftChoice(null);}
   function postAction(p,a){
     if(a==="Follow"){setFollowing(v=>({...v,[p.id]:!v[p.id]}));notify("Follow changed in this demo.");}
     else if(a==="Add to cart"){setCart(v=>[...v,p]);notify(p.title+" added to cart.");}
