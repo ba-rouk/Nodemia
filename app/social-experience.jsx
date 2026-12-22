@@ -525,6 +525,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     window.clearTimeout(storyBurstTimerRef.current);
     storyBurstTimerRef.current=window.setTimeout(()=>setStoryBurstId(current=>current===id?"":current),650);
   }
+  function announceStory(message){setStoryAnnouncement("");window.requestAnimationFrame(()=>setStoryAnnouncement(message));}
   function markStorySeen(item){
     if(!item)return;
     const id=item.id||item.mediaItemId||item.name;
@@ -571,12 +572,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(restoreFocus)window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
   }
   function addStoryToBoard(boardId){
-    if(!story?.mediaItemId){setStoryDialog("");setStoryAnnouncement("This story has no saved media to add.");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());return;}
+    if(!story?.mediaItemId){setStoryDialog("");announceStory("This story has no saved media to add.");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());return;}
     const current=moodBoardMedia[boardId]||[];
     if(!current.includes(story.mediaItemId)){
       setMoodBoardMedia(rows=>({...rows,[boardId]:[...(rows[boardId]||[]),story.mediaItemId]}));
       setMoodMediaIds(ids=>ids.includes(story.mediaItemId)?ids:[...ids,story.mediaItemId]);
-      setStoryAnnouncement("Story added to "+(moodBoards.find(board=>board.id===boardId)?.name||"Mood board")+".");
+      announceStory("Story added to "+(moodBoards.find(board=>board.id===boardId)?.name||"Mood board")+".");
     }
     setStoryDialog("");
     window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
@@ -613,7 +614,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const nextIndex=Math.min(storyIndex,nextItems.length-1);
       setStoryGroup(nextItems);setStoryIndex(nextIndex);setStory(nextItems[nextIndex]);
       markStorySeen(nextItems[nextIndex]);
-      setStoryAnnouncement("Story deleted.");
+      announceStory("Story deleted.");
       window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()));
     }else{
       setStory(null);setStoryGroup([]);setStoryIndex(0);setStoryAnnouncement("Story deleted.");
@@ -976,7 +977,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,story]:[...userStories,story];
       setStoryGroup(groupItems);setStoryIndex(groupItems.length-1);setStory(story);
       setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);
-      setSelectedMedia([]);setCreateCaption("");setStoryAnnouncement("Your new story is ready.");
+      setSelectedMedia([]);setCreateCaption("");announceStory("Your new story is ready.");
       go("/home");
       return;
     }
@@ -1026,14 +1027,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {String(storyMedia.type||"").startsWith("video/")?<video ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined} controls playsInline autoPlay={!menuOpen&&!storyDialog&&!storyAddMode} muted onEnded={advanceStory}/>:<img src={storyMedia.url} alt="Uploaded story"/>}
         </div>:<div className={"nd-story-content nd-story-"+story.tone} onClick={event=>{event.stopPropagation();handleStoryTap(true);}}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
         {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
-        <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);setStoryGroup([]);setStoryAnnouncement("Story reply saved locally.");}}/>
+        <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);setStoryGroup([]);announceStory("Story reply saved locally.");}}/>
         {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)dismissStoryDialog();}}>
           <section className="nd-story-dialog" role="dialog" aria-modal="true" aria-label="Choose a Mood board">
             <strong>Add to Mood boards</strong>{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>addStoryToBoard(board.id)}>{board.name}</button>)}
             <button type="button" onClick={dismissStoryDialog}>Cancel</button>
           </section>
         </div>:null}
-        {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
+        {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}}>
           <section className="nd-story-dialog" role="alertdialog" aria-modal="true" aria-label="Delete story">
             <strong>Delete this story?</strong>
             <p>This story will be removed from your tray.</p>
