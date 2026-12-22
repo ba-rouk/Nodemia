@@ -111,6 +111,9 @@ try {
   const shareButton = page.getByRole("button", { name: "Share product post" }).first();
   await shareButton.click();
   await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
+  // Measure after the sheet entrance transition; the initial translateY(25px)
+  // animation frame intentionally starts below its final viewport position.
+  await page.waitForTimeout(250);
   const sharePanel = await page.locator(".nd-bottom-sheet").boundingBox();
   if (!sharePanel || sharePanel.y < 0 || sharePanel.y + sharePanel.height > widths[0].height + 1) {
     throw new Error("Share sheet is outside the 320x568 viewport.");
