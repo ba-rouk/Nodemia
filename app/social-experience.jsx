@@ -522,6 +522,58 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{let root=document.getElementById("overlay-root");const created=!root;if(!root){root=document.createElement("div");root.id="overlay-root";}document.body.appendChild(root);setOverlayRoot(root);return()=>{if(created&&root.parentNode)root.parentNode.removeChild(root);};},[]);
+  const overlayOpen=!!(sheet||story||assistantState!=="closed"||globalError||businessOverlayOpen);
+  useEffect(()=>{
+    if(!overlayRoot||!overlayOpen)return;
+    const app=document.querySelector(".nd-app-shell");
+    const nav=app?.querySelector(".nd-unified-nav-wrap");
+    const active=document.activeElement;
+    const scrollY=window.scrollY||0;
+    const body=document.body;
+    const saved={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width,overflow:body.style.overflow};
+    const appHidden=app?.getAttribute("aria-hidden"),navHidden=nav?.getAttribute("aria-hidden");
+    const appInert=!!app?.inert,navInert=!!nav?.inert;
+    if(app){app.inert=true;app.setAttribute("aria-hidden","true");}
+    if(nav){nav.inert=true;nav.setAttribute("aria-hidden","true");}
+    body.style.position="fixed";body.style.top="-"+scrollY+"px";body.style.left="0";body.style.right="0";body.style.width="100%";body.style.overflow="hidden";
+    const viewport=window.visualViewport;
+    const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
+    updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
+    const frame=window.requestAnimationFrame(()=>{
+      const target=overlayRoot.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
+      target?.focus?.({preventScroll:true});
+    });
+    const onKeyDown=event=>{
+      if(event.key==="Escape"){
+        event.preventDefault();
+        if(sheet){setSheet(null);sheet.onClose?.();}
+        else if(storyDialog)setStoryDialog("");
+        else if(storyMenuOpen)closeStoryMenu();
+        else if(story){setStory(null);setStoryGroup([]);}
+        else if(assistantState!=="closed"){setAssistantState("closed");setAssistantMenu(false);}
+        else if(globalError)setGlobalError(null);
+        return;
+      }
+      if(event.key==="Tab"){
+        const nodes=Array.from(overlayRoot.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(node=>node.getClientRects().length);
+        if(!nodes.length){event.preventDefault();return;}
+        const first=nodes[0],last=nodes[nodes.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+      }
+    };
+    document.addEventListener("keydown",onKeyDown,true);
+    return ()=>{
+      window.cancelAnimationFrame(frame);document.removeEventListener("keydown",onKeyDown,true);
+      viewport?.removeEventListener("resize",updateKeyboard);viewport?.removeEventListener("scroll",updateKeyboard);
+      document.documentElement.style.removeProperty("--kb-inset");
+      if(app){app.inert=appInert;if(appHidden===null)app.removeAttribute("aria-hidden");else app.setAttribute("aria-hidden",appHidden);}
+      if(nav){nav.inert=navInert;if(navHidden===null)nav.removeAttribute("aria-hidden");else nav.setAttribute("aria-hidden",navHidden);}
+      Object.assign(body.style,saved);window.scrollTo(0,scrollY);
+      if(active&&active.isConnected)window.requestAnimationFrame(()=>active.focus?.({preventScroll:true}));
+    };
+  },[overlayRoot,overlayOpen]);
+
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   function notify(s){setToast(s);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
