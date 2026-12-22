@@ -425,6 +425,28 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
+  const closeOverlay = () => onCloseSheet?.();
+  const openPostOptions = key => onOpenSheet?.({
+    title:"Post options",
+    render:()=> <div className="nr-dialog-actions">
+      <button type="button" onClick={()=>{const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));closeOverlay();onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[key]?"Remove from Saved":"Save post"}</button>
+      <button type="button" onClick={()=>{closeOverlay();onOpenShare?.({type:"product",id:key==="product"?"mossgrove-lamp":"kivu-lodge"});}}>Share post</button>
+      <button type="button" onClick={()=>{closeOverlay();onNotify?.("Post reported.");}}>Report</button>
+    </div>
+  });
+  const openProductDetails = kind => onOpenSheet?.({
+    title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
+    render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
+  });
+  const openPublishConfirm = () => onOpenSheet?.({
+    title:"Publish nodemia.com?",
+    render:()=> <><p>This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Cancel</button><button type="button" className="is-primary" onClick={()=>{setPublished(true);closeOverlay();}}>Confirm preview</button></div></>
+  });
+  const openBookingPreview = () => onOpenSheet?.({
+    title:"Book a consultation",
+    render:()=> <><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button></div></>
+  });
+
   const likeCount = (key, initial) => Number(initial) + (liked[key] ? 1 : 0);
 
   const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} title={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
@@ -465,7 +487,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </nav>
     <main className="nr-feed-grid">
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("product-options")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("product")}>···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
@@ -474,7 +496,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
             <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>7</span></button>
           </div>
           <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
+            <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
             <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
             <CartButton/>
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
@@ -483,7 +505,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("hotel-options")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("hotel")}>···</button></header>
         <LakeArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
@@ -492,7 +514,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
             <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/></button>
           </div>
           <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
+            <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
             <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
             <CartButton/>
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
@@ -503,8 +525,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       </article>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
-    {dialog==="product-options" || dialog==="hotel-options" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog nr-post-options" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Post options</h2><p>{dialog==="product-options"?"Mossgrove Studio":"Kivu View Lodge"}</p><div className="nr-dialog-actions"><button onClick={()=>{const key=dialog==="product-options"?"product":"hotel";const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));setDialog(null);onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[dialog==="product-options"?"product":"hotel"]?"Remove from Saved":"Save post"}</button><button onClick={()=>{const key=dialog==="product-options"?"product":"hotel";navigator.clipboard?.writeText(window.location.origin+"/#/home?post="+key);setDialog(null);onNotify?.("Post link copied.");}}>Share post</button><button onClick={()=>{setDialog(null);onNotify?.("Post reported.");}}>Report</button><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
-    {dialog==="product-details" || dialog==="hotel-details" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>{dialog==="product-details"?"Minimal Desk Lamp":"Lake Kivu Garden Suite"}</h2><p>{dialog==="product-details"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setDialog(null);onChat?.(dialog==="product-details"?"product":"hotel");}}>Ask seller</button></div></section></div> : null}
+
+
   </div>;
 
   const Profile = () => <div className="nr-profile-page">
@@ -523,7 +545,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>;
   const PublicProfile = () => <div className="nr-public-site">
     <div className="nr-public-top"><div className="nr-public-wordmark">nodemia<span>.</span></div><span>@nodemia</span></div>
-    <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={() => setDialog("book") }><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
+    <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={openBookingPreview}><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
     <div className="nr-domain-chips"><span><Icon name="globe" size={14}/>Custom Domain: nodemia.com</span><button onClick={() => go("/publish/domain")}>Edit Custom Domain / DNS</button></div>
     <h3 className="nr-public-heading">Mood boards</h3><div className="nr-public-moods"><div className="nr-public-mood nr-mood-ui"><Icon name="layout" size={17}/>UI | UX</div><div className="nr-public-mood nr-mood-forms"><Icon name="pencil" size={17}/>Forms</div><div className="nr-public-mood nr-mood-photos"><Icon name="image" size={17}/>Photos</div></div>
     <h3 className="nr-public-heading nr-products-heading">Products</h3><div className="nr-public-products"><ProductCard kind="lamp" slot="publish-lamp" title="Minimal Desk Lamp" price="75,000 RWF" onAsk={()=>onChat?.("product")} onShare={()=>onOpenShare?.({type:"product",id:"mossgrove-lamp"})}/><ProductCard kind="chair" slot="publish-chair" title="Arc Side Chair" price="245,000 RWF" onAsk={()=>onChat?.("chair")} onShare={()=>onOpenShare?.({type:"product",id:"reference-chair",post:{id:"reference-chair",type:"product",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000}})}/><ProductCard kind="tray" slot="publish-tray" title="Soko Desk Tray" price="32,000 RWF" onAsk={()=>onChat?.("tray")} onShare={()=>onOpenShare?.({type:"product",id:"reference-tray",post:{id:"reference-tray",type:"product",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000}})}/></div>
@@ -531,14 +553,14 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
   const Publish = () => <div className="nr-publish-screen">
     <div className="nr-notice-strip"><span><Icon name="info" size={14}/>Reviewing preview for <b>nodemia.com</b> before publishing. All changes staged.</span><span className="nr-status-unverified">DNS &amp; SSL not verified</span></div>
-    <header className="nr-publish-header"><button className="nr-back-button" aria-label="Back to profile" onClick={() => go("/profile")}><Icon name="arrowLeft" size={19}/></button><div className="nr-publish-brand"><strong>nodemia</strong><small>Domain Preview • Publishing Draft</small></div><div className="nr-domain-status"><strong>nodemia.com</strong><small><span>●</span>{published ? "Preview marked live" : "Verification required"}</small></div><button className="nr-publish-live" disabled={published} onClick={() => setDialog("publish")}>{published ? "Preview marked live" : "Publish Live"}</button></header>
+    <header className="nr-publish-header"><button className="nr-back-button" aria-label="Back to profile" onClick={() => go("/profile")}><Icon name="arrowLeft" size={19}/></button><div className="nr-publish-brand"><strong>nodemia</strong><small>Domain Preview • Publishing Draft</small></div><div className="nr-domain-status"><strong>nodemia.com</strong><small><span>●</span>{published ? "Preview marked live" : "Verification required"}</small></div><button className="nr-publish-live" disabled={published} onClick={openPublishConfirm}>{published ? "Preview marked live" : "Publish Live"}</button></header>
     <div className="nr-preview-controls"><div className="nr-segmented"><button className={publishMode==="mobile"?"is-active":""} onClick={()=>setPublishMode("mobile")}><Icon name="phone" size={15}/>Mobile Preview</button><button className={publishMode==="desktop"?"is-active":""} onClick={()=>setPublishMode("desktop")}><Icon name="monitor" size={15}/>Desktop Preview</button></div></div>
     <main className={"nr-publish-workspace " + (publishMode==="desktop"?"is-desktop":"is-mobile")}>
       {publishMode==="desktop" ? <div className="nr-browser-frame"><div className="nr-browser-bar"><i/><i/><i/><span>https://nodemia.com</span></div><PublicProfile/></div> : <div className="nr-preview-phone"><div className="nr-preview-island"/><ScaledPhonePreview><PublicProfile/></ScaledPhonePreview></div>}
     </main>
     <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={() => setDialog("publish")}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button>{published ? <a href="#/publish" className="nr-publish-unpublish-link" onClick={event => {event.preventDefault();setPublished(false);}}>Unpublish</a> : null}</div></footer>
-    {dialog==="publish" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" aria-labelledby="nr-publish-confirm-title" onClick={e=>e.stopPropagation()}><h2 id="nr-publish-confirm-title">Publish nodemia.com?</h2><p>This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Cancel</button><button className="is-primary" onClick={()=>{setPublished(true);setDialog(null);}}>Confirm preview</button></div></section></div> : null}
-    {dialog==="book" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Book a consultation</h2><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
+
+
   </div>;
 
   if (route === "/profile") return Profile();
