@@ -1266,7 +1266,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 products:a.businessMessage.products||getApprovedCatalogue(accountId),
                 onReply:text=>sendCustomerMessage(activeChat,text,null),
                 onAction:payload=>handleBusinessAction(activeChat,payload),
-                onNotify:notify
+                onNotify:notify,
+                overlayRoot,
+                onOverlayOpenChange:setBusinessOverlayOpen
               })}
               {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
             </div>:null}
