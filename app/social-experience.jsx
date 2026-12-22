@@ -937,8 +937,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!resolved.products?.length&&approved.length)resolved.products=approved;
     return resolved;
   }
-  function sendCustomerMessage(activeChat,text,attachedPost=contextPost){
-    const clean=String(text||"").trim();
+  function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text"){
+    const clean=String(text||(attachedPost?"Shared a post with you.":"")).trim();
     if(!clean||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
@@ -957,7 +957,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       account:attachedPost.account,imageUrl:(isSafeUrl(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"","https:")?(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl):""),
       currency:"RWF"
     }:null;
-    const additions=[{from:"me",text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
+    const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
     const cooldowns={...(activeChat.triggerCooldowns||{})};
     let status=activeChat.status||"";
     if(match){
@@ -972,10 +972,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         addOwnerNotification(accountId,{type:"human-handoff",threadId:activeChat.id,threadName:activeChat.name,summary:clean,postTitle:postSnapshot?.title||"",status:"unread"});
       }
     }
-    setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{
-      ...item,messages:[...(item.messages||[]),...additions],preview:clean,time:"Now",
-      triggerCooldowns:cooldowns,status
-    }:item));
+    setChatItems(rows=>{
+      const index=rows.findIndex(item=>item.id===activeChat.id);
+      if(index<0)return rows;
+      const updated={...rows[index],messages:[...(rows[index].messages||[]),...additions],preview:clean,time:"Now",triggerCooldowns:cooldowns,status};
+      return [updated,...rows.filter(item=>item.id!==activeChat.id)];
+    });
+    recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
     setChat({...activeChat,messages:[...oldMessages,...additions],triggerCooldowns:cooldowns,status});
     setChatText("");
     setThreadDrafts(rows=>({...rows,[activeChat.id]:""}));
