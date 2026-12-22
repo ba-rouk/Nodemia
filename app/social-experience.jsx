@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReferenceExperience from "./reference-experience";
-import { buildPostMessage, getButtonSets, getPostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl } from "../lib/chat-buttons";
+import { buildPostMessage, getButtonSets, getPostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
@@ -700,7 +700,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!clean||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const customerCount=oldMessages.filter(item=>item&&typeof item==="object"&&!item.system&&item.from==="me").length;
-    const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost);
+    const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
     const now=Date.now();
     const match=matchTrigger(clean,attachedPost,getButtonSets(accountId),{
@@ -728,6 +728,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(match.handoff){
         status="needsHuman";
         additions.push({from:"them",text:"Team notified, a person will reply",time:"Now",system:true});
+        addOwnerNotification(accountId,{type:"human-handoff",threadId:activeChat.id,threadName:activeChat.name,summary:clean,postTitle:postSnapshot?.title||"",status:"unread"});
       }
     }
     setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{
@@ -745,6 +746,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function handoffChat(activeChat){
     if(!activeChat)return;
     const text="Team notified, a person will reply";
+    addOwnerNotification(businessAccountId(activeChat.name),{type:"human-handoff",threadId:activeChat.id,threadName:activeChat.name,summary:"Customer requested a team member.",status:"unread"});
     setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{
       ...item,status:"needsHuman",preview:text,time:"Now",
       messages:[...(item.messages||[]),{from:"them",text,time:"Now",system:true}]
