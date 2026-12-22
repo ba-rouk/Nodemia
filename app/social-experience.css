@@ -3472,3 +3472,11 @@ body { font-size: 14px; }
 /* Nested story sheets and confirms sit one level above the viewer. */
 .nd-sheet-backdrop.is-nested{z-index:calc(var(--z-backdrop) + 10)}
 .nd-sheet-backdrop.is-nested .nd-bottom-sheet{z-index:calc(var(--z-sheet) + 10)}
+
+/* Top-centre toast placement stays clear of sheet controls and navigation. */
+.nd-toast{top:calc(env(safe-area-inset-top,0px) + 10px)!important;right:auto!important;bottom:auto!important;left:50%!important;width:max-content;max-width:min(440px,calc(100vw - 24px));margin:0!important;transform:translateX(-50%)}
+/* Shared sheet close controls remain at least 44px in every viewport. */
+.nd-sheet-head>button{display:grid!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;place-items:center}
+/* A nested sheet/confirm must paint above the full-screen story viewer. */
+.nd-sheet-backdrop.is-nested{z-index:calc(var(--z-sheet) + 10)!important}
+.nd-sheet-backdrop.is-nested .nd-bottom-sheet{z-index:calc(var(--z-sheet) + 20)!important}
