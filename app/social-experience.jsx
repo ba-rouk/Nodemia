@@ -1209,7 +1209,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         ...(set?.message?.secondaryButtons||[]),
         ...((set?.message?.cards||[]).flatMap(card=>card.buttons||[]))
       ].filter(item=>!allowedActions.includes(item.action?.type||"reply"));
-      return [...base,...unsupported.map(item=>"Action '"+(item.action?.type||"reply")+"' is not available on individual accounts.")];
+      const restrictedTypes=["catalogue","orderSummary","order-summary","bookingRequest","booking-request","productCarousel","product-carousel"];
+      const typeErrors=restrictedTypes.includes(set?.message?.type)?["This message type is available to business accounts only."]:[];
+      return [...base,...unsupported.map(item=>"Action '"+(item.action?.type||"reply")+"' is not available on individual accounts."),...typeErrors];
     }
 
     useEffect(()=>{
