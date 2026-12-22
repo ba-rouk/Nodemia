@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { resolveFollowId } from "../lib/follow-suggestions";
 
 const paths = {
   search: <><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4"/></>,
@@ -126,7 +127,7 @@ const formatReelCount = value => {
   return String(amount);
 };
 
-function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {} }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
@@ -136,7 +137,6 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenDialog, on
   const [activeIndex, setActiveIndex] = useState(0);
   const [liked, setLiked] = useState({});
   const [saved, setSaved] = useState({});
-  const [following, setFollowing] = useState({});
   const [paused, setPaused] = useState({});
   const [muted, setMuted] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.muted") !== "false"; } catch(e) { return true; } });
   const [autoScroll, setAutoScroll] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.autoScroll") !== "false"; } catch(e) { return true; } });
@@ -342,7 +342,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenDialog, on
           </div> : null}
           <div className="nr-reel-bottom-overlay">
             <div className="nr-reel-content">
-              <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button aria-label={"Follow "+item.account} aria-pressed={!!following[item.id]} onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
+              <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button type="button" aria-label={(following[resolveFollowId(item.account)]?"Unfollow ":"Follow ")+item.account} aria-pressed={!!following[resolveFollowId(item.account)]} onClick={()=>onToggleFollow(item.account)}>{following[resolveFollowId(item.account)]?"Following":"Follow"}</button></div>
               <p>{item.caption}</p>
               <small>{item.category} · {item.title}</small>
               <div className="nr-reel-category-actions">
@@ -414,7 +414,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenShare, onCloseSheet, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -422,6 +422,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [cart, setCart] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [savedPosts, setSavedPosts] = useState({});
+  const suggestionsTrackRef = useRef(null);
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
