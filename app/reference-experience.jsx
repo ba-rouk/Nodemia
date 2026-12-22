@@ -127,6 +127,24 @@ const formatReelCount = value => {
   return String(amount);
 };
 
+function SuggestedAccountsSheet({ suggestions = [], following = {}, onToggleFollow = () => {} }) {
+  const [localFollowing, setLocalFollowing] = useState(following || {});
+  useEffect(() => setLocalFollowing(following || {}), [following]);
+  return <div className="nr-suggestion-all-list">{suggestions.map(suggestion => {
+    const id=resolveFollowId(suggestion.id);
+    const isFollowing=!!localFollowing[id];
+    return <div className="nr-suggestion-all-row" key={suggestion.id}>
+      <span className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}><span>{suggestion.initials}</span>{suggestion.verified?<i aria-label="Verified"><Icon name="check" size={11}/></i>:null}</span>
+      <span className="nr-suggestion-all-meta"><strong>{suggestion.name}</strong><small>{suggestion.reason}</small></span>
+      <button type="button" className={"nr-suggestion-follow"+(isFollowing?" is-following":"")} aria-pressed={isFollowing}
+        onClick={()=>{
+          const nextState=onToggleFollow(suggestion.id);
+          setLocalFollowing(current=>({...current,[id]:nextState}));
+        }}>{isFollowing?"Following":"Follow"}</button>
+    </div>;
+  })}</div>;
+}
+
 function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {} }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
@@ -469,11 +487,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </article>;
   const openAllSuggestions = () => onOpenSheet?.({
     title:"Suggested for you",
-    render:()=> <div className="nr-suggestion-all-list">{followSuggestions.map(suggestion=><div className="nr-suggestion-all-row" key={suggestion.id}>
-      <span className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}><span>{suggestion.initials}</span>{suggestion.verified?<i aria-label="Verified"><Icon name="check" size={11}/></i>:null}</span>
-      <span className="nr-suggestion-all-meta"><strong>{suggestion.name}</strong><small>{suggestion.reason}</small></span>
-      <button type="button" className={"nr-suggestion-follow"+(isFollowingSuggestion(suggestion)?" is-following":"")} aria-pressed={isFollowingSuggestion(suggestion)} onClick={()=>followSuggestion(suggestion)}>{isFollowingSuggestion(suggestion)?"Following":"Follow"}</button>
-    </div>)}</div>
+    render:()=> <SuggestedAccountsSheet suggestions={followSuggestions} following={following} onToggleFollow={onToggleFollow}/>
   });
   const scrollSuggestions = direction => {
     const node=suggestionsTrackRef.current;
