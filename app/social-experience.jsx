@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
+import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -500,7 +501,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
-  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState({});
+  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions());
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
@@ -894,6 +895,25 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     sendCustomerMessage(conversation,message||"",post,"sharedPost");
   }
+  function toggleFollow(value){
+    const id=resolveFollowId(value);
+    const next={...following};
+    if(next[id])delete next[id];else next[id]=true;
+    saveFollowingState(next);
+    setFollowing(next);
+    notify(next[id]?"Following updated.":"Unfollowed.");
+    return !!next[id];
+  }
+  function dismissSuggestion(value){
+    const next=dismissFollowSuggestion(value);
+    setDismissedSuggestions(next);
+    notify("Suggestion dismissed.");
+  }
+  const followSuggestions=useMemo(()=>getFollowSuggestions({
+    currentUser:{id:user?.id,handle:username,username,name:profileName,interests:interestList,city:"Kigali"},
+    following,dismissed:dismissedSuggestions
+  }),[user?.id,username,profileName,interestList,following,dismissedSuggestions]);
+  const followCount=Object.values(following||{}).filter(Boolean).length;
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
@@ -1059,7 +1079,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function keepExistingDraft(){setPendingDraftChoice(null);}
   function postAction(p,a){
-    if(a==="Follow"){setFollowing(v=>({...v,[p.id]:!v[p.id]}));notify("Follow changed in this demo.");}
+    if(a==="Follow"){toggleFollow(p.account||p.ownerId||p.id);}
     else if(a==="Add to cart"){setCart(v=>[...v,p]);notify(p.title+" added to cart.");}
     else if(["Buy","Book","Enrol","Buy ticket","Register"].includes(a))openSheet("checkout",{post:p});
     else if(a==="Check availability")openSheet("booking",{post:p});
@@ -1324,7 +1344,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const profileBio=publicProfile?"Creator & photographer":(accountType==="Business"?"Independent objects and considered design from Kigali.":"Creator & Builder");
     const openPhoto=(kind,mode)=>openPhotoPicker(kind,mode);
     return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
-      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":"965"} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} onFollow={()=>notify("Followed in this demo.")} onSayHi={()=>openChat(chatItems[0])}/>
+      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":String(965+followCount)} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} isFollowing={!!following[resolveFollowId(profileHandle)]} onFollow={()=>toggleFollow(profileHandle)} onSayHi={()=>openChat(chatItems[0])}/>
       <div className="nd-profile-links"><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button>{own?<><button onClick={()=>go("/studio")}>AI Business Studio</button><button onClick={()=>go("/publish")}>Publish ↗</button></>:null}</div>
       <section className="nd-content-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button>{own?moodMediaIds.map(id=>{const item=mediaItems.find(media=>media.id===id);return item?<button type="button" key={id} className="nd-mood nd-mood-media"><img src={item.thumb||item.url} alt="Saved story from your media"/><span>Story</span></button>:null;}):null}</div></section>
       {own?<section className="nd-content-section"><Title title="Highlights" action="New" onAction={()=>go("/create/media")}/><div className="nd-highlight-row"><button onClick={()=>openSheet("create")}>＋<small>New</small></button><button>✦<small>Work</small></button><button>♫<small>Music</small></button></div></section>:null}
@@ -1950,6 +1970,10 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenSheet={ui.openSheet}
       onOpenDialog={ui.openDialog}
       onOpenShare={openShareSheet}
+      following={following}
+      onToggleFollow={toggleFollow}
+      followSuggestions={followSuggestions}
+      onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
       onChat={(target)=>{
         const referencePosts={
