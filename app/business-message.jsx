@@ -32,7 +32,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const [copied, setCopied] = useState("");
   const [copyFallback, setCopyFallback] = useState("");
   const [sheet, setSheet] = useState("");
-  useEffect(()=>{onOverlayOpenChange(!!sheet);return()=>onOverlayOpenChange(false);},[sheet,onOverlayOpenChange]);
+  useEffect(()=>{onOverlayOpenChange(!!sheet,()=>setSheet(""));return()=>onOverlayOpenChange(false);},[sheet,onOverlayOpenChange]);
   const [search, setSearch] = useState("");
   const [selectedRow, setSelectedRow] = useState("");
   const [carouselIndex, setCarouselIndex] = useState(0);
