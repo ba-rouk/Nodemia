@@ -3227,7 +3227,7 @@ body { font-size: 14px; }
 .nd-story-dialog>div{display:flex;flex-wrap:wrap;gap:8px}
 .nd-story-dialog>div button{flex:1;justify-content:center}
 .nd-story-progress{display:flex;width:100%;gap:4px}
-.nd-story-progress i{position:relative;display:block;min-width:0;height:3px;flex:1;overflow:hidden;border-radius:5px;background:#ffffff55}
+.nd-story-progress i{position:relative;display:block;min-width:0;height:3px;flex:1;overflow:hidden;border-radius:5px}
 .nd-story-progress i:after{position:absolute;inset:0 auto 0 0;width:0;content:"";background:var(--nd-white)}
 .nd-story-progress i.is-done:after{width:100%}
 .nd-story-progress i.is-current:after{animation:nd-story-segment-fill 6s linear forwards}
