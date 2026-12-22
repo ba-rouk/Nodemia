@@ -525,34 +525,106 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     window.clearTimeout(storyBurstTimerRef.current);
     storyBurstTimerRef.current=window.setTimeout(()=>setStoryBurstId(current=>current===id?"":current),650);
   }
-  function likeStory(){
-    if(!story)return;
-    const id=story.id||story.mediaItemId||story.name;
-    setStoryLikes(v=>({...v,[id]:true}));
-    showStoryHeartBurst(id);
+  function markStorySeen(item){
+    if(!item)return;
+    const id=item.id||item.mediaItemId||item.name;
+    setStorySeen(rows=>({...rows,[id]:true}));
+    if(item.own&&item.mediaItemId)setUserStories(rows=>rows.map(row=>row.id===item.id?{...row,seen:true}:row));
   }
-  function toggleStoryLike(){
+  function openStoryGroup(group){
+    const items=Array.isArray(group?.items)?group.items:[group];
+    if(group?.own&&(!items.length||(!items[0]?.mediaItemId&&!items[0]?.mediaUrl))){
+      startStoryPicker("home");
+      return;
+    }
+    const firstUnseen=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
+    const index=firstUnseen>=0?firstUnseen:0;
+    setStoryGroup(items);
+    setStoryIndex(index);
+    setStory(items[index]||null);
+    setStoryMenuOpen(false);
+    setStoryDialog("");
+    markStorySeen(items[index]);
+  }
+  function advanceStory(){
     if(!story)return;
-    const id=story.id||story.mediaItemId||story.name;
-    const next=!storyLikes[id];
-    setStoryLikes(v=>({...v,[id]:next}));
-    if(next)showStoryHeartBurst(id);
+    const nextIndex=storyIndex+1;
+    if(nextIndex<storyGroup.length){
+      const next=storyGroup[nextIndex];
+      setStoryIndex(nextIndex);setStory(next);markStorySeen(next);
+      return;
+    }
+    setStory(null);setStoryGroup([]);setStoryMenuOpen(false);setStoryDialog("");
+  }
+  function previousStory(){
+    if(storyIndex<=0)return;
+    const previous=storyGroup[storyIndex-1];
+    setStoryIndex(value=>value-1);setStory(previous);markStorySeen(previous);
+  }
+  function startStoryPicker(origin="home"){
+    setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
+    setCreateType("story");setSelectedMedia([]);setMultiSelect(false);setCreateCaption("");setCreateTitle("");
+    go("/create/media");
+  }
+  function closeStoryMenu(restoreFocus=true){
+    setStoryMenuOpen(false);
+    if(restoreFocus)window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
+  }
+  function addStoryToBoard(boardId){
+    if(!story?.mediaItemId){setStoryDialog("");setStoryAnnouncement("This story has no saved media to add.");return;}
+    const current=moodBoardMedia[boardId]||[];
+    if(!current.includes(story.mediaItemId)){
+      setMoodBoardMedia(rows=>({...rows,[boardId]:[...(rows[boardId]||[]),story.mediaItemId]}));
+      setMoodMediaIds(ids=>ids.includes(story.mediaItemId)?ids:[...ids,story.mediaItemId]);
+      setStoryAnnouncement("Story added to "+(moodBoards.find(board=>board.id===boardId)?.name||"Mood board")+".");
+    }
+    setStoryDialog("");
+  }
+  function requestAddToMoodBoards(){
+    closeStoryMenu(false);
+    if(moodBoards.length>1){setStoryDialog("boards");return;}
+    if(moodBoards[0])addStoryToBoard(moodBoards[0].id);
+  }
+  function removeCurrentStory(){
+    if(!story)return;
+    const current=story;
+    const nextItems=storyGroup.filter(item=>item.id!==current.id);
+    setStoryMenuOpen(false);setStoryDialog("");
+    setUserStories(rows=>rows.filter(item=>item.id!==current.id));
+    if(current.mediaItemId){
+      const stillUsed=userStories.some(item=>item.id!==current.id&&item.mediaItemId===current.mediaItemId);
+      if(!stillUsed){
+        const media=mediaItems.find(item=>item.id===current.mediaItemId);
+        if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
+        setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
+        setMoodMediaIds(ids=>ids.filter(id=>id!==current.mediaItemId));
+        setMoodBoardMedia(rows=>Object.fromEntries(Object.entries(rows).map(([key,ids])=>[key,(ids||[]).filter(id=>id!==current.mediaItemId)])));
+        try{
+          const request=indexedDB.open("nodemia-media",1);
+          request.onsuccess=()=>{const db=request.result;if(db.objectStoreNames.contains("items")){const tx=db.transaction("items","readwrite");tx.objectStore("items").delete(current.mediaItemId);tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();}else db.close();};
+        }catch(error){}
+      }
+    }
+    if(nextItems.length){
+      const nextIndex=Math.min(storyIndex,nextItems.length-1);
+      setStoryGroup(nextItems);setStoryIndex(nextIndex);setStory(nextItems[nextIndex]);
+      markStorySeen(nextItems[nextIndex]);
+      setStoryAnnouncement("Story deleted.");
+    }else{
+      setStory(null);setStoryGroup([]);setStoryIndex(0);setStoryAnnouncement("Story deleted.");
+      go("/home");
+    }
   }
   function handleStoryTap(advanceSingle=true){
     const now=Date.now();
-    if(storyTapRef.current.timer && now-storyTapRef.current.last<300){
-      window.clearTimeout(storyTapRef.current.timer);
-      storyTapRef.current.timer=null;
-      storyTapRef.current.last=0;
-      likeStory();
-      return;
+    if(storyTapRef.current.timer&&now-storyTapRef.current.last<300){
+      window.clearTimeout(storyTapRef.current.timer);storyTapRef.current.timer=null;storyTapRef.current.last=0;likeStory();return;
     }
     window.clearTimeout(storyTapRef.current.timer);
     storyTapRef.current.last=now;
     storyTapRef.current.timer=window.setTimeout(()=>{
-      storyTapRef.current.timer=null;
-      storyTapRef.current.last=0;
-      if(advanceSingle)setStoryIndex(i=>(i+1)%Math.max(1,homeStories.length));
+      storyTapRef.current.timer=null;storyTapRef.current.last=0;
+      if(advanceSingle)advanceStory();
     },300);
   }
   function go(p){
@@ -854,23 +926,57 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function saveCroppedPhoto(){if(!cropData?.src)return;const image=new Image();image.onload=()=>{const isProfile=cropData.kind==="profile";const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);const width=isProfile?1000:1600,height=Math.round(width/ratio);const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);const dw=image.width*scale,dh=image.height*scale;const dx=(width-dw)/2+(cropData.x||0)*(width/320);const dy=(height-dh)/2+(cropData.y||0)*(height/(isProfile?320:200));ctx.drawImage(image,dx,dy,dw,dh);const result=canvas.toDataURL("image/jpeg",.85);try{if(isProfile){window.localStorage.setItem("nodemia.profilePhoto",result);setProfilePhoto(result);}else{window.localStorage.setItem("nodemia.coverPhoto",result);window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));setCoverPhoto(result);setCoverBlur(cropData.blur);}}catch(e){notify("Photo is ready, but browser storage is full. Try a smaller image.");return;}setSheet(null);setCropData(null);notify("Profile photo updated on this device.");};image.onerror=()=>notify("Unable to crop this image.");image.src=cropData.src;}
 
   function StoryViewer(){
-    if(!story)return null;
+    if(!story||route.startsWith("/create/")&&storyAddMode)return null;
     const storyId=story.id||story.mediaItemId||story.name;
-    const storyMedia=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb}:mediaItems.find(item=>item.id===story.mediaItemId);
-    const alreadyInMood=!!story.mediaItemId&&moodMediaIds.includes(story.mediaItemId);
-    return <div className="nd-story-overlay" onClick={()=>setStory(null)}>
-      <div className="nd-story-full" onClick={e=>e.stopPropagation()}>
-        <div className="nd-story-progress">{homeStories.slice(0,5).map((s,i)=><i key={s.id} className={i<=storyIndex?"is-done":""}/>)}</div>
-        <header><Avatar initials={story.initials} tone={story.tone} size="xs"/><strong>{story.name}</strong><button type="button" aria-label="Close story" onClick={e=>{e.stopPropagation();setStory(null);}}><Icon name="close"/></button></header>
-        {storyMedia?.url ? <div className="nd-story-media" onClick={e=>{e.stopPropagation();handleStoryTap(false);}} onDoubleClick={e=>{e.stopPropagation();likeStory();}}>{String(storyMedia.type||"").startsWith("video/")?<video src={storyMedia.url} poster={storyMedia.thumb||undefined} controls playsInline autoPlay muted/>:<img src={storyMedia.url} alt="Uploaded story"/>}</div> : <div className={"nd-story-content nd-story-"+story.tone} onClick={e=>{e.stopPropagation();handleStoryTap(true);}}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
-        {story.own&&story.mediaItemId?<button type="button" className="nd-story-mood-action" disabled={alreadyInMood} onClick={e=>{e.stopPropagation();setMoodMediaIds(ids=>ids.includes(story.mediaItemId)?ids:[story.mediaItemId,...ids]);notify("Story added to your profile Mood boards.");}}>{alreadyInMood?"✓ Added to Mood boards":"＋ Add to Mood boards"}</button>:null}
+    const mediaItem=mediaItems.find(item=>item.id===story.mediaItemId);
+    const storyMedia=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb}:mediaItem;
+    const menuOpen=storyMenuOpen;
+    const ownStory=!!story.own&&!!story.mediaItemId;
+    const itemCount=Math.max(1,storyGroup.length);
+    function closeOrMenu(){
+      if(menuOpen){closeStoryMenu();return;}
+      if(storyDialog){setStoryDialog("");return;}
+      setStory(null);setStoryGroup([]);
+    }
+    return <div className="nd-story-overlay" onClick={closeOrMenu}>
+      <div className="nd-story-full" onClick={event=>{event.stopPropagation();if(menuOpen&&!event.target.closest(".nd-story-owner-menu,.nd-story-owner-menu-trigger"))closeStoryMenu();}}>
+        <div className="nd-story-progress" aria-label={itemCount+" stories"}>
+          {storyGroup.map((item,index)=><i key={item.id||index} className={index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming"}/>)}
+        </div>
+        <header>
+          <Avatar initials={story.initials} tone={story.tone} size="xs"/>
+          <strong>{story.own?"My story":story.name}</strong>
+          {ownStory?<button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={event=>{event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>:null}
+          <button type="button" aria-label="Close story" onClick={event=>{event.stopPropagation();setStory(null);setStoryGroup([]);setStoryMenuOpen(false);setStoryDialog("");}}><Icon name="close"/></button>
+          {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1}>
+            <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
+            <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
+            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);setStoryDialog("delete");}}>Delete story</button>
+          </div>:null}
+        </header>
+        {storyMedia?.url?<div className="nd-story-media" onClick={event=>{event.stopPropagation();handleStoryTap(false);}} onDoubleClick={event=>{event.stopPropagation();likeStory();}}>
+          {String(storyMedia.type||"").startsWith("video/")?<video ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined} controls playsInline autoPlay={!menuOpen&&!storyDialog&&!storyAddMode} muted onEnded={advanceStory}/>:<img src={storyMedia.url} alt="Uploaded story"/>}
+        </div>:<div className={"nd-story-content nd-story-"+story.tone} onClick={event=>{event.stopPropagation();handleStoryTap(true);}}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
         {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
-        <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);notify("Story reply saved locally.");}}/>
+        <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);setStoryGroup([]);setStoryAnnouncement("Story reply saved locally.");}}/>
+        {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
+          <section className="nd-story-dialog" role="dialog" aria-modal="true" aria-label="Choose a Mood board">
+            <strong>Add to Mood boards</strong>{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>addStoryToBoard(board.id)}>{board.name}</button>)}
+            <button type="button" onClick={()=>setStoryDialog("")}>Cancel</button>
+          </section>
+        </div>:null}
+        {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
+          <section className="nd-story-dialog" role="alertdialog" aria-modal="true" aria-label="Delete story">
+            <strong>Delete this story?</strong>
+            <p>This story will be removed from your tray.</p>
+            <div><button type="button" onClick={()=>setStoryDialog("")}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
+          </section>
+        </div>:null}
       </div>
     </div>;
   }
 
-  function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
+    function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
     if(sheet.kind==="create"){title="Create something";body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span>{["▧","▶","◫","●","▦","✦","▣","▤","◉","↗"][i]}</span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;}
     else if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} onNotify={notify} onAdd={text=>{setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
     else if(sheet.kind==="share"){title="Share";body=<><Field label="Search people" value={search} onChange={setSearch} placeholder="Find a person or chat"/><div className="nd-share-people">{chatItems.map(c=><button key={c.id} onClick={()=>{setSheet(null);openChat(c);}}><Avatar initials={c.initials} tone={c.tone}/><small>{c.name}</small></button>)}</div>{["Copy link","Share to…","Add to story"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>notify(x+" selected in demo.")}>{x}</button>)}</>;}
