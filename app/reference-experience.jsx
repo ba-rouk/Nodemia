@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { resolveFollowId } from "../lib/follow-suggestions";
 
 const paths = {
   search: <><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4"/></>,
@@ -91,7 +92,7 @@ function LakeArtwork() {
   </div>;
 }
 
-function ProductCard({ title, price, slot, kind, onAsk }) {
+function ProductCard({ title, price, slot, kind, onAsk, onShare }) {
   return <article className="nr-product-card">
     <div className={"nr-product-art nr-product-art-" + kind} data-slot={slot}>
       {/* Replace this CSS illustration with the corresponding product photograph. */}
@@ -99,7 +100,7 @@ function ProductCard({ title, price, slot, kind, onAsk }) {
       {kind === "chair" ? <svg viewBox="0 0 300 190" aria-hidden="true"><rect width="300" height="190" fill="#e9e5db"/><rect y="151" width="300" height="39" fill="#b9a489"/><path d="M76 58Q75 19 147 20Q220 20 216 58L206 103Q149 122 90 103Z" fill="none" stroke="#805034" strokeWidth="13"/><path d="M87 100Q148 119 207 100L212 117Q146 139 81 117Z" fill="#8b5939"/><path d="M91 114 83 178M202 114 216 178M104 120 111 176M193 120 185 176" stroke="#75472c" strokeWidth="9" strokeLinecap="round"/></svg> : null}
       {kind === "tray" ? <svg viewBox="0 0 300 190" aria-hidden="true"><rect width="300" height="190" fill="#e8e3d8"/><path d="M30 125 70 66 263 70 229 143Z" fill="#6e492f"/><path d="M38 118 75 76 252 79 219 133Z" fill="#8d5c37"/><path d="m83 83 50 0-16 43-59-2ZM145 84l43 0-15 45-45-1ZM199 84l39 0-16 42-38 0Z" fill="#bd8c5a" stroke="#70492e" strokeWidth="4"/></svg> : null}
     </div>
-    <div className="nr-product-copy"><strong>{title}</strong><span>{price}</span><div className="nr-product-card-actions"><button onClick={onAsk}>Ask about item</button><button type="button" className="nr-chat-circle" aria-label={"Chat about "+title} title={"Chat about "+title} onClick={onAsk}><Icon name="chat" size={19}/></button></div></div>
+    <div className="nr-product-copy"><strong>{title}</strong><span>{price}</span><div className="nr-product-card-actions"><button onClick={onAsk}>Ask about item</button><button type="button" className="nr-share-circle" aria-label={"Share "+title} title={"Share "+title} onClick={onShare}><Icon name="send" size={19}/></button><button type="button" className="nr-chat-circle" aria-label={"Chat about "+title} title={"Chat about "+title} onClick={onAsk}><Icon name="chat" size={19}/></button></div></div>
   </article>;
 }
 
@@ -126,7 +127,25 @@ const formatReelCount = value => {
   return String(amount);
 };
 
-function ReelsPage({ onChat, onNotify, onNavigate }) {
+function SuggestedAccountsSheet({ suggestions = [], following = {}, onToggleFollow = () => {} }) {
+  const [localFollowing, setLocalFollowing] = useState(following || {});
+  useEffect(() => setLocalFollowing(following || {}), [following]);
+  return <div className="nr-suggestion-all-list">{suggestions.map(suggestion => {
+    const id=resolveFollowId(suggestion.id);
+    const isFollowing=!!localFollowing[id];
+    return <div className="nr-suggestion-all-row" key={suggestion.id}>
+      <span className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}><span>{suggestion.initials}</span>{suggestion.verified?<i aria-label="Verified"><Icon name="check" size={11}/></i>:null}</span>
+      <span className="nr-suggestion-all-meta"><strong>{suggestion.name}</strong><small>{suggestion.reason}</small></span>
+      <button type="button" className={"nr-suggestion-follow"+(isFollowing?" is-following":"")} aria-pressed={isFollowing}
+        onClick={()=>{
+          const nextState=onToggleFollow(suggestion.id);
+          setLocalFollowing(current=>({...current,[id]:nextState}));
+        }}>{isFollowing?"Following":"Follow"}</button>
+    </div>;
+  })}</div>;
+}
+
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {} }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
@@ -136,7 +155,6 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [liked, setLiked] = useState({});
   const [saved, setSaved] = useState({});
-  const [following, setFollowing] = useState({});
   const [paused, setPaused] = useState({});
   const [muted, setMuted] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.muted") !== "false"; } catch(e) { return true; } });
   const [autoScroll, setAutoScroll] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.autoScroll") !== "false"; } catch(e) { return true; } });
@@ -282,11 +300,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeIndex, muted, paused]);
 
-  const share = async (item) => {
-    const url = window.location.origin + "/#/reels?reel=" + item.id;
-    try { await navigator.clipboard.writeText(url); onNotify?.("Reel link copied."); }
-    catch(e) { onNotify?.(url); }
-  };
+  const share = item => onOpenShare?.({type:"reel",id:item.id,post:item});
   const addComment = (event) => {
     event.preventDefault();
     const text = commentDraft.trim();
@@ -298,7 +312,21 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const chat = (item) => onChat?.(item.chatTarget);
   const selectAction = (action, item) => {
     if (action === "Cart") { onNotify?.(item.title + " added to cart."); return; }
-    setActionSheet({action, item});
+    setActionSheet({action,item});
+    onOpenSheet?.({
+      title:action==="More"?"Reel options":action+" · "+item.title,
+      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
+      onClose:()=>setActionSheet(null)
+    });
+  };
+  const openComments = item => {
+    setCommentReel(item.id);
+    onOpenSheet?.({
+      title:"Comments",
+      render:()=> <div className="nr-reel-comments-list">{(comments[item.id]||[]).map((comment,index)=><p key={index}><b>You</b> {comment}</p>)}{!(comments[item.id]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div>,
+      footer:<form onSubmit={event=>{addComment(event);setCommentReel(null);onCloseSheet?.();}}><input aria-label="Write a comment" value={commentDraft} onChange={event=>setCommentDraft(event.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form>,
+      onClose:()=>setCommentReel(null)
+    });
   };
 
   return <div className="nr-reels-page">
@@ -332,7 +360,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
           </div> : null}
           <div className="nr-reel-bottom-overlay">
             <div className="nr-reel-content">
-              <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button aria-label={"Follow "+item.account} aria-pressed={!!following[item.id]} onClick={()=>setFollowing(v=>({...v,[item.id]:!v[item.id]}))}>{following[item.id]?"Following":"Follow"}</button></div>
+              <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button type="button" aria-label={(following[resolveFollowId(item.account)]?"Unfollow ":"Follow ")+item.account} aria-pressed={!!following[resolveFollowId(item.account)]} onClick={()=>onToggleFollow(item.account)}>{following[resolveFollowId(item.account)]?"Following":"Follow"}</button></div>
               <p>{item.caption}</p>
               <small>{item.category} · {item.title}</small>
               <div className="nr-reel-category-actions">
@@ -346,18 +374,17 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             </div>
             <aside className="nr-reel-action-rail" aria-label="Reel actions">
               <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
-              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
+              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
               <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
               <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>setActionSheet({action:"More",item})}><span aria-hidden="true">···</span></button>
+              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>selectAction("More",item)}><span aria-hidden="true">···</span></button>
             </aside>
           </div>
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
     </main>
-    {commentReel ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCommentReel(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label="Reel comments"><header><strong>Comments</strong><button aria-label="Close comments" onClick={()=>setCommentReel(null)}>×</button></header><div className="nr-reel-comments-list">{(comments[commentReel]||[]).map((comment,i)=><p key={i}><b>You</b> {comment}</p>)}{!(comments[commentReel]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div><form onSubmit={addComment}><input aria-label="Write a comment" value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form></section></div> : null}
-    {actionSheet ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setActionSheet(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label={actionSheet.action}><header><strong>{actionSheet.action==="More"?"Reel options":actionSheet.action+" · "+actionSheet.item.title}</strong><button aria-label="Close" onClick={()=>setActionSheet(null)}>×</button></header><p>{actionSheet.action==="More"?"Save, share or report this reel.":actionSheet.item.title+" · "+(actionSheet.item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button onClick={()=>{const item=actionSheet.item;const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[actionSheet.item.id]?"Remove from Saved":"Save reel"}</button><button onClick={()=>{setActionSheet(null);chat(actionSheet.item);}}>Chat with creator</button><button onClick={()=>setActionSheet(null)}>Close</button></div></section></div> : null}
+
   </div>;
 }
 
@@ -405,7 +432,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -413,13 +440,69 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [cart, setCart] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [savedPosts, setSavedPosts] = useState({});
+  const suggestionsTrackRef = useRef(null);
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
+  const closeOverlay = () => onCloseSheet?.();
+  const openPostOptions = key => onOpenSheet?.({
+    title:"Post options",
+    render:()=> <div className="nr-dialog-actions">
+      <button type="button" onClick={()=>{const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));closeOverlay();onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[key]?"Remove from Saved":"Save post"}</button>
+      <button type="button" onClick={()=>{closeOverlay();onOpenShare?.({type:"product",id:key==="product"?"mossgrove-lamp":"kivu-lodge"});}}>Share post</button>
+      <button type="button" onClick={()=>{closeOverlay();onNotify?.("Post reported.");}}>Report</button>
+    </div>
+  });
+  const openProductDetails = kind => onOpenSheet?.({
+    title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
+    render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
+  });
+  const openPublishConfirm = () => onOpenDialog?.({
+    title:"Publish nodemia.com?",
+    message:"This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.",
+    alert:true,
+    actions:[{label:"Cancel",variant:"outline"},{label:"Confirm preview",variant:"accent",onClick:()=>setPublished(true)}]
+  });
+  const openBookingPreview = () => onOpenSheet?.({
+    title:"Book a consultation",
+    render:()=> <><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button></div></>
+  });
+
   const likeCount = (key, initial) => Number(initial) + (liked[key] ? 1 : 0);
 
   const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} title={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
   const CartButton = () => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={19}/></button>;
+
+  const isFollowingSuggestion = suggestion => !!following[resolveFollowId(suggestion.id)];
+  const followSuggestion = suggestion => onToggleSuggestionFollow?.(suggestion.id);
+  const renderSuggestionCard = suggestion => <article className="nr-suggestion-card" key={suggestion.id}>
+    <button type="button" className="nr-suggestion-dismiss" aria-label={"Dismiss "+suggestion.name} onClick={()=>onDismissSuggestion?.(suggestion.id)}><Icon name="close" size={17}/></button>
+    <div className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}>
+      <span>{suggestion.initials}</span>
+      {suggestion.verified?<i aria-label="Verified"><Icon name="check" size={11}/></i>:null}
+    </div>
+    <strong className="nr-suggestion-name" title={suggestion.name}>{suggestion.name}</strong>
+    <small className="nr-suggestion-reason">{suggestion.reason}</small>
+    <button type="button" className={"nr-suggestion-follow"+(isFollowingSuggestion(suggestion)?" is-following":"")} aria-pressed={isFollowingSuggestion(suggestion)} onClick={()=>followSuggestion(suggestion)}>{isFollowingSuggestion(suggestion)?"Following":"Follow"}</button>
+  </article>;
+  const openAllSuggestions = () => onOpenSheet?.({
+    title:"Suggested for you",
+    render:()=> <SuggestedAccountsSheet suggestions={followSuggestions} following={following} onToggleFollow={onToggleSuggestionFollow}/>
+  });
+  const scrollSuggestions = direction => {
+    const node=suggestionsTrackRef.current;
+    if(!node)return;
+    const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    node.scrollBy({left:direction*184,behavior:reduce?"auto":"smooth"});
+  };
+  const SuggestedForYou = () => followSuggestions.length>=2 ? <section className="nr-suggestions-block" aria-label="Suggested for you">
+    <div className="nr-suggestions-heading"><h2>Suggested for you</h2><button type="button" onClick={openAllSuggestions}>See all</button></div>
+    <div className="nr-suggestions-carousel-wrap">
+      <div className="nr-suggestions-track" ref={suggestionsTrackRef}>{followSuggestions.map(renderSuggestionCard)}</div>
+      <div className="nr-suggestions-arrows"><button type="button" aria-label="Previous suggestions" onClick={()=>scrollSuggestions(-1)}><Icon name="arrowLeft" size={19}/></button><button type="button" aria-label="Next suggestions" onClick={()=>scrollSuggestions(1)}><Icon name="arrowUpRight" size={19}/></button></div>
+    </div>
+  </section> : null;
+
 
 
   const Home = () => <div className="nr-home-page">
@@ -456,17 +539,17 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </nav>
     <main className="nr-feed-grid">
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("product-options")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("product")}>···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
             <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
             <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
-            <button className="nr-metric" aria-label="Share product post" onClick={() => {navigator.clipboard?.writeText(window.location.origin + "/#/" + "home?post=product");}}><Icon name="send" size={22}/><span>7</span></button>
+            <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>7</span></button>
           </div>
           <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
-            <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
+            <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
+            <button className="nr-action-pill nr-buy-pill" onClick={() => openProductDetails("product")}>Buy</button>
             <CartButton/>
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
@@ -474,17 +557,17 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => setDialog("hotel-options")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("hotel")}>···</button></header>
         <LakeArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
             <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
             <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
-            <button className="nr-metric" aria-label="Share hotel post" onClick={() => {navigator.clipboard?.writeText(window.location.href);}}><Icon name="send" size={22}/></button>
+            <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/></button>
           </div>
           <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
-            <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
+            <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
+            <button className="nr-action-pill nr-book-pill" onClick={() => openProductDetails("hotel")}>Book</button>
             <CartButton/>
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
@@ -492,15 +575,16 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
       </article>:null}
+      {category==="For you"?<SuggestedForYou/>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
-    {dialog==="product-options" || dialog==="hotel-options" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog nr-post-options" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Post options</h2><p>{dialog==="product-options"?"Mossgrove Studio":"Kivu View Lodge"}</p><div className="nr-dialog-actions"><button onClick={()=>{const key=dialog==="product-options"?"product":"hotel";const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));setDialog(null);onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[dialog==="product-options"?"product":"hotel"]?"Remove from Saved":"Save post"}</button><button onClick={()=>{const key=dialog==="product-options"?"product":"hotel";navigator.clipboard?.writeText(window.location.origin+"/#/home?post="+key);setDialog(null);onNotify?.("Post link copied.");}}>Share post</button><button onClick={()=>{setDialog(null);onNotify?.("Post reported.");}}>Report</button><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
-    {dialog==="product-details" || dialog==="hotel-details" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>{dialog==="product-details"?"Minimal Desk Lamp":"Lake Kivu Garden Suite"}</h2><p>{dialog==="product-details"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button><button className="is-primary" onClick={()=>{setDialog(null);onChat?.(dialog==="product-details"?"product":"hotel");}}>Ask seller</button></div></section></div> : null}
+
+
   </div>;
 
   const Profile = () => <div className="nr-profile-page">
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>
-      <div className="nr-profile-stats"><div><strong>24</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>965</strong><small>Following</small></div></div>
+      <div className="nr-profile-stats"><div><strong>24</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></div></div>
       <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button><button onClick={() => { if (typeof navigator !== "undefined" && navigator.share) navigator.share({ title: "nodemia", url: "https://barouk.nodemia.com" }).catch(()=>{}); else if (typeof navigator !== "undefined") navigator.clipboard?.writeText("https://barouk.nodemia.com"); }}>Share profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>{studioLinkLabel}</button>:null}</div>
 
     </header>
@@ -514,26 +598,26 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>;
   const PublicProfile = () => <div className="nr-public-site">
     <div className="nr-public-top"><div className="nr-public-wordmark">nodemia<span>.</span></div><span>@nodemia</span></div>
-    <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={() => setDialog("book") }><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
+    <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={openBookingPreview}><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
     <div className="nr-domain-chips"><span><Icon name="globe" size={14}/>Custom Domain: nodemia.com</span><button onClick={() => go("/publish/domain")}>Edit Custom Domain / DNS</button></div>
     <h3 className="nr-public-heading">Mood boards</h3><div className="nr-public-moods"><div className="nr-public-mood nr-mood-ui"><Icon name="layout" size={17}/>UI | UX</div><div className="nr-public-mood nr-mood-forms"><Icon name="pencil" size={17}/>Forms</div><div className="nr-public-mood nr-mood-photos"><Icon name="image" size={17}/>Photos</div></div>
-    <h3 className="nr-public-heading nr-products-heading">Products</h3><div className="nr-public-products"><ProductCard kind="lamp" slot="publish-lamp" title="Minimal Desk Lamp" price="75,000 RWF" onAsk={()=>onChat?.("product")}/><ProductCard kind="chair" slot="publish-chair" title="Arc Side Chair" price="245,000 RWF" onAsk={()=>onChat?.("chair")}/><ProductCard kind="tray" slot="publish-tray" title="Soko Desk Tray" price="32,000 RWF" onAsk={()=>onChat?.("tray")}/></div>
+    <h3 className="nr-public-heading nr-products-heading">Products</h3><div className="nr-public-products"><ProductCard kind="lamp" slot="publish-lamp" title="Minimal Desk Lamp" price="75,000 RWF" onAsk={()=>onChat?.("product")} onShare={()=>onOpenShare?.({type:"product",id:"mossgrove-lamp"})}/><ProductCard kind="chair" slot="publish-chair" title="Arc Side Chair" price="245,000 RWF" onAsk={()=>onChat?.("chair")} onShare={()=>onOpenShare?.({type:"product",id:"reference-chair",post:{id:"reference-chair",type:"product",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000}})}/><ProductCard kind="tray" slot="publish-tray" title="Soko Desk Tray" price="32,000 RWF" onAsk={()=>onChat?.("tray")} onShare={()=>onOpenShare?.({type:"product",id:"reference-tray",post:{id:"reference-tray",type:"product",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000}})}/></div>
   </div>;
 
   const Publish = () => <div className="nr-publish-screen">
     <div className="nr-notice-strip"><span><Icon name="info" size={14}/>Reviewing preview for <b>nodemia.com</b> before publishing. All changes staged.</span><span className="nr-status-unverified">DNS &amp; SSL not verified</span></div>
-    <header className="nr-publish-header"><button className="nr-back-button" aria-label="Back to profile" onClick={() => go("/profile")}><Icon name="arrowLeft" size={19}/></button><div className="nr-publish-brand"><strong>nodemia</strong><small>Domain Preview • Publishing Draft</small></div><div className="nr-domain-status"><strong>nodemia.com</strong><small><span>●</span>{published ? "Preview marked live" : "Verification required"}</small></div><button className="nr-publish-live" disabled={published} onClick={() => setDialog("publish")}>{published ? "Preview marked live" : "Publish Live"}</button></header>
+    <header className="nr-publish-header"><button className="nr-back-button" aria-label="Back to profile" onClick={() => go("/profile")}><Icon name="arrowLeft" size={19}/></button><div className="nr-publish-brand"><strong>nodemia</strong><small>Domain Preview • Publishing Draft</small></div><div className="nr-domain-status"><strong>nodemia.com</strong><small><span>●</span>{published ? "Preview marked live" : "Verification required"}</small></div><button className="nr-publish-live" disabled={published} onClick={openPublishConfirm}>{published ? "Preview marked live" : "Publish Live"}</button></header>
     <div className="nr-preview-controls"><div className="nr-segmented"><button className={publishMode==="mobile"?"is-active":""} onClick={()=>setPublishMode("mobile")}><Icon name="phone" size={15}/>Mobile Preview</button><button className={publishMode==="desktop"?"is-active":""} onClick={()=>setPublishMode("desktop")}><Icon name="monitor" size={15}/>Desktop Preview</button></div></div>
     <main className={"nr-publish-workspace " + (publishMode==="desktop"?"is-desktop":"is-mobile")}>
       {publishMode==="desktop" ? <div className="nr-browser-frame"><div className="nr-browser-bar"><i/><i/><i/><span>https://nodemia.com</span></div><PublicProfile/></div> : <div className="nr-preview-phone"><div className="nr-preview-island"/><ScaledPhonePreview><PublicProfile/></ScaledPhonePreview></div>}
     </main>
-    <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={() => setDialog("publish")}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button>{published ? <a href="#/publish" className="nr-publish-unpublish-link" onClick={event => {event.preventDefault();setPublished(false);}}>Unpublish</a> : null}</div></footer>
-    {dialog==="publish" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" aria-labelledby="nr-publish-confirm-title" onClick={e=>e.stopPropagation()}><h2 id="nr-publish-confirm-title">Publish nodemia.com?</h2><p>This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Cancel</button><button className="is-primary" onClick={()=>{setPublished(true);setDialog(null);}}>Confirm preview</button></div></section></div> : null}
-    {dialog==="book" ? <div className="nr-dialog-backdrop" role="presentation" onClick={()=>setDialog(null)}><section className="nr-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><h2>Book a consultation</h2><p>Booking requests are a preview only. Connect a booking provider to accept real appointments.</p><div className="nr-dialog-actions"><button onClick={()=>setDialog(null)}>Close</button></div></section></div> : null}
+    <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={openPublishConfirm}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button>{published ? <a href="#/publish" className="nr-publish-unpublish-link" onClick={event => {event.preventDefault();setPublished(false);}}>Unpublish</a> : null}</div></footer>
+
+
   </div>;
 
   if (route === "/profile") return Profile();
-  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go}/>;
+  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet} following={following} onToggleFollow={onToggleFollow}/>;
   if (route === "/publish") return Publish();
   if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;
