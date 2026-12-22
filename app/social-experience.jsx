@@ -130,7 +130,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
       <div className="nd-profile-desktop-row">
         <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
         <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p>{bio}</p><span><Icon name="user" size={16}/> {location}</span></div>
-        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
+        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
       </div>
       {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
     </div>
@@ -450,7 +450,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {} }) {
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
 }
-function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, onAsk, videoMuted, onVideoMute }) {
+function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, videoMuted, onVideoMute }) {
   const commerce=post.type!=="ordinary";
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
@@ -465,7 +465,7 @@ function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, 
     <header className="nd-post-head">
       <Avatar initials={post.initials} tone={post.tone}/>
       <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
-      {!commerce?<button className="nd-follow-pill" onClick={()=>onAction(post,"Follow")}>Follow</button>:null}
+      {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
       <button className="nd-icon-quiet" onClick={()=>onMenu(post)} aria-label="More"><Icon name="more"/></button>
     </header>
     <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute}/>
@@ -1443,7 +1443,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <small>{group.name}</small>
       </button>
       {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
-    </div>)}</div><div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>{feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}</div>;}
+    </div>)}</div><div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>{feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} following={following} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}</div>;}
 
   function Explore(){const results=PEOPLE.filter(p=>!search||p.handle.includes(search.toLowerCase()));return <div className="nd-page"><Header title="Explore" subtitle="Discover accounts, businesses and ideas."/><SearchBar value={search} onChange={setSearch} placeholder="Search people, places, products…" rightAction={()=>openSheet("saved-posts")}/><div className="nd-scroll-chips">{["For you","Premier League","Gospel Music","FC Barcelona","Kigali"].map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}</div>{search?<div className="nd-tabs">{["Top","Accounts","Businesses","Products","Places","Audio"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div>:null}<div className="nd-explore-grid">{POSTS.concat(POSTS.slice(1,4)).map((p,i)=><button key={p.id+i} className={"nd-explore-tile nd-explore-"+p.media} onClick={()=>openSheet("details",{post:p})}><span>{p.account}</span><small><Icon name="eye" size={13}/> {["997K","82K","12.4K","4.1K"][i%4]}</small></button>)}</div><Title title="People to discover" action="See all" onAction={()=>setSearch("m")}/>{results.map(p=><div className="nd-person-row" key={p.handle}><Avatar initials={p.initials} tone={p.tone}/><div><b>@{p.handle}</b><small>{p.followers} followers</small></div><Button variant={following[resolveFollowId(p.handle)]?"outline":"soft"} onClick={()=>toggleFollow(p.handle)}>{following[resolveFollowId(p.handle)]?"Following":"Follow"}</Button></div>)}</div>;}
 
@@ -1479,7 +1479,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div className="nd-reel-author">
             <Avatar initials="TJ" tone="sunset"/>
             <strong>tristanj22 <Verified/></strong>
-            <button type="button" onClick={()=>notify("Follow saved locally.")}>Follow</button>
+            <button type="button" aria-pressed={!!following[resolveFollowId("tristanj22")]} onClick={()=>toggleFollow("tristanj22")}>{following[resolveFollowId("tristanj22")]?"Following":"Follow"}</button>
           </div>
           <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
           <small>♫ Original audio · tristanj22</small>
@@ -2246,7 +2246,7 @@ function PublicSite({handle:publicHandle,onChat}){
       mediaItems={mediaItems}
       studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
