@@ -521,6 +521,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const holdTimer=useRef(null),holdStart=useRef(0);
 
   const overlayStateRef=useRef(null);
+  const sheetFocusRef=useRef(null);
+  const wasSheetOpenRef=useRef(false);
   overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantState,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
@@ -861,6 +863,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }
     };
   },[story?.id,storyIndex,storyMenuOpen,storyDialog,storyAddMode]);
+  useEffect(()=>{
+    const isOpen=!!sheet;
+    if(isOpen&&!wasSheetOpenRef.current){sheetFocusRef.current=document.activeElement;wasSheetOpenRef.current=true;}
+    if(!isOpen&&wasSheetOpenRef.current){
+      const target=sheetFocusRef.current;sheetFocusRef.current=null;wasSheetOpenRef.current=false;
+      if(target?.isConnected)window.requestAnimationFrame(()=>target.focus?.({preventScroll:true}));
+    }
+  },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
@@ -991,6 +1001,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return [updated,...rows.filter(item=>item.id!==activeChat.id)];
     });
     recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
+    if(match)recordInteraction(activeChat.id,"receive");
     setChat({...activeChat,messages:[...oldMessages,...additions],triggerCooldowns:cooldowns,status});
     setChatText("");
     setThreadDrafts(rows=>({...rows,[activeChat.id]:""}));
@@ -1008,6 +1019,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       messages:[...(item.messages||[]),{from:"them",text,time:"Now",system:true}]
     }:item));
     setChat(current=>current?.id===activeChat.id?{...current,status:"needsHuman",messages:[...(current.messages||[]),{from:"them",text,time:"Now",system:true}]}:current);
+    recordInteraction(activeChat.id,"receive");
     notify(text);
   }
   function handleBusinessAction(activeChat,payload){
@@ -1112,7 +1124,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1}>
             <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
             <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
+            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
           </div>:null}
         </header>
         {storyMedia?.url?<div className="nd-story-media" onClick={event=>{event.stopPropagation();handleStoryTap(false);}} onDoubleClick={event=>{event.stopPropagation();likeStory();}}>
