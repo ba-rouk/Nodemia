@@ -533,7 +533,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function openStoryGroup(group){
     const items=Array.isArray(group?.items)?group.items:[group];
-    if(group?.own&&(!items.length||(!items[0]?.mediaItemId&&!items[0]?.mediaUrl))){
+    if(group?.own&&!items.length){
       startStoryPicker("home");
       return;
     }
@@ -571,7 +571,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(restoreFocus)window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
   }
   function addStoryToBoard(boardId){
-    if(!story?.mediaItemId){setStoryDialog("");setStoryAnnouncement("This story has no saved media to add.");return;}
+    if(!story?.mediaItemId){setStoryDialog("");setStoryAnnouncement("This story has no saved media to add.");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());return;}
     const current=moodBoardMedia[boardId]||[];
     if(!current.includes(story.mediaItemId)){
       setMoodBoardMedia(rows=>({...rows,[boardId]:[...(rows[boardId]||[]),story.mediaItemId]}));
@@ -581,6 +581,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStoryDialog("");
     window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
   }
+  function dismissStoryDialog(){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
   function requestAddToMoodBoards(){
     closeStoryMenu(true);
     if(moodBoards.length>1){setStoryDialog("boards");return;}
@@ -696,6 +697,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
+  useEffect(()=>{if(!storyAddMode&&story&&storyAddOrigin==="viewer"){window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[storyAddMode,story?.id]);
   useEffect(()=>{if(storyDialog){window.requestAnimationFrame(()=>document.querySelector(".nd-story-dialog button")?.focus());}},[storyDialog]);
   useEffect(()=>{
     if(!storyMenuOpen&&!storyDialog)return;
@@ -727,7 +729,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const ownItems=userStories.map(item=>{
       const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
       return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?.thumb||item.mediaThumb};
-    });
+    }).sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
     const source=STORIES.filter(item=>!item.own);
     const grouped=new Map();
     source.forEach(item=>{
@@ -996,7 +998,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const mediaItem=mediaItems.find(item=>item.id===story.mediaItemId);
     const storyMedia=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb}:mediaItem;
     const menuOpen=storyMenuOpen;
-    const ownStory=!!story.own&&!!story.mediaItemId;
+    const ownStory=!!story.own;
     const itemCount=Math.max(1,storyGroup.length);
     function closeOrMenu(){
       if(menuOpen){closeStoryMenu();return;}
@@ -1024,17 +1026,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         </div>:<div className={"nd-story-content nd-story-"+story.tone} onClick={event=>{event.stopPropagation();handleStoryTap(true);}}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
         {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
         <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);setStoryGroup([]);setStoryAnnouncement("Story reply saved locally.");}}/>
-        {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
+        {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)dismissStoryDialog();}}>
           <section className="nd-story-dialog" role="dialog" aria-modal="true" aria-label="Choose a Mood board">
             <strong>Add to Mood boards</strong>{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>addStoryToBoard(board.id)}>{board.name}</button>)}
-            <button type="button" onClick={()=>{setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}>Cancel</button>
+            <button type="button" onClick={dismissStoryDialog}>Cancel</button>
           </section>
         </div>:null}
         {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)setStoryDialog("");}}>
           <section className="nd-story-dialog" role="alertdialog" aria-modal="true" aria-label="Delete story">
             <strong>Delete this story?</strong>
             <p>This story will be removed from your tray.</p>
-            <div><button type="button" onClick={()=>{setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
+            <div><button type="button" onClick={dismissStoryDialog}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
           </section>
         </div>:null}
       </div>
