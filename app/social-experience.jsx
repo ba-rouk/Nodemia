@@ -699,13 +699,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const clean=String(text||"").trim();
     if(!clean||!activeChat)return;
     const oldMessages=activeChat.messages||[];
-    const customerCount=oldMessages.filter(item=>item&&typeof item==="object"&&!item.system&&item.from==="me").length;
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
     const now=Date.now();
     const match=matchTrigger(clean,attachedPost,getButtonSets(accountId),{
       sender:"customer",isCustomerMessage:true,isBusinessMessage:false,isAIMessage:false,
-      isFirstMessage:customerCount===0,isNewChat:oldMessages.length===0,
+      isFirstMessage:oldMessages.length===0,isNewChat:oldMessages.length===0,
       isFirstMessageWithPost:firstPostMessage,isBusinessOpen:activeChat.isBusinessOpen,
       cooldowns:activeChat.triggerCooldowns||{},now,accountId
     });
