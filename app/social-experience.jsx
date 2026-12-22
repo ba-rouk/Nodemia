@@ -594,14 +594,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStoryMenuOpen(false);setStoryDialog("");
     setUserStories(rows=>rows.filter(item=>item.id!==current.id));
     if(current.mediaItemId){
-      const stillUsed=userStories.some(item=>item.id!==current.id&&item.mediaItemId===current.mediaItemId);
-      if(!stillUsed){
-        const media=mediaItems.find(item=>item.id===current.mediaItemId);
+      const media=mediaItems.find(item=>item.id===current.mediaItemId);
+      const stillUsedByStory=userStories.some(item=>item.id!==current.id&&item.mediaItemId===current.mediaItemId);
+      const stillUsedByPost=postsAdded.some(post=>post.mediaUrl===media?.url||(post.mediaItems||[]).some(item=>item.id===current.mediaItemId));
+      const stillSavedToBoard=Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(current.mediaItemId));
+      if(!stillUsedByStory&&!stillUsedByPost&&!stillSavedToBoard){
         if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
         if(media?.thumb?.startsWith("blob:")&&media.thumb!==media.url)URL.revokeObjectURL(media.thumb);
         setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
         setMoodMediaIds(ids=>ids.filter(id=>id!==current.mediaItemId));
-        setMoodBoardMedia(rows=>Object.fromEntries(Object.entries(rows).map(([key,ids])=>[key,(ids||[]).filter(id=>id!==current.mediaItemId)])));
         try{
           const request=indexedDB.open("nodemia-media",1);
           request.onsuccess=()=>{const db=request.result;if(db.objectStoreNames.contains("items")){const tx=db.transaction("items","readwrite");tx.objectStore("items").delete(current.mediaItemId);tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();}else db.close();};
@@ -663,14 +664,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       };
       if(file.type.startsWith("video/")){
         const v=document.createElement("video");v.preload="metadata";v.muted=true;v.src=url;
-        v.onloadedmetadata=()=>{
-          item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;
+        v.onloadedmetadata=()=>{item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;};
+        v.onloadeddata=()=>{
           const cv=document.createElement("canvas"),scale=Math.min(1,320/Math.max(1,item.width,item.height));
           cv.width=Math.max(1,Math.round(item.width*scale));cv.height=Math.max(1,Math.round(item.height*scale));
-          try{cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);item.thumb=cv.toDataURL("image/jpeg",.75);}catch(err){}
+          try{cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);item.thumb=cv.toDataURL("image/jpeg",.75);}catch(err){item.thumb="";}
           add();
         };
-        v.onerror=()=>add();
+        v.onerror=()=>{item.thumb="";add();};
       }else{
         const image=new Image();
         image.onload=()=>{item.width=image.naturalWidth||0;item.height=image.naturalHeight||0;add();};
