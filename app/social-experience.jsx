@@ -742,6 +742,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{try{window.localStorage.setItem("nodemia.storySeen",JSON.stringify(storySeen));}catch(e){}},[storySeen]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
+  useEffect(()=>{if(storyAddMode&&!route.startsWith("/create/")){setStoryAddMode(false);setSelectedMedia([]);window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[route,storyAddMode]);
   useEffect(()=>{if(!storyAddMode&&story&&storyAddOrigin==="viewer"){window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[storyAddMode,story?.id]);
   useEffect(()=>{if(storyDialog){window.requestAnimationFrame(()=>document.querySelector(".nd-story-dialog button")?.focus());}},[storyDialog]);
   useEffect(()=>{
