@@ -1323,12 +1323,23 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         else if(text.includes("talk to team"))action={type:"handoff",params:{}};
         else if(text.includes("catalogue"))action={type:"catalogue",params:{}};
         else if(text==="order")action={type:"order",params:{}};
+        if(!allowedActions.includes(action.type)){
+          setAiDraft(null);setAiNotice("That action is not available for this account type. Choose reply, URL, call, copy or another permitted action.");
+          return;
+        }
         const before=cloneValue(draft);
         const after={...cloneValue(draft),status:"draft",enabled:false,createdBy:"ai",message:{...draft.message,buttons:[...(draft.message.buttons||[]),{id:"ai-"+Date.now(),label,action,requiresApproval:action.type==="order"}]}};
+        const errors=validateForAccount(after);
+        if(errors.length){setValidationErrors(errors);setAiNotice("The proposed change failed validation and was not shown.");return;}
         setAiDraft({set:after,before,mode:"change",keywords:after.trigger.keywords||[],suggestions:[],rejectedActions:[]});setAiSelectedSuggestions([]);
         setAiNotice("Review this before / after change. It has not been published.");return;
       }
       const result=await aiProvider.draftButtonSet(currentPrompt,{accountId:studioAccountId,accountType,businessType:draft?.businessType||"Retail / products",catalogue:getApprovedCatalogue(studioAccountId)});
+      const draftErrors=validateForAccount(result.set);
+      if(draftErrors.length){
+        setAiDraft(null);setValidationErrors(draftErrors);setAiNotice("The generated set failed validation and was not shown.");return;
+      }
+      setValidationErrors([]);
       setAiDraft(result);setAiPriority(50);setAiSelectedSuggestions([]);
       setAiNotice((result.rejectedActions||[]).length?"Unavailable actions were skipped for this account: "+result.rejectedActions.join(", "):"AI generated a draft. It is not live until you approve and publish it.");
     }
