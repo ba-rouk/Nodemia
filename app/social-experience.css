@@ -3206,3 +3206,4 @@ body { font-size: 14px; }
  .nd-business-carousel{scroll-behavior:auto}
  .nd-business-message *, .nd-business-sheet *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+.nd-product-chat-button{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center;margin-top:8px;padding:0;border:0;border-radius:50%;background:var(--nd-green);color:var(--nd-white)}
