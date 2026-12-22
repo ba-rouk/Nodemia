@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { isSafeUrl } from "../lib/chat-buttons";
 
 function BusinessIcon({ name, size = 17 }) {
@@ -26,11 +27,12 @@ const money = item => {
 const safeHref = (value, protocol) => isSafeUrl(value, protocol);
 const displayLabelError = label => String(label || "").length > 20;
 
-function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {} }) {
+function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {}, overlayRoot = null, onOverlayOpenChange = () => {} }) {
   const [selectedReply, setSelectedReply] = useState("");
   const [copied, setCopied] = useState("");
   const [copyFallback, setCopyFallback] = useState("");
   const [sheet, setSheet] = useState("");
+  useEffect(()=>{onOverlayOpenChange(!!sheet,()=>setSheet(""));return()=>onOverlayOpenChange(false);},[sheet,onOverlayOpenChange]);
   const [search, setSearch] = useState("");
   const [selectedRow, setSelectedRow] = useState("");
   const [carouselIndex, setCarouselIndex] = useState(0);
@@ -47,7 +49,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
 
   const carouselRef = useRef(null);
   const [activeRows,setActiveRows] = useState(Array.isArray(message.rows) ? message.rows : []);
-  const [activeListTitle,setActiveListTitle] = useState(activeListTitle || "Choose an option");
+  const [activeListTitle,setActiveListTitle] = useState(message.listTitle || "Choose an option");
   const rowList = activeRows;
   const cards = Array.isArray(message.cards) && message.cards.length ? message.cards : (message.products || products);
   const catalogue = (message.products || products || []).filter(item => item && item.id && item.title);
@@ -232,9 +234,8 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany || cardButtonsInvalid ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
     {copied ? <small className="nd-business-copied" role="status">Copied</small> : null}
-    {sheet ? <div className="nd-business-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSheet(""); }}>
-      <section className="nd-business-sheet" role="dialog" aria-modal="true" aria-label={sheet === "catalogue" ? "Business catalogue" : sheet === "list" ? "Choose an option" : sheet === "booking" ? "Booking request" : sheet === "order" ? "Order summary" : sheet === "flow" ? "Request details" : "Share location"}>
-        <header><strong>{sheet === "catalogue" ? "Approved catalogue" : sheet === "list" ? (message.listTitle || "Choose an option") : sheet === "booking" ? "Booking request" : sheet === "order" ? "Order summary" : sheet === "flow" ? (flow.title || "Request details") : "Share my location"}</strong><button type="button" aria-label="Close sheet" onClick={() => setSheet("")}><BusinessIcon name="close"/></button></header>
+    {sheet && overlayRoot ? createPortal(<div className="nd-business-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSheet(""); }}>
+      <section className="nd-business-sheet" role="dialog" aria-modal="true" aria-labelledby="nd-business-sheet-title"><div className="nd-business-sheet-handle"/><header><strong id="nd-business-sheet-title">{sheet === "catalogue" ? "Approved catalogue" : sheet === "list" ? (message.listTitle || "Choose an option") : sheet === "booking" ? "Booking request" : sheet === "order" ? "Order summary" : sheet === "flow" ? (flow.title || "Request details") : "Share my location"}</strong><button type="button" aria-label="Close sheet" onClick={() => setSheet("")}><BusinessIcon name="close"/></button></header><div className="nd-business-sheet-body">
         {sheet === "list" ? <div className="nd-business-list-options">
           {Object.entries(rowList.reduce((groups, row) => {
             const section = String(row.section || "Options");
@@ -300,8 +301,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
           </div>
           {activeFlowId === "custom-product" ? <small>A concept is only a concept until the seller confirms it.</small> : null}
         </form> : null}
-      </section>
-    </div> : null}
+      </div></section></div>,overlayRoot) : null}
   </article>;
 }
 

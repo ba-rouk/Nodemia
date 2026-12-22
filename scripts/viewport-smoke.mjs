@@ -1,0 +1,164 @@
+import { chromium } from "playwright";
+
+const baseURL = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
+const widths = [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 768, height: 900 },
+  { width: 1440, height: 1000 }
+];
+
+const now = Math.floor(Date.now() / 1000);
+const b64url = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+const token = [
+  b64url({ alg: "HS256", typ: "JWT" }),
+  b64url({
+    sub: "viewport-smoke-user",
+    aud: "authenticated",
+    role: "authenticated",
+    exp: now + 3600,
+    iat: now,
+    iss: "https://build-check.supabase.co/auth/v1"
+  }),
+  "viewport-smoke-signature"
+].join(".");
+const session = {
+  access_token: token,
+  refresh_token: "viewport-smoke-refresh-token",
+  token_type: "bearer",
+  expires_in: 3600,
+  expires_at: now + 3600,
+  user: {
+    id: "viewport-smoke-user",
+    aud: "authenticated",
+    role: "authenticated",
+    email: "viewport-smoke@nodemia.invalid",
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: { username: "viewporttester", full_name: "Viewport Tester" },
+    created_at: new Date().toISOString()
+  }
+};
+
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: widths[0] });
+await context.addInitScript(({ savedSession }) => {
+  localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
+}, { savedSession: session });
+
+const page = await context.newPage();
+const failures = [];
+page.on("pageerror", error => failures.push("pageerror: " + error.stack));
+page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
+page.on("requestfailed", request => {
+  const errorText = request.failure()?.errorText || "";
+  // Media requests commonly abort when a story video is paused or unmounted.
+  if (errorText === "net::ERR_ABORTED") return;
+  failures.push("request failed: " + request.url() + " " + errorText);
+});
+
+try {
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(2500);
+  const initialState = await page.evaluate(() => ({
+    title: document.title,
+    body: (document.body?.innerText || "").slice(0, 1200),
+    storageKeys: Object.keys(localStorage),
+    appShell: !!document.querySelector(".nd-app-shell"),
+    authScreen: !!document.querySelector(".auth-screen"),
+    loadingScreen: !!document.querySelector(".loading-screen")
+  }));
+  if (!initialState.appShell) {
+    const stack = failures.find(item => item.startsWith("pageerror:")) || "";
+    const location = stack.match(/(\/_next\/static\/chunks\/[^:]+\.js):(\d+):(\d+)/);
+    let codeContext = null;
+    if (location) {
+      const response = await page.request.get(baseURL + location[1]);
+      if (response.ok()) {
+        const source = await response.text();
+        const sourceLines = source.split(/\r?\n/);
+        const lineNumber = Number(location[2]);
+        const column = Number(location[3]);
+        const sourceLine = sourceLines[lineNumber - 1] || "";
+        codeContext = {
+          file: location[1],
+          line: lineNumber,
+          column,
+          aroundFailure: sourceLine.slice(Math.max(0, column - 2200), column + 2200),
+          declarationSnippets: source.split("aN").slice(0, 12).map(part => part.slice(-120, 120))
+        };
+      }
+    }
+    throw new Error("Signed-in UI runtime failure: " + JSON.stringify({ initialState, failures, codeContext }));
+  }
+  await page.waitForSelector(".nr-stories-row", { timeout: 15000 });
+  await page.waitForSelector(".nr-suggestions-block", { timeout: 15000 });
+
+  for (const viewport of widths) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(250);
+    const dimensions = await page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth
+    }));
+    if (dimensions.documentWidth > dimensions.innerWidth + 1 || dimensions.bodyWidth > dimensions.innerWidth + 1) {
+      throw new Error("Horizontal page overflow at " + viewport.width + "px: " + JSON.stringify(dimensions));
+    }
+  }
+
+  await page.setViewportSize(widths[0]);
+  const followButton = page.locator(".nr-suggestion-card .nr-suggestion-follow").first();
+  await followButton.click();
+  if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
+  await followButton.click();
+  if ((await followButton.innerText()).trim() !== "Follow") throw new Error("Follow state did not toggle back to Follow.");
+
+  const shareButton = page.getByRole("button", { name: "Share product post" }).first();
+  await shareButton.click();
+  await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
+  // Measure after the sheet entrance transition; the initial translateY(25px)
+  // animation frame intentionally starts below its final viewport position.
+  await page.waitForTimeout(250);
+  const sharePanel = await page.locator(".nd-bottom-sheet").boundingBox();
+  if (!sharePanel || sharePanel.y < 0 || sharePanel.y + sharePanel.height > widths[0].height + 1) {
+    throw new Error("Share sheet is outside the 320x568 viewport.");
+  }
+  await page.getByRole("button", { name: "Close" }).last().click();
+  await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 5000 });
+
+  const storyTile = page.locator(".nr-story-tile-open").nth(1);
+  await storyTile.click();
+  await page.waitForTimeout(500);
+  const storyDebug = await page.evaluate(() => ({
+    storyTiles: [...document.querySelectorAll(".nr-story-tile-open")].map(node => ({ label: node.innerText, disabled: node.disabled, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() })),
+    storyOverlay: (() => { const node = document.querySelector(".nd-story-overlay[role=dialog]"); return node ? { label: node.getAttribute("aria-label"), display: getComputedStyle(node).display, visibility: getComputedStyle(node).visibility, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() } : null; })(),
+    bodyText: (document.body.innerText || "").slice(-1200)
+  }));
+  if (!storyDebug.storyOverlay) throw new Error("Story tile click did not open viewer: " + JSON.stringify({ storyDebug, failures }));
+  await page.waitForSelector(".nd-story-overlay[role=dialog]", { timeout: 8000 });
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".nd-story-overlay", { state: "detached", timeout: 5000 });
+
+  await page.evaluate(() => { window.location.hash = "#/reels"; });
+  await page.waitForSelector(".nr-reels-feed", { timeout: 8000 });
+  await page.waitForTimeout(500);
+  const reelGeometry = await page.evaluate(() => {
+    const feed = document.querySelector(".nr-reels-feed");
+    const nav = document.querySelector(".nd-unified-nav-wrap");
+    const feedRect = feed?.getBoundingClientRect();
+    const navRect = nav?.getBoundingClientRect();
+    return {
+      feedBottom: feedRect?.bottom ?? null,
+      navTop: nav && getComputedStyle(nav).display !== "none" ? navRect?.top ?? null : null,
+      viewportHeight: window.innerHeight
+    };
+  });
+  if (reelGeometry.navTop !== null && Math.abs(reelGeometry.feedBottom - reelGeometry.navTop) > 2) {
+    throw new Error("Reels feed does not end at the navigation edge: " + JSON.stringify(reelGeometry));
+  }
+
+  if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
+  process.stdout.write("Viewport smoke checks passed: 320x568, 390x844, 768x900, 1440x1000; Home follow toggle; Share sheet; story open/close; Reels/nav geometry.\n");
+} finally {
+  await browser.close();
+}

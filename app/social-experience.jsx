@@ -1,6 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import ShareSheet from "./share-sheet";
+import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
+import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -72,13 +76,13 @@ function CommentInput({ initials, onSubmit, onNotify }) {
     <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
   </div>;
 }
-function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{} }) {
+function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{} }) {
   const [draft,setDraft]=useState("");
   const [pop,setPop]=useState(false);
   function submit(e){e.preventDefault();e.stopPropagation();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
   function toggleLike(e){e.preventDefault();e.stopPropagation();onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
   return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
-    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Reply to story…" autoComplete="off"/>
+    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Reply to story…" autoComplete="off"/>
     <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
     <button type="submit" aria-label="Send story reply"><Icon name="send"/></button>
   </form>;
@@ -107,7 +111,7 @@ function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}
     <button type="submit" className="nd-composer-icon nd-send-message" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="send"/></button>
   </form>;
 }
-function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
   const cover = coverPhoto || profilePhoto;
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
@@ -119,14 +123,14 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
       <div className="nd-profile-location"><Icon name="user" size={17}/><span>{location}</span></div>
       <p className="nd-profile-bio">{own?"Creator & Builder in Kigali, building digital products and connected experiences.":bio}</p>
       <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
-      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
+      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
     </div>
     <div className="nd-profile-desktop-layout">
       <div className="nd-profile-desktop-top"><button onClick={onAccount}>@{handle} ▾</button>{own?<button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button>:null}</div>
       <div className="nd-profile-desktop-row">
         <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
         <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p>{bio}</p><span><Icon name="user" size={16}/> {location}</span></div>
-        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant="accent" onClick={onFollow}>Follow</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
+        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={onShare}>Share profile</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
       </div>
       {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
     </div>
@@ -159,7 +163,7 @@ function Icon({ name, size = 21, filled = false }) {
     reelsActive:<path d="M6 2.8H18A3.2 3.2 0 0 1 21.2 6V18A3.2 3.2 0 0 1 18 21.2H6A3.2 3.2 0 0 1 2.8 18V6A3.2 3.2 0 0 1 6 2.8ZM10 8.3V15.7L16.2 12 10 8.3Z" fill="currentColor" stroke="none" fillRule="evenodd"/>,
     user:<><circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"/></>,
     edit:<><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z"/><path d="m14.8 6 3.2 3.2"/></>,
-    menu:<path d="M4 6h16M4 12h16M4 18h16"/>, close:<path d="m6 6 12 12M18 6 6 18"/>, back:<path d="M19 12H5m7 7-7-7 7-7"/>, check:<path d="m5 12 4 4L19 6"/>,
+    menu:<path d="M4 6h16M4 12h16M4 18h16"/>, close:<path d="m6 6 12 12M18 6 6 18"/>, back:<path d="M19 12H5m7 7-7-7 7-7"/>, arrowRight:<path d="M5 12h14m-7-7 7 7-7 7"/>, check:<path d="m5 12 4 4L19 6"/>,
     cart:<><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
     image:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
     more:<><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
@@ -446,7 +450,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {} }) {
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
 }
-function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, onAsk, videoMuted, onVideoMute }) {
+function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, videoMuted, onVideoMute }) {
   const commerce=post.type!=="ordinary";
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
@@ -461,7 +465,7 @@ function PostCard({ post, liked, onLike, onComments, onShare, onMenu, onAction, 
     <header className="nd-post-head">
       <Avatar initials={post.initials} tone={post.tone}/>
       <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
-      {!commerce?<button className="nd-follow-pill" onClick={()=>onAction(post,"Follow")}>Follow</button>:null}
+      {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
       <button className="nd-icon-quiet" onClick={()=>onMenu(post)} aria-label="More"><Icon name="more"/></button>
     </header>
     <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute}/>
@@ -491,15 +495,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
+  const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
+  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
+  const followingRef=useRef(following);
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(true),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
-  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState({});
-  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.storySeen")||"{}");}catch(e){return {};}}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
-  const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState([]),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
@@ -510,20 +516,89 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [profilePhoto,setProfilePhoto]=useState(PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
-  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:6000,startedAt:0,handle:null});
+  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null);
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantState,setAssistantState]=useState("closed"),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
-  const holdTimer=useRef(null),holdStart=useRef(0);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
+  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false);
 
+  const overlayStateRef=useRef(null);
+  const sheetFocusRef=useRef(null);
+  const wasSheetOpenRef=useRef(false);
+  overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
+  useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
+  const overlayOpen=!!(sheet||(story&&!storyAddMode)||globalError||businessOverlayOpen);
+  useEffect(()=>{
+    if(!overlayRoot||!overlayOpen)return;
+    const app=document.querySelector(".nd-app-shell");
+    const nav=app?.querySelector(".nd-unified-nav-wrap");
+    const active=document.activeElement;
+    const scrollY=window.scrollY||0;
+    const body=document.body;
+    const saved={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width,overflow:body.style.overflow,paddingRight:body.style.paddingRight};
+    const scrollbarGap=Math.max(0,window.innerWidth-document.documentElement.clientWidth);
+    const appHidden=app?.getAttribute("aria-hidden"),navHidden=nav?.getAttribute("aria-hidden");
+    const appInert=!!app?.inert,navInert=!!nav?.inert;
+    if(app){app.inert=true;app.setAttribute("aria-hidden","true");}
+    if(nav){nav.inert=true;nav.setAttribute("aria-hidden","true");}
+    body.style.position="fixed";body.style.top="-"+scrollY+"px";body.style.left="0";body.style.right="0";body.style.width="100%";body.style.overflow="hidden";if(scrollbarGap)body.style.paddingRight=scrollbarGap+"px";
+    const viewport=window.visualViewport;
+    const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
+    updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
+    const getScope=()=> (overlayStateRef.current?.storyMenuOpen?overlayRoot.querySelector(".nd-story-owner-menu"):null)||overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
+    const frame=window.requestAnimationFrame(()=>{
+      const scope=getScope();
+      const target=scope.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
+      target?.focus?.({preventScroll:true});
+    });
+    const onKeyDown=event=>{
+      const activeState=overlayStateRef.current||{};
+      if(event.key==="Escape"){
+        event.preventDefault();
+        if(activeState.sheet){setSheet(null);activeState.sheet.onClose?.();}
+        else if(activeState.storyDialog)setStoryDialog("");
+        else if(activeState.storyMenuOpen)closeStoryMenu();
+        else if(activeState.story){closeStoryViewer();}
+        else if(activeState.businessOverlayOpen)activeState.businessOverlayClose?.();
+        else if(activeState.globalError)setGlobalError(null);
+        return;
+      }
+      if(event.key==="Tab"){
+        const scope=getScope();
+        const nodes=Array.from(scope.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(node=>node.getClientRects().length);
+        if(!nodes.length){event.preventDefault();return;}
+        const first=nodes[0],last=nodes[nodes.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+      }
+    };
+    document.addEventListener("keydown",onKeyDown,true);
+    return ()=>{
+      window.cancelAnimationFrame(frame);document.removeEventListener("keydown",onKeyDown,true);
+      viewport?.removeEventListener("resize",updateKeyboard);viewport?.removeEventListener("scroll",updateKeyboard);
+      document.documentElement.style.removeProperty("--kb-inset");
+      if(app){app.inert=appInert;if(appHidden===null)app.removeAttribute("aria-hidden");else app.setAttribute("aria-hidden",appHidden);}
+      if(nav){nav.inert=navInert;if(navHidden===null)nav.removeAttribute("aria-hidden");else nav.setAttribute("aria-hidden",navHidden);}
+      Object.assign(body.style,saved);window.scrollTo(0,scrollY);
+      if(active&&active.isConnected)window.requestAnimationFrame(()=>active.focus?.({preventScroll:true}));
+    };
+  },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,businessOverlayOpen]);
+
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
-  function notify(s){setToast(s);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
+  function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
   function showStoryHeartBurst(id){
     setStoryBurstId(id);
     window.clearTimeout(storyBurstTimerRef.current);
     storyBurstTimerRef.current=window.setTimeout(()=>setStoryBurstId(current=>current===id?"":current),650);
+  }
+  function toggleStoryLike(){
+    if(!story)return;
+    const id=story.id||story.mediaItemId||story.name;
+    const nextLiked=!storyLikes[id];
+    setStoryLikes(rows=>({...rows,[id]:nextLiked}));
+    if(nextLiked)showStoryHeartBurst(id);
   }
   function announceStory(message){setStoryAnnouncement("");window.requestAnimationFrame(()=>setStoryAnnouncement(message));}
   function markStorySeen(item){
@@ -532,35 +607,200 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStorySeen(rows=>({...rows,[id]:true}));
     if(item.own&&item.mediaItemId)setUserStories(rows=>rows.map(row=>row.id===item.id?{...row,seen:true}:row));
   }
+  function setCurrentStoryItem(group,index,accountIndex=storyAccountIndex){
+    const items=Array.isArray(group?.items)?group.items:[];
+    if(!items.length)return;
+    const nextIndex=Math.max(0,Math.min(items.length-1,index));
+    const next=items[nextIndex];
+    storyGenerationRef.current+=1;
+    storyAdvancedRef.current=-1;
+    setStoryAccountIndex(accountIndex);
+    setStoryGroup(items);
+    setStoryIndex(nextIndex);
+    setStory(next);
+    setStoryVideoProgress(0);
+    setStoryHeld(false);
+    setStoryManualPaused(false);
+    setStoryInputFocused(false);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
+    markStorySeen(next);
+    announceStory("Story by "+(next.own?"you":next.name||"account")+", "+(nextIndex+1)+" of "+items.length+".");
+  }
+  function closeStoryViewer(message=""){
+    window.clearTimeout(storyHoldTimerRef.current);
+    window.clearTimeout(storySwipeTimerRef.current);
+    window.clearTimeout(storyTapRef.current.timer);
+    setStoryDrag({x:0,y:0,active:false,transition:false});
+    setStoryHeld(false);
+    setStoryInputFocused(false);
+    setStoryMenuOpen(false);
+    setStoryDialog("");
+    setStoryAddMode(false);
+    setStory(null);
+    setStoryGroup([]);
+    setStoryIndex(0);
+    setStoryVideoProgress(0);
+    if(message)announceStory(message);
+    go("/home");
+  }
+  function firstUnseenIndex(group){
+    const items=Array.isArray(group?.items)?group.items:[];
+    const index=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
+    return index>=0?index:0;
+  }
+  function switchStoryAccount(direction,swipe=false){
+    const nextAccountIndex=storyAccountIndex+direction;
+    const reduceMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    window.clearTimeout(storySwipeTimerRef.current);
+    if(nextAccountIndex<0){
+      if(!swipe){
+        setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+        return;
+      }
+      setStoryDrag({x:Math.min(120,window.innerWidth*.22),y:0,active:false,transition:true});
+      storySwipeTimerRef.current=window.setTimeout(()=>setStoryDrag({x:0,y:0,active:false,transition:true}),reduceMotion?0:250);
+      return;
+    }
+    if(nextAccountIndex>=storyAccounts.length){
+      if(direction>0&&swipe&&!reduceMotion){
+        setStoryManualPaused(true);
+        setStoryDrag({x:-window.innerWidth,y:0,active:false,transition:true});
+        storySwipeTimerRef.current=window.setTimeout(()=>closeStoryViewer(),250);
+      }else if(direction>0)closeStoryViewer();
+      else setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const nextGroup=storyAccounts[nextAccountIndex];
+    const nextIndex=direction>0?firstUnseenIndex(nextGroup):nextGroup.items.length-1;
+    setCurrentStoryItem(nextGroup,nextIndex,nextAccountIndex);
+    if(swipe&&!reduceMotion){
+      setStoryDrag({x:direction>0?window.innerWidth:-window.innerWidth,y:0,active:false,transition:false});
+      window.requestAnimationFrame(()=>setStoryDrag({x:0,y:0,active:false,transition:true}));
+    }else{
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+    }
+  }
   function openStoryGroup(group){
     const items=Array.isArray(group?.items)?group.items:[group];
     if(group?.own&&!items.length){
       startStoryPicker("home");
       return;
     }
+    const accountIndex=Math.max(0,storyAccounts.findIndex(account=>account.id===group?.id));
     const firstUnseen=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
-    const index=firstUnseen>=0?firstUnseen:0;
-    setStoryGroup(items);
-    setStoryIndex(index);
-    setStory(items[index]||null);
     setStoryMenuOpen(false);
     setStoryDialog("");
-    markStorySeen(items[index]);
+    setStoryInputFocused(false);
+    setStoryWindowActive(!document.hidden);
+    setCurrentStoryItem({...group,items},firstUnseen>=0?firstUnseen:0,accountIndex);
   }
-  function advanceStory(){
-    if(!story)return;
+  function advanceStory(expectedId=story?.id,expectedGeneration=storyGenerationRef.current){
+    if(!story||expectedId!==story.id||expectedGeneration!==storyGenerationRef.current||storyAdvancedRef.current===expectedGeneration)return;
+    storyAdvancedRef.current=expectedGeneration;
     const nextIndex=storyIndex+1;
     if(nextIndex<storyGroup.length){
-      const next=storyGroup[nextIndex];
-      setStoryIndex(nextIndex);setStory(next);markStorySeen(next);
+      setCurrentStoryItem({items:storyGroup},nextIndex,storyAccountIndex);
       return;
     }
-    setStory(null);setStoryGroup([]);setStoryMenuOpen(false);setStoryDialog("");
+    switchStoryAccount(1,false);
   }
   function previousStory(){
-    if(storyIndex<=0)return;
-    const previous=storyGroup[storyIndex-1];
-    setStoryIndex(value=>value-1);setStory(previous);markStorySeen(previous);
+    if(!story)return;
+    if(storyIndex>0){
+      setCurrentStoryItem({items:storyGroup},storyIndex-1,storyAccountIndex);
+      return;
+    }
+    if(storyAccountIndex>0){
+      switchStoryAccount(-1,false);
+      return;
+    }
+    setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+  }
+  function handleStoryZoneTap(clientX,width){
+    const zone=clientX<width/3?"previous":"next";
+    const now=Date.now();
+    if(storyTapRef.current.timer&&now-storyTapRef.current.last<300){
+      window.clearTimeout(storyTapRef.current.timer);storyTapRef.current.timer=null;storyTapRef.current.last=0;likeStory();return;
+    }
+    window.clearTimeout(storyTapRef.current.timer);
+    storyTapRef.current.last=now;
+    const storyId=story?.id,token=storyGenerationRef.current;
+    storyTapRef.current.timer=window.setTimeout(()=>{
+      storyTapRef.current.timer=null;storyTapRef.current.last=0;
+      if(zone==="previous")previousStory();
+      else advanceStory(storyId,token);
+    },300);
+  }
+  function beginStoryPointer(event){
+    if(!story||storyMenuOpen||sheet||storyDialog||storyAddMode||event.target?.closest?.("button,input,textarea,select,.nd-story-reply-form,.nd-story-owner-menu"))return;
+    if(event.pointerType==="mouse"&&event.button!==0)return;
+    const target=event.currentTarget;
+    storyGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,time:Date.now(),held:false,moved:false};
+    setStoryDrag({x:0,y:0,active:true,transition:false});
+    try{target.setPointerCapture?.(event.pointerId);}catch(error){}
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyHoldTimerRef.current=window.setTimeout(()=>{
+      if(storyGestureRef.current&&!storyGestureRef.current.moved){
+        storyGestureRef.current.held=true;
+        setStoryHeld(true);
+      }
+    },200);
+  }
+  function moveStoryPointer(event){
+    const gesture=storyGestureRef.current;
+    if(!gesture||gesture.pointerId!==event.pointerId)return;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+    gesture.lastX=event.clientX;gesture.lastY=event.clientY;
+    if(Math.abs(dx)>8||Math.abs(dy)>8){
+      gesture.moved=true;
+      window.clearTimeout(storyHoldTimerRef.current);
+    }
+    setStoryDrag({x:dx,y:dy,active:true,transition:false});
+  }
+  function endStoryPointer(event){
+    const gesture=storyGestureRef.current;
+    if(!gesture||gesture.pointerId!==event.pointerId)return;
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyGestureRef.current=null;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,elapsed=Date.now()-gesture.time;
+    if(gesture.held){
+      setStoryHeld(false);
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const fastFlick=elapsed<220;
+    const horizontal=Math.abs(dx)>60||(fastFlick&&Math.abs(dx)>42);
+    const vertical=Math.abs(dy)>120||(fastFlick&&Math.abs(dy)>70);
+    if(horizontal&&Math.abs(dx)>1.5*Math.abs(dy)){
+      switchStoryAccount(dx<0?1:-1,true);
+      return;
+    }
+    if(vertical&&dy>0){
+      closeStoryViewer();
+      return;
+    }
+    if(gesture.moved){
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const rect=event.currentTarget.getBoundingClientRect();
+    handleStoryZoneTap(event.clientX-rect.left,rect.width);
+    setStoryDrag({x:0,y:0,active:false,transition:false});
+  }
+  function cancelStoryPointer(){
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyGestureRef.current=null;
+    setStoryHeld(false);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
+  }
+  function toggleStoryPlayback(){
+    setStoryManualPaused(value=>!value);
+    const video=storyVideoRef.current;
+    if(video){if(video.paused)video.play().catch(()=>{});else video.pause();}
+  }
+  function toggleStoryMute(){
+    setStoryMuted(value=>!value);
+    if(storyVideoRef.current)storyVideoRef.current.muted=!storyMuted;
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
@@ -585,11 +825,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function dismissStoryDialog(){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
   function requestAddToMoodBoards(){
     closeStoryMenu(true);
-    if(moodBoards.length>1){setStoryDialog("boards");return;}
+    if(moodBoards.length>1){
+      openSheet({title:"Add to Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);addStoryToBoard(board.id);}}>{board.name}</button>)}</div>,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())});
+      return;
+    }
     if(moodBoards[0])addStoryToBoard(moodBoards[0].id);
   }
   function removeCurrentStory(){
     if(!story)return;
+    setSheet(null);
     const current=story;
     const nextItems=storyGroup.filter(item=>item.id!==current.id);
     setStoryMenuOpen(false);setStoryDialog("");
@@ -612,14 +856,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     if(nextItems.length){
       const nextIndex=Math.min(storyIndex,nextItems.length-1);
-      setStoryGroup(nextItems);setStoryIndex(nextIndex);setStory(nextItems[nextIndex]);
-      markStorySeen(nextItems[nextIndex]);
+      setCurrentStoryItem({items:nextItems},nextIndex,storyAccountIndex);
       announceStory("Story deleted.");
       window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()));
     }else{
-      setStory(null);setStoryGroup([]);setStoryIndex(0);announceStory("Story deleted.");
-      go("/home");
-      window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>document.querySelector(".nr-story-add")?.focus()));
+      closeStoryViewer("Story deleted.");
     }
   }
   function handleStoryTap(advanceSingle=true){
@@ -641,7 +882,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantState("popup");setAssistantMenu(false);}
+    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantMenu(false);openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});}
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
   function importMedia(e){
     const files=Array.from(e.target.files||[]);
@@ -695,78 +936,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>window.removeEventListener("hashchange",read);
   },[]);
     useEffect(()=>{const err=e=>setGlobalError(e.error||new Error(e.message||"Browser error")),rej=e=>setGlobalError(e.reason instanceof Error?e.reason:new Error(String(e.reason||"Unhandled rejection")));window.addEventListener("error",err);window.addEventListener("unhandledrejection",rej);return()=>{window.removeEventListener("error",err);window.removeEventListener("unhandledrejection",rej);};},[]);
-  useEffect(()=>{try{
-    const req=indexedDB.open("nodemia-media",1);
-    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
-    req.onsuccess=()=>{
-      const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();
-      q.onsuccess=()=>{
-        const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-        const hydrated=rows.map(x=>{
-          const url=URL.createObjectURL(x.blob),isVideo=String(x.type||"").startsWith("video/");
-          const thumb=x.thumb||(isVideo?"":url);
-          if(isVideo&&!x.thumb){
-            const video=document.createElement("video");
-            video.preload="metadata";video.muted=true;video.src=url;
-            video.onloadeddata=()=>{
-              const width=video.videoWidth||x.width||1,height=video.videoHeight||x.height||1;
-              const scale=Math.min(1,320/Math.max(1,width,height));
-              const canvas=document.createElement("canvas");
-              canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
-              try{
-                canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
-                const poster=canvas.toDataURL("image/jpeg",.75);
-                setMediaItems(current=>current.map(item=>item.id===x.id?{...item,thumb:poster}:item));
-                const update=indexedDB.open("nodemia-media",1);
-                update.onsuccess=()=>{
-                  const storeDb=update.result;
-                  if(storeDb.objectStoreNames.contains("items")){
-                    const tx=storeDb.transaction("items","readwrite");
-                    tx.objectStore("items").put({...x,thumb:poster});
-                    tx.oncomplete=()=>storeDb.close();tx.onerror=()=>storeDb.close();
-                  }else storeDb.close();
-                };
-              }catch(error){}
-              video.removeAttribute("src");video.load();
-            };
-            video.onerror=()=>{video.removeAttribute("src");video.load();};
-          }
-          return {id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url,thumb};
-        });
-        setMediaItems(hydrated);db.close();
-      };
-    };
-  }catch(err){console.warn("Media library unavailable",err);}},[]);
+  useEffect(()=>{try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();q.onsuccess=()=>{const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));setMediaItems(rows.map(x=>({id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url:URL.createObjectURL(x.blob),thumb:x.thumb||URL.createObjectURL(x.blob)})));db.close();};};}catch(err){console.warn("Media library unavailable",err);}},[]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
-  useEffect(()=>{try{window.localStorage.setItem("nodemia.storySeen",JSON.stringify(storySeen));}catch(e){}},[storySeen]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
   useEffect(()=>{if(storyAddMode&&!route.startsWith("/create/")){setStoryAddMode(false);setSelectedMedia([]);window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[route,storyAddMode]);
   useEffect(()=>{if(!storyAddMode&&story&&storyAddOrigin==="viewer"){window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[storyAddMode,story?.id]);
   useEffect(()=>{if(storyDialog){window.requestAnimationFrame(()=>document.querySelector(".nd-story-dialog button")?.focus());}},[storyDialog]);
   useEffect(()=>{
-    if(!storyMenuOpen&&!storyDialog)return;
-    const onEscape=event=>{
-      if(event.key==="Escape"){
-        event.preventDefault();
-        if(storyDialog){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
-        else closeStoryMenu();
-      }
-    };
+    if(!storyMenuOpen)return;
     const onOutside=event=>{
-      if(!storyMenuOpen)return;
       const target=event.target;
       if(storyMenuRef.current?.contains(target)||storyMenuButtonRef.current?.contains(target))return;
       closeStoryMenu();
     };
-    document.addEventListener("keydown",onEscape);
     document.addEventListener("pointerdown",onOutside,true);
-    return()=>{
-      document.removeEventListener("keydown",onEscape);
-      document.removeEventListener("pointerdown",onOutside,true);
-    };
-  },[storyMenuOpen,storyDialog]);
+    return()=>document.removeEventListener("pointerdown",onOutside,true);
+  },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
   const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
@@ -774,7 +961,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const homeStories=useMemo(()=>{
     const ownItems=userStories.map(item=>{
       const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
-      return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?media.thumb:item.mediaThumb};
+      return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?.thumb||item.mediaThumb};
     }).sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
     const source=STORIES.filter(item=>!item.own);
     const grouped=new Map();
@@ -799,18 +986,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
     return [ownGroup,...groups];
   },[userStories,mediaItems,storySeen]);
+  const storyAccounts=useMemo(()=>homeStories.filter(group=>Array.isArray(group.items)&&group.items.length>0),[homeStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodBoards",JSON.stringify(moodBoards));}catch(e){}},[moodBoards]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodBoardMedia",JSON.stringify(moodBoardMedia));}catch(e){}},[moodBoardMedia]);
   useEffect(()=>{
     const timerState=storyTimerRef.current;
     if(timerState.handle){window.clearTimeout(timerState.handle);timerState.handle=null;}
-    if(!story){timerState.storyId=null;timerState.remaining=6000;timerState.startedAt=0;return;}
+    if(!story){timerState.storyId=null;timerState.remaining=5000;timerState.startedAt=0;return;}
     if(timerState.storyId!==story.id){
       timerState.storyId=story.id;
-      timerState.remaining=6000;
+      timerState.remaining=5000;
       timerState.startedAt=0;
     }
-    const paused=storyMenuOpen||!!storyDialog||storyAddMode;
+    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode||storyHeld||storyManualPaused||storyInputFocused||!storyWindowActive;
     if(paused){
       if(timerState.startedAt){
         timerState.remaining=Math.max(0,timerState.remaining-(Date.now()-timerState.startedAt));
@@ -820,11 +1008,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return;
     }
     const video=storyVideoRef.current;
-    if(video){video.play().catch(()=>{});return ()=>video.pause();}
+    if(video){video.muted=storyMuted;video.play().catch(()=>{});return ()=>video.pause();}
     const duration=Math.max(0,timerState.remaining);
+    const expectedId=story.id;
+    const expectedGeneration=storyGenerationRef.current;
     timerState.startedAt=Date.now();
     timerState.handle=window.setTimeout(()=>{
-      timerState.handle=null;timerState.startedAt=0;timerState.remaining=6000;advanceStory();
+      timerState.handle=null;timerState.startedAt=0;timerState.remaining=5000;advanceStory(expectedId,expectedGeneration);
     },duration);
     return ()=>{
       if(timerState.handle){
@@ -836,9 +1026,99 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
       }
     };
-  },[story?.id,storyIndex,storyMenuOpen,storyDialog,storyAddMode]);
+  },[story?.id,storyIndex,storyAccountIndex,storyMenuOpen,storyDialog,storyAddMode,sheet,storyHeld,storyInputFocused,storyWindowActive,storyMuted]);
+  useEffect(()=>{
+    if(!story)return;
+    const update=()=>setStoryWindowActive(!document.hidden);
+    const onBlur=()=>setStoryWindowActive(false);
+    const onFocus=()=>setStoryWindowActive(!document.hidden);
+    update();
+    document.addEventListener("visibilitychange",update);
+    window.addEventListener("blur",onBlur);
+    window.addEventListener("focus",onFocus);
+    return()=>{
+      document.removeEventListener("visibilitychange",update);
+      window.removeEventListener("blur",onBlur);
+      window.removeEventListener("focus",onFocus);
+    };
+  },[!!story]);
+  useEffect(()=>{
+    if(!story)return;
+    const onKey=event=>{
+      if(event.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+      if(sheet||storyMenuOpen||storyDialog||storyAddMode)return;
+      if(event.key==="ArrowRight"){event.preventDefault();advanceStory(story.id,storyGenerationRef.current);}
+      else if(event.key==="ArrowLeft"){event.preventDefault();previousStory();}
+      else if(event.code==="Space"){event.preventDefault();toggleStoryPlayback();}
+      else if(event.key.toLowerCase()==="m"&&String(story?.mediaType||mediaItems.find(item=>item.id===story?.mediaItemId)?.type||"").startsWith("video")){event.preventDefault();toggleStoryMute();}
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[story?.id,storyIndex,storyAccountIndex,storyMuted,storyManualPaused,sheet,storyMenuOpen,storyDialog,storyAddMode]);
+  useEffect(()=>{
+    const isOpen=!!sheet;
+    if(isOpen&&!wasSheetOpenRef.current){sheetFocusRef.current=document.activeElement;wasSheetOpenRef.current=true;}
+    if(!isOpen&&wasSheetOpenRef.current){
+      const target=sheetFocusRef.current;sheetFocusRef.current=null;wasSheetOpenRef.current=false;
+      if(target?.isConnected)window.requestAnimationFrame(()=>target.focus?.({preventScroll:true}));
+    }
+  },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
-  function openSheet(kind,data={}){setSheet({kind,...data});}
+  function openSheet(kind,data={}){
+    if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
+    setSheet({kind,...data});
+  }
+  function registerBusinessOverlay(open,close){setBusinessOverlayOpen(!!open);if(typeof close==="function")setBusinessOverlayClose(()=>close);}
+  function openDialog({title,message,actions=[],alert=false,onClose}={}){
+    setSheet({kind:"ui-dialog",title,message,actions,alert,onClose});
+  }
+  const ui={openSheet,openDialog,toast:notify};
+  function openShareSheet({type="post",id,post}={}){
+    const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
+    openSheet("share",{post:found||{id,type,title:"Shared on Nodemia",account:"Nodemia"},shareType:type,shareId:id||found?.id});
+  }
+  function sendSharedPost(contact,message,post){
+    if(!contact||!post)return;
+    let conversation=chatItems.find(item=>item.id===contact.id||String(item.name).toLowerCase()===String(contact.name).toLowerCase());
+    if(!conversation){
+      conversation={id:contact.id,name:contact.name,handle:contact.handle,initials:contact.initials,tone:contact.tone,verified:contact.verified,kind:contact.kind||"person",preview:"Shared a post",time:"Now",unread:0,messages:[]};
+      setChatItems(rows=>[conversation,...rows]);
+    }
+    sendCustomerMessage(conversation,message||"",post,"sharedPost");
+  }
+  function toggleFollow(value){
+    const id=resolveFollowId(value);
+    const next={...followingRef.current};
+    if(next[id])delete next[id];else next[id]=true;
+    followingRef.current=next;
+    saveFollowingState(next);
+    setFollowing(next);
+    notify(next[id]?"Following updated.":"Unfollowed.");
+    return !!next[id];
+  }
+  const suggestionUser=useMemo(()=>({id:user?.id,handle:username,username,name:profileName,interests:interestList,city:String(createLocation||"Kigali, Rwanda").split(",")[0].trim()}),[user?.id,username,profileName,interestList,createLocation]);
+  const allEligibleSuggestions=useMemo(()=>getFollowSuggestions({currentUser:suggestionUser,following:{},dismissed:dismissedSuggestions}),[suggestionUser,dismissedSuggestions]);
+  function toggleSuggestionFollow(value){
+    const id=resolveFollowId(value);
+    const wasFollowing=!!followingRef.current[id];
+    const isFollowing=toggleFollow(id);
+    setPinnedSuggestionIds(current=>wasFollowing?current.filter(item=>item!==id):[id,...current.filter(item=>item!==id)].slice(0,12));
+    return isFollowing;
+  }
+  function dismissSuggestion(value){
+    const id=resolveFollowId(value);
+    const next=dismissFollowSuggestion(id);
+    setDismissedSuggestions(next);
+    setPinnedSuggestionIds(current=>current.filter(item=>item!==id));
+    notify("Suggestion dismissed.");
+  }
+  const followSuggestions=useMemo(()=>{
+    const ranked=getFollowSuggestions({currentUser:suggestionUser,following,dismissed:dismissedSuggestions});
+    const pinned=allEligibleSuggestions.filter(item=>pinnedSuggestionIds.includes(item.id)&&!!following[item.id]);
+    const pinnedIds=new Set(pinned.map(item=>item.id));
+    return [...pinned,...ranked.filter(item=>!pinnedIds.has(item.id))].slice(0,12);
+  },[suggestionUser,following,dismissedSuggestions,allEligibleSuggestions,pinnedSuggestionIds]);
+  const followCount=Object.values(following||{}).filter(Boolean).length;
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
@@ -904,9 +1184,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!resolved.products?.length&&approved.length)resolved.products=approved;
     return resolved;
   }
-  function sendCustomerMessage(activeChat,text,attachedPost=contextPost){
-    const clean=String(text||"").trim();
-    if(!clean||!activeChat)return;
+  function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text"){
+    const clean=String(text??"").trim();
+    if((!clean&&!(messageType==="sharedPost"&&attachedPost))||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
@@ -924,7 +1204,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       account:attachedPost.account,imageUrl:(isSafeUrl(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"","https:")?(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl):""),
       currency:"RWF"
     }:null;
-    const additions=[{from:"me",text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
+    const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
     const cooldowns={...(activeChat.triggerCooldowns||{})};
     let status=activeChat.status||"";
     if(match){
@@ -939,10 +1219,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         addOwnerNotification(accountId,{type:"human-handoff",threadId:activeChat.id,threadName:activeChat.name,summary:clean,postTitle:postSnapshot?.title||"",status:"unread"});
       }
     }
-    setChatItems(rows=>rows.map(item=>item.id===activeChat.id?{
-      ...item,messages:[...(item.messages||[]),...additions],preview:clean,time:"Now",
-      triggerCooldowns:cooldowns,status
-    }:item));
+    setChatItems(rows=>{
+      const index=rows.findIndex(item=>item.id===activeChat.id);
+      const base=index>=0?rows[index]:activeChat;
+      const updated={...base,messages:[...(base.messages||[]),...additions],preview:clean||(messageType==="sharedPost"?"Shared a post":""),time:"Now",triggerCooldowns:cooldowns,status};
+      return [updated,...rows.filter(item=>item.id!==activeChat.id)];
+    });
+    recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
+    if(match)recordInteraction(activeChat.id,"receive");
     setChat({...activeChat,messages:[...oldMessages,...additions],triggerCooldowns:cooldowns,status});
     setChatText("");
     setThreadDrafts(rows=>({...rows,[activeChat.id]:""}));
@@ -960,6 +1244,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       messages:[...(item.messages||[]),{from:"them",text,time:"Now",system:true}]
     }:item));
     setChat(current=>current?.id===activeChat.id?{...current,status:"needsHuman",messages:[...(current.messages||[]),{from:"them",text,time:"Now",system:true}]}:current);
+    recordInteraction(activeChat.id,"receive");
     notify(text);
   }
   function handleBusinessAction(activeChat,payload){
@@ -999,7 +1284,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function keepExistingDraft(){setPendingDraftChoice(null);}
   function postAction(p,a){
-    if(a==="Follow"){setFollowing(v=>({...v,[p.id]:!v[p.id]}));notify("Follow changed in this demo.");}
+    if(a==="Follow"){toggleFollow(p.account||p.ownerId||p.id);}
     else if(a==="Add to cart"){setCart(v=>[...v,p]);notify(p.title+" added to cart.");}
     else if(["Buy","Book","Enrol","Buy ticket","Register"].includes(a))openSheet("checkout",{post:p});
     else if(a==="Check availability")openSheet("booking",{post:p});
@@ -1010,7 +1295,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const media=selected[0]||null;
     if(createType==="story"){
-      if(!media){notify("Choose a photo or video before sharing your story.");go("/create/media");return;}
+      if(!media){notify("Choose a photo or video before sharing your story.");return;}
       const story={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now()};
       setUserStories(rows=>[...rows,story]);
       if(addStoryToMood){
@@ -1019,7 +1304,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:(rows[boardId]||[]).includes(media.id)?rows[boardId]:[...(rows[boardId]||[]),media.id]}));
       }
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,story]:[...userStories,story];
-      setStoryGroup(groupItems);setStoryIndex(groupItems.length-1);setStory(story);
+      if(storyAddOrigin==="viewer"&&storyGroup.length){
+        setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
+      }
       setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);
       setSelectedMedia([]);setCreateCaption("");announceStory("Your new story is ready.");
       go("/home");
@@ -1031,8 +1318,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     go("/home");
     notify("Your post is visible in this preview.");
   }
-  function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);setFabProgress(0);openAssistant();}},60);}
-  function endHold(){if(holdTimer.current)window.clearInterval(holdTimer.current);setFabProgress(0);}
+  function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdTriggeredRef.current=false;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);holdTimer.current=null;holdTriggeredRef.current=true;setFabProgress(0);openAssistant();}},60);}
+  function endHold(event){if(holdTimer.current)window.clearInterval(holdTimer.current);holdTimer.current=null;setFabProgress(0);if(event?.type==="pointerleave")holdTriggeredRef.current=false;}
+  function openAssistantFromTap(){if(holdTriggeredRef.current){holdTriggeredRef.current=false;return;}openAssistant();}
   function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
@@ -1041,50 +1329,85 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function StoryViewer(){
     if(!story||route.startsWith("/create/")&&storyAddMode)return null;
     const storyId=story.id||story.mediaItemId||story.name;
-    const mediaItem=mediaItems.find(item=>item.id===story.mediaItemId);
-    const storyMedia=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb}:mediaItem;
+    const storyToken=storyGenerationRef.current;
+    const itemCount=Math.max(1,storyGroup.length);
     const menuOpen=storyMenuOpen;
     const ownStory=!!story.own;
-    const itemCount=Math.max(1,storyGroup.length);
-    function closeOrMenu(){
-      if(menuOpen){closeStoryMenu();return;}
-      if(storyDialog){setStoryDialog("");return;}
-      setStory(null);setStoryGroup([]);
-    }
-    return <div className="nd-story-overlay" onClick={closeOrMenu}>
-      <div className="nd-story-full" onClick={event=>{event.stopPropagation();if(menuOpen&&!event.target.closest(".nd-story-owner-menu,.nd-story-owner-menu-trigger"))closeStoryMenu();}}>
-        <div className="nd-story-progress" aria-label={itemCount+" stories"}>
-          {storyGroup.map((item,index)=><i key={item.id||index} className={(index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming")+(storyMenuOpen||storyDialog||storyAddMode?" is-paused":"")}/>)}
+    const resolveMedia=item=>{
+      if(!item)return null;
+      const media=mediaItems.find(row=>row.id===item.mediaItemId);
+      if(item.mediaUrl)return {url:item.mediaUrl,type:item.mediaType,thumb:item.mediaThumb||media?.thumb||""};
+      if(media)return {url:media.url,type:media.type,thumb:media.thumb||""};
+      if(item.mediaThumb)return {url:item.mediaThumb,type:"image",thumb:item.mediaThumb};
+      return null;
+    };
+    const storyMedia=resolveMedia(story);
+    const isVideo=String(storyMedia?.type||"").startsWith("video");
+    const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
+    const nextMedia=resolveMedia(nextItem);
+    const storyLabel="Story by "+(story.own?(profileName||"you"):story.name||"account")+", "+(storyIndex+1)+" of "+itemCount;
+    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode||storyHeld||storyManualPaused||storyInputFocused||!storyWindowActive;
+    const transitionClass=storyDrag.transition?" is-transitioning":"";
+    const stageStyle={
+      transform:"translate3d("+storyDrag.x+"px,"+storyDrag.y+"px,0) scale("+Math.max(.9,1-Math.max(0,storyDrag.y)/1800)+")",
+      opacity:Math.max(.78,1-Math.max(0,storyDrag.y)/650)
+    };
+    const onVideoEnd=()=>advanceStory(storyId,storyToken);
+    const onVideoTime=e=>{
+      const duration=Math.min(60,Math.max(1,Number(e.currentTarget.duration)||60));
+      const current=Math.min(60,Math.max(0,Number(e.currentTarget.currentTime)||0));
+      setStoryVideoProgress(Math.min(1,current/duration));
+    };
+    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()}>
+      <div className={"nd-story-full"+(storyHeld?" is-held":"")} onClick={event=>event.stopPropagation()}>
+        <div className={"nd-story-stage"+transitionClass} style={stageStyle}
+          onPointerDown={beginStoryPointer}
+          onPointerMove={moveStoryPointer}
+          onPointerUp={endStoryPointer}
+          onPointerCancel={cancelStoryPointer}>
+          <div className={"nd-story-progress"+(paused?" is-paused":"")} aria-label={itemCount+" stories"}>
+            {storyGroup.map((item,index)=><i key={item.id||index}
+              className={(index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming")+(paused?" is-paused":"")+(index===storyIndex&&isVideo?" is-video":"")}
+              style={index===storyIndex&&isVideo?{"--story-progress":(storyVideoProgress*100)+"%"}:undefined}/>)}
+          </div>
+          <header className="nd-story-viewer-header">
+            <Avatar initials={story.initials} tone={story.tone} size="xs"/>
+            <strong>{story.own?"My story":story.name}</strong>
+            <span className="nd-story-header-spacer"/>
+            {isVideo?<button type="button" className="nd-story-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
+            {ownStory?<button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>:null}
+            <button type="button" className="nd-story-control" aria-label="Close story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}><Icon name="close"/></button>
+            {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1} onPointerDown={e=>e.stopPropagation()}>
+              <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
+              <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
+              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()),actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
+            </div>:null}
+          </header>
+          <div className="nd-story-stage-content">
+            {storyMedia?.url?
+              <div className="nd-story-media">
+                {isVideo?
+                  <video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
+                    playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
+                    onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/>
+                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false"/>}
+              </div>:
+              <div className={"nd-story-content nd-story-"+(story.tone||"forest")}>
+                <strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong>
+                <small>Tap to continue</small>
+              </div>}
+            {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
+          </div>
+          {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
+          {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
         </div>
-        <header>
-          <Avatar initials={story.initials} tone={story.tone} size="xs"/>
-          <strong>{story.own?"My story":story.name}</strong>
-          {ownStory?<button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={event=>{event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>:null}
-          <button type="button" aria-label="Close story" onClick={event=>{event.stopPropagation();setStory(null);setStoryGroup([]);setStoryMenuOpen(false);setStoryDialog("");}}><Icon name="close"/></button>
-          {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1}>
-            <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
-            <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);setStoryDialog("delete");}}>Delete story</button>
-          </div>:null}
-        </header>
-        {storyMedia?.url?<div className="nd-story-media" onClick={event=>{event.stopPropagation();handleStoryTap(false);}} onDoubleClick={event=>{event.stopPropagation();likeStory();}}>
-          {String(storyMedia.type||"").startsWith("video/")?<video ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined} controls playsInline autoPlay={!menuOpen&&!storyDialog&&!storyAddMode} muted onEnded={advanceStory}/>:<img src={storyMedia.url} alt="Uploaded story"/>}
-        </div>:<div className={"nd-story-content nd-story-"+story.tone} onClick={event=>{event.stopPropagation();handleStoryTap(true);}}><strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong><small>Tap to continue</small></div>}
-        {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
-        <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike} onSubmit={()=>{setStory(null);setStoryGroup([]);announceStory("Story reply saved locally.");}}/>
-        {storyDialog==="boards"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget)dismissStoryDialog();}}>
-          <section className="nd-story-dialog" role="dialog" aria-modal="true" aria-label="Choose a Mood board">
-            <strong>Add to Mood boards</strong>{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>addStoryToBoard(board.id)}>{board.name}</button>)}
-            <button type="button" onClick={dismissStoryDialog}>Cancel</button>
-          </section>
-        </div>:null}
-        {storyDialog==="delete"?<div className="nd-story-dialog-backdrop" onClick={event=>{if(event.target===event.currentTarget){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}}}>
-          <section className="nd-story-dialog" role="alertdialog" aria-modal="true" aria-label="Delete story">
-            <strong>Delete this story?</strong>
-            <p>This story will be removed from your tray.</p>
-            <div><button type="button" onClick={dismissStoryDialog}>Cancel</button><button type="button" className="is-danger" onClick={removeCurrentStory}>Delete</button></div>
-          </section>
-        </div>:null}
+        <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
+          <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
+            onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
+            onSubmit={()=>closeStoryViewer("Story reply saved locally.")}/>
+        </div>
+        <button type="button" className="nd-story-desktop-nav is-previous" aria-label="Previous story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();previousStory();}}><Icon name="back" size={26}/></button>
+        <button type="button" className="nd-story-desktop-nav is-next" aria-label="Next story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();advanceStory(storyId,storyGenerationRef.current);}}><Icon name="arrowRight" size={26}/></button>
       </div>
     </div>;
   }
@@ -1092,8 +1415,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
     if(sheet.kind==="create"){title="Create something";body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span>{["▧","▶","◫","●","▦","✦","▣","▤","◉","↗"][i]}</span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;}
     else if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} onNotify={notify} onAdd={text=>{setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
-    else if(sheet.kind==="share"){title="Share";body=<><Field label="Search people" value={search} onChange={setSearch} placeholder="Find a person or chat"/><div className="nd-share-people">{chatItems.map(c=><button key={c.id} onClick={()=>{setSheet(null);openChat(c);}}><Avatar initials={c.initials} tone={c.tone}/><small>{c.name}</small></button>)}</div>{["Copy link","Share to…","Add to story"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>notify(x+" selected in demo.")}>{x}</button>)}</>;}
-    else if(sheet.kind==="post-menu"){title="Post options";body=<div className="nd-sheet-option-list">{["Why am I seeing this?","Show more like this","Show less","Mute topic",saved[p.id]?"Remove from Saved":"Save","Copy link","Report"].map(x=><button key={x} onClick={()=>{if(x==="Why am I seeing this?")setSheet({kind:"why",post:p});else if(x==="Save"||x==="Remove from Saved"){setSheet(null);savePost(p);}else{setSheet(null);notify(x+" setting updated locally.");}}}>{x}</button>)}</div>;}
+    else if(sheet.kind==="share"){
+      title="Share";
+      const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
+      const suggested=getRankedContacts(8,contacts);
+      body=<ShareSheet post={p} contacts={contacts} suggested={suggested} link={buildShareLink(sheet.shareType||"post",sheet.shareId||p.id)} onSend={sendSharedPost} onToast={notify}/>;
+    }
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=><p key={message.id}>{message.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
+    else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);action.onClick?.();sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
+
+    else if(sheet.kind==="post-menu"){title="Post options";body=<div className="nd-sheet-option-list">{["Why am I seeing this?","Show more like this","Show less","Mute topic",saved[p.id]?"Remove from Saved":"Save","Copy link","Report"].map(x=><button key={x} className={x==="Report"?"is-danger":""} onClick={()=>{if(x==="Why am I seeing this?")setSheet({kind:"why",post:p});else if(x==="Save"||x==="Remove from Saved"){setSheet(null);savePost(p);}else if(x==="Copy link"){const link=buildShareLink(p.type==="reel"?"reel":p.type==="product"||p.type==="hotel"?"product":"post",p.id);setSheet(null);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(link).then(()=>notify("Link copied.")).catch(()=>notify(link));else notify(link);}else{setSheet(null);notify(x+" setting updated locally.");}}}>{x}</button>)}</div>; }
     else if(sheet.kind==="why"){title="Why am I seeing this?";body=<><p>This post matches your interests, followed creators or saved feed mode ({activeFeed}).</p><div className="nd-setting-row"><b>Show more from this topic</b><Toggle checked onChange={()=>notify("Recommendation setting changed.")}/></div><div className="nd-setting-row"><b>Include discovery posts</b><Toggle checked onChange={()=>notify("Discovery setting changed.")}/></div><Button className="nd-full" onClick={()=>go("/ai")}>Adjust feed</Button></>;}
     else if(sheet.kind==="save"){title="Add to collection";body=["Saved","coding","gospel","Design inspiration"].map(x=><button className="nd-collection-row" key={x} onClick={()=>saveCollection(x)}>▣ {x}<b>›</b></button>);}
     else if(sheet.kind==="checkout"){title="Checkout";body=<><Card><b>{p?.title||"Selected item"}</b><p>{p?.account||"Mossgrove Studio"}</p><strong><Money value={sheet.total||p?.price||75000}/></strong></Card><Field label="Customer name" value={profileName} onChange={setProfileName}/><Field label="Delivery area" value={createLocation} onChange={setCreateLocation}/><div className="nd-choice-chips"><Chip active>Mobile money</Chip><Chip>Card</Chip></div><Callout warning>This is a payment UI simulation. No money will be charged and no payment provider is contacted.</Callout><Button className="nd-full" onClick={()=>{setSheet({kind:"confirmation"});}}>Review order</Button></>;}
@@ -1110,10 +1442,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="custom-request"){title="Custom product request";body=<><Callout warning>Concept only — not confirmed by the seller. This design is not an order.</Callout><Field label="Size" value={customSize} onChange={setCustomSize}/><Field label="Quantity" value={customQuantity} onChange={setCustomQuantity}/><Field label="Graphic text" value={customGraphic} onChange={setCustomGraphic}/><div className="nd-setting-row"><b>Colour</b><span>Black</span></div><div className="nd-setting-row"><b>Graphic placement</b><span>Front centre</span></div><Card><b>Quotation preview</b><p>Black hoodie · {customSize} · Qty {customQuantity} · Gold graphic “{customGraphic}”</p><strong>Estimated: 38,000 RWF · 5–7 working days</strong><small>Delivery quoted separately by seller.</small></Card><div className="nd-inline-actions"><Button onClick={()=>{setSheet(null);notify("Custom concept shared with seller for review.");}}>Send concept</Button><Button variant="outline" onClick={()=>setSheet(null)}>Cancel</Button></div></>;}
     else if(sheet.kind==="crop-photo"){title=cropData?.kind==="profile"?"Crop profile photo":"Crop cover photo";body=cropData?<CropEditor crop={cropData} onChange={setCropData} onSave={saveCroppedPhoto} onCancel={()=>{setSheet(null);setCropData(null);}}/>:null;}
     else if(sheet.kind==="media-albums"){title="Choose album";body=["Recents","Photos","Videos","Favourites"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{setMediaAlbum(x);setSheet(null);}}>{x}</button> );}
-    else if(sheet.kind==="conversation-details"){title="Conversation details";body={<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>}; }
+    else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
-    return <div className="nd-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSheet(null);}}><section className="nd-bottom-sheet" role="dialog" aria-modal="true" aria-label={title}><div className="nd-sheet-handle"/><div className="nd-sheet-head"><h2>{title}</h2><button onClick={()=>setSheet(null)} aria-label="Close"><Icon name="close"/></button></div><div className="nd-sheet-body">{body}</div></section></div>;
+    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){setSheet(null);sheet.onClose?.();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){setSheet(null);sheet.onClose?.();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={()=>{setSheet(null);sheet.onClose?.();}} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
   function Home(){return <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}><header className="nd-home-top"><button className="nd-top-icon" onClick={()=>go("/create/media")}><Icon name="plus" size={26}/></button><Wordmark/><div><button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button><button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button></div></header><div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
@@ -1122,9 +1454,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <small>{group.name}</small>
       </button>
       {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
-    </div>)}</div><div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>{feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openSheet("share",{post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}</div>;}
+    </div>)}</div><div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>{feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} following={following} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}</div>;}
 
-  function Explore(){const results=PEOPLE.filter(p=>!search||p.handle.includes(search.toLowerCase()));return <div className="nd-page"><Header title="Explore" subtitle="Discover accounts, businesses and ideas."/><SearchBar value={search} onChange={setSearch} placeholder="Search people, places, products…" rightAction={()=>openSheet("saved-posts")}/><div className="nd-scroll-chips">{["For you","Premier League","Gospel Music","FC Barcelona","Kigali"].map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}</div>{search?<div className="nd-tabs">{["Top","Accounts","Businesses","Products","Places","Audio"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div>:null}<div className="nd-explore-grid">{POSTS.concat(POSTS.slice(1,4)).map((p,i)=><button key={p.id+i} className={"nd-explore-tile nd-explore-"+p.media} onClick={()=>openSheet("details",{post:p})}><span>{p.account}</span><small><Icon name="eye" size={13}/> {["997K","82K","12.4K","4.1K"][i%4]}</small></button>)}</div><Title title="People to discover" action="See all" onAction={()=>setSearch("m")}/>{results.map(p=><div className="nd-person-row" key={p.handle}><Avatar initials={p.initials} tone={p.tone}/><div><b>@{p.handle}</b><small>{p.followers} followers</small></div><Button variant="soft" onClick={()=>notify("Follow saved locally.")}>Follow</Button></div>)}</div>;}
+  function Explore(){const results=PEOPLE.filter(p=>!search||p.handle.includes(search.toLowerCase()));return <div className="nd-page"><Header title="Explore" subtitle="Discover accounts, businesses and ideas."/><SearchBar value={search} onChange={setSearch} placeholder="Search people, places, products…" rightAction={()=>openSheet("saved-posts")}/><div className="nd-scroll-chips">{["For you","Premier League","Gospel Music","FC Barcelona","Kigali"].map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}</div>{search?<div className="nd-tabs">{["Top","Accounts","Businesses","Products","Places","Audio"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div>:null}<div className="nd-explore-grid">{POSTS.concat(POSTS.slice(1,4)).map((p,i)=><button key={p.id+i} className={"nd-explore-tile nd-explore-"+p.media} onClick={()=>openSheet("details",{post:p})}><span>{p.account}</span><small><Icon name="eye" size={13}/> {["997K","82K","12.4K","4.1K"][i%4]}</small></button>)}</div><Title title="People to discover" action="See all" onAction={()=>setSearch("m")}/>{results.map(p=><div className="nd-person-row" key={p.handle}><Avatar initials={p.initials} tone={p.tone}/><div><b>@{p.handle}</b><small>{p.followers} followers</small></div><Button variant={following[resolveFollowId(p.handle)]?"outline":"soft"} onClick={()=>toggleFollow(p.handle)}>{following[resolveFollowId(p.handle)]?"Following":"Follow"}</Button></div>)}</div>;}
 
   function Reels(){
     return <div className="nd-page nd-reels-page">
@@ -1158,7 +1490,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div className="nd-reel-author">
             <Avatar initials="TJ" tone="sunset"/>
             <strong>tristanj22 <Verified/></strong>
-            <button type="button" onClick={()=>notify("Follow saved locally.")}>Follow</button>
+            <button type="button" aria-pressed={!!following[resolveFollowId("tristanj22")]} onClick={()=>toggleFollow("tristanj22")}>{following[resolveFollowId("tristanj22")]?"Following":"Follow"}</button>
           </div>
           <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
           <small>♫ Original audio · tristanj22</small>
@@ -1177,7 +1509,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const end=e=>{const start=chatTouchRef.current;if(!start)return;const t=e.changedTouches?.[0];const dy=t?t.clientY-start.y:0;const elapsed=Date.now()-start.time;const progress=Math.min(1,Math.max(0,dy/118));if(!chatStoriesExpanded&&dy>0&&(progress>=.4||(dy>32&&elapsed<220)))expand();else if(chatStoriesExpanded&&dy<0)collapse();else setProgress(chatStoriesExpanded?1:0);chatTouchRef.current=null;};
     return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
       <div className="nd-messages-layout"><section className="nd-chat-list-pane">
-        <header className="nd-chats-head"><h1>Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{homeStories.slice(0,3).map((group,i)=><span key={group.id} className={"nd-chat-cluster-tile tone-"+group.tone+" "+(group.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{group.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
+        <header className="nd-chats-head"><h1>Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
         <div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
           <div className="nd-chat-stories-row">{homeStories.map((group,i)=><button key={group.id} className="nd-chat-story-tile" onClick={()=>openStoryGroup(group)}><span className={"nd-chat-story-photo tone-"+group.tone+" "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:group.initials}{group.own?<i>+</i>:null}</span><small>{group.own?"My story":group.name}</small></button>)}</div>
         </div>
@@ -1209,7 +1541,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
             <time>{a.time||"TODAY"}</time>
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            {a.text?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text}
+            {a.text||a.attachedPost?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?<span>{a.text}</span>:null}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
@@ -1222,7 +1554,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 products:a.businessMessage.products||getApprovedCatalogue(accountId),
                 onReply:text=>sendCustomerMessage(activeChat,text,null),
                 onAction:payload=>handleBusinessAction(activeChat,payload),
-                onNotify:notify
+                onNotify:notify,
+                overlayRoot,
+                onOverlayOpenChange:registerBusinessOverlay
               })}
               {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
             </div>:null}
@@ -1254,7 +1588,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const profileBio=publicProfile?"Creator & photographer":(accountType==="Business"?"Independent objects and considered design from Kigali.":"Creator & Builder");
     const openPhoto=(kind,mode)=>openPhotoPicker(kind,mode);
     return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
-      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":"965"} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} onFollow={()=>notify("Followed in this demo.")} onSayHi={()=>openChat(chatItems[0])}/>
+      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":String(965+followCount)} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>openSheet("edit-profile")} onShare={()=>openSheet("share-profile")} onCustomize={()=>go("/customize")} isFollowing={!!following[resolveFollowId(profileHandle)]} onFollow={()=>toggleFollow(profileHandle)} onSayHi={()=>openChat(chatItems[0])}/>
       <div className="nd-profile-links"><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button>{own?<><button onClick={()=>go("/studio")}>AI Business Studio</button><button onClick={()=>go("/publish")}>Publish ↗</button></>:null}</div>
       <section className="nd-content-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button>{own?moodMediaIds.map(id=>{const item=mediaItems.find(media=>media.id===id);return item?<button type="button" key={id} className="nd-mood nd-mood-media"><img src={item.thumb||item.url} alt="Saved story from your media"/><span>Story</span></button>:null;}):null}</div></section>
       {own?<section className="nd-content-section"><Title title="Highlights" action="New" onAction={()=>go("/create/media")}/><div className="nd-highlight-row"><button onClick={()=>openSheet("create")}>＋<small>New</small></button><button>✦<small>Work</small></button><button>♫<small>Music</small></button></div></section>:null}
@@ -1851,7 +2185,7 @@ function PublicSite({handle:publicHandle,onChat}){
     };
   },[routePath]);
 
-  useEffect(()=>()=>{window.clearTimeout(storyTapRef.current.timer);window.clearTimeout(storyBurstTimerRef.current);},[]);
+  useEffect(()=>()=>{window.clearTimeout(storyTapRef.current.timer);window.clearTimeout(storyBurstTimerRef.current);window.clearTimeout(storyHoldTimerRef.current);window.clearTimeout(storySwipeTimerRef.current);},[]);
   useEffect(()=>()=>{window.clearTimeout(storyTapRef.current.timer);},[story?.id]);
 
   useEffect(()=>{
@@ -1877,6 +2211,15 @@ function PublicSite({handle:publicHandle,onChat}){
       onNavigate={go}
       onOpenAI={openAssistant}
       onNotify={notify}
+      onOpenSheet={ui.openSheet}
+      onOpenDialog={ui.openDialog}
+      onOpenShare={openShareSheet}
+      following={following}
+      onToggleFollow={toggleFollow}
+      followSuggestions={followSuggestions}
+      onToggleSuggestionFollow={toggleSuggestionFollow}
+      onDismissSuggestion={dismissSuggestion}
+      onCloseSheet={()=>setSheet(null)}
       onChat={(target)=>{
         const referencePosts={
           product:{id:"reference-lamp",type:"product",category:"Local business",title:"Minimal Desk Lamp",account:"Mossgrove Studio",price:75000,stock:8,description:"Warm emerald anodized finish",imageUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"},
@@ -1915,7 +2258,7 @@ function PublicSite({handle:publicHandle,onChat}){
       mediaItems={mediaItems}
       studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openSheet("share",{post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
@@ -1953,11 +2296,14 @@ function PublicSite({handle:publicHandle,onChat}){
   return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
-    {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistant} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
-    {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>An unexpected browser error occurred.</p><button onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}{routePath!=="/publish"&&!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
-    <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
-    {routePath!=="/publish"?Sheet():null}
-    {routePath!=="/publish"?StoryViewer():null}
-    {routePath!=="/publish"&&assistantState!=="closed"?<div className="nd-assistant-backdrop" onClick={()=>setAssistantState("closed")}><section className={"nd-assistant-card "+(assistantState==="full"?"is-full":"is-popup")} onClick={e=>e.stopPropagation()} onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy<-40)setAssistantState("full");if(dy>60)setAssistantState(assistantState==="full"?"popup":"closed");}}><button className="nd-assistant-grabber" onClick={()=>setAssistantState(v=>v==="full"?"popup":"full")}/>{assistantState==="full"?<header><button onClick={()=>notify("No chats yet.")}>☰</button><span/><button onClick={()=>setAssistantMessages([])}>＋</button><button onClick={()=>setAssistantState("closed")}>×</button></header>:null}<div className="nd-assistant-conversation">{assistantMessages.map(m=><p key={m.id}>{m.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([x,fn])=><button key={x} onClick={()=>{setAssistantMenu(false);fn();}}>{x}</button>)}</div>:null}<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/><input id="nd-ai-photo" hidden type="file" accept="image/*"/></section></div>:null}
+    {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
+    {overlayRoot?createPortal(<>
+      {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
+      {routePath!=="/publish"?Sheet():null}
+      {routePath!=="/publish"?StoryViewer():null}
+
+      {!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
+      <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
+    </>,overlayRoot):null}
   </main>;
 }
