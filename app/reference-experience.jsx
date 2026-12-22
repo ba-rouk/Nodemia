@@ -434,13 +434,19 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       </div>
     </header>
     <div className="nr-stories-row" aria-label="Stories">
-      {stories.map((story, index) => <button type="button" key={story.id} onClick={() => onOpenStory?.(story, index)}>
-        <span className={"nr-story-square tone-" + (story.tone || "mint") + (story.seen ? " is-seen" : " is-new")}>
-          {story.mediaUrl ? <img src={story.mediaUrl} alt="" /> : <b>{story.initials}</b>}
-          {story.own ? <i>+</i> : null}
-        </span>
-        <small>{story.own ? "My story" : story.name}</small>
-      </button>)}
+      {stories.map((story, index) => <div className="nr-story-tile" key={story.id}>
+        <button type="button" className="nr-story-tile-open" onClick={()=>{
+          const hasOwnStories=Array.isArray(story.items)&&story.items.some(item=>item.mediaItemId||item.mediaUrl);
+          if(story.own&&!hasOwnStories){onAddStory?.();return;}
+          onOpenStory?.(story,index);
+        }}>
+          <span className={"nr-story-square tone-" + (story.tone || "mint") + (story.seen ? " is-seen" : " is-new")}>
+            {story.mediaUrl ? <img src={story.mediaUrl} alt="" /> : <b>{story.initials}</b>}
+          </span>
+          <small>{story.own ? "My story" : story.name}</small>
+        </button>
+        {story.own?<button type="button" className="nr-story-add" aria-label="Add another story" title="Add another story" onClick={event=>{event.stopPropagation();onAddStory?.();}}><Icon name="plus" size={14}/></button>:null}
+      </div>)}
     </div>
     <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
