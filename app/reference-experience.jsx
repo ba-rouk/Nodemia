@@ -126,7 +126,7 @@ const formatReelCount = value => {
   return String(amount);
 };
 
-function ReelsPage({ onChat, onNotify, onNavigate }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
@@ -282,11 +282,7 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeIndex, muted, paused]);
 
-  const share = async (item) => {
-    const url = window.location.origin + "/#/reels?reel=" + item.id;
-    try { await navigator.clipboard.writeText(url); onNotify?.("Reel link copied."); }
-    catch(e) { onNotify?.(url); }
-  };
+  const share = item => onOpenShare?.({type:"reel",id:item.id,post:item});
   const addComment = (event) => {
     event.preventDefault();
     const text = commentDraft.trim();
@@ -298,7 +294,21 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
   const chat = (item) => onChat?.(item.chatTarget);
   const selectAction = (action, item) => {
     if (action === "Cart") { onNotify?.(item.title + " added to cart."); return; }
-    setActionSheet({action, item});
+    setActionSheet({action,item});
+    onOpenSheet?.({
+      title:action==="More"?"Reel options":action+" · "+item.title,
+      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
+      onClose:()=>setActionSheet(null)
+    });
+  };
+  const openComments = item => {
+    setCommentReel(item.id);
+    onOpenSheet?.({
+      title:"Comments",
+      render:()=> <div className="nr-reel-comments-list">{(comments[item.id]||[]).map((comment,index)=><p key={index}><b>You</b> {comment}</p>)}{!(comments[item.id]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div>,
+      footer:<form onSubmit={event=>{addComment(event);setCommentReel(null);onCloseSheet?.();}}><input aria-label="Write a comment" value={commentDraft} onChange={event=>setCommentDraft(event.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form>,
+      onClose:()=>setCommentReel(null)
+    });
   };
 
   return <div className="nr-reels-page">
@@ -346,18 +356,17 @@ function ReelsPage({ onChat, onNotify, onNavigate }) {
             </div>
             <aside className="nr-reel-action-rail" aria-label="Reel actions">
               <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
-              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>setCommentReel(item.id)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
+              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
               <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
               <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>setActionSheet({action:"More",item})}><span aria-hidden="true">···</span></button>
+              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>selectAction("More",item)}><span aria-hidden="true">···</span></button>
             </aside>
           </div>
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
     </main>
-    {commentReel ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCommentReel(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label="Reel comments"><header><strong>Comments</strong><button aria-label="Close comments" onClick={()=>setCommentReel(null)}>×</button></header><div className="nr-reel-comments-list">{(comments[commentReel]||[]).map((comment,i)=><p key={i}><b>You</b> {comment}</p>)}{!(comments[commentReel]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div><form onSubmit={addComment}><input aria-label="Write a comment" value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form></section></div> : null}
-    {actionSheet ? <div className="nr-reel-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setActionSheet(null);}}><section className="nr-reel-comments-sheet" role="dialog" aria-modal="true" aria-label={actionSheet.action}><header><strong>{actionSheet.action==="More"?"Reel options":actionSheet.action+" · "+actionSheet.item.title}</strong><button aria-label="Close" onClick={()=>setActionSheet(null)}>×</button></header><p>{actionSheet.action==="More"?"Save, share or report this reel.":actionSheet.item.title+" · "+(actionSheet.item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button onClick={()=>{const item=actionSheet.item;const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[actionSheet.item.id]?"Remove from Saved":"Save reel"}</button><button onClick={()=>{setActionSheet(null);chat(actionSheet.item);}}>Chat with creator</button><button onClick={()=>setActionSheet(null)}>Close</button></div></section></div> : null}
+
   </div>;
 }
 
@@ -405,7 +414,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenShare, onCloseSheet, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -533,7 +542,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>;
 
   if (route === "/profile") return Profile();
-  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go}/>;
+  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet}/>;
   if (route === "/publish") return Publish();
   if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;
