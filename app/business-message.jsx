@@ -61,7 +61,8 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const labelsTooLong = allButtons.filter(item => displayLabelError(item.label));
   const rowsInvalid = rowList.length > 10 || rowList.some(row => String(row.title || "").length > 24 || String(row.description || "").length > 72);
   const cardsInvalid = cards.length > 10;
-  const buttonsTooMany = (message.buttons || []).length > 3;
+  const buttonsTooMany = (message.type === "quickReplies" || message.type === "quick-replies") && ((message.buttons || []).length > 3 || (message.secondaryButtons || []).length > 3);
+  const cardButtonsInvalid = cards.some(item => (item.buttons || []).length > 2 || (item.buttons || []).some(button => String(button.label || "").length > 20));
   const isQuickReply = message.type === "quickReplies" || message.type === "quick-replies";
   const flow = message.flow || {};
   const fields = flow.fields || (flow.id === "custom-product" || activeFlowId === "custom-product" ? [
@@ -135,7 +136,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     const summary = mode === "availability"
       ? "Booking request: Check-in " + (booking.checkIn || "not selected") + ", check-out " + (booking.checkOut || "not selected") + ", guests " + booking.guests + ". Please confirm availability."
       : "Booking request: " + (booking.date || booking.checkIn || "date to be confirmed") + (booking.time ? " at " + booking.time : "") + ", party size " + booking.guests + ". Please confirm.";
-    onReply(summary);
+    onReply(summary + "\nStatus: Request sent, awaiting confirmation.");
     setSheet("");
     onNotify("Request sent, awaiting confirmation.");
   }
@@ -228,7 +229,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {primaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{primaryActionButtons}</div> : null}
     {secondaryActionButtons.length ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
     {footer ? <small className="nd-business-message-footer">{footer}</small> : null}
-    {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
+    {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany || cardButtonsInvalid ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
     {copied ? <small className="nd-business-copied" role="status">Copied</small> : null}
     {sheet ? <div className="nd-business-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSheet(""); }}>
