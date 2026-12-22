@@ -1190,7 +1190,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{
   position:fixed!important;z-index:110!important;right:0!important;bottom:0!important;left:0!important;
   width:100%!important;height:calc(48px + env(safe-area-inset-bottom,0px))!important;min-height:0!important;max-height:none!important;
-  margin:0!important;padding:0!important;transform:none!important;border-radius:0!important;box-sizing:border-box;
+  margin:0!important;padding:0!important;transform:none!important;box-sizing:border-box;
   display:flex!important;align-items:flex-start!important;justify-content:center!important;
 }
 .nd-app-shell.nd-reels-shell .nd-unified-bottom-nav{
@@ -1213,4 +1213,15 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 }
 @media(prefers-reduced-motion:reduce){
   .nd-app-shell.nd-reels-shell .nr-reel-item{scroll-behavior:auto}
+}
+
+@media(min-width:700px) and (max-width:1023px){
+  .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{
+    right:auto!important;left:50%!important;width:min(560px,calc(100% - 32px))!important;
+    padding:0 9px!important;transform:translateX(-50%)!important;
+    border-radius:28px!important;
+  }
+}
+@media(min-width:1024px){
+  .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{display:none!important}
 }
