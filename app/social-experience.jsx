@@ -702,25 +702,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
   const feedPosts=useMemo(()=>activeFeed==="For you"?allPosts.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):allPosts.filter(p=>p.category===activeFeed),[allPosts,activeFeed]);
   const homeStories=useMemo(()=>{
-    const source=[
-      ...userStories.map(item=>{const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?.thumb||item.mediaThumb};}),
-      ...(userStories.length?STORIES.filter(item=>!item.own):STORIES)
-    ];
+    const ownItems=userStories.map(item=>{
+      const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
+      return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?.thumb||item.mediaThumb};
+    });
+    const source=STORIES.filter(item=>!item.own);
     const grouped=new Map();
     source.forEach(item=>{
-      const key=item.own?"current-user":String(item.accountId||item.account||item.name||item.id).trim().toLowerCase();
+      const key=String(item.accountId||item.account||item.name||item.id).trim().toLowerCase();
       if(!grouped.has(key))grouped.set(key,[]);
       grouped.get(key).push(item);
     });
-    return Array.from(grouped.entries()).map(([key,items])=>{
-      const latest=items[items.length-1],isOwn=items.some(item=>item.own);
+    const groups=Array.from(grouped.entries()).map(([key,items])=>{
+      const latest=items[items.length-1];
       const seen=items.every(item=>storySeen[item.id]??!!item.seen);
-      const isVideo=String(latest.mediaType||"").startsWith("video/");
-      return {id:"story-group-"+key,accountId:key,own:isOwn,name:isOwn?"My story":(latest.name||key),
-        initials:latest.initials||"ND",tone:latest.tone||"mint",seen,items,count:items.length,latest,
-        mediaUrl:isVideo?(latest.mediaThumb||""):(latest.mediaUrl||latest.mediaThumb||""),
-        mediaType:isVideo?"image/thumbnail":latest.mediaType,mediaThumb:latest.mediaThumb||""};
-    }).sort((a,b)=>a.own===b.own?0:(a.own?-1:1));
+      return {id:"story-group-"+key,accountId:key,own:false,name:latest.name||key,initials:latest.initials||"ND",tone:latest.tone||"mint",seen,items,count:items.length,latest,mediaUrl:latest.mediaUrl||latest.mediaThumb||"",mediaType:latest.mediaType||"",mediaThumb:latest.mediaThumb||""};
+    });
+    const latest=ownItems[ownItems.length-1]||null;
+    const isVideo=String(latest?.mediaType||"").startsWith("video/");
+    const ownGroup={
+      id:"story-group-current-user",accountId:"current-user",own:true,name:"My story",
+      initials:initials||"ND",tone:"mint",seen:ownItems.length?ownItems.every(item=>storySeen[item.id]??!!item.seen):true,
+      items:ownItems,count:ownItems.length,latest,
+      mediaUrl:latest?(isVideo?(latest.mediaThumb||""):(latest.mediaUrl||latest.mediaThumb||"")):"",
+      mediaType:isVideo?"image/thumbnail":(latest?.mediaType||""),mediaThumb:latest?.mediaThumb||""
+    };
+    return [ownGroup,...groups];
   },[userStories,mediaItems,storySeen]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodBoards",JSON.stringify(moodBoards));}catch(e){}},[moodBoards]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodBoardMedia",JSON.stringify(moodBoardMedia));}catch(e){}},[moodBoardMedia]);
