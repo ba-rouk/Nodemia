@@ -746,7 +746,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function isOwnPost(post) {
     if(!post)return false;
     const owner=String(post.account||"").trim().toLowerCase();
-    const ownNames=[profileName,username,user?.user_metadata?.full_name].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+    const ownNames=[profileName,username,user?.user_metadata?.full_name,...(accountType==="Business"?["Mossgrove Studio"]:[])].filter(Boolean).map(value=>String(value).trim().toLowerCase());
     return (post.ownerId&&post.ownerId===user?.id)||ownNames.includes(owner)||(accountType==="Business"&&owner===String(profileName||"").trim().toLowerCase());
   }
   function openChat(c,p){
