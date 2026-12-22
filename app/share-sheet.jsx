@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 function ShareIcon({ name, size = 17 }) {
   const paths = {
@@ -29,12 +29,14 @@ export default function ShareSheet({
   const [visibleCount, setVisibleCount] = useState(30);
   const [sentIds, setSentIds] = useState([]);
   const [copyFallback, setCopyFallback] = useState(false);
+  const [canNativeShare, setCanNativeShare] = useState(false);
+  useEffect(()=>{setCanNativeShare(typeof navigator!=="undefined"&&typeof navigator.share==="function");},[]);
   const listRef = useRef(null);
   const title = post?.title || post?.headline || post?.caption || "A post on Nodemia";
   const owner = post?.account || post?.owner || "Nodemia";
   const previewImage = post?.imageUrl || post?.mediaThumb || post?.mediaUrl || "";
   const normalise = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
-  const ranked = useMemo(() => suggested.filter(contact => !sentIds.includes(contact.id)), [suggested, sentIds]);
+  const ranked = useMemo(() => suggested, [suggested]);
   const searched = useMemo(() => {
     const needle = normalise(query);
     if (!needle) return [];
@@ -86,7 +88,6 @@ export default function ShareSheet({
       setVisibleCount(value => Math.min(allContacts.length, value + 30));
     }
   }
-  const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const whatsappText = [title, link].filter(Boolean).join(" ");
   const whatsappUrl = "https://wa.me/?text=" + encodeURIComponent(whatsappText);
   const contactRow = contact => <div className="nd-share-contact" key={contact.id}>
