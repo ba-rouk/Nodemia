@@ -76,13 +76,13 @@ function CommentInput({ initials, onSubmit, onNotify }) {
     <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
   </div>;
 }
-function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{} }) {
+function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{} }) {
   const [draft,setDraft]=useState("");
   const [pop,setPop]=useState(false);
   function submit(e){e.preventDefault();e.stopPropagation();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
   function toggleLike(e){e.preventDefault();e.stopPropagation();onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
   return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
-    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Reply to story…" autoComplete="off"/>
+    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Reply to story…" autoComplete="off"/>
     <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
     <button type="submit" aria-label="Send story reply"><Icon name="send"/></button>
   </form>;
@@ -891,13 +891,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{
     const timerState=storyTimerRef.current;
     if(timerState.handle){window.clearTimeout(timerState.handle);timerState.handle=null;}
-    if(!story){timerState.storyId=null;timerState.remaining=6000;timerState.startedAt=0;return;}
+    if(!story){timerState.storyId=null;timerState.remaining=5000;timerState.startedAt=0;return;}
     if(timerState.storyId!==story.id){
       timerState.storyId=story.id;
-      timerState.remaining=6000;
+      timerState.remaining=5000;
       timerState.startedAt=0;
     }
-    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode;
+    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode||storyHeld||storyInputFocused||!storyWindowActive;
     if(paused){
       if(timerState.startedAt){
         timerState.remaining=Math.max(0,timerState.remaining-(Date.now()-timerState.startedAt));
@@ -907,11 +907,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return;
     }
     const video=storyVideoRef.current;
-    if(video){video.play().catch(()=>{});return ()=>video.pause();}
+    if(video){video.muted=storyMuted;video.play().catch(()=>{});return ()=>video.pause();}
     const duration=Math.max(0,timerState.remaining);
+    const expectedId=story.id;
+    const expectedGeneration=storyGenerationRef.current;
     timerState.startedAt=Date.now();
     timerState.handle=window.setTimeout(()=>{
-      timerState.handle=null;timerState.startedAt=0;timerState.remaining=6000;advanceStory();
+      timerState.handle=null;timerState.startedAt=0;timerState.remaining=5000;advanceStory(expectedId,expectedGeneration);
     },duration);
     return ()=>{
       if(timerState.handle){
@@ -923,7 +925,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
       }
     };
-  },[story?.id,storyIndex,storyMenuOpen,storyDialog,storyAddMode]);
+  },[story?.id,storyIndex,storyAccountIndex,storyMenuOpen,storyDialog,storyAddMode,sheet,storyHeld,storyInputFocused,storyWindowActive,storyMuted]);
+  useEffect(()=>{
+    if(!story)return;
+    const update=()=>setStoryWindowActive(!document.hidden);
+    const onBlur=()=>setStoryWindowActive(false);
+    const onFocus=()=>setStoryWindowActive(!document.hidden);
+    update();
+    document.addEventListener("visibilitychange",update);
+    window.addEventListener("blur",onBlur);
+    window.addEventListener("focus",onFocus);
+    return()=>{
+      document.removeEventListener("visibilitychange",update);
+      window.removeEventListener("blur",onBlur);
+      window.removeEventListener("focus",onFocus);
+    };
+  },[!!story]);
   useEffect(()=>{
     const isOpen=!!sheet;
     if(isOpen&&!wasSheetOpenRef.current){sheetFocusRef.current=document.activeElement;wasSheetOpenRef.current=true;}
