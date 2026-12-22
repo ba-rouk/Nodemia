@@ -687,6 +687,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const source=JSON.parse(JSON.stringify(message||{}));
     const replace=value=>typeof value==="string"?value.replace(/\{(customer_name|business_name|post_title|post_price|post_stock)\}/g,(_,key)=>values[key]||""):Array.isArray(value)?value.map(replace):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,replace(item)])):value;
     const resolved=replace(source);
+    if(post)resolved.attachedPost={
+      id:post.id,title:post.title||post.headline,price:post.price,stock:post.stock,
+      description:post.description,imageUrl:isSafeUrl(post.imageUrl||post.mediaThumb||post.mediaUrl||"","https:")?(post.imageUrl||post.mediaThumb||post.mediaUrl):"",
+      account:post.account,currency:"RWF"
+    };
     if(!resolved.products?.length&&approved.length)resolved.products=approved;
     return resolved;
   }
