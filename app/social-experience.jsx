@@ -1962,7 +1962,7 @@ function PublicSite({handle:publicHandle,onChat}){
       mediaItems={mediaItems}
       studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openSheet("share",{post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
