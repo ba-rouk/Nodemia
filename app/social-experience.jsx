@@ -1936,6 +1936,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenAI={openAssistant}
       onNotify={notify}
       onOpenSheet={ui.openSheet}
+      onOpenDialog={ui.openDialog}
       onOpenShare={openShareSheet}
       onCloseSheet={()=>setSheet(null)}
       onChat={(target)=>{
