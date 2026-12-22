@@ -119,6 +119,7 @@ try {
     throw new Error("Share sheet is outside the 320x568 viewport.");
   }
   await page.getByRole("button", { name: "Close" }).last().click();
+  await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 5000 });
 
   const storyTile = page.locator(".nr-story-tile-open").nth(1);
   await storyTile.click();
