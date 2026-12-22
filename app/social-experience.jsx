@@ -695,7 +695,48 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>window.removeEventListener("hashchange",read);
   },[]);
     useEffect(()=>{const err=e=>setGlobalError(e.error||new Error(e.message||"Browser error")),rej=e=>setGlobalError(e.reason instanceof Error?e.reason:new Error(String(e.reason||"Unhandled rejection")));window.addEventListener("error",err);window.addEventListener("unhandledrejection",rej);return()=>{window.removeEventListener("error",err);window.removeEventListener("unhandledrejection",rej);};},[]);
-  useEffect(()=>{try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();q.onsuccess=()=>{const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));setMediaItems(rows.map(x=>({id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url:URL.createObjectURL(x.blob),thumb:x.thumb||URL.createObjectURL(x.blob)})));db.close();};};}catch(err){console.warn("Media library unavailable",err);}},[]);
+  useEffect(()=>{try{
+    const req=indexedDB.open("nodemia-media",1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
+    req.onsuccess=()=>{
+      const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();
+      q.onsuccess=()=>{
+        const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+        const hydrated=rows.map(x=>{
+          const url=URL.createObjectURL(x.blob),isVideo=String(x.type||"").startsWith("video/");
+          const thumb=x.thumb||(isVideo?"":url);
+          if(isVideo&&!x.thumb){
+            const video=document.createElement("video");
+            video.preload="metadata";video.muted=true;video.src=url;
+            video.onloadeddata=()=>{
+              const width=video.videoWidth||x.width||1,height=video.videoHeight||x.height||1;
+              const scale=Math.min(1,320/Math.max(1,width,height));
+              const canvas=document.createElement("canvas");
+              canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+              try{
+                canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+                const poster=canvas.toDataURL("image/jpeg",.75);
+                setMediaItems(current=>current.map(item=>item.id===x.id?{...item,thumb:poster}:item));
+                const update=indexedDB.open("nodemia-media",1);
+                update.onsuccess=()=>{
+                  const storeDb=update.result;
+                  if(storeDb.objectStoreNames.contains("items")){
+                    const tx=storeDb.transaction("items","readwrite");
+                    tx.objectStore("items").put({...x,thumb:poster});
+                    tx.oncomplete=()=>storeDb.close();tx.onerror=()=>storeDb.close();
+                  }else storeDb.close();
+                };
+              }catch(error){}
+              video.removeAttribute("src");video.load();
+            };
+            video.onerror=()=>{video.removeAttribute("src");video.load();};
+          }
+          return {id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url,thumb};
+        });
+        setMediaItems(hydrated);db.close();
+      };
+    };
+  }catch(err){console.warn("Media library unavailable",err);}},[]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
@@ -731,7 +772,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const homeStories=useMemo(()=>{
     const ownItems=userStories.map(item=>{
       const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
-      return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?.thumb||item.mediaThumb};
+      return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?media.thumb:item.mediaThumb};
     }).sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
     const source=STORIES.filter(item=>!item.own);
     const grouped=new Map();
