@@ -455,6 +455,41 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} title={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
   const CartButton = () => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={19}/></button>;
 
+  const isFollowingSuggestion = suggestion => !!following[resolveFollowId(suggestion.id)];
+  const followSuggestion = suggestion => onToggleFollow?.(suggestion.id);
+  const renderSuggestionCard = suggestion => <article className="nr-suggestion-card" key={suggestion.id}>
+    <button type="button" className="nr-suggestion-dismiss" aria-label={"Dismiss "+suggestion.name} onClick={()=>onDismissSuggestion?.(suggestion.id)}><Icon name="close" size={17}/></button>
+    <div className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}>
+      <span>{suggestion.initials}</span>
+      {suggestion.verified?<i aria-label="Verified"><Icon name="check" size={11}/></i>:null}
+    </div>
+    <strong className="nr-suggestion-name" title={suggestion.name}>{suggestion.name}</strong>
+    <small className="nr-suggestion-reason">{suggestion.reason}</small>
+    <button type="button" className={"nr-suggestion-follow"+(isFollowingSuggestion(suggestion)?" is-following":"")} aria-pressed={isFollowingSuggestion(suggestion)} onClick={()=>followSuggestion(suggestion)}>{isFollowingSuggestion(suggestion)?"Following":"Follow"}</button>
+  </article>;
+  const openAllSuggestions = () => onOpenSheet?.({
+    title:"Suggested for you",
+    render:()=> <div className="nr-suggestion-all-list">{followSuggestions.map(suggestion=><div className="nr-suggestion-all-row" key={suggestion.id}>
+      <span className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}><span>{suggestion.initials}</span>{suggestion.verified?<i aria-label="Verified"><Icon name="check" size={11}/></i>:null}</span>
+      <span className="nr-suggestion-all-meta"><strong>{suggestion.name}</strong><small>{suggestion.reason}</small></span>
+      <button type="button" className={"nr-suggestion-follow"+(isFollowingSuggestion(suggestion)?" is-following":"")} aria-pressed={isFollowingSuggestion(suggestion)} onClick={()=>followSuggestion(suggestion)}>{isFollowingSuggestion(suggestion)?"Following":"Follow"}</button>
+    </div>)}</div>
+  });
+  const scrollSuggestions = direction => {
+    const node=suggestionsTrackRef.current;
+    if(!node)return;
+    const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    node.scrollBy({left:direction*184,behavior:reduce?"auto":"smooth"});
+  };
+  const SuggestedForYou = () => followSuggestions.length>=2 ? <section className="nr-suggestions-block" aria-label="Suggested for you">
+    <div className="nr-suggestions-heading"><h2>Suggested for you</h2><button type="button" onClick={openAllSuggestions}>See all</button></div>
+    <div className="nr-suggestions-carousel-wrap">
+      <div className="nr-suggestions-track" ref={suggestionsTrackRef}>{followSuggestions.map(renderSuggestionCard)}</div>
+      <div className="nr-suggestions-arrows"><button type="button" aria-label="Previous suggestions" onClick={()=>scrollSuggestions(-1)}><Icon name="arrowLeft" size={19}/></button><button type="button" aria-label="Next suggestions" onClick={()=>scrollSuggestions(1)}><Icon name="arrowUpRight" size={19}/></button></div>
+    </div>
+  </section> : null;
+
+
 
   const Home = () => <div className="nr-home-page">
     <header className="nr-site-header">
@@ -526,6 +561,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
       </article>:null}
+      {category==="For you"?<SuggestedForYou/>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
 
