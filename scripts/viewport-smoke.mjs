@@ -64,7 +64,7 @@ try {
   }));
   if (!initialState.appShell) {
     const stack = failures.find(item => item.startsWith("pageerror:")) || "";
-    const location = stack.match(/(\\/_next\\/static\\/chunks\\/[^:]+\\.js):(\\d+):(\\d+)/);
+    const location = stack.match(/(\/_next\/static\/chunks\/[^:]+\.js):(\d+):(\d+)/);
     let codeContext = null;
     if (location) {
       const response = await page.request.get(baseURL + location[1]);
