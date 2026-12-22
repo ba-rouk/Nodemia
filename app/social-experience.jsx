@@ -763,7 +763,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return;
     }
     if(type==="reply"){
-      sendCustomerMessage(activeChat,params.text||payload.label||"I'd like more information.",null);
+      sendCustomerMessage(activeChat,params.text||(payload.product?"I'd like to ask about "+payload.product.title+".":payload.label)||"I'd like more information.",null);
       return;
     }
     if(type==="goToSet"){
@@ -775,6 +775,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }else notify("That published button set could not be found.");
       return;
     }
+    if(type==="order"&&params.edit){openSheet("checkout",{post:contextPost||POSTS[1]});return;}
     if(type==="order"){notify("Order request sent, awaiting business confirmation.");return;}
     if(type==="aiCustom"){notify("Custom AI action is not connected yet.");return;}
     if(type==="book"||type==="flow"){notify("Request sent for business confirmation.");return;}
@@ -979,7 +980,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div><button type="button" onClick={replacePreparedDraft}>Replace draft</button><button type="button" onClick={keepExistingDraft}>Keep my draft</button></div>
         </div>:null}
         {contextPost?<div className="nd-attached-post-chip">
-          {contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
+          {isSafeUrl(contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl||"","https:")?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
           <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
           <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
         </div>:null}
