@@ -1183,7 +1183,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 .nd-app-shell.nd-reels-shell .nr-reel-item{width:100%!important;height:100%!important;min-height:100%!important;max-height:100%!important;scroll-snap-align:start}
 .nd-app-shell.nd-reels-shell .nr-reel-frame{height:100%!important;min-height:100%!important;max-height:100%!important}
 .nd-app-shell.nd-reels-shell .nr-reel-progress{height:2px!important;bottom:0!important}
-.nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay{bottom:8px!important;margin:0!important;padding:0!important}
+.nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay{bottom:calc(2px + 8px)!important;margin:0!important;padding:0!important}
 .nd-app-shell.nd-reels-shell .nr-reel-content{margin:0!important;padding:0!important}
 .nd-app-shell.nd-reels-shell .nr-reel-category-actions{min-height:44px!important;margin-bottom:0!important;padding-bottom:0!important}
 .nd-app-shell.nd-reels-shell .nr-reel-action-rail{margin-bottom:0!important;padding-bottom:0!important}
