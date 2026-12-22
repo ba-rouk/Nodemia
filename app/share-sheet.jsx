@@ -30,8 +30,10 @@ export default function ShareSheet({
   const [sentIds, setSentIds] = useState([]);
   const [copyFallback, setCopyFallback] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
+  const [canNativeShare, setCanNativeShare] = useState(false);
   useEffect(()=>{setCanNativeShare(typeof navigator!=="undefined"&&typeof navigator.share==="function");},[]);
   const listRef = useRef(null);
+  React.useEffect(() => { setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function"); }, []);
   const title = post?.title || post?.headline || post?.caption || "A post on Nodemia";
   const owner = post?.account || post?.owner || "Nodemia";
   const previewImage = post?.imageUrl || post?.mediaThumb || post?.mediaUrl || "";
