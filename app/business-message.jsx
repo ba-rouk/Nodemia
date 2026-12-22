@@ -36,6 +36,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [quantities, setQuantities] = useState({});
   const [booking, setBooking] = useState({ checkIn: "", checkOut: "", date: "", time: "", guests: "2" });
+  const [bookingMode, setBookingMode] = useState(message.booking?.mode || "booking");
   const [locationConsent, setLocationConsent] = useState(false);
   const [locationFallback, setLocationFallback] = useState("");
   const [locationStatus, setLocationStatus] = useState("");
@@ -99,7 +100,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     if (type === "catalogue") { setSearch(""); setSheet("catalogue"); return; }
     if (type === "list") { setSelectedRow(""); setSheet("list"); return; }
     if (type === "order") { setSheet("order"); return; }
-    if (type === "book") { setSheet("booking"); return; }
+    if (type === "book") { setBookingMode(params.mode || "booking"); setSheet("booking"); return; }
     if (type === "location") { setLocationConsent(false); setLocationStatus(""); setSheet("location"); return; }
     if (type === "flow") { setFlowValues({}); setFlowStep(0); setFlowError(""); setSheet("flow"); return; }
     onAction({ ...item, action, message });
@@ -181,7 +182,9 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {header ? <small className="nd-business-message-header">{header}</small> : null}
     {body ? <p className="nd-business-message-body">{body}</p> : null}
     {message.type === "list" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => setSheet("list")}>{message.listButtonLabel || "Choose an option"}</button></div> : null}
-    {message.type === "catalogue" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setSearch(""); setSheet("catalogue"); }}>View catalogue</button></div> : null}
+    {message.type === "catalogue" && !allButtons.some(item => item.action?.type === "catalogue") ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setSearch(""); setSheet("catalogue"); }}>View catalogue</button></div> : null}
+    {message.type === "bookingRequest" || message.type === "booking-request" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setBookingMode(message.booking?.mode || "booking"); setSheet("booking"); }}>{message.booking?.buttonLabel || "Send booking request"}</button></div> : null}
+    {message.type === "form" || message.type === "flow" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setFlowValues({}); setFlowStep(0); setFlowError(""); setSheet("flow"); }}>{message.flow?.buttonLabel || "Start request"}</button></div> : null}
     {message.type === "location" && message.location ? <div className="nd-business-location-card">
       <span className="nd-business-location-icon"><BusinessIcon name="pin" size={20}/></span>
       <div><strong>{message.location.name}</strong><p>{message.location.address}</p></div>
@@ -192,7 +195,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
       <div className="nd-business-carousel-head"><strong>{message.carouselTitle || "Products"}</strong><div><button type="button" aria-label="Previous products" onClick={() => changeCarousel(-1)} disabled={carouselIndex <= 0}><BusinessIcon name="left"/></button><button type="button" aria-label="Next products" onClick={() => changeCarousel(1)} disabled={carouselIndex >= cards.length - 1}><BusinessIcon name="right"/></button></div></div>
       <div className="nd-business-carousel" ref={carouselRef}>
         {cards.map((item, index) => <section className="nd-business-product-card" key={item.id || index}>
-          {item.imageUrl ? <img src={item.imageUrl} alt={item.title || "Product"} loading="lazy"/> : <div className="nd-business-product-image" aria-label="Product image unavailable"/>}
+          {item.imageUrl ? <img src={isSafeUrl(item.imageUrl, "https:") ? item.imageUrl : undefined} alt={item.title || "Product"} loading="lazy"/> : <div className="nd-business-product-image" aria-label="Product image unavailable"/>}
           <strong>{item.title}</strong><b>{money(item)}</b>
           <small className="nd-business-stock">{item.stock == null ? "Availability on request" : item.stock + " in stock"}</small>
           <div className="nd-business-product-actions"><button type="button" onClick={() => productAction("addToCart", item)}>Add to cart</button><button type="button" onClick={() => productAction("reply", item)}>Details</button></div>
@@ -211,16 +214,23 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
       <section className="nd-business-sheet" role="dialog" aria-modal="true" aria-label={sheet === "catalogue" ? "Business catalogue" : sheet === "list" ? "Choose an option" : sheet === "booking" ? "Booking request" : sheet === "order" ? "Order summary" : sheet === "flow" ? "Request details" : "Share location"}>
         <header><strong>{sheet === "catalogue" ? "Approved catalogue" : sheet === "list" ? (message.listTitle || "Choose an option") : sheet === "booking" ? "Booking request" : sheet === "order" ? "Order summary" : sheet === "flow" ? (flow.title || "Request details") : "Share my location"}</strong><button type="button" aria-label="Close sheet" onClick={() => setSheet("")}><BusinessIcon name="close"/></button></header>
         {sheet === "list" ? <div className="nd-business-list-options">
-          {rowList.map((row, index) => <button key={row.id || index} type="button" className={selectedRow === (row.id || row.title) ? "is-selected" : ""} onClick={() => chooseRow(row)}>
-            <span className="nd-business-radio" aria-hidden="true">{selectedRow === (row.id || row.title) ? <i/> : null}</span>
-            <span><strong>{row.title}</strong><small>{row.description}</small></span>
-          </button>)}
+          {Object.entries(rowList.reduce((groups, row) => {
+            const section = String(row.section || "Options");
+            (groups[section] ||= []).push(row);
+            return groups;
+          }, {})).map(([section, sectionRows]) => <div className="nd-business-list-section" key={section}>
+            <strong>{section}</strong>
+            {sectionRows.map((row, index) => <button key={row.id || row.title || index} type="button" className={selectedRow === (row.id || row.title) ? "is-selected" : ""} onClick={() => chooseRow(row)}>
+              <span className="nd-business-radio" aria-hidden="true">{selectedRow === (row.id || row.title) ? <i/> : null}</span>
+              <span><strong>{row.title}</strong><small>{row.description}</small></span>
+            </button>)}
+          </div>)}
           {!rowList.length ? <p>No options have been added yet.</p> : null}
         </div> : null}
         {sheet === "catalogue" ? <div className="nd-business-catalogue-sheet">
           <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search products…" aria-label="Search catalogue"/>
           <div className="nd-business-catalogue-grid">{filteredCatalogue.map(item => <article key={item.id}>
-            {item.imageUrl ? <img src={item.imageUrl} alt={item.title} loading="lazy"/> : null}
+            {item.imageUrl ? <img src={isSafeUrl(item.imageUrl, "https:") ? item.imageUrl : undefined} alt={item.title} loading="lazy"/> : null}
             <strong>{item.title}</strong><b>{money(item)}</b><small>{item.stock == null ? "Availability on request" : item.stock + " in stock"}</small>
             <div><button type="button" onClick={() => productAction("addToCart", item)}>Add to cart</button><button type="button" onClick={() => { setSheet(""); onReply("I'd like to ask about " + item.title + "."); }}>Ask about item</button></div>
           </article>)}</div>
@@ -236,7 +246,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
           <div className="nd-business-sheet-actions"><button type="button" onClick={() => { const items = (message.order?.items || (message.products || products).slice(0, 1)).map(item => ({ title: item.title, quantity: Math.max(1, Number(quantities[item.id] || item.quantity || 1)), price: item.price })); onReply("Order request: " + items.map(item => item.quantity + " × " + item.title).join(", ") + ". Awaiting business confirmation."); onAction({ action: { type: "order", params: { items, requiresConfirmation: true } }, label: "Confirm order" }); setSheet(""); }}>Confirm order</button><button type="button" onClick={() => { setSheet(""); onAction({ action: { type: "order", params: { edit: true } }, label: "Edit" }); }}>Edit</button><button type="button" onClick={() => onNotify("Payment is handled by the business and is not connected yet.")}>Pay</button></div>
         </div> : null}
         {sheet === "booking" ? <form className="nd-business-form-sheet" onSubmit={submitBooking}>
-          {message.booking?.mode === "availability" ? <>
+          {bookingMode === "availability" ? <>
             <label>Check-in<input type="date" value={booking.checkIn} required onChange={event => setBooking(value => ({ ...value, checkIn: event.target.value }))}/></label>
             <label>Check-out<input type="date" value={booking.checkOut} required min={booking.checkIn || undefined} onChange={event => setBooking(value => ({ ...value, checkOut: event.target.value }))}/></label>
           </> : <>
