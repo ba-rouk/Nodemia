@@ -186,7 +186,7 @@ export default function MediaPicker({
   mediaItems = [], setMediaItems, selectedMedia = [], setSelectedMedia,
   createType, setCreateType, cropFill, setCropFill, storyAddMode = false, onNext, onCancel,
 }) {
-  const [multiSelect, setMultiSelect] = useState(selectedMedia.length > 1);
+  const [multiSelect, setMultiSelect] = useState(selectedMedia.length > 0 && !storyAddMode);
   const [album, setAlbum] = useState("Recents");
   const [notice, setNotice] = useState("");
   const [dropActive, setDropActive] = useState(false);

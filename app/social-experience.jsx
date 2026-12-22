@@ -5,6 +5,7 @@ import ReferenceExperience from "./reference-experience";
 import MediaPicker, { MediaStrip } from "./media-picker";
 import { useSharedState } from "../lib/nodemia-store";
 import { api, APP_VERSION } from "../lib/api-client";
+import { revokeMediaUrl } from "../lib/media-library";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
@@ -711,7 +712,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     req.onsuccess=()=>{
       const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();
       q.onsuccess=()=>{
-        const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+        const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
         const hydrated=rows.map(x=>{
           const url=URL.createObjectURL(x.blob),isVideo=String(x.type||"").startsWith("video/");
           const thumb=x.thumb||(isVideo?"":url);
@@ -750,6 +751,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.storySeen",JSON.stringify(storySeen));}catch(e){}},[storySeen]);
+  useEffect(()=>{const release=()=>mediaItems.forEach(revokeMediaUrl);window.addEventListener("pagehide",release);return()=>window.removeEventListener("pagehide",release);},[mediaItems]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
   useEffect(()=>{if(storyAddMode&&!route.startsWith("/create/")){setStoryAddMode(false);setSelectedMedia([]);window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[route,storyAddMode]);
