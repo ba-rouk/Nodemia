@@ -3492,3 +3492,8 @@ body { font-size: 14px; }
 @media(min-width:700px){
  .nd-bottom-sheet,.nd-business-sheet{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 48px));max-height:85dvh}
 }
+
+@media(min-width:700px){
+ .nd-story-desktop-nav.is-previous{left:10px!important}
+ .nd-story-desktop-nav.is-next{right:10px!important}
+}
