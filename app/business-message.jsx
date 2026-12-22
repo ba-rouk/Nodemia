@@ -49,7 +49,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
 
   const carouselRef = useRef(null);
   const [activeRows,setActiveRows] = useState(Array.isArray(message.rows) ? message.rows : []);
-  const [activeListTitle,setActiveListTitle] = useState(activeListTitle || "Choose an option");
+  const [activeListTitle,setActiveListTitle] = useState(message.listTitle || "Choose an option");
   const rowList = activeRows;
   const cards = Array.isArray(message.cards) && message.cards.length ? message.cards : (message.products || products);
   const catalogue = (message.products || products || []).filter(item => item && item.id && item.title);
