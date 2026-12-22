@@ -50,6 +50,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const catalogue = (message.products || products || []).filter(item => item && item.id && item.title);
   const filteredCatalogue = useMemo(() => catalogue.filter(item => (item.title + " " + (item.description || "")).toLowerCase().includes(search.toLowerCase())), [catalogue, search]);
   const allButtons = [...(message.buttons || []), ...(message.secondaryButtons || [])];
+  const orderItems = message.order?.items || (message.attachedPost ? [message.attachedPost] : (message.products || products).slice(0, 1));
   const body = String(message.body || "");
   const header = String(message.header || "");
   const footer = String(message.footer || "");
@@ -57,6 +58,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const labelsTooLong = allButtons.filter(item => displayLabelError(item.label));
   const rowsInvalid = rowList.length > 10 || rowList.some(row => String(row.title || "").length > 24 || String(row.description || "").length > 72);
   const cardsInvalid = cards.length > 10;
+  const buttonsTooMany = (message.buttons || []).length > 3;
   const isQuickReply = message.type === "quickReplies" || message.type === "quick-replies";
   const flow = message.flow || {};
   const fields = flow.fields || (flow.id === "custom-product" || flowId(message) === "custom-product" ? [
@@ -126,7 +128,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   }
   function submitBooking(event) {
     event.preventDefault();
-    const mode = message.booking?.mode || "booking";
+    const mode = bookingMode || "booking";
     const summary = mode === "availability"
       ? "Booking request: Check-in " + (booking.checkIn || "not selected") + ", check-out " + (booking.checkOut || "not selected") + ", guests " + booking.guests + ". Please confirm availability."
       : "Booking request: " + (booking.date || booking.checkIn || "date to be confirmed") + (booking.time ? " at " + booking.time : "") + ", party size " + booking.guests + ". Please confirm.";
@@ -207,7 +209,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
     {actionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{actionButtons}</div> : null}
     {footer ? <small className="nd-business-message-footer">{footer}</small> : null}
-    {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
+    {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
     {copied ? <small className="nd-business-copied" role="status">Copied</small> : null}
     {sheet ? <div className="nd-business-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSheet(""); }}>
@@ -238,12 +240,12 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
         </div> : null}
         {sheet === "order" ? <div className="nd-business-order-sheet">
           <p>Review the request. The business must confirm the order. No payment is taken here.</p>
-          {(message.order?.items || (message.products || products).slice(0, 1)).map((item, index) => {
+          {orderItems.map((item, index) => {
             const count = Math.max(1, Number(quantities[item.id] || item.quantity || 1));
             return <div key={item.id || index}><span><strong>{item.title}</strong><small>{money(item)}</small></span><div><button type="button" aria-label={"Decrease " + item.title + " quantity"} onClick={() => setQuantities(value => ({ ...value, [item.id]: Math.max(1, count - 1) }))}><BusinessIcon name="minus"/></button><b>{count}</b><button type="button" aria-label={"Increase " + item.title + " quantity"} onClick={() => setQuantities(value => ({ ...value, [item.id]: count + 1 }))}><BusinessIcon name="plus"/></button></div></div>;
           })}
           <div className="nd-business-order-status">Awaiting business confirmation</div>
-          <div className="nd-business-sheet-actions"><button type="button" onClick={() => { const items = (message.order?.items || (message.products || products).slice(0, 1)).map(item => ({ title: item.title, quantity: Math.max(1, Number(quantities[item.id] || item.quantity || 1)), price: item.price })); onReply("Order request: " + items.map(item => item.quantity + " × " + item.title).join(", ") + ". Awaiting business confirmation."); onAction({ action: { type: "order", params: { items, requiresConfirmation: true } }, label: "Confirm order" }); setSheet(""); }}>Confirm order</button><button type="button" onClick={() => { setSheet(""); onAction({ action: { type: "order", params: { edit: true } }, label: "Edit" }); }}>Edit</button><button type="button" onClick={() => onNotify("Payment is handled by the business and is not connected yet.")}>Pay</button></div>
+          <div className="nd-business-sheet-actions"><button type="button" onClick={() => { const items = orderItems.map(item => ({ title: item.title, quantity: Math.max(1, Number(quantities[item.id] || item.quantity || 1)), price: item.price })); onReply("Order request: " + items.map(item => item.quantity + " × " + item.title).join(", ") + ". Awaiting business confirmation."); onAction({ action: { type: "order", params: { items, requiresConfirmation: true } }, label: "Confirm order" }); setSheet(""); }}>Confirm order</button><button type="button" onClick={() => { setSheet(""); onAction({ action: { type: "order", params: { edit: true } }, label: "Edit" }); }}>Edit</button><button type="button" onClick={() => onNotify("Payment is handled by the business and is not connected yet.")}>Pay</button></div>
         </div> : null}
         {sheet === "booking" ? <form className="nd-business-form-sheet" onSubmit={submitBooking}>
           {bookingMode === "availability" ? <>
@@ -288,7 +290,7 @@ function flowId(message) {
 }
 
 function OrderSummary({ message, quantities, setQuantities, onAction, onNotify }) {
-  const items = message.order?.items || message.products || [];
+  const items = message.order?.items || (message.attachedPost ? [message.attachedPost] : (message.products || []));
   const subtotal = items.reduce((total, item) => total + (Number(item.price) || 0) * Math.max(1, Number(quantities[item.id] || item.quantity || 1)), 0);
   return <section className="nd-business-order-summary">
     {items.map((item, index) => {
