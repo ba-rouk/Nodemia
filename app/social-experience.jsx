@@ -494,7 +494,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
-  const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false);
+  const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -551,6 +551,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         else if(storyMenuOpen)closeStoryMenu();
         else if(story){setStory(null);setStoryGroup([]);}
         else if(assistantState!=="closed"){setAssistantState("closed");setAssistantMenu(false);}
+        else if(businessOverlayOpen)businessOverlayClose();
         else if(globalError)setGlobalError(null);
         return;
       }
@@ -855,6 +856,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
   }
+  function registerBusinessOverlay(open,close){setBusinessOverlayOpen(!!open);if(typeof close==="function")setBusinessOverlayClose(()=>close);}
   function openDialog({title,message,actions=[],alert=false,onClose}={}){
     setSheet({kind:"ui-dialog",title,message,actions,alert,onClose});
   }
@@ -1268,7 +1270,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 onAction:payload=>handleBusinessAction(activeChat,payload),
                 onNotify:notify,
                 overlayRoot,
-                onOverlayOpenChange:setBusinessOverlayOpen
+                onOverlayOpenChange:registerBusinessOverlay
               })}
               {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
             </div>:null}
