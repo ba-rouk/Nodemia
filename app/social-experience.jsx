@@ -519,13 +519,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null);
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantState,setAssistantState]=useState("closed"),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   const holdTimer=useRef(null),holdStart=useRef(0);
 
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
   const wasSheetOpenRef=useRef(false);
-  overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantState,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
+  overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
   const overlayOpen=!!(sheet||(story&&!storyAddMode)||globalError||businessOverlayOpen);
@@ -560,7 +560,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         else if(activeState.storyDialog)setStoryDialog("");
         else if(activeState.storyMenuOpen)closeStoryMenu();
         else if(activeState.story){closeStoryViewer();}
-        else if(activeState.assistantState!=="closed"){setAssistantState("closed");setAssistantMenu(false);}
         else if(activeState.businessOverlayOpen)activeState.businessOverlayClose?.();
         else if(activeState.globalError)setGlobalError(null);
         return;
@@ -584,7 +583,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       Object.assign(body.style,saved);window.scrollTo(0,scrollY);
       if(active&&active.isConnected)window.requestAnimationFrame(()=>active.focus?.({preventScroll:true}));
     };
-  },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,assistantState,businessOverlayOpen]);
+  },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,businessOverlayOpen]);
 
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
@@ -876,7 +875,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantMenu(false);setSheet({kind:"assistant",title:"nodemia AI",render:()=> <><div className="nd-assistant-conversation">{assistantMessages.map(m=><p key={m.id}>{m.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>,footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});}
+    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantMenu(false);openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});}
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
   function importMedia(e){
     const files=Array.from(e.target.files||[]);
@@ -1413,7 +1412,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const suggested=getRankedContacts(8,contacts);
       body=<ShareSheet post={p} contacts={contacts} suggested={suggested} link={buildShareLink(sheet.shareType||"post",sheet.shareId||p.id)} onSend={sendSharedPost} onToast={notify}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=typeof sheet.render==="function"?sheet.render():null;}\n    else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=><p key={message.id}>{message.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="custom"{title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);action.onClick?.();sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
 
     else if(sheet.kind==="post-menu"){title="Post options";body=<div className="nd-sheet-option-list">{["Why am I seeing this?","Show more like this","Show less","Mute topic",saved[p.id]?"Remove from Saved":"Save","Copy link","Report"].map(x=><button key={x} className={x==="Report"?"is-danger":""} onClick={()=>{if(x==="Why am I seeing this?")setSheet({kind:"why",post:p});else if(x==="Save"||x==="Remove from Saved"){setSheet(null);savePost(p);}else if(x==="Copy link"){const link=buildShareLink(p.type==="reel"?"reel":p.type==="product"||p.type==="hotel"?"product":"post",p.id);setSheet(null);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(link).then(()=>notify("Link copied.")).catch(()=>notify(link));else notify(link);}else{setSheet(null);notify(x+" setting updated locally.");}}}>{x}</button>)}</div>; }
