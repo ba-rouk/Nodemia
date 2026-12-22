@@ -1167,7 +1167,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
 
   function StudioChatButtons(){
-    const studioAccountId=accountType==="Business"?businessAccountId(profileName):"mossgrove-studio";
+    const studioAccountId=accountType==="Business"?"mossgrove-studio":String(user?.id||username||"individual");
     const [sets,setSets]=useState([]);
     const [selectedId,setSelectedId]=useState("");
     const [draft,setDraft]=useState(null);
@@ -1194,9 +1194,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const postsForTest=POSTS.filter(post=>["product","hotel","service","event","education","business"].includes(post.type));
     const cloneValue=value=>JSON.parse(JSON.stringify(value));
     const selectedSet=sets.find(item=>item.id===selectedId)||null;
-    const errors=draft?validateButtonSet(draft):[];
+    const errors=draft?validateForAccount(draft):[];
     const testPost=postsForTest.find(post=>post.id===testPostId)||null;
     const draftButtons=group=>draft?.message?.[group]||[];
+    function validateForAccount(set){
+      const base=validateButtonSet(set);
+      if(isBusiness)return base;
+      const unsupported=[...(set?.message?.buttons||[]),...(set?.message?.secondaryButtons||[])].filter(item=>!allowedActions.includes(item.action?.type||"reply"));
+      return [...base,...unsupported.map(item=>"Action '"+(item.action?.type||"reply")+"' is not available on individual accounts.")];
+    }
 
     useEffect(()=>{
       const loaded=getButtonSets(studioAccountId);
@@ -1230,6 +1236,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     function publishDraft(){
       if(!draft)return;
+      const restrictions=validateForAccount(draft);
+      if(restrictions.length){setValidationErrors(restrictions);return;}
       const result=publishButtonSet(studioAccountId,{...draft,enabled:true});
       if(!result.ok){setValidationErrors(result.errors);return;}
       setSets(result.sets);setDraft(cloneValue(result.set));setSelectedId(result.set.id);setValidationErrors([]);notify("Button set published.");
@@ -1330,6 +1338,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     function publishAiDraft(){
       if(!aiDraft)return;
+      const restrictions=validateForAccount(aiDraft.set);
+      if(restrictions.length){setValidationErrors(restrictions);setAiNotice("Some actions are not available for this account type.");return;}
       const result=publishButtonSet(studioAccountId,{...aiDraft.set,priority:aiPriority,enabled:true,status:"draft"});
       if(!result.ok){setValidationErrors(result.errors);setAiNotice("Fix these validation errors before publishing.");return;}
       setSets(result.sets);setSelectedId(result.set.id);setDraft(cloneValue(result.set));setAiDraft(null);setBuilderMode("Editor");setValidationErrors([]);notify("Approved and published. AI did not publish without your action.");
@@ -1383,6 +1393,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <div className="nd-chat-set-tools">
               <Toggle checked={!!item.enabled&&item.status==="published"} label={"Enable "+item.name} onChange={checked=>{
                 if(checked){
+                  const restrictions=validateForAccount(item);
+                  if(restrictions.length){setValidationErrors(restrictions);notify("This set has validation errors. Open it to fix them.");return;}
                   const result=publishButtonSet(studioAccountId,item);
                   if(!result.ok){setValidationErrors(result.errors);notify("This set has validation errors. Open it to fix them.");return;}
                   setSets(result.sets);if(selectedId===item.id)setDraft(cloneValue(result.set));
