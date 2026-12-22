@@ -938,27 +938,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(!storyAddMode&&story&&storyAddOrigin==="viewer"){window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[storyAddMode,story?.id]);
   useEffect(()=>{if(storyDialog){window.requestAnimationFrame(()=>document.querySelector(".nd-story-dialog button")?.focus());}},[storyDialog]);
   useEffect(()=>{
-    if(!storyMenuOpen&&!storyDialog)return;
-    const onEscape=event=>{
-      if(event.key==="Escape"){
-        event.preventDefault();
-        if(storyDialog){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
-        else closeStoryMenu();
-      }
-    };
+    if(!storyMenuOpen)return;
     const onOutside=event=>{
-      if(!storyMenuOpen)return;
       const target=event.target;
       if(storyMenuRef.current?.contains(target)||storyMenuButtonRef.current?.contains(target))return;
       closeStoryMenu();
     };
-    document.addEventListener("keydown",onEscape);
     document.addEventListener("pointerdown",onOutside,true);
-    return()=>{
-      document.removeEventListener("keydown",onEscape);
-      document.removeEventListener("pointerdown",onOutside,true);
-    };
-  },[storyMenuOpen,storyDialog]);
+    return()=>document.removeEventListener("pointerdown",onOutside,true);
+  },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
   const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
