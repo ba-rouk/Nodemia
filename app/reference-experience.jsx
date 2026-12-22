@@ -126,7 +126,7 @@ const formatReelCount = value => {
   return String(amount);
 };
 
-function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet }) {
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
@@ -438,9 +438,11 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
     render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
   });
-  const openPublishConfirm = () => onOpenSheet?.({
+  const openPublishConfirm = () => onOpenDialog?.({
     title:"Publish nodemia.com?",
-    render:()=> <><p>This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Cancel</button><button type="button" className="is-primary" onClick={()=>{setPublished(true);closeOverlay();}}>Confirm preview</button></div></>
+    message:"This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.",
+    alert:true,
+    actions:[{label:"Cancel",variant:"outline"},{label:"Confirm preview",variant:"accent",onClick:()=>setPublished(true)}]
   });
   const openBookingPreview = () => onOpenSheet?.({
     title:"Book a consultation",
@@ -564,7 +566,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>;
 
   if (route === "/profile") return Profile();
-  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet}/>;
+  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenDialog={onOpenDialog} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet}/>;
   if (route === "/publish") return Publish();
   if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;
