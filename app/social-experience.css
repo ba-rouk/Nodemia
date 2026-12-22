@@ -2431,8 +2431,6 @@ body { font-size: 14px; }
 /* Uploaded story media fills the story canvas while preserving its source ratio. */
 .nd-story-media{position:relative;display:grid;min-height:0;flex:1;place-items:center;overflow:hidden;background:#050806}
 .nd-story-media img,.nd-story-media video{display:block;width:100%;height:100%;max-height:100%;object-fit:contain}
-.nd-story-mood-action{position:absolute;z-index:5;right:14px;bottom:78px;min-height:42px;padding:0 14px;border:1px solid #ffffff50;border-radius:999px;background:#ffffffed;color:#145b41;font-size:12px;font-weight:750}
-.nd-story-mood-action:disabled{opacity:.68}
 .nd-profile-mood-grid .nd-mood-media{position:relative;overflow:hidden;flex:0 0 8.25rem;padding:0;border:0}
 .nd-profile-mood-grid .nd-mood-media img{width:100%;height:100%;object-fit:cover}
 .nd-profile-mood-grid .nd-mood-media span{position:absolute;left:8px;bottom:8px;color:#fff;font-size:11px;text-shadow:0 1px 5px #000b}
@@ -3233,6 +3231,7 @@ body { font-size: 14px; }
 .nd-story-progress i:after{position:absolute;inset:0 auto 0 0;width:0;content:"";background:var(--nd-white)}
 .nd-story-progress i.is-done:after{width:100%}
 .nd-story-progress i.is-current:after{animation:nd-story-segment-fill 6s linear forwards}
+.nd-story-progress i.is-current.is-paused:after{animation-play-state:paused}
 .nd-story-progress i.is-upcoming:after{width:0}
 @keyframes nd-story-segment-fill{from{width:0}to{width:100%}}
 @media(max-width:699px){
