@@ -62,7 +62,29 @@ try {
     authScreen: !!document.querySelector(".auth-screen"),
     loadingScreen: !!document.querySelector(".loading-screen")
   }));
-  if (!initialState.appShell) throw new Error("Synthetic auth session was not accepted: " + JSON.stringify({ initialState, failures }));
+  if (!initialState.appShell) {
+    const stack = failures.find(item => item.startsWith("pageerror:")) || "";
+    const location = stack.match(/(\\/_next\\/static\\/chunks\\/[^:]+\\.js):(\\d+):(\\d+)/);
+    let codeContext = null;
+    if (location) {
+      const response = await page.request.get(baseURL + location[1]);
+      if (response.ok()) {
+        const source = await response.text();
+        const lines = source.split("\\n");
+        const lineNumber = Number(location[2]);
+        const column = Number(location[3]);
+        const sourceLine = lines[lineNumber - 1] || "";
+        codeContext = {
+          file: location[1],
+          line: lineNumber,
+          column,
+          aroundFailure: sourceLine.slice(Math.max(0, column - 2200), column + 2200),
+          declarations: [...source.matchAll(/(?:const|let|var)\\s+aN\\s*=/g)].slice(0, 20).map(match => ({ at: match.index, around: source.slice(Math.max(0, match.index - 100), match.index + 160 }))
+        };
+      }
+    }
+    throw new Error("Signed-in UI runtime failure: " + JSON.stringify({ initialState, failures, codeContext }));
+  }
   await page.waitForSelector(".nr-stories-row", { timeout: 15000 });
   await page.waitForSelector(".nr-suggestions-block", { timeout: 15000 });
 
