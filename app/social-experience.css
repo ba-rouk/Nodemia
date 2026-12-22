@@ -3342,3 +3342,5 @@ body { font-size: 14px; }
 }
 .nd-chat-studio-notice{display:block;min-width:0;margin:6px 0;padding:8px 10px;border:1px solid var(--nd-border);border-radius:9px;color:var(--nd-green);font-size:11px;overflow-wrap:anywhere}
 .nd-ai-synonym-suggestions label{min-height:44px}
+
+.nd-story-progress i.is-current.is-paused:after{animation-play-state:paused}
