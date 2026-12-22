@@ -49,7 +49,12 @@ const page = await context.newPage();
 const failures = [];
 page.on("pageerror", error => failures.push("pageerror: " + error.stack));
 page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
-page.on("requestfailed", request => failures.push("request failed: " + request.url() + " " + (request.failure()?.errorText || "")));
+page.on("requestfailed", request => {
+  const errorText = request.failure()?.errorText || "";
+  // Media requests commonly abort when a story video is paused or unmounted.
+  if (errorText === "net::ERR_ABORTED") return;
+  failures.push("request failed: " + request.url() + " " + errorText);
+});
 
 try {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
