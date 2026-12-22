@@ -91,7 +91,7 @@ function LakeArtwork() {
   </div>;
 }
 
-function ProductCard({ title, price, slot, kind, onAsk }) {
+function ProductCard({ title, price, slot, kind, onAsk, onShare }) {
   return <article className="nr-product-card">
     <div className={"nr-product-art nr-product-art-" + kind} data-slot={slot}>
       {/* Replace this CSS illustration with the corresponding product photograph. */}
@@ -99,7 +99,7 @@ function ProductCard({ title, price, slot, kind, onAsk }) {
       {kind === "chair" ? <svg viewBox="0 0 300 190" aria-hidden="true"><rect width="300" height="190" fill="#e9e5db"/><rect y="151" width="300" height="39" fill="#b9a489"/><path d="M76 58Q75 19 147 20Q220 20 216 58L206 103Q149 122 90 103Z" fill="none" stroke="#805034" strokeWidth="13"/><path d="M87 100Q148 119 207 100L212 117Q146 139 81 117Z" fill="#8b5939"/><path d="M91 114 83 178M202 114 216 178M104 120 111 176M193 120 185 176" stroke="#75472c" strokeWidth="9" strokeLinecap="round"/></svg> : null}
       {kind === "tray" ? <svg viewBox="0 0 300 190" aria-hidden="true"><rect width="300" height="190" fill="#e8e3d8"/><path d="M30 125 70 66 263 70 229 143Z" fill="#6e492f"/><path d="M38 118 75 76 252 79 219 133Z" fill="#8d5c37"/><path d="m83 83 50 0-16 43-59-2ZM145 84l43 0-15 45-45-1ZM199 84l39 0-16 42-38 0Z" fill="#bd8c5a" stroke="#70492e" strokeWidth="4"/></svg> : null}
     </div>
-    <div className="nr-product-copy"><strong>{title}</strong><span>{price}</span><div className="nr-product-card-actions"><button onClick={onAsk}>Ask about item</button><button type="button" className="nr-chat-circle" aria-label={"Chat about "+title} title={"Chat about "+title} onClick={onAsk}><Icon name="chat" size={19}/></button></div></div>
+    <div className="nr-product-copy"><strong>{title}</strong><span>{price}</span><div className="nr-product-card-actions"><button onClick={onAsk}>Ask about item</button><button type="button" className="nr-share-circle" aria-label={"Share "+title} title={"Share "+title} onClick={onShare}><Icon name="send" size={19}/></button><button type="button" className="nr-chat-circle" aria-label={"Chat about "+title} title={"Chat about "+title} onClick={onAsk}><Icon name="chat" size={19}/></button></div></div>
   </article>;
 }
 
@@ -471,7 +471,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-social-actions">
             <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
             <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
-            <button className="nr-metric" aria-label="Share product post" onClick={() => {navigator.clipboard?.writeText(window.location.origin + "/#/" + "home?post=product");}}><Icon name="send" size={22}/><span>7</span></button>
+            <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>7</span></button>
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => setDialog("product-details")}>Details</button>
@@ -489,7 +489,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-social-actions">
             <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
             <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
-            <button className="nr-metric" aria-label="Share hotel post" onClick={() => {navigator.clipboard?.writeText(window.location.href);}}><Icon name="send" size={22}/></button>
+            <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/></button>
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => setDialog("hotel-details")}>Check</button>
@@ -526,7 +526,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={() => setDialog("book") }><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
     <div className="nr-domain-chips"><span><Icon name="globe" size={14}/>Custom Domain: nodemia.com</span><button onClick={() => go("/publish/domain")}>Edit Custom Domain / DNS</button></div>
     <h3 className="nr-public-heading">Mood boards</h3><div className="nr-public-moods"><div className="nr-public-mood nr-mood-ui"><Icon name="layout" size={17}/>UI | UX</div><div className="nr-public-mood nr-mood-forms"><Icon name="pencil" size={17}/>Forms</div><div className="nr-public-mood nr-mood-photos"><Icon name="image" size={17}/>Photos</div></div>
-    <h3 className="nr-public-heading nr-products-heading">Products</h3><div className="nr-public-products"><ProductCard kind="lamp" slot="publish-lamp" title="Minimal Desk Lamp" price="75,000 RWF" onAsk={()=>onChat?.("product")}/><ProductCard kind="chair" slot="publish-chair" title="Arc Side Chair" price="245,000 RWF" onAsk={()=>onChat?.("chair")}/><ProductCard kind="tray" slot="publish-tray" title="Soko Desk Tray" price="32,000 RWF" onAsk={()=>onChat?.("tray")}/></div>
+    <h3 className="nr-public-heading nr-products-heading">Products</h3><div className="nr-public-products"><ProductCard kind="lamp" slot="publish-lamp" title="Minimal Desk Lamp" price="75,000 RWF" onAsk={()=>onChat?.("product")} onShare={()=>onOpenShare?.({type:"product",id:"mossgrove-lamp"})}/><ProductCard kind="chair" slot="publish-chair" title="Arc Side Chair" price="245,000 RWF" onAsk={()=>onChat?.("chair")} onShare={()=>onOpenShare?.({type:"product",id:"reference-chair",post:{id:"reference-chair",type:"product",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000}})}/><ProductCard kind="tray" slot="publish-tray" title="Soko Desk Tray" price="32,000 RWF" onAsk={()=>onChat?.("tray")} onShare={()=>onOpenShare?.({type:"product",id:"reference-tray",post:{id:"reference-tray",type:"product",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000}})}/></div>
   </div>;
 
   const Publish = () => <div className="nr-publish-screen">
