@@ -1227,3 +1227,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 }
 .nr-product-card-actions{display:flex;min-width:0;align-items:center;gap:8px}
 .nr-product-card-actions .nr-chat-circle{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center}
+
+.nr-mood.has-story-media{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;padding:7px;overflow:hidden}
+.nr-mood-story-preview{display:block;width:100%;height:39px;min-height:0;flex:0 0 39px;object-fit:cover;border-radius:8px}
+.nr-mood.has-story-media>span{position:relative;display:block;font-size:10px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
