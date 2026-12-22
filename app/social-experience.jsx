@@ -1616,6 +1616,39 @@ function PublicSite({handle:publicHandle,onChat}){
 
   const routePath=normalizeRoutePath(route).split("?")[0];
   useEffect(()=>{
+    if(routePath!=="/reels"){
+      document.body.classList.remove("nd-reels-active");
+      document.documentElement.style.removeProperty("--nav-h");
+      document.documentElement.style.removeProperty("--nr-nav-height");
+      return;
+    }
+    document.body.classList.add("nd-reels-active");
+    const root=document.documentElement;
+    let frame=0;
+    const measure=()=>{
+      window.cancelAnimationFrame(frame);
+      frame=window.requestAnimationFrame(()=>{
+        const nav=document.querySelector(".nd-unified-nav-wrap");
+        const height=nav?Math.ceil(nav.getBoundingClientRect().height):0;
+        root.style.setProperty("--nav-h",height+"px");
+        root.style.setProperty("--nr-nav-height",height+"px");
+      });
+    };
+    measure();
+    const nav=document.querySelector(".nd-unified-nav-wrap");
+    const observer=typeof ResizeObserver!=="undefined"&&nav?new ResizeObserver(measure):null;
+    observer?.observe(nav);
+    window.addEventListener("resize",measure);
+    return ()=>{
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize",measure);
+      document.body.classList.remove("nd-reels-active");
+      root.style.removeProperty("--nav-h");
+      root.style.removeProperty("--nr-nav-height");
+    };
+  },[routePath]);
+  useEffect(()=>{
     if(!routePath.startsWith("/chat/"))return;
     const appViewport=document.querySelector(".nd-app-viewport");
     if(appViewport)appViewport.scrollTop=0;
