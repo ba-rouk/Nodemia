@@ -1212,8 +1212,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     setChatItems(rows=>{
       const index=rows.findIndex(item=>item.id===activeChat.id);
-      if(index<0)return rows;
-      const updated={...rows[index],messages:[...(rows[index].messages||[]),...additions],preview:clean||(messageType==="sharedPost"?"Shared a post":""),time:"Now",triggerCooldowns:cooldowns,status};
+      const base=index>=0?rows[index]:activeChat;
+      const updated={...base,messages:[...(base.messages||[]),...additions],preview:clean||(messageType==="sharedPost"?"Shared a post":""),time:"Now",triggerCooldowns:cooldowns,status};
       return [updated,...rows.filter(item=>item.id!==activeChat.id)];
     });
     recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
