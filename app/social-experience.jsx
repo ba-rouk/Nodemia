@@ -502,6 +502,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions());
+  const followingRef=useRef(following);
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(true),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
@@ -1091,8 +1092,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function toggleFollow(value){
     const id=resolveFollowId(value);
-    const next={...following};
+    const next={...followingRef.current};
     if(next[id])delete next[id];else next[id]=true;
+    followingRef.current=next;
     saveFollowingState(next);
     setFollowing(next);
     notify(next[id]?"Following updated.":"Unfollowed.");
