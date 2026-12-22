@@ -3343,3 +3343,13 @@ body { font-size: 14px; }
 .nd-ai-synonym-suggestions label{min-height:44px}
 
 .nd-story-progress i.is-current.is-paused:after{animation-play-state:paused}
+
+
+/* Grouped fallback story tray uses one fixed-size tile per account. */
+.nd-social-story-group{position:relative;display:flex;width:64px;min-width:64px;height:80px;flex:0 0 64px}
+.nd-social-story-open{display:flex;width:64px;min-width:64px;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:transparent}
+.nd-social-story-open .nd-story-box{position:relative;display:grid;width:61px;height:61px;min-width:61px;min-height:61px;flex:0 0 61px;place-items:center;overflow:hidden;padding:0;border-radius:16px}
+.nd-social-story-open .nd-story-box>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.nd-social-story-open small{display:block;width:64px;max-width:64px;overflow:hidden;color:var(--nd-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.nd-social-story-add{position:absolute;right:-11px;bottom:15px;z-index:5;display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:var(--nd-green)}
+@media(prefers-reduced-motion:reduce){.nd-social-story-open,.nd-social-story-add{scroll-behavior:auto;transition:none}}
