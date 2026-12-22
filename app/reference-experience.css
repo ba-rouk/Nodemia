@@ -14,7 +14,7 @@
 .nr-top-actions button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#15191b;background:none;border:0}
 .nr-chip-row{display:flex;gap:8px;align-items:center;height:56px;min-height:56px;overflow-x:auto;overflow-y:hidden;padding:0 16px 9px;white-space:nowrap;scrollbar-width:none;background:#fff}
 .nr-chip-row::-webkit-scrollbar{display:none}
-.nr-chip{height:36px;border:1px solid #dfe2e4;border-radius:999px;padding:0 14px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#161b20;box-shadow:0 0 0 1px #f4f4f4 inset;flex:none}
+.nr-chip{height:36px;border:1px solid #dfe2e4;border-radius:999px;padding:0 14px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;background:var(--nd-white);color:var(--nd-ink);box-shadow:0 0 0 1px #f4f4f4 inset;flex:none}
 .nr-chip.is-active{background:#2A343D;color:#fff;border-color:#2A343D;box-shadow:none}
 .nr-plus-chip{width:40px;padding:0;font-size:23px;font-weight:400}
 .nr-feed-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:#fff;scrollbar-width:none;padding-bottom:4px}
@@ -207,7 +207,7 @@
 .nr-publish-actions button{height:38px;padding:0 13px;border:1px solid #e0e5e1;border-radius:9px;background:#fff;color:#26332b;font-size:10px;font-weight:600;white-space:nowrap}
 .nr-publish-actions button.is-primary{border-color:#e68b18;background:#e68b18;color:#fff;display:flex;align-items:center;gap:6px}
 .nr-publish-actions button:disabled{opacity:.55}
-.nr-dialog-backdrop{position:fixed;z-index:100;inset:0;display:grid;place-items:center;padding:18px;background:#111b16a6;backdrop-filter:blur(5px)}
+.nr-dialog-backdrop{position:fixed;z-index:var(--z-backdrop);inset:0;display:grid;place-items:center;padding:18px;background:#111b16a6;backdrop-filter:blur(5px)}
 .nr-dialog{width:min(420px,100%);padding:22px;border:1px solid #e7ebe7;border-radius:18px;background:#fff;color:#18221b;box-shadow:0 20px 70px #0003}
 .nr-dialog h2{margin:0 0 9px;font-size:19px;letter-spacing:-.4px}
 .nr-dialog p{margin:0;color:#68736b;font-size:13px;line-height:1.6}
@@ -301,7 +301,7 @@
 .nr-rating{font-size:13px;}
 .nr-hotel-price{font-size:14px;}
 .nr-amenities{font-size:12px;}
-.nr-dialog-backdrop{z-index:120;}
+.nr-dialog-backdrop{z-index:var(--z-backdrop);}
 .nr-profile-page{width:100%;min-height:100dvh;background:#fff;padding-bottom:calc(var(--nr-nav-height) + 28px + env(safe-area-inset-bottom));}
 .nr-profile-header{width:100%;height:auto;min-height:352px;padding:22px 18px 42px;isolation:isolate;}
 .nr-profile-header:before{content:"";position:absolute;inset:-25px;background:radial-gradient(ellipse at 82% 13%,#ffffff22 0 1%,transparent 34%),radial-gradient(ellipse at 12% 87%,#082d1d2c 0 1%,transparent 40%),repeating-linear-gradient(125deg,transparent 0 64px,#ffffff08 65px 67px,transparent 68px 127px);z-index:-1;}
@@ -402,7 +402,7 @@
 .nr-reel-comments-sheet form button:disabled{opacity:.45;}
 .nr-reel-sheet-actions{display:flex;gap:9px;margin-top:15px;}
 .nr-reel-sheet-actions button+button{background:#edf1ed;color:#26332b;}
-.nd-unified-nav-wrap{position:fixed;z-index:110;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding:0 6px env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;background:#fff;border-top:1px solid #e5e9e6;box-shadow:0 -3px 12px #17251a06;}
+.nd-unified-nav-wrap{position:fixed;z-index:var(--z-nav);left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding:0 6px env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;background:#fff;border-top:1px solid #e5e9e6;box-shadow:0 -3px 12px #17251a06;}
 .nd-unified-bottom-nav{width:100%;height:64px;display:flex;align-items:center;justify-content:space-around;gap:4px;}
 .nd-unified-bottom-nav button{flex:1;min-width:0;height:52px;display:flex;align-items:center;justify-content:center;border:0;border-radius:16px;background:transparent;color:#6B7280;}
 .nd-unified-bottom-nav button.is-active{color:#111827;}
@@ -1188,7 +1188,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 .nd-app-shell.nd-reels-shell .nr-reel-category-actions{min-height:44px!important;margin-bottom:0!important;padding-bottom:0!important}
 .nd-app-shell.nd-reels-shell .nr-reel-action-rail{margin-bottom:0!important;padding-bottom:0!important}
 .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap{
-  position:fixed!important;z-index:110!important;right:0!important;bottom:0!important;left:0!important;
+  position:fixed!important;z-index:var(--z-nav)!important;right:0!important;bottom:0!important;left:0!important;
   width:100%!important;height:calc(48px + env(safe-area-inset-bottom,0px))!important;min-height:0!important;max-height:none!important;
   margin:0!important;padding:0!important;transform:none!important;box-sizing:border-box;
   display:flex!important;align-items:flex-start!important;justify-content:center!important;
@@ -1234,5 +1234,5 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 
 
 /* Product-card share action uses the same compact icon-button treatment as chat. */
-.nr-product-card-actions .nr-share-circle{width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;flex:none;border:1px solid #dfe5e1;border-radius:50%;background:#fff;color:#161b20}
-.nr-product-card-actions .nr-share-circle:focus-visible{outline:2px solid #2E9E78;outline-offset:2px}
+.nr-product-card-actions .nr-share-circle{width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;flex:none;border:1px solid var(--nd-border);border-radius:50%;background:var(--nd-white);color:var(--nd-ink)}
+.nr-product-card-actions .nr-share-circle:focus-visible{outline:2px solid var(--nd-green);outline-offset:2px}
