@@ -47,7 +47,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
 
   const carouselRef = useRef(null);
   const [activeRows,setActiveRows] = useState(Array.isArray(message.rows) ? message.rows : []);
-  const [activeListTitle,setActiveListTitle] = useState(message.listTitle || "Choose an option");
+  const [activeListTitle,setActiveListTitle] = useState(activeListTitle || "Choose an option");
   const rowList = activeRows;
   const cards = Array.isArray(message.cards) && message.cards.length ? message.cards : (message.products || products);
   const catalogue = (message.products || products || []).filter(item => item && item.id && item.title);
@@ -223,7 +223,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
       </div>
       <div className="nd-business-carousel-dots" aria-label={"Showing product " + (carouselIndex + 1) + " of " + cards.length}>{cards.map((item, index) => <button key={item.id || index} type="button" aria-label={"Show product " + (index + 1)} aria-pressed={carouselIndex === index} onClick={() => { setCarouselIndex(index); carouselRef.current?.children[index]?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "start", block: "nearest" }); }}/>)}</div>
     </div> : null}
-    {message.type === "orderSummary" || message.type === "order-summary" ? <OrderSummary message={message} quantities={quantities} setQuantities={setQuantities} onAction={onAction} onNotify={onNotify}/> : null}
+    {message.type === "orderSummary" || message.type === "order-summary" ? <OrderSummary message={message} quantities={quantities} setQuantities={setQuantities} onReply={onReply} onAction={onAction} onNotify={onNotify}/> : null}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
     {primaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{primaryActionButtons}</div> : null}
     {secondaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
@@ -308,7 +308,7 @@ function flowId(message) {
   return message?.flow?.id || message?.flowId || [...(message?.buttons || []), ...(message?.secondaryButtons || [])].find(item => item.action?.type === "flow")?.action?.params?.flowId || "";
 }
 
-function OrderSummary({ message, quantities, setQuantities, onAction, onNotify }) {
+function OrderSummary({ message, quantities, setQuantities, onReply, onAction, onNotify }) {
   const items = message.order?.items || (message.attachedPost ? [message.attachedPost] : (message.products || []));
   const subtotal = items.reduce((total, item) => total + (Number(item.price) || 0) * Math.max(1, Number(quantities[item.id] || item.quantity || 1)), 0);
   return <section className="nd-business-order-summary">
@@ -323,7 +323,7 @@ function OrderSummary({ message, quantities, setQuantities, onAction, onNotify }
     {message.order?.deliveryNote ? <small>{message.order.deliveryNote}</small> : null}
     <span className="nd-business-order-status">Awaiting business confirmation</span>
     <div className="nd-business-sheet-actions">
-      <button type="button" onClick={() => onAction({ action: { type: "order", params: { items, subtotal, requiresConfirmation: true } }, label: "Confirm order" })}>Confirm order</button>
+      <button type="button" onClick={() => { const summary = "Order request: " + items.map(item => Math.max(1, Number(quantities[item.id] || item.quantity || 1)) + " × " + item.title).join(", ") + ". Subtotal " + subtotal.toLocaleString("en-US") + " RWF. Awaiting business confirmation."; onReply?.(summary); onAction({ action: { type: "order", params: { items, subtotal, requiresConfirmation: true } }, label: "Confirm order" }); }}>Confirm order</button>
       <button type="button" onClick={() => onAction({ action: { type: "order", params: { edit: true } }, label: "Edit" })}>Edit</button>
       <button type="button" onClick={() => onNotify("Payment is handled by the business and is not connected yet.")}>Pay</button>
     </div>
