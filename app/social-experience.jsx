@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import ShareSheet from "./share-sheet";
+import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -491,6 +494,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
+  const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false);
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -517,6 +521,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const holdTimer=useRef(null),holdStart=useRef(0);
 
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
+  useEffect(()=>{let root=document.getElementById("overlay-root");const created=!root;if(!root){root=document.createElement("div");root.id="overlay-root";}document.body.appendChild(root);setOverlayRoot(root);return()=>{if(created&&root.parentNode)root.parentNode.removeChild(root);};},[]);
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   function notify(s){setToast(s);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
