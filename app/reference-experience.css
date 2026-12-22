@@ -1198,10 +1198,10 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   margin:0!important;padding:0!important;gap:4px;box-sizing:border-box;
 }
 .nd-app-shell.nd-reels-shell .nd-unified-bottom-nav>button{
-  height:44px!important;min-height:44px!important;max-height:44px!important;margin:0!important;
+  height:48px!important;min-height:48px!important;max-height:48px!important;margin:0!important;
 }
 .nd-app-shell.nd-reels-shell .nd-unified-bottom-nav>.nd-unified-ai{
-  width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+  width:48px!important;min-width:48px!important;height:48px!important;min-height:48px!important;
 }
 @media(min-width:700px){
   .nd-app-shell.nd-reels-shell .nr-reel-item{display:flex!important;align-items:stretch!important;justify-content:center!important}
