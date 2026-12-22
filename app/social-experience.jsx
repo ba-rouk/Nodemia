@@ -725,7 +725,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     },300);
   }
   function beginStoryPointer(event){
-    if(!story||event.target?.closest?.("button,input,textarea,select,.nd-story-reply-form,.nd-story-owner-menu"))return;
+    if(!story||storyMenuOpen||sheet||storyDialog||storyAddMode||event.target?.closest?.("button,input,textarea,select,.nd-story-reply-form,.nd-story-owner-menu"))return;
     if(event.pointerType==="mouse"&&event.button!==0)return;
     const target=event.currentTarget;
     storyGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,time:Date.now(),held:false,moved:false};
