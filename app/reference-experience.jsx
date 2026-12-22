@@ -497,7 +497,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
-            <button className="nr-action-pill nr-buy-pill" onClick={() => setDialog("product-details")}>Buy</button>
+            <button className="nr-action-pill nr-buy-pill" onClick={() => openProductDetails("product")}>Buy</button>
             <CartButton/>
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
@@ -515,7 +515,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
-            <button className="nr-action-pill nr-book-pill" onClick={() => setDialog("hotel-details")}>Book</button>
+            <button className="nr-action-pill nr-book-pill" onClick={() => openProductDetails("hotel")}>Book</button>
             <CartButton/>
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
@@ -558,7 +558,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     <main className={"nr-publish-workspace " + (publishMode==="desktop"?"is-desktop":"is-mobile")}>
       {publishMode==="desktop" ? <div className="nr-browser-frame"><div className="nr-browser-bar"><i/><i/><i/><span>https://nodemia.com</span></div><PublicProfile/></div> : <div className="nr-preview-phone"><div className="nr-preview-island"/><ScaledPhonePreview><PublicProfile/></ScaledPhonePreview></div>}
     </main>
-    <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={() => setDialog("publish")}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button>{published ? <a href="#/publish" className="nr-publish-unpublish-link" onClick={event => {event.preventDefault();setPublished(false);}}>Unpublish</a> : null}</div></footer>
+    <footer className="nr-publish-action-panel"><div className="nr-ready-title">{published ? "Preview marked live at: nodemia.com" : "Ready to publish to: nodemia.com"}</div><div className="nr-ready-subline">Subdomain: nodemia.socialnetwork.com • DNS and SSL verification still required.</div><div className="nr-publish-actions"><button className="is-primary" disabled={published} onClick={openPublishConfirm}><Icon name="check" size={15}/>{published?"Preview marked live":"Publish to Web"}</button><button onClick={() => go("/customize")}>Edit Customizations</button>{published ? <a href="#/publish" className="nr-publish-unpublish-link" onClick={event => {event.preventDefault();setPublished(false);}}>Unpublish</a> : null}</div></footer>
 
 
   </div>;
