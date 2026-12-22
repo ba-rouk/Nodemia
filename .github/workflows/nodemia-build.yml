@@ -23,9 +23,29 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
       - name: Build production app
         env:
           NEXT_TELEMETRY_DISABLED: 1
           NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-check-publishable-key
         run: npm run build
+      - name: Start production server
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-check-publishable-key
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/nodemia-next.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/nodemia-next.log
+          exit 1
+      - name: Check responsive layout and core overlays
+        env:
+          SMOKE_BASE_URL: http://127.0.0.1:3000
+        run: node scripts/viewport-smoke.mjs
