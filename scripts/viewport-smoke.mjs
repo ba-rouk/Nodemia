@@ -70,16 +70,16 @@ try {
       const response = await page.request.get(baseURL + location[1]);
       if (response.ok()) {
         const source = await response.text();
-        const lines = source.split("\\n");
+        const sourceLines = source.split(/\r?\n/);
         const lineNumber = Number(location[2]);
         const column = Number(location[3]);
-        const sourceLine = lines[lineNumber - 1] || "";
+        const sourceLine = sourceLines[lineNumber - 1] || "";
         codeContext = {
           file: location[1],
           line: lineNumber,
           column,
           aroundFailure: sourceLine.slice(Math.max(0, column - 2200), column + 2200),
-          declarations: [...source.matchAll(/(?:const|let|var)\\s+aN\\s*=/g)].slice(0, 20).map(match => ({ at: match.index, around: source.slice(Math.max(0, match.index - 100), match.index + 160 }))
+          declarationSnippets: source.split("aN").slice(0, 12).map(part => part.slice(-120, 120))
         };
       }
     }
