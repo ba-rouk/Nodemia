@@ -523,7 +523,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const overlayStateRef=useRef(null);
   overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantState,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
-  useEffect(()=>{let root=document.getElementById("overlay-root");const created=!root;if(!root){root=document.createElement("div");root.id="overlay-root";}document.body.appendChild(root);setOverlayRoot(root);return()=>{if(created&&root.parentNode)root.parentNode.removeChild(root);};},[]);
+  useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
   const overlayOpen=!!(sheet||story||assistantState!=="closed"||globalError||businessOverlayOpen);
   useEffect(()=>{
     if(!overlayRoot||!overlayOpen)return;
@@ -582,7 +582,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[overlayRoot,overlayOpen]);
 
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
-  function notify(s){setToast(s);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
+  function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
   function showStoryHeartBurst(id){
     setStoryBurstId(id);
