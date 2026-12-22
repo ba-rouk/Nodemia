@@ -851,7 +851,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[story?.id,storyIndex,storyMenuOpen,storyDialog,storyAddMode]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
-  function openSheet(kind,data={}){setSheet({kind,...data});}
+  function openSheet(kind,data={}){
+    if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
+    setSheet({kind,...data});
+  }
+  function openDialog({title,message,actions=[],alert=false,onClose}={}){
+    setSheet({kind:"ui-dialog",title,message,actions,alert,onClose});
+  }
+  const ui={openSheet,openDialog,toast:notify};
+  function openShareSheet({type="post",id,post}={}){
+    const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
+    openSheet("share",{post:found||{id,type,title:"Shared on Nodemia",account:"Nodemia"},shareType:type,shareId:id||found?.id});
+  }
+  function sendSharedPost(contact,message,post){
+    if(!contact||!post)return;
+    let conversation=chatItems.find(item=>item.id===contact.id||String(item.name).toLowerCase()===String(contact.name).toLowerCase());
+    if(!conversation){
+      conversation={id:contact.id,name:contact.name,handle:contact.handle,initials:contact.initials,tone:contact.tone,verified:contact.verified,kind:contact.kind||"person",preview:"Shared a post",time:"Now",unread:0,messages:[]};
+      setChatItems(rows=>[conversation,...rows]);
+    }
+    sendCustomerMessage(conversation,message||"Shared a post with you.",post,"sharedPost");
+  }
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
