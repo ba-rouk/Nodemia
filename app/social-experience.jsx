@@ -579,7 +579,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       Object.assign(body.style,saved);window.scrollTo(0,scrollY);
       if(active&&active.isConnected)window.requestAnimationFrame(()=>active.focus?.({preventScroll:true}));
     };
-  },[overlayRoot,overlayOpen]);
+  },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,assistantState,businessOverlayOpen]);
 
   const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
@@ -649,11 +649,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function dismissStoryDialog(){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
   function requestAddToMoodBoards(){
     closeStoryMenu(true);
-    if(moodBoards.length>1){setStoryDialog("boards");return;}
+    if(moodBoards.length>1){
+      openSheet({title:"Add to Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);addStoryToBoard(board.id);}}>{board.name}</button>)}</div>});
+      return;
+    }
     if(moodBoards[0])addStoryToBoard(moodBoards[0].id);
   }
   function removeCurrentStory(){
     if(!story)return;
+    setSheet(null);
     const current=story;
     const nextItems=storyGroup.filter(item=>item.id!==current.id);
     setStoryMenuOpen(false);setStoryDialog("");
@@ -830,7 +834,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       timerState.remaining=6000;
       timerState.startedAt=0;
     }
-    const paused=storyMenuOpen||!!storyDialog||storyAddMode;
+    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode;
     if(paused){
       if(timerState.startedAt){
         timerState.remaining=Math.max(0,timerState.remaining-(Date.now()-timerState.startedAt));
@@ -1108,7 +1112,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1}>
             <button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
             <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);setStoryDialog("delete");}}>Delete story</button>
+            <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button>
           </div>:null}
         </header>
         {storyMedia?.url?<div className="nd-story-media" onClick={event=>{event.stopPropagation();handleStoryTap(false);}} onDoubleClick={event=>{event.stopPropagation();likeStory();}}>
