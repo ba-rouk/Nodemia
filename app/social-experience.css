@@ -3468,3 +3468,7 @@ body { font-size: 14px; }
  .nd-story-stage.is-transitioning,.nd-story-viewer-footer,.nd-story-full.is-held .nd-story-progress,.nd-story-full.is-held .nd-story-viewer-header{transition:none!important}
  .nd-story-progress i.is-current:after{animation:none!important;width:100%}
 }
+
+/* Nested story sheets and confirms sit one level above the viewer. */
+.nd-sheet-backdrop.is-nested{z-index:calc(var(--z-backdrop) + 10)}
+.nd-sheet-backdrop.is-nested .nd-bottom-sheet{z-index:calc(var(--z-sheet) + 10)}
