@@ -432,7 +432,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -474,7 +474,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const CartButton = () => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={19}/></button>;
 
   const isFollowingSuggestion = suggestion => !!following[resolveFollowId(suggestion.id)];
-  const followSuggestion = suggestion => onToggleFollow?.(suggestion.id);
+  const followSuggestion = suggestion => onToggleSuggestionFollow?.(suggestion.id);
   const renderSuggestionCard = suggestion => <article className="nr-suggestion-card" key={suggestion.id}>
     <button type="button" className="nr-suggestion-dismiss" aria-label={"Dismiss "+suggestion.name} onClick={()=>onDismissSuggestion?.(suggestion.id)}><Icon name="close" size={17}/></button>
     <div className={"nr-suggestion-avatar tone-"+(suggestion.tone||"mint")}>
@@ -487,7 +487,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </article>;
   const openAllSuggestions = () => onOpenSheet?.({
     title:"Suggested for you",
-    render:()=> <SuggestedAccountsSheet suggestions={followSuggestions} following={following} onToggleFollow={onToggleFollow}/>
+    render:()=> <SuggestedAccountsSheet suggestions={followSuggestions} following={following} onToggleFollow={onToggleSuggestionFollow}/>
   });
   const scrollSuggestions = direction => {
     const node=suggestionsTrackRef.current;
