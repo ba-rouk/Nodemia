@@ -226,7 +226,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {message.type === "orderSummary" || message.type === "order-summary" ? <OrderSummary message={message} quantities={quantities} setQuantities={setQuantities} onReply={onReply} onAction={onAction} onNotify={onNotify}/> : null}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
     {primaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{primaryActionButtons}</div> : null}
-    {secondaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
+    {secondaryActionButtons.length ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
     {footer ? <small className="nd-business-message-footer">{footer}</small> : null}
     {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
