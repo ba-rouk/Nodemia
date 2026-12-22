@@ -1350,7 +1350,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
     return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()}>
       <div className={"nd-story-full"+(storyHeld?" is-held":"")} onClick={event=>event.stopPropagation()}>
-        <div className="nd-story-stage"+transitionClass} style={stageStyle}
+        <div className={"nd-story-stage"+transitionClass} style={stageStyle}
           onPointerDown={beginStoryPointer}
           onPointerMove={moveStoryPointer}
           onPointerUp={endStoryPointer}
