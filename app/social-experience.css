@@ -3141,7 +3141,7 @@ body { font-size: 14px; }
 .nd-business-product-card>b{font-size:11px}
 .nd-business-product-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .nd-business-product-actions button{min-width:44px;min-height:44px;flex:1 1 80px;padding:6px 9px;border:1px solid var(--nd-border);border-radius:9px;background:var(--nd-paper);color:var(--nd-green);font-size:10px;font-weight:750;white-space:normal}
-.nd-business-carousel-dots{display:flex;justify-content:center;gap:7px}
+.nd-business-carousel-dots{display:flex;width:100%;max-width:100%;justify-content:flex-start;gap:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .nd-business-carousel-dots button{width:10px;height:10px;min-width:10px;min-height:10px;padding:0;border:1px solid var(--nd-green);border-radius:50%;background:var(--nd-white)}
 .nd-business-carousel-dots button[aria-pressed="true"]{background:var(--nd-green)}
 .nd-business-order-summary{display:flex;flex-direction:column;gap:9px;padding:10px;border:1px solid var(--nd-border);border-radius:12px;background:var(--nd-paper)}
@@ -3208,7 +3208,7 @@ body { font-size: 14px; }
 }
 .nd-product-chat-button{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center;margin-top:8px;padding:0;border:0;border-radius:50%;background:var(--nd-green);color:var(--nd-white)}
 
-.nd-business-carousel-dots button{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center;padding:0;border:0;border-radius:50%;background:transparent}
+.nd-business-carousel-dots::-webkit-scrollbar{display:none}.nd-business-carousel-dots button{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;place-items:center;padding:0;border:0;border-radius:50%;background:transparent}
 .nd-business-carousel-dots button::before{content:"";display:block;width:10px;height:10px;border:1px solid var(--nd-green);border-radius:50%;background:var(--nd-white)}
 .nd-business-carousel-dots button[aria-pressed="true"]::before{background:var(--nd-green)}
 .nd-business-form-sheet label{min-height:44px}
