@@ -520,6 +520,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantState,setAssistantState]=useState("closed"),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   const holdTimer=useRef(null),holdStart=useRef(0);
 
+  const overlayStateRef=useRef(null);
+  overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantState,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{let root=document.getElementById("overlay-root");const created=!root;if(!root){root=document.createElement("div");root.id="overlay-root";}document.body.appendChild(root);setOverlayRoot(root);return()=>{if(created&&root.parentNode)root.parentNode.removeChild(root);};},[]);
   const overlayOpen=!!(sheet||story||assistantState!=="closed"||globalError||businessOverlayOpen);
@@ -539,24 +541,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const viewport=window.visualViewport;
     const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
     updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
+    const getScope=()=>overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
     const frame=window.requestAnimationFrame(()=>{
-      const target=overlayRoot.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
+      const scope=getScope();
+      const target=scope.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
       target?.focus?.({preventScroll:true});
     });
     const onKeyDown=event=>{
+      const activeState=overlayStateRef.current||{};
       if(event.key==="Escape"){
         event.preventDefault();
-        if(sheet){setSheet(null);sheet.onClose?.();}
-        else if(storyDialog)setStoryDialog("");
-        else if(storyMenuOpen)closeStoryMenu();
-        else if(story){setStory(null);setStoryGroup([]);}
-        else if(assistantState!=="closed"){setAssistantState("closed");setAssistantMenu(false);}
-        else if(businessOverlayOpen)businessOverlayClose();
-        else if(globalError)setGlobalError(null);
+        if(activeState.sheet){setSheet(null);activeState.sheet.onClose?.();}
+        else if(activeState.storyDialog)setStoryDialog("");
+        else if(activeState.storyMenuOpen)closeStoryMenu();
+        else if(activeState.story){setStory(null);setStoryGroup([]);}
+        else if(activeState.assistantState!=="closed"){setAssistantState("closed");setAssistantMenu(false);}
+        else if(activeState.businessOverlayOpen)activeState.businessOverlayClose?.();
+        else if(activeState.globalError)setGlobalError(null);
         return;
       }
       if(event.key==="Tab"){
-        const nodes=Array.from(overlayRoot.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(node=>node.getClientRects().length);
+        const scope=getScope();
+        const nodes=Array.from(scope.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(node=>node.getClientRects().length);
         if(!nodes.length){event.preventDefault();return;}
         const first=nodes[0],last=nodes[nodes.length-1];
         if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
