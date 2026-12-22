@@ -564,7 +564,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType("story");setSelectedMedia([]);setMultiSelect(false);setCreateCaption("");setCreateTitle("");
+    setCreateType("story");setSelectedMedia([]);setMultiSelect(false);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
     go("/create/media");
   }
   function closeStoryMenu(restoreFocus=true){
@@ -1866,6 +1866,10 @@ function PublicSite({handle:publicHandle,onChat}){
         openChat(conversation,targetPost);
       }}
       stories={homeStories}
+      moodBoards={moodBoards}
+      moodBoardMedia={moodBoardMedia}
+      mediaItems={mediaItems}
+      studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
       renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openSheet("share",{post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
       onOpenStory={story=>openStoryGroup(story)}
