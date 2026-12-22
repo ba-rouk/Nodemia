@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReferenceExperience from "./reference-experience";
-import { buildPostMessage, getButtonSets, getPostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification } from "../lib/chat-buttons";
+import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
@@ -1024,7 +1024,289 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function Customize(){return <div className="nd-page"><Header title="Customize with AI" subtitle="Your profile is a programmable space."/><div className="nd-custom-preview" style={{background:profileTheme==="Warm orange"?"linear-gradient(145deg,#F28C28,#F5B50A)":"linear-gradient(145deg,#528A74,#1F5242)"}}><Avatar initials={initials} tone="sunset" size="xl"/><h2>{profileName}</h2><p>{profileBio}</p><small>{handle}.nodemia.com</small></div><div className="nd-tabs">{["AI builder","Manual","History"].map(x=><button key={x} className={customTab===x?"is-active":""} onClick={()=>setCustomTab(x)}>{x}</button>)}</div>{customTab==="AI builder"?<><Field label="Describe the change you want…" value={aiPrompt} onChange={setAiPrompt} multiline placeholder="Make my profile feel like a digital design portfolio…"/><div className="nd-choice-chips">{["Make it a portfolio","Add a booking button","Use a warm orange theme","Show my products first"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>setProposal(true)}>Generate proposal</Button>{proposal?<Card><Title title="Before / after proposal"/><p>Before: {profileBio}</p><p>After: {aiPrompt||"A portfolio-led profile with featured work and contact options."}</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve profile changes",action:"profile",before:profileBio,after:aiPrompt,risk:"Only the profile fields shown will be updated."})}>Approve</Button><Button variant="outline" onClick={()=>setProposal(false)}>Discard</Button></div></Card>:null}</>:customTab==="Manual"?<><Title title="Theme swatches"/><div className="nd-choice-chips">{["Evergreen","Warm orange","Minimal","Midnight"].map(x=><Chip key={x} active={profileTheme===x} onClick={()=>setProfileTheme(x)}>{x}</Chip>)}</div><Title title="Layout"/><div className="nd-choice-chips">{["Grid","List","Magazine"].map(x=><Chip key={x} onClick={()=>notify(x+" layout selected.")}>{x}</Chip>)}</div><Title title="Widgets"/>{["Links","Mood boards","Products","Booking","Music","Map"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x==="Links"||x==="Mood boards"} onChange={()=>notify(x+" widget changed.")}/></div>)}<Title title="Navigation items"/>{["Posts","Reels","Storefront"].map(x=><div className="nd-list-row" key={x}>{x} <span>☷</span></div>)}<Button variant="soft" onClick={()=>go("/integrations")}>Developer mode ↗</Button></>:<Card><Title title="Version history"/>{["Current · Evergreen","Portfolio layout · 18 Dec","Original profile · 12 Dec"].map(x=><div className="nd-list-row" key={x}>{x}<button onClick={()=>notify("Version restored in preview.")}>Restore</button></div>)}</Card>}</div>;}
 
-  function Studio(){const sub=route.split("/")[2];if(!sub)return <div className="nd-page"><Header title="Business Studio" subtitle="Good morning, Mossgrove Studio."/><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
+
+  function StudioChatButtons(){
+    const studioAccountId=accountType==="Business"?businessAccountId(profileName):"mossgrove-studio";
+    const [sets,setSets]=useState([]);
+    const [selectedId,setSelectedId]=useState("");
+    const [draft,setDraft]=useState(null);
+    const [templates,setTemplates]=useState(getPostTemplates(studioAccountId));
+    const [templateSaved,setTemplateSaved]=useState(false);
+    const [testMessage,setTestMessage]=useState("How much does it cost?");
+    const [testPostId,setTestPostId]=useState("");
+    const [testResult,setTestResult]=useState(null);
+    const [deleteConfirmId,setDeleteConfirmId]=useState("");
+    const [prompt,setPrompt]=useState("");
+    const [aiDraft,setAiDraft]=useState(null);
+    const [aiSelectedSuggestions,setAiSelectedSuggestions]=useState([]);
+    const [aiPriority,setAiPriority]=useState(50);
+    const [aiNotice,setAiNotice]=useState("");
+    const [demoView,setDemoView]=useState("Owner");
+    const [builderMode,setBuilderMode]=useState("Editor");
+    const [validationErrors,setValidationErrors]=useState([]);
+    const isBusiness=accountType==="Business";
+    const allowedActions=isBusiness
+      ?["reply","url","call","copy","catalogue","addToCart","order","book","location","flow","handoff","goToSet","aiCustom","list"]
+      :["reply","url","call","copy","goToSet"];
+    const postsForTest=POSTS.filter(post=>["product","hotel","service","event","education","business"].includes(post.type));
+    const cloneValue=value=>JSON.parse(JSON.stringify(value));
+    const selectedSet=sets.find(item=>item.id===selectedId)||null;
+    const errors=draft?validateButtonSet(draft):[];
+    const testPost=postsForTest.find(post=>post.id===testPostId)||null;
+    const draftButtons=group=>draft?.message?.[group]||[];
+
+    useEffect(()=>{
+      const loaded=getButtonSets(studioAccountId);
+      const nextSets=loaded.length?loaded:[{
+        id:"new-button-set-"+Date.now(),name:"Welcome",accountId:studioAccountId,businessType:"Retail / products",
+        enabled:false,priority:50,status:"draft",version:1,createdBy:"owner",
+        trigger:{kind:"firstMessage",categories:[],postIds:[],keywords:[],matchMode:"any",appliesTo:"allChats",cooldownMinutes:10},
+        message:{type:"text",header:"",body:"Hello! How can we help?",footer:"",buttons:[],rows:[],cards:[]}
+      }];
+      setSets(nextSets);setSelectedId(nextSets[0]?.id||"");setDraft(nextSets[0]?cloneValue(nextSets[0]):null);
+      setTemplates(getPostTemplates(studioAccountId));
+    },[studioAccountId]);
+
+    const updateDraft=updater=>setDraft(current=>{
+      if(!current)return current;
+      return typeof updater==="function"?updater(cloneValue(current)):{...current,...updater};
+    });
+    function persistSets(next){setSets(next);saveButtonSets(studioAccountId,next);}
+    function selectSet(item){setSelectedId(item.id);setDraft(cloneValue(item));setValidationErrors([]);setTestResult(null);setBuilderMode("Editor");}
+    function newSet(){
+      const item={id:"button-set-"+Date.now(),name:"New button set",accountId:studioAccountId,businessType:"Retail / products",enabled:false,priority:50,status:"draft",version:1,
+        trigger:{kind:"keyword",categories:[],postIds:[],keywords:[],matchMode:"any",appliesTo:"allChats",cooldownMinutes:10},
+        message:{type:"text",header:"",body:"",footer:"",buttons:[],rows:[],cards:[]},createdBy:"owner"};
+      persistSets([...sets,item]);selectSet(item);
+    }
+    function saveDraft(){
+      if(!draft)return;
+      const next={...cloneValue(draft),status:"draft",enabled:false,updatedAt:new Date().toISOString()};
+      const all=sets.some(item=>item.id===next.id)?sets.map(item=>item.id===next.id?next:item):[...sets,next];
+      persistSets(all);setDraft(next);setValidationErrors([]);notify("Draft saved. It will not run until published.");
+    }
+    function publishDraft(){
+      if(!draft)return;
+      const result=publishButtonSet(studioAccountId,{...draft,enabled:true});
+      if(!result.ok){setValidationErrors(result.errors);return;}
+      setSets(result.sets);setDraft(cloneValue(result.set));setSelectedId(result.set.id);setValidationErrors([]);notify("Button set published.");
+    }
+    function unpublish(){
+      if(!draft)return;
+      const next=unpublishButtonSet(studioAccountId,draft.id);
+      if(!next)return;
+      const all=sets.map(item=>item.id===next.id?next:item);
+      setSets(all);setDraft(cloneValue(next));notify("Button set unpublished.");
+    }
+    function duplicateSet(item){
+      const copy=cloneValue(item);
+      copy.id="copy-"+Date.now();copy.name=item.name+" copy";copy.status="draft";copy.enabled=false;copy.priority=Math.min(100,Number(item.priority||50)+1);copy.version=1;copy.versions=[];copy.createdBy="owner";copy.updatedAt=new Date().toISOString();
+      persistSets([...sets,copy]);selectSet(copy);notify("Button set duplicated as a draft.");
+    }
+    function deleteSet(){
+      if(!deleteConfirmId)return;
+      const next=sets.filter(item=>item.id!==deleteConfirmId);
+      persistSets(next);setDeleteConfirmId("");
+      if(selectedId===deleteConfirmId){setSelectedId(next[0]?.id||"");setDraft(next[0]?cloneValue(next[0]):null);}
+      notify("Button set deleted.");
+    }
+    function movePriority(item,direction){
+      const value=Math.max(1,Math.min(100,Number(item.priority||50)+direction));
+      const next=sets.map(row=>row.id===item.id?{...row,priority:value,updatedAt:new Date().toISOString()}:row);
+      persistSets(next);if(draft?.id===item.id)setDraft(current=>({...current,priority:value}));
+    }
+    function loadPreset(type){
+      const buttons=getBusinessTypePreset(type).filter(item=>allowedActions.includes(item.action.type));
+      updateDraft(current=>({...current,businessType:type,message:{...current.message,buttons,secondaryButtons:[]}}));
+    }
+    function updateButton(index,patch,group="buttons"){
+      updateDraft(current=>({...current,message:{...current.message,[group]:(current.message[group]||[]).map((item,i)=>i===index?{...item,...patch}:item)}}));
+    }
+    function addButton(group="buttons"){
+      updateDraft(current=>({...current,message:{...current.message,[group]:[...(current.message[group]||[]),{id:"button-"+Date.now(),label:"New action",action:{type:"reply",params:{text:"New action"}},requiresApproval:false}]}}));
+    }
+    function removeButton(index,group="buttons"){
+      updateDraft(current=>({...current,message:{...current.message,[group]:(current.message[group]||[]).filter((item,i)=>i!==index)}}));
+    }
+    function moveButton(index,direction,group="buttons"){
+      updateDraft(current=>{
+        const rows=[...(current.message[group]||[])],target=index+direction;
+        if(target<0||target>=rows.length)return current;
+        [rows[index],rows[target]]=[rows[target],rows[index]];
+        return {...current,message:{...current.message,[group]:rows}};
+      });
+    }
+    function actionParams(buttonValue){
+      const type=buttonValue.action?.type||"reply",params=buttonValue.action?.params||{},index=buttonValue.index,group=buttonValue.group||"buttons";
+      if(type==="url")return <Field label="HTTPS URL" value={params.url||""} onChange={value=>updateButton(index,{action:{type,params:{...params,url:value}}},group)} placeholder="https://example.com"/>;
+      if(type==="call")return <Field label="Phone number" value={params.phone||""} onChange={value=>updateButton(index,{action:{type,params:{...params,phone:value}}},group)} placeholder="+250…"/>;
+      if(type==="copy")return <Field label="Code / text to copy" value={params.code||params.text||""} onChange={value=>updateButton(index,{action:{type,params:{...params,code:value}}},group)}/>;
+      if(type==="reply")return <Field label="Reply text" value={params.text||""} onChange={value=>updateButton(index,{action:{type,params:{...params,text:value}}},group)}/>;
+      if(type==="goToSet")return <label className="nd-field"><span>Open published set</span><select value={params.setId||""} onChange={event=>updateButton(index,{action:{type,params:{...params,setId:event.target.value}}},group)}><option value="">Choose set…</option>{sets.filter(item=>item.id!==draft?.id&&item.status==="published").map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>;
+      if(type==="addToCart"||type==="order")return <label className="nd-field"><span>Approved product</span><select value={params.productId||""} onChange={event=>updateButton(index,{action:{type,params:{...params,productId:event.target.value}}},group)}><option value="">Attached post / choose…</option>{getApprovedCatalogue(studioAccountId).map(item=><option key={item.id} value={item.id}>{item.title} · {Number(item.price||0).toLocaleString("en-US")} RWF</option>)}</select></label>;
+      return null;
+    }
+    function testTrigger(){
+      if(!draft)return;
+      const result=matchTrigger(testMessage,testPost,sets.filter(item=>item.status==="published"),{
+        sender:"customer",isCustomerMessage:true,isFirstMessage:true,isNewChat:true,isFirstMessageWithPost:!!testPost,
+        isBusinessOpen:true,now:Date.now(),cooldowns:{},accountId:studioAccountId
+      });
+      setTestResult(result?{name:result.set.name,reason:result.reason}:{name:"No match",reason:"No published set matched. Fallback: "+(agentOn?"AI assistant":"Talk to team")});
+    }
+    function saveTemplates(){
+      savePostTemplates(studioAccountId,templates);setTemplateSaved(true);window.setTimeout(()=>setTemplateSaved(false),2200);notify("Post enquiry templates saved.");
+    }
+    async function generateAiDraft(){
+      const currentPrompt=prompt.trim();
+      if(!currentPrompt){setAiNotice("Describe the trigger and the buttons you want first.");return;}
+      setAiNotice("");
+      const changeMatch=currentPrompt.match(/^\s*add\s+(?:a|an)\s+(.+?)\s+button\b/i);
+      if(changeMatch&&draft){
+        const label=changeMatch[1].trim(),text=normaliseTriggerText(label);
+        let action={type:"reply",params:{text:label}};
+        if(text.includes("share location"))action={type:"location",params:{requestConsent:true}};
+        else if(text.includes("talk to team"))action={type:"handoff",params:{}};
+        else if(text.includes("catalogue"))action={type:"catalogue",params:{}};
+        else if(text==="order")action={type:"order",params:{}};
+        const before=cloneValue(draft);
+        const after={...cloneValue(draft),status:"draft",enabled:false,createdBy:"ai",message:{...draft.message,buttons:[...(draft.message.buttons||[]),{id:"ai-"+Date.now(),label,action,requiresApproval:action.type==="order"}]}};
+        setAiDraft({set:after,before,mode:"change",keywords:after.trigger.keywords||[],suggestions:[],rejectedActions:[]});setAiSelectedSuggestions([]);
+        setAiNotice("Review this before / after change. It has not been published.");return;
+      }
+      const result=await aiProvider.draftButtonSet(currentPrompt,{accountId:studioAccountId,accountType,businessType:draft?.businessType||"Retail / products",catalogue:getApprovedCatalogue(studioAccountId)});
+      setAiDraft(result);setAiPriority(50);setAiSelectedSuggestions([]);
+      setAiNotice((result.rejectedActions||[]).length?"Unavailable actions were skipped for this account: "+result.rejectedActions.join(", "):"AI generated a draft. It is not live until you approve and publish it.");
+    }
+    function applySuggestedKeywords(){
+      if(!aiDraft)return;
+      const current=aiDraft.set.trigger.keywords||[];
+      const additions=aiSelectedSuggestions.filter(item=>!current.some(old=>normaliseTriggerText(old)===normaliseTriggerText(item)));
+      setAiDraft(value=>({...value,set:{...value.set,trigger:{...value.set.trigger,keywords:[...current,...additions]}}}));setAiSelectedSuggestions([]);
+    }
+    function publishAiDraft(){
+      if(!aiDraft)return;
+      const result=publishButtonSet(studioAccountId,{...aiDraft.set,priority:aiPriority,enabled:true,status:"draft"});
+      if(!result.ok){setValidationErrors(result.errors);setAiNotice("Fix these validation errors before publishing.");return;}
+      setSets(result.sets);setSelectedId(result.set.id);setDraft(cloneValue(result.set));setAiDraft(null);setBuilderMode("Editor");setValidationErrors([]);notify("Approved and published. AI did not publish without your action.");
+    }
+    function editAiDraft(){
+      if(!aiDraft)return;
+      setDraft(cloneValue(aiDraft.set));setSelectedId(aiDraft.set.id);
+      if(!sets.some(item=>item.id===aiDraft.set.id))setSets(rows=>[...rows,cloneValue(aiDraft.set)]);
+      setBuilderMode("Editor");setAiNotice("Edit the draft and publish it when ready.");
+    }
+    const conflicts=aiDraft?(aiDraft.set.trigger.keywords||[]).filter(keyword=>sets.some(item=>item.id!==aiDraft.set.id&&item.status==="published"&&(item.trigger.keywords||[]).some(existing=>normaliseTriggerText(existing)===normaliseTriggerText(keyword)))):[];
+    return <div className="nd-page nd-chat-buttons-studio">
+      <Header title="Chat buttons" subtitle="Control the business actions customers see in a conversation." onBack={()=>go("/studio")}/>
+      <div className="nd-chat-studio-demo-switch"><span>Viewing as</span>{["Customer","Owner"].map(value=><button key={value} type="button" className={demoView===value?"is-active":""} aria-pressed={demoView===value} onClick={()=>setDemoView(value)}>{value}</button>)}</div>
+      <div className="nd-chat-studio-top-actions"><span>{isBusiness?"Business account · commerce and booking actions enabled":"Individual account · basic actions only"}</span><Button variant="soft" onClick={()=>go("/studio/agent")}>AI assistant settings</Button></div>
+      <div className="nd-tabs nd-chat-studio-tabs">{["Editor","AI builder","Templates"].map(value=><button key={value} type="button" className={builderMode===value?"is-active":""} onClick={()=>setBuilderMode(value)}>{value}</button>)}</div>
+      {builderMode==="Templates"?<section className="nd-chat-template-editor">
+        <Title title="Prepared post enquiry messages"/><p>These messages are prepared in the composer. They are never sent until the customer taps Send.</p>
+        {Object.entries(templates).map(([key,value])=><Field key={key} label={key==="localBusiness"?"Local business":key[0].toUpperCase()+key.slice(1)} value={value} onChange={next=>setTemplates(current=>({...current,[key]:next}))} multiline/>)}
+        <div className="nd-chat-variable-row">{["{business_name}","{post_title}","{post_price}","{post_description}","{post_url}"].map(value=><span key={value}>{value}</span>)}</div>
+        <Button onClick={saveTemplates}>Save templates</Button>{templateSaved?<small role="status">Saved on this device.</small>:null}
+      </section>:null}
+      {builderMode==="AI builder"?<section className="nd-ai-button-builder">
+        <Title title="Tell AI to make one"/>
+        <Field label="Describe the buttons you want and when they should appear" value={prompt} onChange={setPrompt} multiline placeholder="When someone says price, cost or igiciro, show Order, View catalogue and Talk to team."/>
+        <button type="button" className="nd-chat-prompt-example" onClick={()=>setPrompt("When someone says price, cost or igiciro, show Order, View catalogue and Talk to team.")}>Example: When someone says price, cost or igiciro, show Order, View catalogue and Talk to team.</button>
+        <Button onClick={generateAiDraft}>Generate draft</Button>
+        {aiNotice?<Callout warning>{aiNotice}</Callout>:null}
+        {aiDraft?<div className="nd-ai-button-draft">
+          <div className="nd-row-between"><b>{aiDraft.mode==="change"?"Proposed change":"AI generated draft"}</b><span className="nd-status">DRAFT · NOT PUBLISHED</span></div>
+          {aiDraft.mode==="change"&&aiDraft.before?<div className="nd-ai-before-after"><section><small>Before</small><p>{(aiDraft.before.message.buttons||[]).map(item=>item.label).join(" · ")||"No buttons"}</p></section><section><small>After</small><p>{(aiDraft.set.message.buttons||[]).map(item=>item.label).join(" · ")}</p></section></div>:null}
+          <b>{aiDraft.set.name}</b>
+          <div className="nd-chat-keyword-chips">{(aiDraft.set.trigger.keywords||[]).map(keyword=><button type="button" key={keyword} onClick={()=>setAiDraft(value=>({...value,set:{...value.set,trigger:{...value.set.trigger,keywords:value.set.trigger.keywords.filter(item=>item!==keyword)}}}))}>{keyword} <span>×</span></button>)}</div>
+          {aiDraft.suggestions?.length?<div className="nd-ai-synonym-suggestions"><b>Suggested synonyms and translations · start unchecked</b>
+            {aiDraft.suggestions.flatMap(row=>[...(row.synonyms||[]).map(value=>({value,language:"Suggested"})),...(row.translations||[]).map(item=>({...item}))]).filter(item=>item.value).map((item,index)=><label key={item.language+"-"+item.value+"-"+index}><input type="checkbox" checked={aiSelectedSuggestions.includes(item.value)} onChange={event=>setAiSelectedSuggestions(current=>event.target.checked?[...current,item.value]:current.filter(value=>value!==item.value))}/>{item.value} <small>{item.language}</small></label>)}
+            {aiSelectedSuggestions.length?<Button variant="soft" onClick={applySuggestedKeywords}>Add selected keywords</Button>:null}
+          </div>:null}
+          {(aiDraft.set.message.buttons||[]).map(item=><span className="nd-ai-preview-button" key={item.id}>{item.label}</span>)}
+          {conflicts.length?<Callout warning>Keyword conflict: {conflicts.join(", ")} already appears in a published set. Choose a priority before publishing.</Callout>:null}
+          <Field label="Priority (1 runs first)" type="number" value={String(aiPriority)} onChange={value=>setAiPriority(Math.max(1,Math.min(100,Number(value)||50)))}/>
+          {validationErrors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
+          <div className="nd-inline-actions"><Button onClick={publishAiDraft}>Approve and publish</Button><Button variant="outline" onClick={editAiDraft}>Edit</Button><Button variant="soft" onClick={generateAiDraft}>Regenerate</Button><Button variant="ghost" onClick={()=>{setAiDraft(null);setAiNotice("Draft discarded.");setValidationErrors([]);}}>Discard</Button></div>
+        </div>:null}
+      </section>:null}
+      {builderMode==="Editor"?<div className="nd-chat-studio-layout">
+        <aside className="nd-chat-set-list">
+          <div className="nd-row-between"><Title title="Button sets"/><Button onClick={newSet}>＋ New</Button></div>
+          <div className="nd-chat-business-types">{Object.keys(BUSINESS_TYPE_PRESETS).map(type=><button type="button" key={type} onClick={()=>draft?loadPreset(type):newSet()}>{type}</button>)}</div>
+          {sets.map(item=><article className={"nd-chat-set-row"+(selectedId===item.id?" is-selected":"")} key={item.id}>
+            <button type="button" className="nd-chat-set-select" onClick={()=>selectSet(item)}><strong>{item.name}</strong><small>{item.trigger.kind}{item.trigger.keywords?.length?" · "+item.trigger.keywords.join(", "):item.trigger.categories?.length?" · "+item.trigger.categories.join(", "):""}</small><em>{item.status==="published"?"Published":"Draft"} · Priority {item.priority}</em></button>
+            <div className="nd-chat-set-tools">
+              <Toggle checked={!!item.enabled&&item.status==="published"} label={"Enable "+item.name} onChange={checked=>{const next=sets.map(row=>row.id===item.id?{...row,enabled:checked,status:checked?"published":"draft"}:row);persistSets(next);if(selectedId===item.id)setDraft(current=>({...current,enabled:checked,status:checked?"published":"draft"}));}}/>
+              <button type="button" aria-label={"Increase priority for "+item.name} onClick={()=>movePriority(item,-1)}>↑</button>
+              <button type="button" aria-label={"Decrease priority for "+item.name} onClick={()=>movePriority(item,1)}>↓</button>
+              <button type="button" aria-label={"Duplicate "+item.name} onClick={()=>duplicateSet(item)}>⧉</button>
+              <button type="button" aria-label={"Delete "+item.name} onClick={()=>setDeleteConfirmId(item.id)}>×</button>
+            </div>
+            {deleteConfirmId===item.id?<div className="nd-chat-delete-confirm"><span>Delete {item.name}?</span><button type="button" onClick={deleteSet}>Delete</button><button type="button" onClick={()=>setDeleteConfirmId("")}>Cancel</button></div>:null}
+          </article>)}
+        </aside>
+        {draft?<div className="nd-chat-editor-column">
+          <Card className="nd-chat-editor-card">
+            <div className="nd-row-between"><b>Set details</b><span className="nd-status">{draft.status==="published"?"PUBLISHED":"DRAFT"}</span></div>
+            <Field label="Set name" value={draft.name} onChange={value=>updateDraft(current=>({...current,name:value}))}/>
+            <label className="nd-field"><span>Business type preset</span><select value={draft.businessType||"Retail / products"} onChange={event=>loadPreset(event.target.value)}>{Object.keys(BUSINESS_TYPE_PRESETS).map(type=><option key={type}>{type}</option>)}</select></label>
+            <label className="nd-field"><span>Message type</span><select value={draft.message.type||"text"} onChange={event=>updateDraft(current=>({...current,message:{...current.message,type:event.target.value}}))}>{["text","quickReplies","list","productCarousel","catalogue","orderSummary","bookingRequest","location","form"].map(type=><option key={type}>{type}</option>)}</select></label>
+            <Field label="Header" value={draft.message.header||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,header:value}}))}/>
+            <Field label="Body (max 1,024 characters)" value={draft.message.body||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,body:value}}))} multiline/>
+            <small className="nd-chat-counter">{(draft.message.body||"").length}/1024</small>
+            <Field label="Footer" value={draft.message.footer||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,footer:value}}))}/>
+            <div className="nd-chat-variable-row">{["{customer_name}","{business_name}","{post_title}","{post_price}","{post_stock}"].map(value=><button type="button" key={value} onClick={()=>updateDraft(current=>({...current,message:{...current.message,body:(current.message.body||"")+value}}))}>{value}</button>)}</div>
+            <Title title="Buttons" action="+ Add button" onAction={()=>addButton("buttons")}/>
+            {draftButtons("buttons").map((item,index)=><div className="nd-chat-button-editor" key={item.id||index}>
+              <div className="nd-chat-button-editor-top"><Field label={"Button "+(index+1)+" label"} value={item.label} onChange={value=>updateButton(index,{label:value})} hint={(item.label||"").length+"/20 characters"}/><div><button type="button" aria-label="Move button up" onClick={()=>moveButton(index,-1)} disabled={index===0}>↑</button><button type="button" aria-label="Move button down" onClick={()=>moveButton(index,1)} disabled={index===draftButtons("buttons").length-1}>↓</button><button type="button" aria-label="Remove button" onClick={()=>removeButton(index)}>×</button></div></div>
+              <label className="nd-field"><span>Action</span><select value={item.action?.type||"reply"} onChange={event=>{const type=event.target.value;updateButton(index,{action:{type,params:{}}});}}>{allowedActions.map(type=><option key={type}>{type}</option>)}</select></label>
+              {actionParams({ ...item,index })}
+              <label className="nd-setting-row"><b>Requires owner approval</b><Toggle checked={!!item.requiresApproval} onChange={checked=>updateButton(index,{requiresApproval:checked})}/></label>
+              {(item.label||"").length>20?<small className="nd-chat-validation-error">Label exceeds 20 characters.</small>:null}
+            </div>)}
+            <Title title="Secondary button group" action="+ Add secondary" onAction={()=>addButton("secondaryButtons")}/>
+            {draftButtons("secondaryButtons").map((item,index)=><div className="nd-chat-button-editor" key={item.id||index}>
+              <Field label="Label" value={item.label} onChange={value=>updateButton(index,{label:value},"secondaryButtons")} hint={(item.label||"").length+"/20 characters"}/>
+              <label className="nd-field"><span>Action</span><select value={item.action?.type||"reply"} onChange={event=>updateButton(index,{action:{type:event.target.value,params:{}}},"secondaryButtons")}>{allowedActions.map(type=><option key={type}>{type}</option>)}</select></label>
+              <button type="button" className="nd-inline-remove" onClick={()=>removeButton(index,"secondaryButtons")}>Remove</button>
+            </div>)}
+            {draft.message.type==="list"?<><Title title="List rows" action="+ Add row" onAction={()=>updateDraft(current=>({...current,message:{...current.message,rows:[...(current.message.rows||[]),{id:"row-"+Date.now(),title:"Option",description:"Description",replyText:"Option"}]}}))}/>{(draft.message.rows||[]).map((row,index)=><div className="nd-chat-row-editor" key={row.id||index}><Field label="Row title (24 max)" value={row.title} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,title:value}:item)}}))}/><Field label="Description (72 max)" value={row.description} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,description:value}:item)}}))}/><Button variant="ghost" onClick={()=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.filter((_,i)=>i!==index)}}))}>Remove row</Button></div>)}</>:null}
+            <Title title="Trigger"/>
+            <label className="nd-field"><span>Trigger kind</span><select value={draft.trigger.kind} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,kind:event.target.value}}))}>{["postContext","keyword","firstMessage","afterHours"].map(type=><option key={type}>{type}</option>)}</select></label>
+            {draft.trigger.kind==="postContext"?<>
+              <Field label="Categories (comma separated)" value={(draft.trigger.categories||[]).join(", ")} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,categories:value.split(",").map(item=>item.trim()).filter(Boolean)}}))} placeholder="product, hotel, service"/>
+              <Field label="Specific post IDs (optional)" value={(draft.trigger.postIds||[]).join(", ")} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,postIds:value.split(",").map(item=>item.trim()).filter(Boolean)}}))}/>
+            </>:null}
+            {draft.trigger.kind==="keyword"?<Field label="Keywords (comma separated)" value={(draft.trigger.keywords||[]).join(", ")} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,keywords:value.split(",").map(item=>item.trim()).filter(Boolean)}}))} multiline placeholder="price, cost, igiciro"/>:null}
+            {draft.trigger.kind==="keyword"?<label className="nd-field"><span>Match mode</span><select value={draft.trigger.matchMode||"any"} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,matchMode:event.target.value}}))}>{["any","all","phrase","exact"].map(type=><option key={type}>{type}</option>)}</select></label>:null}
+            <label className="nd-field"><span>Applies to</span><select value={draft.trigger.appliesTo||"allChats"} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,appliesTo:event.target.value}}))}><option value="allChats">All chats</option><option value="newChatsOnly">New chats only</option></select></label>
+            <Field label="Cooldown (minutes)" type="number" value={String(draft.trigger.cooldownMinutes??10)} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,cooldownMinutes:Math.max(0,Number(value)||0)}}))}/>
+            <Field label="Priority (1 runs first)" type="number" value={String(draft.priority)} onChange={value=>updateDraft(current=>({...current,priority:Math.max(1,Math.min(100,Number(value)||1))}))}/>
+            {errors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
+            <div className="nd-chat-editor-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button>{draft.status==="published"?<Button variant="soft" onClick={unpublish}>Unpublish</Button>:<Button onClick={publishDraft}>Publish</Button>}</div>
+            <div className="nd-chat-rollback"><b>Last published versions</b>{(draft.versions||[]).slice(-5).reverse().map(item=><div key={item.version}><span>Version {item.version}</span><button type="button" onClick={()=>{const result=rollbackButtonSet(studioAccountId,draft.id,item.version);if(result.ok){setSets(result.sets);setDraft(cloneValue(result.set));notify("Published version restored.");}}}>Rollback</button></div>)}</div>
+          </Card>
+          <Card className="nd-chat-test-panel">
+            <Title title="Test as a customer"/>
+            <Field label="Customer message" value={testMessage} onChange={setTestMessage}/>
+            <label className="nd-field"><span>Post context</span><select value={testPostId} onChange={event=>setTestPostId(event.target.value)}><option value="">No attached post</option>{postsForTest.map(post=><option key={post.id} value={post.id}>{post.title||post.headline} · {post.type}</option>)}</select></label>
+            <Button onClick={testTrigger}>Run test</Button>
+            {testResult?<div className="nd-chat-test-result"><b>{testResult.name}</b><small>{testResult.reason}</small></div>:null}
+          </Card>
+        </div>:<Empty title="No button set selected" text="Create a set to start." action="New set" onAction={newSet}/>}
+        <aside className="nd-chat-preview-column">
+          <Title title={demoView==="Customer"?"Customer preview":"Owner preview"}/>
+          <div className="nd-chat-preview-window"><div className="nd-chat-preview-head"><b>{demoView==="Customer"?"Customer conversation":"Mossgrove Studio"}</b><small>Preview only · nothing is sent</small></div>
+            {draft?renderBusinessMessage(draft.message,{products:getApprovedCatalogue(studioAccountId),onNotify:notify,onReply:text=>setTestMessage(text),onAction:()=>notify("Preview action only.")}):null}
+          </div><small>Changes update in this preview as you edit.</small>
+        </aside>
+      </div>:null}
+    </div>;
+  }
+
+  function Studio(){const sub=route.split("/")[2];if(sub==="chat-buttons")return <StudioChatButtons/>;
+    if(!sub)return <div className="nd-page"><Header title="Business Studio" subtitle="Good morning, Mossgrove Studio."/><Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
     if(sub==="products")return <div className="nd-page"><Header title="Products & catalogue" subtitle="Manage items, variants, stock and policies." action="+ Add" onAction={()=>openSheet("product-editor")}/>{productItems.map(p=><Card key={p.id}><div className="nd-row-between"><b>{p.title}</b><span className="nd-status">{p.status}</span></div><p>{p.category} · {p.stock} in stock</p><strong><Money value={p.price}/></strong><Button variant="soft" onClick={()=>openSheet("product-editor",{product:p})}>Edit</Button></Card>)}<Callout>Approved catalogue data is the source of truth for AI product answers.</Callout></div>;
     if(sub==="agent")return <div className="nd-page"><Header title="AI sales agent" subtitle="You control what the agent can say and do."/><div className="nd-setting-row"><div><b>AI sales agent</b><small>Answer catalogue and policy questions.</small></div><Toggle checked={agentOn} onChange={setAgentOn}/></div><Title title="Tone"/><div className="nd-choice-chips">{["Helpful","Professional","Friendly","Concise"].map(x=><Chip key={x} active={agentTone===x} onClick={()=>setAgentTone(x)}>{x}</Chip>)}</div><Title title="Knowledge sources"/>{["Catalogue","Returns and delivery policies","Availability","Published website"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x!=="Published website"} onChange={()=>notify("Knowledge source changed.")}/></div>)}<Callout warning>The business retains control of prices, availability and fulfilment.</Callout><Title title="Escalation rules"/>{["Customer asks for a human","Refund or complaint","Out-of-stock request","Custom product request"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked onChange={()=>notify("Escalation rule changed.")}/></div>)}<Button variant="soft" onClick={()=>{setChat(chatItems[1]);go("/chat/mossgrove");}}>Test chat</Button></div>;
     if(sub==="orders")return <div className="nd-page"><Header title="Orders & payments" subtitle="Sample order records."/><div className="nd-scroll-chips">{ORDER_STATUSES.map(x=><Chip key={x} active={studioStatus===x} onClick={()=>setStudioStatus(x)}>{x}</Chip>)}</div>{[{id:"ND-1042",name:"Nadine M.",item:"Minimal Desk Lamp",amount:75000,status:"Paid"},{id:"ND-1041",name:"Eric N.",item:"Arc Side Chair",amount:245000,status:"Packed"},{id:"ND-1040",name:"Aline K.",item:"Soko Desk Tray",amount:32000,status:"New"}].filter(x=>studioStatus==="All"||x.status===studioStatus).map(o=><Card key={o.id}><div className="nd-row-between"><b>{o.id}</b><span className="nd-status">{o.status}</span></div><p>{o.item} · {o.name}</p><b><Money value={o.amount}/></b><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Order marked fulfilled in demo.")}>Mark fulfilled</Button><Button variant="outline" onClick={()=>openSheet("approval",{title:"Refund "+o.id,risk:"Refunds are simulated. No payment is processed."})}>Refund</Button></div></Card>)}</div>;
