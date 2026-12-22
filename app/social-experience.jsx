@@ -1184,6 +1184,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const [demoView,setDemoView]=useState("Owner");
     const [builderMode,setBuilderMode]=useState("Editor");
     const [validationErrors,setValidationErrors]=useState([]);
+    const [keywordInput,setKeywordInput]=useState("");
+    const [showNewSetMenu,setShowNewSetMenu]=useState(false);
     const isBusiness=accountType==="Business";
     const allowedActions=isBusiness
       ?["reply","url","call","copy","catalogue","addToCart","order","book","location","flow","handoff","goToSet","aiCustom","list"]
@@ -1288,11 +1290,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     function testTrigger(){
       if(!draft)return;
-      const result=matchTrigger(testMessage,testPost,sets.filter(item=>item.status==="published"),{
+      const candidates=[...sets.filter(item=>item.status==="published"),...(draft&&draft.status!=="published"?[{...draft,status:"published",enabled:true}]:[])];
+      const result=matchTrigger(testMessage,testPost,candidates,{
         sender:"customer",isCustomerMessage:true,isFirstMessage:true,isNewChat:true,isFirstMessageWithPost:!!testPost,
         isBusinessOpen:true,now:Date.now(),cooldowns:{},accountId:studioAccountId
       });
-      setTestResult(result?{name:result.set.name,reason:result.reason}:{name:"No match",reason:"No published set matched. Fallback: "+(agentOn?"AI assistant":"Talk to team")});
+      setTestResult(result?{name:result.set.name,reason:result.reason}:{name:"No match",reason:"No set matched. Fallback order: default set → "+(agentOn?"AI assistant → Talk to team":"Talk to team")});
     }
     function saveTemplates(){
       savePostTemplates(studioAccountId,templates);setTemplateSaved(true);window.setTimeout(()=>setTemplateSaved(false),2200);notify("Post enquiry templates saved.");
@@ -1363,7 +1366,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {aiDraft.suggestions.flatMap(row=>[...(row.synonyms||[]).map(value=>({value,language:"Suggested"})),...(row.translations||[]).map(item=>({...item}))]).filter(item=>item.value).map((item,index)=><label key={item.language+"-"+item.value+"-"+index}><input type="checkbox" checked={aiSelectedSuggestions.includes(item.value)} onChange={event=>setAiSelectedSuggestions(current=>event.target.checked?[...current,item.value]:current.filter(value=>value!==item.value))}/>{item.value} <small>{item.language}</small></label>)}
             {aiSelectedSuggestions.length?<Button variant="soft" onClick={applySuggestedKeywords}>Add selected keywords</Button>:null}
           </div>:null}
-          {(aiDraft.set.message.buttons||[]).map(item=><span className="nd-ai-preview-button" key={item.id}>{item.label}</span>)}
+          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{products:getApprovedCatalogue(studioAccountId),onNotify:notify,onReply:text=>setTestMessage(text),onAction:()=>notify("Preview action only.")})}</div>
           {conflicts.length?<Callout warning>Keyword conflict: {conflicts.join(", ")} already appears in a published set. Choose a priority before publishing.</Callout>:null}
           <Field label="Priority (1 runs first)" type="number" value={String(aiPriority)} onChange={value=>setAiPriority(Math.max(1,Math.min(100,Number(value)||50)))}/>
           {validationErrors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
@@ -1419,8 +1422,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {draftButtons("secondaryButtons").map((item,index)=><div className="nd-chat-button-editor" key={item.id||index}>
               <Field label="Label" value={item.label} onChange={value=>updateButton(index,{label:value},"secondaryButtons")} hint={(item.label||"").length+"/20 characters"}/>
               <label className="nd-field"><span>Action</span><select value={item.action?.type||"reply"} onChange={event=>updateButton(index,{action:{type:event.target.value,params:{}}},"secondaryButtons")}>{allowedActions.map(type=><option key={type}>{type}</option>)}</select></label>
+              {actionParams({...item,index,group:"secondaryButtons"})}
               <button type="button" className="nd-inline-remove" onClick={()=>removeButton(index,"secondaryButtons")}>Remove</button>
             </div>)}
+            {draft.message.type==="productCarousel"?<><Title title="Product carousel cards" action="+ Add card" onAction={()=>updateDraft(current=>({...current,message:{...current.message,cards:[...(current.message.cards||[]),{id:"card-"+Date.now(),title:"Product",price:0,stock:0,description:"",imageUrl:"",buttons:[]}]}}))}/>{(draft.message.cards||[]).map((card,index)=><div className="nd-chat-row-editor" key={card.id||index}>
+              <Field label="Card title" value={card.title||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,title:value}:item)}}))}/>
+              <Field label="Price (approved catalogue only)" type="number" value={String(card.price??"")} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,price:value===""?"":Number(value)}:item)}}))}/>
+              <Field label="Stock" type="number" value={String(card.stock??"")} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,stock:value===""?"":Number(value)}:item)}}))}/>
+              <Field label="Description" value={card.description||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,description:value}:item)}}))}/>
+              <Field label="Image URL (https only)" value={card.imageUrl||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,imageUrl:value}:item)}}))}/>
+              <button type="button" className="nd-inline-remove" onClick={()=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.filter((_,i)=>i!==index)}}))}>Remove card</button>
+            </div>)}</>:null}
             {draft.message.type==="list"?<><Title title="List rows" action="+ Add row" onAction={()=>updateDraft(current=>({...current,message:{...current.message,rows:[...(current.message.rows||[]),{id:"row-"+Date.now(),title:"Option",description:"Description",replyText:"Option"}]}}))}/>{(draft.message.rows||[]).map((row,index)=><div className="nd-chat-row-editor" key={row.id||index}><Field label="Row title (24 max)" value={row.title} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,title:value}:item)}}))}/><Field label="Description (72 max)" value={row.description} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,description:value}:item)}}))}/><Button variant="ghost" onClick={()=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.filter((_,i)=>i!==index)}}))}>Remove row</Button></div>)}</>:null}
             <Title title="Trigger"/>
             <label className="nd-field"><span>Trigger kind</span><select value={draft.trigger.kind} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,kind:event.target.value}}))}>{["postContext","keyword","firstMessage","afterHours"].map(type=><option key={type}>{type}</option>)}</select></label>
@@ -1428,7 +1440,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               <Field label="Categories (comma separated)" value={(draft.trigger.categories||[]).join(", ")} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,categories:value.split(",").map(item=>item.trim()).filter(Boolean)}}))} placeholder="product, hotel, service"/>
               <Field label="Specific post IDs (optional)" value={(draft.trigger.postIds||[]).join(", ")} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,postIds:value.split(",").map(item=>item.trim()).filter(Boolean)}}))}/>
             </>:null}
-            {draft.trigger.kind==="keyword"?<Field label="Keywords (comma separated)" value={(draft.trigger.keywords||[]).join(", ")} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,keywords:value.split(",").map(item=>item.trim()).filter(Boolean)}}))} multiline placeholder="price, cost, igiciro"/>:null}
+            {draft.trigger.kind==="keyword"?<div className="nd-chat-keyword-editor">
+              <label className="nd-field"><span>Keyword chips</span><div className="nd-chat-keyword-chip-wrap">{(draft.trigger.keywords||[]).map(keyword=><button type="button" key={keyword} onClick={()=>updateDraft(current=>({...current,trigger:{...current.trigger,keywords:current.trigger.keywords.filter(item=>item!==keyword)}}))}>{keyword} <span aria-hidden="true">×</span></button>)}</div></label>
+              <div className="nd-chat-keyword-add"><input value={keywordInput} aria-label="Add keyword" placeholder="Type a keyword and press Add" onChange={event=>setKeywordInput(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();const value=keywordInput.trim();if(value){updateDraft(current=>({...current,trigger:{...current.trigger,keywords:[...current.trigger.keywords.filter(item=>normaliseTriggerText(item)!==normaliseTriggerText(value)),value]}}));setKeywordInput("");}}}}/><button type="button" onClick={()=>{const value=keywordInput.trim();if(value){updateDraft(current=>({...current,trigger:{...current.trigger,keywords:[...current.trigger.keywords.filter(item=>normaliseTriggerText(item)!==normaliseTriggerText(value)),value]}}));setKeywordInput("");}}}>Add</button></div>
+            </div>:null}
             {draft.trigger.kind==="keyword"?<label className="nd-field"><span>Match mode</span><select value={draft.trigger.matchMode||"any"} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,matchMode:event.target.value}}))}>{["any","all","phrase","exact"].map(type=><option key={type}>{type}</option>)}</select></label>:null}
             <label className="nd-field"><span>Applies to</span><select value={draft.trigger.appliesTo||"allChats"} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,appliesTo:event.target.value}}))}><option value="allChats">All chats</option><option value="newChatsOnly">New chats only</option></select></label>
             <Field label="Cooldown (minutes)" type="number" value={String(draft.trigger.cooldownMinutes??10)} onChange={value=>updateDraft(current=>({...current,trigger:{...current.trigger,cooldownMinutes:Math.max(0,Number(value)||0)}}))}/>
