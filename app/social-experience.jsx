@@ -528,7 +528,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantState,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
-  const overlayOpen=!!(sheet||story||assistantState!=="closed"||globalError||businessOverlayOpen);
+  const overlayOpen=!!(sheet||(story&&!storyAddMode)||assistantState!=="closed"||globalError||businessOverlayOpen);
   useEffect(()=>{
     if(!overlayRoot||!overlayOpen)return;
     const app=document.querySelector(".nd-app-shell");
