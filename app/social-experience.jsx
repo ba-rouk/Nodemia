@@ -1291,6 +1291,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         return {...current,message:{...current.message,[group]:rows}};
       });
     }
+    function updateCard(index,patch){
+      updateDraft(current=>({...current,message:{...current.message,cards:(current.message.cards||[]).map((item,i)=>i===index?{...item,...patch}:item)}}));
+    }
+    function updateCardButton(cardIndex,buttonIndex,patch){
+      updateDraft(current=>({...current,message:{...current.message,cards:(current.message.cards||[]).map((card,i)=>i===cardIndex?{...card,buttons:(card.buttons||[]).map((item,j)=>j===buttonIndex?{...item,...patch}:item)}:card)}}));
+    }
+    function addCardButton(cardIndex){
+      updateDraft(current=>({...current,message:{...current.message,cards:(current.message.cards||[]).map((card,i)=>i===cardIndex?{...card,buttons:[...(card.buttons||[]),{id:"card-button-"+Date.now(),label:"Details",action:{type:"reply",params:{text:""}}}]}:card)}}));
+    }
     function actionParams(buttonValue){
       const type=buttonValue.action?.type||"reply",params=buttonValue.action?.params||{},index=buttonValue.index,group=buttonValue.group||"buttons";
       if(type==="url")return <Field label="HTTPS URL" value={params.url||""} onChange={value=>updateButton(index,{action:{type,params:{...params,url:value}}},group)} placeholder="https://example.com"/>;
@@ -1454,15 +1463,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               {actionParams({...item,index,group:"secondaryButtons"})}
               <button type="button" className="nd-inline-remove" onClick={()=>removeButton(index,"secondaryButtons")}>Remove</button>
             </div>)}
-            {draft.message.type==="productCarousel"?<><Title title="Product carousel cards" action="+ Add card" onAction={()=>updateDraft(current=>({...current,message:{...current.message,cards:[...(current.message.cards||[]),{id:"card-"+Date.now(),title:"Product",price:0,stock:0,description:"",imageUrl:"",buttons:[]}]}}))}/>{(draft.message.cards||[]).map((card,index)=><div className="nd-chat-row-editor" key={card.id||index}>
-              <Field label="Card title" value={card.title||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,title:value}:item)}}))}/>
-              <Field label="Price (approved catalogue only)" type="number" value={String(card.price??"")} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,price:value===""?"":Number(value)}:item)}}))}/>
-              <Field label="Stock" type="number" value={String(card.stock??"")} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,stock:value===""?"":Number(value)}:item)}}))}/>
-              <Field label="Description" value={card.description||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,description:value}:item)}}))}/>
-              <Field label="Image URL (https only)" value={card.imageUrl||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.map((item,i)=>i===index?{...item,imageUrl:value}:item)}}))}/>
+            {draft.message.type==="productCarousel"?<><Title title="Product carousel cards" action="+ Add card" onAction={()=>updateDraft(current=>({...current,message:{...current.message,cards:[...(current.message.cards||[]),{id:"card-"+Date.now(),title:"Product",price:0,stock:0,description:"",imageUrl:"",buttons:[{id:"card-add-"+Date.now(),label:"Add to cart",action:{type:"addToCart",params:{}}},{id:"card-details-"+Date.now(),label:"Details",action:{type:"reply",params:{text:""}}}] }]}}))}/>{(draft.message.cards||[]).map((card,index)=><div className="nd-chat-row-editor" key={card.id||index}>
+              <Field label="Card title" value={card.title||""} onChange={value=>updateCard(index,{title:value})}/>
+              <Field label="Price (approved catalogue only)" type="number" value={String(card.price??"")} onChange={value=>updateCard(index,{price:value===""?"":Number(value)})}/>
+              <Field label="Stock" type="number" value={String(card.stock??"")} onChange={value=>updateCard(index,{stock:value===""?"":Number(value)})}/>
+              <Field label="Description" value={card.description||""} onChange={value=>updateCard(index,{description:value})}/>
+              <Field label="Image URL (https only)" value={card.imageUrl||""} onChange={value=>updateCard(index,{imageUrl:value})}/>
+              <div className="nd-chat-card-buttons"><div className="nd-row-between"><b>Card buttons (max 2)</b><button type="button" disabled={(card.buttons||[]).length>=2} onClick={()=>addCardButton(index)}>＋ Add</button></div>
+                {(card.buttons||[]).map((item,buttonIndex)=><div className="nd-chat-card-button" key={item.id||buttonIndex}>
+                  <Field label="Button label (20 max)" value={item.label||""} onChange={value=>updateCardButton(index,buttonIndex,{label:value})} hint={(item.label||"").length+"/20"}/>
+                  <label className="nd-field"><span>Card action</span><select value={item.action?.type||"reply"} onChange={event=>updateCardButton(index,buttonIndex,{action:{type:event.target.value,params:{}}})}>{["reply","addToCart","url","call","copy"].filter(type=>allowedActions.includes(type)).map(type=><option key={type}>{type}</option>)}</select></label>
+                  {item.action?.type==="reply"?<Field label="Reply text" value={item.action?.params?.text||""} onChange={value=>updateCardButton(index,buttonIndex,{action:{type:"reply",params:{text:value}}})}/>:null}
+                  {item.action?.type==="url"?<Field label="HTTPS URL" value={item.action?.params?.url||""} onChange={value=>updateCardButton(index,buttonIndex,{action:{type:"url",params:{url:value}}})}/>:null}
+                  {item.action?.type==="call"?<Field label="Phone number" value={item.action?.params?.phone||""} onChange={value=>updateCardButton(index,buttonIndex,{action:{type:"call",params:{phone:value}}})}/>:null}
+                  {item.action?.type==="copy"?<Field label="Code" value={item.action?.params?.code||""} onChange={value=>updateCardButton(index,buttonIndex,{action:{type:"copy",params:{code:value}}})}/>:null}
+                  <button type="button" className="nd-inline-remove" onClick={()=>updateCard(index,{buttons:(card.buttons||[]).filter((_,i)=>i!==buttonIndex)})}>Remove button</button>
+                </div>)}
+              </div>
               <button type="button" className="nd-inline-remove" onClick={()=>updateDraft(current=>({...current,message:{...current.message,cards:current.message.cards.filter((_,i)=>i!==index)}}))}>Remove card</button>
             </div>)}</>:null}
-            {draft.message.type==="list"?<><Title title="List rows" action="+ Add row" onAction={()=>updateDraft(current=>({...current,message:{...current.message,rows:[...(current.message.rows||[]),{id:"row-"+Date.now(),title:"Option",description:"Description",replyText:"Option"}]}}))}/>{(draft.message.rows||[]).map((row,index)=><div className="nd-chat-row-editor" key={row.id||index}><Field label="Row title (24 max)" value={row.title} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,title:value}:item)}}))}/><Field label="Description (72 max)" value={row.description} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,description:value}:item)}}))}/><Button variant="ghost" onClick={()=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.filter((_,i)=>i!==index)}}))}>Remove row</Button></div>)}</>:null}
+            {draft.message.type==="list"?<>
+              <Field label="List title" value={draft.message.listTitle||""} onChange={value=>updateDraft(current=>({...current,message:{...current.message,listTitle:value}}))}/>
+              <Field label="List button label (20 max)" value={draft.message.listButtonLabel||"Choose an option"} onChange={value=>updateDraft(current=>({...current,message:{...current.message,listButtonLabel:value}}))}/>
+              <Title title="List rows" action="+ Add row" onAction={()=>updateDraft(current=>({...current,message:{...current.message,rows:[...(current.message.rows||[]),{id:"row-"+Date.now(),title:"Option",description:"Description",replyText:"Option"}]}}))}/>{(draft.message.rows||[]).map((row,index)=><div className="nd-chat-row-editor" key={row.id||index}><Field label="Row title (24 max)" value={row.title} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,title:value}:item)}}))}/><Field label="Description (72 max)" value={row.description} onChange={value=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.map((item,i)=>i===index?{...item,description:value}:item)}}))}/><Button variant="ghost" onClick={()=>updateDraft(current=>({...current,message:{...current.message,rows:current.message.rows.filter((_,i)=>i!==index)}}))}>Remove row</Button></div>)}</>:null}
             <Title title="Trigger"/>
             <label className="nd-field"><span>Trigger kind</span><select value={draft.trigger.kind} onChange={event=>updateDraft(current=>({...current,trigger:{...current.trigger,kind:event.target.value}}))}>{["postContext","keyword","firstMessage","afterHours"].map(type=><option key={type}>{type}</option>)}</select></label>
             {draft.trigger.kind==="postContext"?<>
