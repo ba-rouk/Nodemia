@@ -599,35 +599,94 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStorySeen(rows=>({...rows,[id]:true}));
     if(item.own&&item.mediaItemId)setUserStories(rows=>rows.map(row=>row.id===item.id?{...row,seen:true}:row));
   }
+  function setCurrentStoryItem(group,index,accountIndex=storyAccountIndex){
+    const items=Array.isArray(group?.items)?group.items:[];
+    if(!items.length)return;
+    const nextIndex=Math.max(0,Math.min(items.length-1,index));
+    const next=items[nextIndex];
+    storyGenerationRef.current+=1;
+    storyAdvancedRef.current=-1;
+    setStoryAccountIndex(accountIndex);
+    setStoryGroup(items);
+    setStoryIndex(nextIndex);
+    setStory(next);
+    setStoryVideoProgress(0);
+    setStoryHeld(false);
+    markStorySeen(next);
+    announceStory("Story by "+(next.own?"you":next.name||"account")+", "+(nextIndex+1)+" of "+items.length+".");
+  }
+  function closeStoryViewer(message=""){
+    window.clearTimeout(storyHoldTimerRef.current);
+    window.clearTimeout(storyTapRef.current.timer);
+    setStoryDrag({x:0,y:0,active:false,transition:false});
+    setStoryHeld(false);
+    setStoryInputFocused(false);
+    setStoryMenuOpen(false);
+    setStoryDialog("");
+    setStoryAddMode(false);
+    setStory(null);
+    setStoryGroup([]);
+    setStoryIndex(0);
+    setStoryVideoProgress(0);
+    if(message)announceStory(message);
+    go("/home");
+  }
+  function firstUnseenIndex(group){
+    const items=Array.isArray(group?.items)?group.items:[];
+    const index=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
+    return index>=0?index:0;
+  }
+  function switchStoryAccount(direction,swipe=false){
+    const nextAccountIndex=storyAccountIndex+direction;
+    if(nextAccountIndex<0){
+      if(!swipe)setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    if(nextAccountIndex>=storyAccounts.length){
+      if(direction>0)closeStoryViewer();
+      else setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const nextGroup=storyAccounts[nextAccountIndex];
+    setCurrentStoryItem(nextGroup, direction>0?firstUnseenIndex(nextGroup):nextGroup.items.length-1, nextAccountIndex);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
+  }
   function openStoryGroup(group){
     const items=Array.isArray(group?.items)?group.items:[group];
     if(group?.own&&!items.length){
       startStoryPicker("home");
       return;
     }
+    const accountIndex=Math.max(0,storyAccounts.findIndex(account=>account.id===group?.id));
     const firstUnseen=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
-    const index=firstUnseen>=0?firstUnseen:0;
-    setStoryGroup(items);
-    setStoryIndex(index);
-    setStory(items[index]||null);
     setStoryMenuOpen(false);
     setStoryDialog("");
-    markStorySeen(items[index]);
+    setStoryInputFocused(false);
+    setStoryWindowActive(!document.hidden);
+    setCurrentStoryItem({...group,items},firstUnseen>=0?firstUnseen:0,accountIndex);
   }
-  function advanceStory(){
-    if(!story)return;
+  function advanceStory(expectedId=story?.id,expectedGeneration=storyGenerationRef.current){
+    if(!story||expectedId!==story.id||expectedGeneration!==storyGenerationRef.current||storyAdvancedRef.current===expectedGeneration)return;
+    storyAdvancedRef.current=expectedGeneration;
     const nextIndex=storyIndex+1;
     if(nextIndex<storyGroup.length){
-      const next=storyGroup[nextIndex];
-      setStoryIndex(nextIndex);setStory(next);markStorySeen(next);
+      setCurrentStoryItem({items:storyGroup},nextIndex,storyAccountIndex);
       return;
     }
-    setStory(null);setStoryGroup([]);setStoryMenuOpen(false);setStoryDialog("");
+    switchStoryAccount(1,false);
   }
   function previousStory(){
-    if(storyIndex<=0)return;
-    const previous=storyGroup[storyIndex-1];
-    setStoryIndex(value=>value-1);setStory(previous);markStorySeen(previous);
+    if(!story)return;
+    if(storyIndex>0){
+      setCurrentStoryItem({items:storyGroup},storyIndex-1,storyAccountIndex);
+      return;
+    }
+    if(storyAccountIndex>0){
+      switchStoryAccount(-1,false);
+      return;
+    }
+    setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
