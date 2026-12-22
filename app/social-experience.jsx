@@ -502,7 +502,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState({}),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions());
-  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(true),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(true),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
@@ -557,7 +557,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(activeState.sheet){setSheet(null);activeState.sheet.onClose?.();}
         else if(activeState.storyDialog)setStoryDialog("");
         else if(activeState.storyMenuOpen)closeStoryMenu();
-        else if(activeState.story){setStory(null);setStoryGroup([]);}
+        else if(activeState.story){closeStoryViewer();}
         else if(activeState.assistantState!=="closed"){setAssistantState("closed");setAssistantMenu(false);}
         else if(activeState.businessOverlayOpen)activeState.businessOverlayClose?.();
         else if(activeState.globalError)setGlobalError(null);
@@ -612,6 +612,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStory(next);
     setStoryVideoProgress(0);
     setStoryHeld(false);
+    setStoryManualPaused(false);
+    setStoryInputFocused(false);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
     markStorySeen(next);
     announceStory("Story by "+(next.own?"you":next.name||"account")+", "+(nextIndex+1)+" of "+items.length+".");
   }
@@ -687,6 +690,91 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return;
     }
     setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+  }
+  function handleStoryZoneTap(clientX,width){
+    const zone=clientX<width/3?"previous":"next";
+    const now=Date.now();
+    if(storyTapRef.current.timer&&now-storyTapRef.current.last<300){
+      window.clearTimeout(storyTapRef.current.timer);storyTapRef.current.timer=null;storyTapRef.current.last=0;likeStory();return;
+    }
+    window.clearTimeout(storyTapRef.current.timer);
+    storyTapRef.current.last=now;
+    const storyId=story?.id,token=storyGenerationRef.current;
+    storyTapRef.current.timer=window.setTimeout(()=>{
+      storyTapRef.current.timer=null;storyTapRef.current.last=0;
+      if(zone==="previous")previousStory();
+      else advanceStory(storyId,token);
+    },220);
+  }
+  function beginStoryPointer(event){
+    if(!story||event.target?.closest?.("button,input,textarea,select,.nd-story-reply-form,.nd-story-owner-menu"))return;
+    if(event.pointerType==="mouse"&&event.button!==0)return;
+    const target=event.currentTarget;
+    storyGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,time:Date.now(),held:false,moved:false};
+    try{target.setPointerCapture?.(event.pointerId);}catch(error){}
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyHoldTimerRef.current=window.setTimeout(()=>{
+      if(storyGestureRef.current&&!storyGestureRef.current.moved){
+        storyGestureRef.current.held=true;
+        setStoryHeld(true);
+      }
+    },200);
+  }
+  function moveStoryPointer(event){
+    const gesture=storyGestureRef.current;
+    if(!gesture||gesture.pointerId!==event.pointerId)return;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+    gesture.lastX=event.clientX;gesture.lastY=event.clientY;
+    if(Math.abs(dx)>8||Math.abs(dy)>8){
+      gesture.moved=true;
+      window.clearTimeout(storyHoldTimerRef.current);
+    }
+    setStoryDrag({x:dx,y:dy,active:true,transition:false});
+  }
+  function endStoryPointer(event){
+    const gesture=storyGestureRef.current;
+    if(!gesture||gesture.pointerId!==event.pointerId)return;
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyGestureRef.current=null;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,elapsed=Date.now()-gesture.time;
+    if(gesture.held){
+      setStoryHeld(false);
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const fastFlick=elapsed<220;
+    const horizontal=Math.abs(dx)>60||(fastFlick&&Math.abs(dx)>42);
+    const vertical=Math.abs(dy)>120||(fastFlick&&Math.abs(dy)>70);
+    if(horizontal&&Math.abs(dx)>1.5*Math.abs(dy)){
+      switchStoryAccount(dx<0?1:-1,true);
+      return;
+    }
+    if(vertical&&dy>0){
+      closeStoryViewer();
+      return;
+    }
+    if(gesture.moved){
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const rect=event.currentTarget.getBoundingClientRect();
+    handleStoryZoneTap(event.clientX-rect.left,rect.width);
+    setStoryDrag({x:0,y:0,active:false,transition:false});
+  }
+  function cancelStoryPointer(){
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyGestureRef.current=null;
+    setStoryHeld(false);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
+  }
+  function toggleStoryPlayback(){
+    setStoryManualPaused(value=>!value);
+    const video=storyVideoRef.current;
+    if(video){if(video.paused)video.play().catch(()=>{});else video.pause();}
+  }
+  function toggleStoryMute(){
+    setStoryMuted(value=>!value);
+    if(storyVideoRef.current)storyVideoRef.current.muted=!storyMuted;
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
@@ -897,7 +985,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       timerState.remaining=5000;
       timerState.startedAt=0;
     }
-    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode||storyHeld||storyInputFocused||!storyWindowActive;
+    const paused=storyMenuOpen||!!storyDialog||!!sheet||storyAddMode||storyHeld||storyManualPaused||storyInputFocused||!storyWindowActive;
     if(paused){
       if(timerState.startedAt){
         timerState.remaining=Math.max(0,timerState.remaining-(Date.now()-timerState.startedAt));
