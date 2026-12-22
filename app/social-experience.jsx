@@ -1204,7 +1204,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     function validateForAccount(set){
       const base=validateButtonSet(set);
       if(isBusiness)return base;
-      const unsupported=[...(set?.message?.buttons||[]),...(set?.message?.secondaryButtons||[])].filter(item=>!allowedActions.includes(item.action?.type||"reply"));
+      const unsupported=[
+        ...(set?.message?.buttons||[]),
+        ...(set?.message?.secondaryButtons||[]),
+        ...((set?.message?.cards||[]).flatMap(card=>card.buttons||[]))
+      ].filter(item=>!allowedActions.includes(item.action?.type||"reply"));
       return [...base,...unsupported.map(item=>"Action '"+(item.action?.type||"reply")+"' is not available on individual accounts.")];
     }
 
