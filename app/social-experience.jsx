@@ -831,13 +831,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     if(nextItems.length){
       const nextIndex=Math.min(storyIndex,nextItems.length-1);
-      setStoryGroup(nextItems);setStoryIndex(nextIndex);setStory(nextItems[nextIndex]);
-      markStorySeen(nextItems[nextIndex]);
+      setCurrentStoryItem({items:nextItems},nextIndex,storyAccountIndex);
       announceStory("Story deleted.");
       window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()));
     }else{
-      setStory(null);setStoryGroup([]);setStoryIndex(0);setStoryAnnouncement("Story deleted.");
-      go("/home");
+      closeStoryViewer("Story deleted.");
     }
   }
   function handleStoryTap(advanceSingle=true){
@@ -1270,7 +1268,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const media=selected[0]||null;
     if(createType==="story"){
-      if(!media){notify("Choose a photo or video before sharing your story.");go("/create/media");return;}
+      if(!media){notify("Choose a photo or video before sharing your story.");return;}
       const story={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now()};
       setUserStories(rows=>[...rows,story]);
       if(addStoryToMood){
@@ -1279,7 +1277,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:(rows[boardId]||[]).includes(media.id)?rows[boardId]:[...(rows[boardId]||[]),media.id]}));
       }
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,story]:[...userStories,story];
-      setStoryGroup(groupItems);setStoryIndex(groupItems.length-1);setStory(story);
+      if(storyAddOrigin==="viewer"&&storyGroup.length){
+        setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
+      }
       setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);
       setSelectedMedia([]);setCreateCaption("");announceStory("Your new story is ready.");
       go("/home");
