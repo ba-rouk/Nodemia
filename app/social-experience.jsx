@@ -1185,6 +1185,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const [demoView,setDemoView]=useState("Owner");
     const [builderMode,setBuilderMode]=useState("Editor");
     const [validationErrors,setValidationErrors]=useState([]);
+    const [studioNotice,setStudioNotice]=useState("");
+    const showNotice=message=>setStudioNotice(String(message||""));
     const [keywordInput,setKeywordInput]=useState("");
     const [showNewSetMenu,setShowNewSetMenu]=useState(false);
     const isBusiness=accountType==="Business";
@@ -1232,7 +1234,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(!draft)return;
       const next={...cloneValue(draft),status:"draft",enabled:false,updatedAt:new Date().toISOString()};
       const all=sets.some(item=>item.id===next.id)?sets.map(item=>item.id===next.id?next:item):[...sets,next];
-      persistSets(all);setDraft(next);setValidationErrors([]);notify("Draft saved. It will not run until published.");
+      persistSets(all);setDraft(next);setValidationErrors([]);showNotice("Draft saved. It will not run until published.");
     }
     function publishDraft(){
       if(!draft)return;
@@ -1240,26 +1242,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(restrictions.length){setValidationErrors(restrictions);return;}
       const result=publishButtonSet(studioAccountId,{...draft,enabled:true});
       if(!result.ok){setValidationErrors(result.errors);return;}
-      setSets(result.sets);setDraft(cloneValue(result.set));setSelectedId(result.set.id);setValidationErrors([]);notify("Button set published.");
+      setSets(result.sets);setDraft(cloneValue(result.set));setSelectedId(result.set.id);setValidationErrors([]);showNotice("Button set published.");
     }
     function unpublish(){
       if(!draft)return;
       const next=unpublishButtonSet(studioAccountId,draft.id);
       if(!next)return;
       const all=sets.map(item=>item.id===next.id?next:item);
-      setSets(all);setDraft(cloneValue(next));notify("Button set unpublished.");
+      setSets(all);setDraft(cloneValue(next));showNotice("Button set unpublished.");
     }
     function duplicateSet(item){
       const copy=cloneValue(item);
       copy.id="copy-"+Date.now();copy.name=item.name+" copy";copy.status="draft";copy.enabled=false;copy.priority=Math.min(100,Number(item.priority||50)+1);copy.version=1;copy.versions=[];copy.createdBy="owner";copy.updatedAt=new Date().toISOString();
-      persistSets([...sets,copy]);selectSet(copy);notify("Button set duplicated as a draft.");
+      persistSets([...sets,copy]);selectSet(copy);showNotice("Button set duplicated as a draft.");
     }
     function deleteSet(){
       if(!deleteConfirmId)return;
       const next=sets.filter(item=>item.id!==deleteConfirmId);
       persistSets(next);setDeleteConfirmId("");
       if(selectedId===deleteConfirmId){setSelectedId(next[0]?.id||"");setDraft(next[0]?cloneValue(next[0]):null);}
-      notify("Button set deleted.");
+      showNotice("Button set deleted.");
     }
     function movePriority(item,direction){
       const value=Math.max(1,Math.min(100,Number(item.priority||50)+direction));
@@ -1307,7 +1309,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setTestResult(result?{name:result.set.name,reason:result.reason}:{name:"No match",reason:"No set matched. Fallback order: default set → "+(agentOn?"AI assistant → Talk to team":"Talk to team")});
     }
     function saveTemplates(){
-      savePostTemplates(studioAccountId,templates);setTemplateSaved(true);window.setTimeout(()=>setTemplateSaved(false),2200);notify("Post enquiry templates saved.");
+      savePostTemplates(studioAccountId,templates);setTemplateSaved(true);window.setTimeout(()=>setTemplateSaved(false),2200);showNotice("Post enquiry templates saved.");
     }
     async function generateAiDraft(){
       const currentPrompt=prompt.trim();
@@ -1342,7 +1344,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(restrictions.length){setValidationErrors(restrictions);setAiNotice("Some actions are not available for this account type.");return;}
       const result=publishButtonSet(studioAccountId,{...aiDraft.set,priority:aiPriority,enabled:true,status:"draft"});
       if(!result.ok){setValidationErrors(result.errors);setAiNotice("Fix these validation errors before publishing.");return;}
-      setSets(result.sets);setSelectedId(result.set.id);setDraft(cloneValue(result.set));setAiDraft(null);setBuilderMode("Editor");setValidationErrors([]);notify("Approved and published. AI did not publish without your action.");
+      setSets(result.sets);setSelectedId(result.set.id);setDraft(cloneValue(result.set));setAiDraft(null);setBuilderMode("Editor");setValidationErrors([]);showNotice("Approved and published. AI did not publish without your action.");
     }
     function editAiDraft(){
       if(!aiDraft)return;
@@ -1353,6 +1355,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const conflicts=aiDraft?(aiDraft.set.trigger.keywords||[]).filter(keyword=>sets.some(item=>item.id!==aiDraft.set.id&&item.status==="published"&&(item.trigger.keywords||[]).some(existing=>normaliseTriggerText(existing)===normaliseTriggerText(keyword)))):[];
     return <div className="nd-page nd-chat-buttons-studio">
       <Header title="Chat buttons" subtitle="Control the business actions customers see in a conversation." onBack={()=>go("/studio")}/>
+      {studioNotice?<div className="nd-chat-studio-notice" role="status">{studioNotice}</div>:null}
       <div className="nd-chat-studio-demo-switch"><span>Viewing as</span>{["Customer","Owner"].map(value=><button key={value} type="button" className={demoView===value?"is-active":""} aria-pressed={demoView===value} onClick={()=>setDemoView(value)}>{value}</button>)}</div>
       <div className="nd-chat-studio-top-actions"><span>{isBusiness?"Business account · commerce and booking actions enabled":"Individual account · basic actions only"}</span><Button variant="soft" onClick={()=>go("/studio/agent")}>AI assistant settings</Button></div>
       <div className="nd-tabs nd-chat-studio-tabs">{["Editor","AI builder","Templates"].map(value=><button key={value} type="button" className={builderMode===value?"is-active":""} onClick={()=>setBuilderMode(value)}>{value}</button>)}</div>
@@ -1377,7 +1380,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {aiDraft.suggestions.flatMap(row=>[...(row.synonyms||[]).map(value=>({value,language:"Suggested"})),...(row.translations||[]).map(item=>({...item}))]).filter(item=>item.value).map((item,index)=><label key={item.language+"-"+item.value+"-"+index}><input type="checkbox" checked={aiSelectedSuggestions.includes(item.value)} onChange={event=>setAiSelectedSuggestions(current=>event.target.checked?[...current,item.value]:current.filter(value=>value!==item.value))}/>{item.value} <small>{item.language}</small></label>)}
             {aiSelectedSuggestions.length?<Button variant="soft" onClick={applySuggestedKeywords}>Add selected keywords</Button>:null}
           </div>:null}
-          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{products:getApprovedCatalogue(studioAccountId),onNotify:notify,onReply:text=>setTestMessage(text),onAction:()=>notify("Preview action only.")})}</div>
+          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{products:getApprovedCatalogue(studioAccountId),onNotify:showNotice,onReply:text=>setTestMessage(text),onAction:()=>showNotice("Preview action only.")})}</div>
           {conflicts.length?<Callout warning>Keyword conflict: {conflicts.join(", ")} already appears in a published set. Choose a priority before publishing.</Callout>:null}
           <Field label="Priority (1 runs first)" type="number" value={String(aiPriority)} onChange={value=>setAiPriority(Math.max(1,Math.min(100,Number(value)||50)))}/>
           {validationErrors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
@@ -1394,9 +1397,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               <Toggle checked={!!item.enabled&&item.status==="published"} label={"Enable "+item.name} onChange={checked=>{
                 if(checked){
                   const restrictions=validateForAccount(item);
-                  if(restrictions.length){setValidationErrors(restrictions);notify("This set has validation errors. Open it to fix them.");return;}
+                  if(restrictions.length){setValidationErrors(restrictions);showNotice("This set has validation errors. Open it to fix them.");return;}
                   const result=publishButtonSet(studioAccountId,item);
-                  if(!result.ok){setValidationErrors(result.errors);notify("This set has validation errors. Open it to fix them.");return;}
+                  if(!result.ok){setValidationErrors(result.errors);showNotice("This set has validation errors. Open it to fix them.");return;}
                   setSets(result.sets);if(selectedId===item.id)setDraft(cloneValue(result.set));
                 }else{
                   const unpublished=unpublishButtonSet(studioAccountId,item.id);
@@ -1463,7 +1466,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <Field label="Priority (1 runs first)" type="number" value={String(draft.priority)} onChange={value=>updateDraft(current=>({...current,priority:Math.max(1,Math.min(100,Number(value)||1))}))}/>
             {errors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
             <div className="nd-chat-editor-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button>{draft.status==="published"?<Button variant="soft" onClick={unpublish}>Unpublish</Button>:<Button onClick={publishDraft}>Publish</Button>}</div>
-            <div className="nd-chat-rollback"><b>Last published versions</b>{(draft.versions||[]).slice(-5).reverse().map(item=><div key={item.version}><span>Version {item.version}</span><button type="button" onClick={()=>{const result=rollbackButtonSet(studioAccountId,draft.id,item.version);if(result.ok){setSets(result.sets);setDraft(cloneValue(result.set));notify("Published version restored.");}}}>Rollback</button></div>)}</div>
+            <div className="nd-chat-rollback"><b>Last published versions</b>{(draft.versions||[]).slice(-5).reverse().map(item=><div key={item.version}><span>Version {item.version}</span><button type="button" onClick={()=>{const result=rollbackButtonSet(studioAccountId,draft.id,item.version);if(result.ok){setSets(result.sets);setDraft(cloneValue(result.set));showNotice("Published version restored.");}}}>Rollback</button></div>)}</div>
           </Card>
           <Card className="nd-chat-test-panel">
             <Title title="Test as a customer"/>
@@ -1476,7 +1479,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <aside className="nd-chat-preview-column">
           <Title title={demoView==="Customer"?"Customer preview":"Owner preview"}/>
           <div className="nd-chat-preview-window"><div className="nd-chat-preview-head"><b>{demoView==="Customer"?"Customer conversation":"Mossgrove Studio"}</b><small>Preview only · nothing is sent</small></div>
-            {draft?renderBusinessMessage(draft.message,{products:getApprovedCatalogue(studioAccountId),onNotify:notify,onReply:text=>setTestMessage(text),onAction:()=>notify("Preview action only.")}):null}
+            {draft?renderBusinessMessage(draft.message,{products:getApprovedCatalogue(studioAccountId),onNotify:showNotice,onReply:text=>setTestMessage(text),onAction:()=>showNotice("Preview action only.")}):null}
           </div><small>Changes update in this preview as you edit.</small>
         </aside>
       </div>:null}
