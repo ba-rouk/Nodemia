@@ -593,6 +593,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     window.clearTimeout(storyBurstTimerRef.current);
     storyBurstTimerRef.current=window.setTimeout(()=>setStoryBurstId(current=>current===id?"":current),650);
   }
+  function toggleStoryLike(){
+    if(!story)return;
+    const id=story.id||story.mediaItemId||story.name;
+    const nextLiked=!storyLikes[id];
+    setStoryLikes(rows=>({...rows,[id]:nextLiked}));
+    if(nextLiked)showStoryHeartBurst(id);
+  }
   function announceStory(message){setStoryAnnouncement("");window.requestAnimationFrame(()=>setStoryAnnouncement(message));}
   function markStorySeen(item){
     if(!item)return;
