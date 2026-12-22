@@ -3497,3 +3497,24 @@ body { font-size: 14px; }
  .nd-story-desktop-nav.is-previous{left:10px!important}
  .nd-story-desktop-nav.is-next{right:10px!important}
 }
+
+
+/* Keep the share sheet inside the visual viewport on compact phones. */
+@media(max-width:699px){
+  .nd-bottom-sheet:has(.nd-share-layout){
+    top:8px;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 8px + var(--kb-inset,0px));
+    height:auto;
+    max-height:none;
+    margin:0;
+  }
+}
+@media(min-width:700px){
+  .nd-bottom-sheet:has(.nd-share-layout){
+    top:50%;
+    bottom:auto;
+    transform:translate(-50%,-50%);
+    height:min(85dvh,680px);
+    max-height:85dvh;
+  }
+}
