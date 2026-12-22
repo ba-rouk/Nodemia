@@ -47,7 +47,7 @@ await context.addInitScript(({ savedSession }) => {
 
 const page = await context.newPage();
 const failures = [];
-page.on("pageerror", error => failures.push("pageerror: " + error.message));
+page.on("pageerror", error => failures.push("pageerror: " + error.stack));
 page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
 page.on("requestfailed", request => failures.push("request failed: " + request.url() + " " + (request.failure()?.errorText || "")));
 
