@@ -2838,7 +2838,14 @@ body { font-size: 14px; }
   letter-spacing: -.06em;
 }
 @media (min-width: 1024px) {
-  .nd-unified-nav-wrap { display: none; }
+  .nd-unified-nav-wrap,
+  .nd-floating-controls,
+  .nd-bottom-nav,
+  .nd-ai-fab {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
 }
 @media (max-width: 380px) {
   .nd-unified-nav-wrap {
