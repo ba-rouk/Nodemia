@@ -505,7 +505,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
 
-  const Home = () => <div className="nr-home-workspace"><main className="nr-home-page">
+  const Home = () => <div className="nr-home-workspace"><section className="nr-home-page">
     <header className="nr-site-header">
       <div className="nr-site-header-inner">
         <button className="nr-home-create" aria-label="Create a post" onClick={() => go("/create/media")}><Icon name="plus" size={25}/></button>
@@ -579,7 +579,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
 
-    </main>
+    </section>
     <aside className="nr-home-notifications" aria-label="Recent notifications">
       <header><h2>Notifications</h2><button type="button" onClick={()=>go("/notifications")}>View all</button></header>
       {(notifications||[]).slice(0,5).map((notice,index)=><button type="button" className="nr-home-notification" key={notice.id||index} onClick={()=>go("/notifications")}>
