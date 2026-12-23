@@ -1548,7 +1548,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
     const poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
     const post={
-      id:"local-"+now,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
+      id:editingPostId||("local-"+now),type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
       caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
@@ -1576,13 +1576,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setScheduledPosts(rows=>[scheduled,...rows]);
       notify("Your post is scheduled. It will publish when the scheduled time arrives.");
     }else{
-      setPostsAdded(rows=>[post,...rows]);
+      setPostsAdded(rows=>editingPostId?rows.map(item=>item.id===editingPostId?{...item,...post,id:editingPostId,updatedAt:now}:item):[post,...rows]);
       const taggedNotifications=createTags.map((tag,index)=>({id:"tag-"+now+"-"+index,kind:"tagged",title:"You were tagged in a post",detail:profileName+" tagged you in a post.",postId:post.id,handle:tag.handle,createdAt:now,unread:true}));
       if(taggedNotifications.length){const existing=getNotificationItems(storageAccountId);saveNotificationItems(storageAccountId,[...taggedNotifications,...existing].slice(0,200));}
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
       notify("Your post is now on Home and your profile.");
     }
-    setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
     go("/home");
     if(destinationSnapshot.length&&!createOptions.scheduleAt){
       const url=buildShareLink("post",post.id);
