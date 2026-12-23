@@ -148,7 +148,7 @@ export default function Home() {
         window.location.replace("/#/home");
       } else if (mode === "forgot") {
         const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: window.location.origin + "/?recovery=1",
+          redirectTo: window.location.origin + "/",
         });
         if (recoveryError) throw recoveryError;
         setNotice("If an account uses that email address, a password reset link has been sent.");
@@ -222,7 +222,7 @@ export default function Home() {
 
   if (booting) return <LoadingScreen />;
 
-  if (session) {
+  if (session && !recoveryMode) {
     return <AuthenticatedShell session={session} onSignOut={handleSignOut} busy={busy} supabase={supabase} />;
   }
 
