@@ -2737,7 +2737,7 @@ function PublicSite({handle:publicHandle,onChat}){
     return <div className="nd-page"><Header title="Describe your profile" subtitle="Nodemia AI can propose a profile layout."/><Field label="Describe yourself or your business" value={aiPrompt} onChange={setAiPrompt} multiline placeholder="I'm a designer in Kigali who builds digital products…"/><Callout>AI proposes profile changes. You review and approve every update before it goes live.</Callout><Button onClick={()=>go("/customize")}>Build my profile with AI</Button><Button variant="ghost" onClick={()=>go("/home")}>Skip for now</Button></div>;}
 
   function Saved(){
-    const rows=allPosts.filter(post=>!!saved[post.id]&&(filter==="All"||(filter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))));
+    const rows=allPosts.filter(post=>canSeePost(post)&&!!saved[post.id]&&(filter==="All"||(filter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))));
     return <div className="nd-page nd-saved-page"><Header title="Saved" subtitle="Only you can see what you’ve saved." onBack={()=>go("/profile")}/>
       <div className="nd-scroll-chips">{["All","Posts","Reels"].map(value=><Chip key={value} active={filter===value} onClick={()=>setFilter(value)}>{value}</Chip>)}</div>
       {rows.length?rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={item=>openSheet("post-menu",{post:item})} onAction={postAction} onAsk={askPost} onVote={votePoll}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
@@ -2760,7 +2760,7 @@ function PublicSite({handle:publicHandle,onChat}){
       </div>;
     }
     if(path==="/tagged"){
-      const tagged=allPosts.filter(post=>(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username)||normalizeSearch(tag.id)===normalizeSearch(user?.id)));
+      const tagged=allPosts.filter(post=>canSeePost(post)&&(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username)||normalizeSearch(tag.id)===normalizeSearch(user?.id)));
       return <div className="nd-page"><Header title="Tagged" onBack={()=>go("/profile")}/>{tagged.length?renderPosts(tagged):<Empty title="No tagged posts yet" text="Posts that mention your Nodemia account will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
     }
     if(path==="/drafts"){
@@ -2777,17 +2777,17 @@ function PublicSite({handle:publicHandle,onChat}){
     }
     if(path.startsWith("/audio")){
       const query=normalizeSearch(segment);
-      const rows=allPosts.filter(post=>post.song&&(!query||normalizeSearch([post.song.title,post.song.service,post.song.url].join(" ")).includes(query)));
+      const rows=allPosts.filter(post=>canSeePost(post)&&post.song&&(!query||normalizeSearch([post.song.title,post.song.service,post.song.url].join(" ")).includes(query)));
       return <div className="nd-page"><Header title={segment||"Audio"} subtitle="Posts using this song." onBack={()=>go("/explore")}/>{rows.length?renderPosts(rows):<Empty title="No posts use this audio yet" text="Add a verified song link to a post and it will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
     }
     if(path.startsWith("/hashtag/")){
       const tag=normalizeSearch(segment.replace(/^#/,""));
-      const rows=allPosts.filter(post=>normalizeSearch([post.caption,post.title,post.headline].join(" ")).includes("#"+tag)||(post.hashtags||[]).some(item=>normalizeSearch(item)===tag));
+      const rows=allPosts.filter(post=>canSeePost(post)&&(normalizeSearch([post.caption,post.title,post.headline].join(" ")).includes("#"+tag)||(post.hashtags||[]).some(item=>normalizeSearch(item)===tag)));
       return <div className="nd-page"><Header title={"#"+segment.replace(/^#/,"")} subtitle="Posts tagged with this topic." onBack={()=>go("/explore")}/>{rows.length?renderPosts(rows):<Empty title="No posts with this hashtag" text="When someone uses this hashtag, their public posts will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
     }
     if(path.startsWith("/place/")){
       const place=segment;
-      const rows=allPosts.filter(post=>normalizeSearch(post.location||post.venue||"").includes(normalizeSearch(place)));
+      const rows=allPosts.filter(post=>canSeePost(post)&&normalizeSearch(post.location||post.venue||"").includes(normalizeSearch(place)));
       return <div className="nd-page"><Header title={place} subtitle="Public posts from this place." onBack={()=>go("/explore")}/><Card><b>{place}</b><p>Discover posts, businesses and experiences associated with this place.</p></Card>{rows.length?renderPosts(rows):<Empty title="No posts from this place yet" text="New public posts with this location will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
     }
     if(path==="/orders"){
