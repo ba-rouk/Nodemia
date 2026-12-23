@@ -245,7 +245,7 @@ try {
   if (await page.getByRole("button", { name: "Add song" }).count()) {
     throw new Error("Product creation must not offer Add song.");
   }
-  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Post" }).click();
+  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Ordinary" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.getByRole("button", { name: "Close" }).last().click();
   await page.getByRole("button", { name: "Discard" }).waitFor({ state: "visible", timeout: 5000 });
