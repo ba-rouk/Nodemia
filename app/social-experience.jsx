@@ -1610,6 +1610,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       notify("Your post is now on Home and your profile.");
     }
     setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSheet(null);
     go("/home");
     if(destinationSnapshot.length&&!createOptions.scheduleAt){
       const url=buildShareLink("post",post.id);
@@ -2026,7 +2027,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
     </div>;
     return <div className="nd-page nd-create-details-page">
-      <Header title="Post details" subtitle="Prepare your post before sharing." onBack={closeCreate}/>
+      <Header title="Post details" subtitle="Prepare your post before sharing." onBack={sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
       <div className="nd-create-type-chips">{Object.entries(POST_TYPES).map(([type,item])=><Chip key={type} active={createType===type} onClick={()=>setCreateType(type)}>{item.label}</Chip>)}</div>
       <div className="nd-create-layout">
         <section className="nd-create-fields">
