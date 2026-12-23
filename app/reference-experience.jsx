@@ -308,8 +308,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   useEffect(() => {
     const onKey = (event) => {
       if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
-      if (event.key === "ArrowDown" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
-      else if (event.key === "ArrowUp" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
+      if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
+      else if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
       else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
       else if (event.key.toLowerCase() === "m") { event.preventDefault(); toggleMute(); }
       else if (event.key.toLowerCase() === "l") { event.preventDefault(); like(reelItems[activeIndex]); }
