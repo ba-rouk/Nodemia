@@ -3626,7 +3626,21 @@ body { font-size: 14px; }
     max-width:1120px!important;
     max-height:calc(100dvh - 32px)!important;
   }
-  .nd-bottom-sheet:has(.nd-create-details-page)>.nd-sheet-head { display:none; }
+  .nd-bottom-sheet:has(.nd-create-details-page)>.nd-sheet-head {
+    display:flex;
+    min-height:48px;
+    justify-content:flex-end;
+    border:0;
+    background:var(--nd-white);
+  }
+  .nd-bottom-sheet:has(.nd-create-details-page)>.nd-sheet-head h2 { display:none; }
+  .nd-bottom-sheet:has(.nd-create-details-page)>.nd-sheet-head button {
+    width:44px;
+    height:44px;
+    margin:4px 8px 0 0;
+    background:var(--nd-paper);
+    color:var(--nd-ink);
+  }
   .nd-bottom-sheet:has(.nd-create-details-page)>.nd-sheet-body {
     max-height:calc(100dvh - 32px);
     overflow-y:auto;
