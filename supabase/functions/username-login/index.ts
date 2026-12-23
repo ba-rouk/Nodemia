@@ -42,7 +42,7 @@ Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
 
   if (request.method === "OPTIONS") {
-    return new Response("ok", { status: 204, headers: responseHeaders(origin, "text/plain") });
+    return new Response(null, { status: 204, headers: responseHeaders(origin, "text/plain") });
   }
   if (request.method !== "POST") {
     return json({ error: "Method not allowed." }, 405, origin);
