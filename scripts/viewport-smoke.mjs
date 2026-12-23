@@ -161,7 +161,7 @@ try {
   // and explicitly verify that the screenshot layout is not applied to mobile.
   await page.setViewportSize(widths[3]);
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-home-desktop-layout", { timeout: 12000 });
+  await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
   await page.waitForSelector(".nd-home-notifications", { timeout: 8000 });
   const sidebar = page.locator(".nd-desktop-sidebar");
   if (!(await sidebar.isVisible())) throw new Error("Desktop left navigation is not visible on Home.");
@@ -173,9 +173,9 @@ try {
     throw new Error("Desktop sidebar did not expand with text labels on hover: " + expandedWidth);
   }
   const desktopHome = await page.evaluate(() => ({
-    columns: getComputedStyle(document.querySelector(".nd-home-desktop-layout")).gridTemplateColumns,
-    posts: document.querySelectorAll(".nd-home-feed-column .nd-post-card").length,
-    notifications: !!document.querySelector(".nd-home-notifications")
+    columns: getComputedStyle(document.querySelector(".nr-home-workspace")).gridTemplateColumns,
+    posts: document.querySelectorAll(".nr-home-page .nr-feed-grid .nr-post").length,
+    notifications: !!document.querySelector(".nr-home-notifications")
   }));
   if (!desktopHome.notifications || desktopHome.posts < 1) throw new Error("Desktop Home feed/notifications layout did not render: " + JSON.stringify(desktopHome));
 
