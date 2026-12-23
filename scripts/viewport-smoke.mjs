@@ -247,7 +247,8 @@ try {
   }
   await page.locator(".nd-create-type-chips").getByRole("button", { name: "Ordinary" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
-  await page.getByRole("button", { name: "Close" }).last().click();
+  await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
+  await page.locator(".nd-sheet-head button[aria-label='Close']").click();
   await page.getByRole("button", { name: "Discard" }).waitFor({ state: "visible", timeout: 5000 });
   await page.getByRole("button", { name: "Discard" }).click();
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
