@@ -1823,7 +1823,88 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
-  function Explore(){const results=PEOPLE.filter(p=>!search||p.handle.includes(search.toLowerCase()));return <div className="nd-page"><Header title="Explore" subtitle="Discover accounts, businesses and ideas."/><SearchBar value={search} onChange={setSearch} placeholder="Search people, places, products…" rightAction={()=>openSheet("saved-posts")}/><div className="nd-scroll-chips">{["For you","Premier League","Gospel Music","FC Barcelona","Kigali"].map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}</div>{search?<div className="nd-tabs">{["Top","Accounts","Businesses","Products","Places","Audio"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div>:null}<div className="nd-explore-grid">{POSTS.concat(POSTS.slice(1,4)).map((p,i)=><button key={p.id+i} className={"nd-explore-tile nd-explore-"+p.media} onClick={()=>openSheet("details",{post:p})}><span>{p.account}</span><small><Icon name="eye" size={13}/> {["997K","82K","12.4K","4.1K"][i%4]}</small></button>)}</div><Title title="People to discover" action="See all" onAction={()=>setSearch("m")}/>{results.map(p=><div className="nd-person-row" key={p.handle}><Avatar initials={p.initials} tone={p.tone}/><div><b>@{p.handle}</b><small>{p.followers} followers</small></div><Button variant={following[resolveFollowId(p.handle)]?"outline":"soft"} onClick={()=>toggleFollow(p.handle)}>{following[resolveFollowId(p.handle)]?"Following":"Follow"}</Button></div>)}</div>;}
+  function Explore(){
+    const q=normalizeSearch(exploreQuery);
+    const numberValue=value=>{
+      const raw=String(value??"0").trim().toUpperCase();
+      const amount=Number(raw.replace(/[^0-9.]/g,""))||0;
+      return amount*(raw.includes("M")?1000000:raw.includes("K")?1000:1);
+    };
+    const rankedPosts=allPosts.filter(post=>!hiddenPostIds.includes(post.id)&&!mutedTopics.includes(post.category)&&!mutedTopics.includes(post.account))
+      .filter(post=>post.audience!=="Followers"||isOwnPost(post)||!!following[resolveFollowId(post.account)])
+      .sort((a,b)=>{
+        const score=post=>{
+          const engagement=numberValue(post.likes)+2*numberValue(post.comments)+3*numberValue(post.shares);
+          const age=Math.max(0,Date.now()-(Number(post.createdAt)||Date.now()));
+          return engagement/(1+age/(1000*60*60*24*30));
+        };
+        return score(b)-score(a);
+      });
+    const peopleMatches=q?PEOPLE.map(person=>{
+      const handle=normalizeSearch(person.handle),name=normalizeSearch(person.name||person.handle.replace(/[._]/g," "));
+      const wordMatch=name.split(/\s+/).some(word=>word.startsWith(q));
+      const quality=handle.startsWith(q)?0:wordMatch?1:(handle.includes(q)||name.includes(q))?2:99;
+      const mutuals=(person.mutuals||[]).filter(handle=>following[resolveFollowId(handle)]);
+      return {...person,displayName:person.name||person.handle,quality,mutuals,followed:!!following[resolveFollowId(person.handle)]};
+    }).filter(person=>person.quality<99).sort((a,b)=>a.quality-b.quality||Number(b.followed)-Number(a.followed)||b.mutuals.length-a.mutuals.length||Number(b.verified)-Number(a.verified)||numberValue(b.followers)-numberValue(a.followers)):[];
+    const placeMatches=q?[...new Set([...RWANDA_PLACES,...allPosts.map(post=>post.location||post.venue).filter(Boolean)])].filter(place=>normalizeSearch(place).includes(q)).slice(0,5):[];
+    const productMatches=q?allPosts.filter(post=>["product","hotel","service","education"].includes(post.type)&&normalizeSearch((post.title||"")+" "+(post.account||"")).includes(q)).slice(0,5):[];
+    const hashtagMatches=q?[...new Set(allPosts.flatMap(post=>[post.caption||"",post.title||"",post.headline||""].join(" ").match(/#[\p{L}\p{N}_]+/gu)||[]))].filter(tag=>normalizeSearch(tag.slice(1)).includes(q)).slice(0,5):[];
+    const navigable=[
+      ...peopleMatches.map(person=>({kind:"account",id:person.handle,open:()=>go("/u/"+encodeURIComponent(person.handle))})),
+      ...placeMatches.map(place=>({kind:"place",id:place,open:()=>go("/place/"+encodeURIComponent(place))})),
+      ...productMatches.map(post=>({kind:"product",id:post.id,open:()=>openSheet("details",{post})})),
+      ...hashtagMatches.map(tag=>({kind:"hashtag",id:tag,open:()=>go("/hashtag/"+encodeURIComponent(tag.slice(1)))}))
+    ];
+    const openPopularPost=post=>{
+      const video=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl||(post.mediaItems||[]).length===1&&String(post.mediaItems[0]?.type||"").startsWith("video/");
+      if(video){openReelsFromPost(post,0);return;}
+      openSheet("details",{post});
+    };
+    const handleSearchKeyDown=event=>{
+      if(event.key==="Escape"){event.preventDefault();setExploreQuery("");setSearchActiveIndex(0);setExploreFocused(false);return;}
+      if(!q)return;
+      if(event.key==="ArrowDown"){event.preventDefault();setSearchActiveIndex(value=>Math.min(navigable.length-1,Math.max(0,value+1)));return;}
+      if(event.key==="ArrowUp"){event.preventDefault();setSearchActiveIndex(value=>Math.max(0,value-1));return;}
+      if(event.key==="Enter"){event.preventDefault();navigable[searchActiveIndex]?.open();}
+    };
+    return <div className="nd-page nd-explore-search-page">
+      <div className="nd-explore-search-row">
+        {q?<button className="nd-explore-search-back" type="button" aria-label="Back to popular posts" onClick={()=>{setExploreQuery("");setSearchActiveIndex(0);setExploreFocused(false);}}><Icon name="back"/></button>:null}
+        <SearchBar value={exploreQuery} onChange={value=>{setExploreQuery(value);setSearchActiveIndex(0);setExploreLimit(24);}} placeholder="Search accounts, places, products and hashtags…" onFocus={()=>setExploreFocused(true)} onKeyDown={handleSearchKeyDown} showClear={!!q} onClear={()=>{setSearchActiveIndex(0);setExploreFocused(true);}}/>
+      </div>
+      {q?<div className="nd-explore-search-results">
+        {peopleMatches.length?<section className="nd-search-result-section"><h2>Accounts</h2>{peopleMatches.slice(0,8).map(person=>{
+          const mutualText=person.mutuals.length?person.mutuals.slice(0,2).map(item=>"@"+item).join(", ")+(person.mutuals.length>2?" + "+(person.mutuals.length-2)+" more":""):"";
+          return <button key={person.handle} type="button" className={"nd-search-account-result"+(navigable[searchActiveIndex]?.id===person.handle?" is-active":"")} aria-selected={navigable[searchActiveIndex]?.id===person.handle} onClick={()=>go("/u/"+encodeURIComponent(person.handle))}>
+            <Avatar initials={person.initials} tone={person.tone} size="lg"/>
+            <span className="nd-search-account-copy"><strong>@{person.handle}{person.verified?<Verified/>:null}</strong><small>{person.displayName}{mutualText?" · Followed by "+mutualText:""}</small></span>
+          </button>;
+        })}</section>:null}
+        {placeMatches.length?<section className="nd-search-result-section"><h2>Places</h2>{placeMatches.map(place=><button type="button" key={place} className="nd-search-compact-result" onClick={()=>go("/place/"+encodeURIComponent(place))}><Icon name="info" size={17}/><span>{place}</span></button>)}</section>:null}
+        {productMatches.length?<section className="nd-search-result-section"><h2>Products</h2>{productMatches.map(post=><button type="button" key={post.id} className="nd-search-compact-result" onClick={()=>openSheet("details",{post})}><span>{post.title||post.headline}</span><small>{post.price?new Intl.NumberFormat("en-US").format(Number(post.price))+" RWF":post.account}</small></button>)}</section>:null}
+        {hashtagMatches.length?<section className="nd-search-result-section"><h2>Hashtags</h2>{hashtagMatches.map(tag=><button type="button" key={tag} className="nd-search-compact-result" onClick={()=>go("/hashtag/"+encodeURIComponent(tag.slice(1)))}><b>{tag}</b></button>)}</section>:null}
+        {!navigable.length?<div className="nd-search-no-results">No results for “{exploreQuery.trim()}”.</div>:null}
+      </div>:<div className="nd-explore-popular">
+        <div className="nd-explore-popular-heading"><h1>Popular posts</h1><small>Discover what people are sharing</small></div>
+        <div className="nd-explore-popular-grid">
+          {rankedPosts.slice(0,exploreLimit).map(post=>{
+            const video=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl||(post.mediaItems||[]).length===1&&String(post.mediaItems[0]?.type||"").startsWith("video/");
+            const multiple=(post.mediaItems||[]).length>1;
+            const cover=post.mediaThumb||post.mediaUrl||post.imageUrl||post.mediaItems?.[0]?.thumb||post.mediaItems?.[0]?.url;
+            return <button type="button" className="nd-popular-post-tile" key={post.id} onClick={()=>openPopularPost(post)}>
+              {cover?<img src={cover} alt={post.title||post.headline||post.account} loading="lazy"/>:<span className="nd-popular-fallback"><b>{post.initials||String(post.account||"N").slice(0,2).toUpperCase()}</b><small>{post.account}</small></span>}
+              {video?<span className="nd-popular-video-badge"><Icon name="play" size={15}/></span>:null}
+              {multiple?<span className="nd-popular-multiple-badge"><Icon name="image" size={15}/></span>:null}
+              <span className="nd-popular-hover-stats"><b><Icon name="heart" size={14}/>{numberValue(post.likes).toLocaleString()}</b><b><Icon name="comment" size={14}/>{numberValue(post.comments).toLocaleString()}</b></span>
+            </button>;
+          })}
+        </div>
+        {rankedPosts.length>exploreLimit?<div ref={exploreSentinelRef} className="nd-explore-load-sentinel">Loading more posts…</div>:null}
+        {!rankedPosts.length?<Empty title="Nothing to explore yet" text="New public posts will appear here as people share."/>:null}
+      </div>}
+    </div>;
+  }
 
   function Reels(){
     return <div className="nd-page nd-reels-page">
