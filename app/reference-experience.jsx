@@ -432,7 +432,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -440,6 +440,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [cart, setCart] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [savedPosts, setSavedPosts] = useState({});
+  const [savedFilter, setSavedFilter] = useState("All");
   const suggestionsTrackRef = useRef(null);
 
   const go = (path) => onNavigate?.(path);
@@ -592,16 +593,28 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
   const Profile = () => <div className="nr-profile-page">
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>
-      <div className="nr-profile-stats"><div><strong>24</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></div></div>
+      <div className="nr-profile-stats"><div><strong>{Number.isFinite(profilePostCount)?profilePostCount:24}</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></div></div>
       <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button><button onClick={() => { if (typeof navigator !== "undefined" && navigator.share) navigator.share({ title: "nodemia", url: "https://barouk.nodemia.com" }).catch(()=>{}); else if (typeof navigator !== "undefined") navigator.clipboard?.writeText("https://barouk.nodemia.com"); }}>Share profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>{studioLinkLabel}</button>:null}</div>
 
     </header>
     <main className="nr-profile-sheet nr-profile-sheet-wide">
-      <div className="nr-profile-url"><span><Icon name="globe" size={16}/>barouk.nodemia.com</span><button onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
+      <div className="nr-profile-url"><span><Icon name="globe" size={16}/>barouk.nodemia.com</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
       <section className="nr-profile-section"><h2>Mood boards</h2><div className="nr-mood-row">{[{id:"ui-ux",label:"UI | UX",className:"nr-mood-ui"},{id:"forms",label:"Forms",className:"nr-mood-forms"},{id:"photography",label:"Photos",className:"nr-mood-photos"},{id:"type",label:"Type",className:"nr-mood-type"}].map(board=>{const ids=moodBoardMedia[board.id]||[];const media=ids.length?mediaItems.find(item=>item.id===ids[ids.length-1]):null;return <div key={board.id} className={"nr-mood "+board.className+(media?" has-story-media":"")}>{media?<img className="nr-mood-story-preview" src={media.thumb||media.url} alt="Saved Mood board media"/>:null}<span>{board.label}</span></div>;})}</div></section>
       <section className="nr-profile-section"><div className="nr-section-heading"><h2>Highlights</h2><button onClick={() => go("/create/media")}>New</button></div><div className="nr-highlights"><button onClick={() => go("/create/media")}><span><Icon name="plus" size={23}/></span><small>New</small></button><button onClick={() => setProfileTab("Posts")}><span className="is-filled"><Icon name="sparkle" size={23}/></span><small>Work</small></button><button onClick={() => setProfileTab("Reels")}><span><Icon name="music" size={23}/></span><small>Music</small></button></div></section>
-      <div className="nr-profile-tabs" role="tablist">{["Posts","Reels","Tagged"].map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab}</button>)}</div>
-      <div className="nr-profile-grid" aria-label={profileTab + " grid"}><div className="nr-grid-tile nr-grid-green"><div className="nr-abstract-ui"/></div><div className="nr-grid-tile nr-grid-orange"/><div className="nr-grid-tile nr-grid-grey"><div className="nr-pedestal"/></div><div className="nr-grid-tile nr-grid-green"><div className="nr-abstract-ui"/></div><div className="nr-grid-tile nr-grid-sage"/><div className="nr-grid-tile nr-grid-grey"><div className="nr-pedestal"/></div></div>
+      <div className="nr-profile-tabs" role="tablist">{["Posts","Reels","Tagged","Saved"].map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/><span>Saved</span></>:tab}</button>)}</div>
+      {profileTab==="Saved"?<section className="nr-saved-profile-panel">
+        <p className="nr-saved-privacy">Only you can see what you’ve saved.</p>
+        <div className="nr-saved-filters" role="group" aria-label="Filter saved posts">{["All","Posts","Reels"].map(x=><button key={x} type="button" className={savedFilter===x?"is-active":""} onClick={()=>setSavedFilter(x)}>{x}</button>)}</div>
+        <div className="nr-profile-grid nr-saved-grid" aria-label="Saved posts">
+          {savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).map(post=><button type="button" className="nr-grid-tile nr-saved-grid-tile" key={post.id} onClick={()=>onOpenSavedPost(post)}>
+            {post.mediaUrl||post.imageUrl||post.mediaThumb?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.headline||"Saved post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
+            {post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl?<span className="nr-saved-badge"><Icon name="play" size={15}/></span>:null}
+            {(post.mediaItems||[]).length>1?<span className="nr-saved-multiple"><Icon name="image" size={15}/></span>:null}
+            <span className="nr-saved-grid-menu" onClick={event=>{event.stopPropagation();onOpenSavedPost({...post,openMenu:true});}}>•••</span>
+          </button>)}
+        </div>
+        {!savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).length?<div className="nr-saved-empty"><Icon name="bookmark" size={32}/><strong>Nothing saved yet</strong><p>Save posts and reels to find them here.</p><button type="button" onClick={()=>go("/explore")}>Explore</button></div>:null}
+      </section>:profileTab==="Tagged"?<div className="nr-profile-empty"><p>Posts you’re tagged in will appear here.</p></div>:profileTab==="Reels"?<div className="nr-profile-grid">{posts.filter(post=>post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl).map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}<span className="nr-saved-badge"><Icon name="play" size={15}/></span></button>)}</div>:<div className="nr-profile-grid" aria-label="Posts grid">{posts.filter(post=>post.ownerId||post.account==="Ba Rouk"||post.account==="Nodemia").map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}</button>)}</div>}
     </main>
   </div>;
   const PublicProfile = () => <div className="nr-public-site">
