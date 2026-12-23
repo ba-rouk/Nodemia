@@ -1346,6 +1346,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function loadPostIntoComposer(post){
     setEditingPostId(post.id);setCreateType(post.type||"ordinary");setCreateCaption(post.caption||"");setCreateTitle(post.title||"");setCreateLocation(post.location||post.venue||"");setCreatePrice(String(post.price??""));setCreateStock(String(post.stock??""));setCreateAiLabel(!!post.aiAssisted);setCreateAudience(post.audience||"Everyone");setCreateSong(post.song||{title:"",url:""});setCreateTags(post.tags||[]);setCreatePoll(post.poll||{question:"",options:["",""],duration:"1 day"});setCreatePrompt(post.prompt?.text||"");setCreateVariants((post.variants||[]).join(", "));setCreateAmenities(post.amenities||[]);setCreateEventDate(post.eventDate||"");setCreateTicketPrice(String(post.ticketPrice??""));setCreateArtist(post.artist||"");setCreateStartingPrice(String(post.price??""));setSelectedMedia((post.mediaItems||[]).map(item=>item.id).filter(id=>mediaItems.some(media=>media.id===id)));setSheet(null);go("/create/details");
   }
+  function openReelsFromPost(post,time=0){
+    const media=post&&post.mediaItems&&post.mediaItems.length===1?post.mediaItems[0]:null;
+    const videoType=String((post&&post.mediaType)||(media&&media.type)||"").startsWith("video/")||(post&&post.videoUrl);
+    if(!post||!videoType){notify("Only single-video posts can open in Reels.");return;}
+    setReelReturnRoute(route.split("?")[0]||"/home");
+    setReelStartPost({...post,mediaUrl:post.mediaUrl||(media&&media.url),mediaType:post.mediaType||(media&&media.type),mediaThumb:post.mediaThumb||(media&&media.thumb),startTime:Number(time)||0});
+    go("/reels");
+  }
   function openPostMenu(post,anchor){
     if(!post)return;
     const downloadable=downloadableItems(post);
@@ -2708,7 +2716,7 @@ function PublicSite({handle:publicHandle,onChat}){
       savedPostItems={allPosts.filter(post=>!!saved[post.id])}
       profilePostCount={allPosts.filter(post=>isOwnPost(post)).length}
       onOpenSavedPost={post=>post.openMenu?openSheet("post-menu",{post}):openSheet("details",{post})}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll}/>}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
