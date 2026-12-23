@@ -2867,6 +2867,8 @@ function PublicSite({handle:publicHandle,onChat}){
       studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
       savedPostItems={allPosts.filter(post=>!!saved[post.id])}
+      taggedPostItems={allPosts.filter(post=>(post.tags||[]).some(tag=>(tag.handle||tag)===username))}
+      onOpenTaggedPost={post=>openSheet("details",{post})}
       profilePostCount={allPosts.filter(post=>isOwnPost(post)).length}
       onOpenSavedPost={post=>post.openMenu?openSheet("post-menu",{post}):openSheet("details",{post})}
       renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost}/>}
