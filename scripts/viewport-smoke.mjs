@@ -308,12 +308,12 @@ try {
 
   // Owner-only website action must not appear on another account's profile.
   await page.goto(baseURL + "/profile", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-profile-page", { timeout: 8000 });
+  await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
   await page.getByRole("button", { name: "Edit website" }).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Saved", exact: true }).click();
   await page.waitForSelector(".nd-profile-collection", { timeout: 5000 });
   await page.goto(baseURL + "/u/kigali.frames", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-profile-page", { timeout: 8000 });
+  await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
   if (await page.getByRole("button", { name: "Edit website" }).count()) {
     throw new Error("Edit website is visible on another user's profile.");
   }
