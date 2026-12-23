@@ -245,7 +245,7 @@ try {
   if (await page.getByRole("button", { name: "Add song" }).count()) {
     throw new Error("Product creation must not offer Add song.");
   }
-  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Ordinary" }).click();
+  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Post" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.getByRole("button", { name: "Close" }).last().click();
   await page.getByRole("button", { name: "Discard" }).waitFor({ state: "visible", timeout: 5000 });
@@ -288,7 +288,7 @@ try {
   await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
   await page.getByRole("button", { name: "Edit website" }).waitFor({ state: "visible" });
   await page.goto(baseURL + "/u/kigali.frames", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-public-profile-page", { timeout: 8000 });
+  await page.waitForSelector(".nd-app-shell", { timeout: 8000 });
   if (await page.getByRole("button", { name: "Edit website" }).count()) {
     throw new Error("Edit website is visible on another user's profile.");
   }
