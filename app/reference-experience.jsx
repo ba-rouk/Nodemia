@@ -640,7 +640,21 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           </button>)}
         </div>
         {!savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).length?<div className="nr-saved-empty"><Icon name="bookmark" size={32}/><strong>Nothing saved yet</strong><p>Save posts and reels to find them here.</p><button type="button" onClick={()=>go("/explore")}>Explore</button></div>:null}
-      </section>:profileTab==="Tagged"?<div className="nr-profile-grid nr-tagged-profile-grid" aria-label="Posts you are tagged in">{taggedPostItems.map(post=><button key={post.id} type="button" className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenTaggedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Tagged post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}</button>)}</div>{!taggedPostItems.length?<div className="nr-profile-empty"><p>Posts you’re tagged in will appear here.</p></div>:null}:profileTab==="Reels"?<div className="nr-profile-grid">{posts.filter(post=>post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl).map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}<span className="nr-saved-badge"><Icon name="play" size={15}/></span></button>)}</div>:<div className="nr-profile-grid" aria-label="Posts grid">{posts.filter(post=>post.ownerId||post.account==="Ba Rouk"||post.account==="Nodemia").map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}</button>)}</div>}
+      </section>
+      :profileTab==="Tagged"?<section className="nr-tagged-profile-section">
+        <div className="nr-profile-grid nr-tagged-profile-grid" aria-label="Posts you are tagged in">
+          {taggedPostItems.map(post=><button key={post.id} type="button" className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenTaggedPost(post)}>
+            {post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Tagged post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
+          </button>)}
+        </div>
+        {!taggedPostItems.length?<div className="nr-profile-empty"><p>Posts you’re tagged in will appear here.</p></div>:null}
+      </section>
+      :profileTab==="Reels"?<div className="nr-profile-grid">
+        {posts.filter(post=>post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl).map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}<span className="nr-saved-badge"><Icon name="play" size={15}/></span></button>)}
+      </div>
+      :<div className="nr-profile-grid" aria-label="Posts grid">
+        {posts.filter(post=>post.ownerId||post.account==="Ba Rouk"||post.account==="Nodemia").map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}</button>)}
+      </div>}
     </main>
   </div>;
   const PublicProfile = () => <div className="nr-public-site">
