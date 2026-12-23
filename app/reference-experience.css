@@ -1924,3 +1924,80 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   .nr-home-notification-text strong { font-size:13px; font-weight:600; }
   .nr-home-notification-text small { font-size:12px; }
 }
+
+/* Desktop Reels uses the same dark shell surfaces as the full-screen story viewer. */
+.nr-reels-desktop-brand,.nr-reels-desktop-close { display:none; }
+@media (min-width:1024px) {
+  .nd-app-shell.nd-reels-shell .nd-desktop-sidebar { display:none !important; }
+  .nd-app-shell.nd-reels-shell .nd-app-viewport {
+    position:absolute !important; inset:0 !important; left:0 !important; width:100% !important;
+    height:100dvh !important; max-height:100dvh !important; padding:0 !important; overflow:hidden !important;
+    background:var(--nd-forest) !important;
+  }
+  .nd-app-shell.nd-reels-shell .nd-unified-nav-wrap,
+  .nd-app-shell.nd-reels-shell .nd-floating-controls,
+  .nd-app-shell.nd-reels-shell .nd-ai-fab { display:none !important; }
+  .nr-reels-page {
+    width:100%; height:100dvh; min-height:100dvh; padding:56px 24px 0;
+    overflow:hidden; background:var(--nd-forest); color:var(--nd-white);
+  }
+  .nr-reels-desktop-brand {
+    position:absolute; z-index:20; top:14px; left:24px; display:block;
+    color:var(--nd-white); font-size:25px; font-weight:800; letter-spacing:-1.5px;
+  }
+  .nr-reels-desktop-brand span { color:var(--nd-orange); }
+  .nr-reels-desktop-close {
+    position:absolute; z-index:22; top:8px; right:18px; display:grid;
+    width:44px; height:44px; place-items:center; border:1px solid var(--nd-border);
+    border-radius:50%; background:var(--nd-forest); color:var(--nd-white);
+  }
+  .nr-reels-topbar {
+    top:0; right:76px; left:auto; width:auto; height:56px; padding:0;
+    justify-content:flex-end; gap:6px; background:transparent;
+  }
+  .nr-reels-topbar h1,.nr-reels-top-tabs { display:none; }
+  .nr-reels-topbar>button { width:44px; height:44px; min-width:44px; border:1px solid var(--nd-border); background:var(--nd-forest); }
+  .nr-reels-desktop-stage {
+    display:grid; width:100%; height:calc(100dvh - 56px); min-height:0;
+    grid-template-columns:minmax(160px,1fr) minmax(0,440px) minmax(160px,1fr);
+    align-items:center; justify-items:center; gap:clamp(12px,2vw,28px);
+  }
+  .nr-reels-feed {
+    width:100%; max-width:440px; height:calc(100dvh - 56px); max-height:calc(100dvh - 56px);
+    overflow-y:auto; overflow-x:hidden; border:1px solid var(--nd-border); border-radius:20px;
+    background:var(--nd-white); scroll-snap-type:y mandatory;
+  }
+  .nr-reel-item { width:100%; height:calc(100dvh - 56px); min-height:calc(100dvh - 56px); }
+  .nr-reel-frame { width:100%; height:100%; border-radius:19px; }
+  .nr-reel-visual { border-radius:19px; }
+  .nr-reel-neighbor-column {
+    display:flex; width:100%; height:100%; align-items:center; justify-content:center;
+    gap:14px; overflow:hidden; pointer-events:auto;
+  }
+  .nr-reel-neighbor {
+    position:relative; display:flex; width:160px; height:65%; max-height:540px; min-height:260px;
+    flex:0 0 160px; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+    overflow:hidden; border:1px solid var(--nd-border); border-radius:20px;
+    background:var(--nd-paper); color:var(--nd-ink); opacity:.42; cursor:pointer;
+    transition:opacity .25s ease, transform .25s ease;
+  }
+  .nr-reel-neighbor:hover { opacity:.72; transform:scale(1.02); }
+  .nr-reel-neighbor-poster { position:absolute; inset:0; opacity:.25; }
+  .nr-reel-neighbor-person {
+    position:relative; display:grid; width:54px; height:54px; place-items:center;
+    border:2px solid var(--nd-white); border-radius:50%; background:var(--nd-mint);
+    color:var(--nd-forest); font-weight:800;
+  }
+  .nr-reel-neighbor strong { position:relative; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+  .nr-reels-desktop-controls { display:none !important; }
+}
+@media (min-width:1280px) {
+  .nr-reels-desktop-stage { grid-template-columns:minmax(160px,1fr) minmax(0,440px) minmax(160px,1fr); }
+  .nr-reel-neighbor { height:54%; opacity:.34; }
+}
+@media (max-width:1279px) and (min-width:1024px) {
+  .nr-reel-neighbor-column .nr-reel-neighbor:nth-child(1) { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nr-reel-neighbor { transition:none; }
+}
