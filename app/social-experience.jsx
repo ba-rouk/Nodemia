@@ -557,7 +557,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[addStoryToMood,setAddStoryToMood]=useState(true);
-  const [createSong,setCreateSong]=useState({title:"",url:""}),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[createSaveBusy,setCreateSaveBusy]=useState(false),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
+  const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[createSaveBusy,setCreateSaveBusy]=useState(false),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
 
   useEffect(()=>{saveSharedPosts(storageAccountId,postsAdded);},[postsAdded,storageAccountId]);
@@ -950,34 +950,41 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function importMedia(e){
     const files=Array.from(e.target.files||[]);
     e.target.value="";
+    if(selectedMedia.length+files.length>10){setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));return;}
+    setCreateErrors(rows=>({...rows,media:""}));
     files.forEach(file=>{
+      if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){setCreateErrors(rows=>({...rows,media:"Only photos and videos can be added."}));return;}
       const id="m-"+Date.now()+"-"+Math.random().toString(36).slice(2);
       const url=URL.createObjectURL(file);
       const item={id,name:file.name,type:file.type,url,thumb:url,duration:0,width:0,height:0};
       const add=()=>{
-        setMediaItems(s=>[item,...s]);
-        setSelectedMedia(s=>s.length?s:[id]);
+        setMediaItems(rows=>[item,...rows]);
+        setSelectedMedia(rows=>rows.length<10?(multiSelect?[...rows,id]:rows.length?[...rows]:[id]):rows);
         try{
           const req=indexedDB.open("nodemia-media",1);
           req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
           req.onsuccess=()=>{
             const db=req.result,tx=db.transaction("items","readwrite");
             tx.objectStore("items").put({id,name:item.name,type:item.type,blob:file,duration:item.duration,width:item.width,height:item.height,createdAt:Date.now(),thumb:item.thumb.startsWith("data:")?item.thumb:null});
-            tx.oncomplete=()=>db.close();
-            tx.onerror=()=>db.close();
+            tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();
           };
         }catch(err){console.warn("Media persistence unavailable",err);}
       };
       if(file.type.startsWith("video/")){
-        const v=document.createElement("video");v.preload="metadata";v.muted=true;v.src=url;
-        v.onloadedmetadata=()=>{item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;};
+        const v=document.createElement("video");let invalidDuration=false;
+        v.preload="metadata";v.muted=true;v.src=url;
+        v.onloadedmetadata=()=>{
+          item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;
+          if(item.duration>90){invalidDuration=true;setCreateErrors(rows=>({...rows,media:(rows.media?"Only videos up to 90 seconds are allowed.": "Videos must be 90 seconds or shorter.")}));URL.revokeObjectURL(url);}
+        };
         v.onloadeddata=()=>{
+          if(invalidDuration)return;
           const cv=document.createElement("canvas"),scale=Math.min(1,320/Math.max(1,item.width,item.height));
           cv.width=Math.max(1,Math.round(item.width*scale));cv.height=Math.max(1,Math.round(item.height*scale));
           try{cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);item.thumb=cv.toDataURL("image/jpeg",.75);}catch(err){item.thumb="";}
           add();
         };
-        v.onerror=()=>{item.thumb="";add();};
+        v.onerror=()=>{if(!invalidDuration){item.thumb="";add();}};
       }else{
         const image=new Image();
         image.onload=()=>{item.width=image.naturalWidth||0;item.height=image.naturalHeight||0;add();};
