@@ -487,7 +487,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {} }) {
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
 }
-function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, videoMuted, onVideoMute }) {
+function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, onVote, videoMuted, onVideoMute }) {
   const commerce=post.type!=="ordinary";
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
@@ -498,7 +498,13 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
     education:[["Course","Explore course"],["Enroll","Enrol"],["Ask","Ask for information"]]
   };
   const actionItems=actions[post.type]||[];
-  return <article className="nd-post-card">
+  const [pollVote,setPollVote]=useState(()=>post.poll?.votes?.[post.accountId||"viewer"]??null);
+  const pollEnded=!!(post.poll?.endsAt&&Date.now()>=Number(post.poll.endsAt));
+  const pollVotes=post.poll?.votes||{};
+  const pollCounts=(post.poll?.options||[]).map((option,index)=>Object.values(pollVotes).filter(value=>Number(value)===index).length);
+  const pollTotal=pollCounts.reduce((sum,value)=>sum+value,0);
+  const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
+  return <article className="nd-post-card" data-post-id={post.id}>
     <header className="nd-post-head">
       <Avatar initials={post.initials} tone={post.tone}/>
       <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
@@ -508,8 +514,8 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
     <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute}/>
     <div className="nd-post-actions">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label="Like post"><Icon name="heart" size={22} filled={liked}/><span>{post.likes}</span></button>
-        <button onClick={()=>onComments(post)} aria-label="Comments"><Icon name="comment" size={22}/><span>{post.comments}</span></button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label="Like post"><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{post.likes}</span>}</button>
+        <button onClick={()=>onComments(post)} aria-label="Comments" disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={22}/><span>{post.comments}</span></button>
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/></button>
       </div>
       {commerce?<div className="nd-transaction-actions">
@@ -519,6 +525,12 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
       </div>:null}
     </div>
     <p className="nd-post-caption"><strong>{post.account}</strong> {post.caption}</p>
+    {post.song&&isSafeUrl(post.song.url,"https:")?<a className="nd-post-song-link" href={post.song.url} target="_blank" rel="noopener noreferrer"><Icon name="play" size={14}/> Listen · {post.song.title||post.song.service}</a>:null}
+    {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a href={"#/u/"+encodeURIComponent(tag.handle||tag)} key={tag.handle||tag}>@{tag.handle||tag}</a>)}</div>:null}
+    {post.location?<a className="nd-post-location" href={"#/place/"+encodeURIComponent(post.location)}><Icon name="info" size={14}/>{post.location}</a>:null}
+    {post.aiAssisted?<span className="nd-ai-generated-chip">AI-generated</span>:null}
+    {post.prompt?.text?<div className="nd-post-prompt"><b>{post.prompt.text}</b><button type="button" onClick={()=>onComments(post)}>Reply</button></div>:null}
+    {post.poll?.question?<div className="nd-post-poll"><strong>{post.poll.question}</strong>{pollEnded?<small>Ended</small>:null}{(post.poll.options||[]).map((option,index)=><button key={index} type="button" className={pollVote===index?"is-selected":""} disabled={pollEnded||pollVote!==null} onClick={()=>vote(index)}><span>{option}</span>{pollVote!==null||pollEnded?<i style={{width:(pollTotal?pollCounts[index]/pollTotal*100:0)+"%"}}/>:null}{pollVote!==null||pollEnded?<b>{pollTotal?Math.round(pollCounts[index]/pollTotal*100):0}%</b>:null}</button>)}{pollVote!==null?<small>{pollTotal} votes</small>:null}</div>:null}
     {post.type==="product"?<div className="nd-product-inline"><div><small>MOSSGROVE OBJECTS</small><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div><em>{post.stock} in stock</em></div>:null}
     {post.type==="hotel"?<div className="nd-post-extra"><strong>★ {post.rating} · {post.title}</strong><span><Money value={post.price}/> / night</span><p>{post.amenities.join(" · ")}</p></div>:null}
     {post.type==="music"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span></div>:null}
