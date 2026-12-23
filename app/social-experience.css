@@ -3701,3 +3701,13 @@ body { font-size: 14px; }
 .nd-chat-list-pane .nd-search-line input,
 .nd-thread-head input,
 .nd-thread-head .nd-search-line input { border:0; }
+
+@media(min-width:700px) {
+  .nd-create-selected-strip { display:flex; min-height:78px; align-items:center; gap:8px; overflow-x:auto; padding:8px 2px; }
+  .nd-create-selected-item { position:relative; display:flex; width:76px; height:76px; flex:0 0 76px; align-items:center; justify-content:center; overflow:hidden; border:1px solid var(--nd-border); border-radius:10px; background:var(--nd-white); cursor:grab; }
+  .nd-create-selected-item>img { width:100%; height:100%; object-fit:cover; }
+  .nd-create-selected-item>small { position:absolute; top:4px; left:4px; display:grid; width:18px; height:18px; place-items:center; border-radius:50%; background:var(--nd-forest); color:var(--nd-white); font-size:10px; font-weight:750; }
+  .nd-create-selected-item>div { position:absolute; right:3px; bottom:3px; display:flex; gap:3px; }
+  .nd-create-selected-item>div>button { display:grid; width:28px; height:28px; place-items:center; border:1px solid var(--nd-border); border-radius:7px; background:var(--nd-white); color:var(--nd-ink); }
+  .nd-create-fit-toggle { min-height:36px; align-self:flex-start; padding:0 12px; border:1px solid var(--nd-border); border-radius:9px; background:var(--nd-white); color:var(--nd-ink); font-size:12px; font-weight:650; }
+}
