@@ -599,7 +599,7 @@ function AnchoredMenuOverlay({menu,onClose}) {
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
-  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null);
+  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
   const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
@@ -644,10 +644,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
   const wasSheetOpenRef=useRef(false);
-  overlayStateRef.current={sheet,story,storyDialog,storyMenuOpen,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
+  overlayStateRef.current={sheet,anchoredMenu,story,storyDialog,storyMenuOpen,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
   const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
   useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
-  const overlayOpen=!!(sheet||(story&&!storyAddMode)||globalError||businessOverlayOpen);
+  const overlayOpen=!!(sheet||anchoredMenu||(story&&!storyAddMode)||globalError||businessOverlayOpen);
   useEffect(()=>{
     if(!overlayRoot||!overlayOpen)return;
     const app=document.querySelector(".nd-app-shell");
@@ -665,7 +665,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const viewport=window.visualViewport;
     const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
     updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
-    const getScope=()=> (overlayStateRef.current?.storyMenuOpen?overlayRoot.querySelector(".nd-story-owner-menu"):null)||overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
+    const getScope=()=> overlayRoot.querySelector(".nd-anchored-menu-spotlight")||(overlayStateRef.current?.storyMenuOpen?overlayRoot.querySelector(".nd-story-owner-menu"):null)||overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
     const frame=window.requestAnimationFrame(()=>{
       const scope=getScope();
       const target=scope.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
@@ -676,6 +676,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(event.key==="Escape"){
         event.preventDefault();
         if(activeState.sheet){setSheet(null);activeState.sheet.onClose?.();}
+        else if(activeState.anchoredMenu){const anchor=activeState.anchoredMenu.anchor;setAnchoredMenu(null);window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));}
         else if(activeState.storyDialog)setStoryDialog("");
         else if(activeState.storyMenuOpen)closeStoryMenu();
         else if(activeState.story){closeStoryViewer();}
@@ -1200,7 +1201,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function openDialog({title,message,actions=[],alert=false,onClose}={}){
     setSheet({kind:"ui-dialog",title,message,actions,alert,onClose});
   }
-  const ui={openSheet,openDialog,toast:notify};
+  function openAnchored({anchor,title,render,postId}={}){
+    if(!anchor)return;
+    setAnchoredMenu({anchor,title:title||"Post options",render,postId});
+  }
+  function closeAnchored(){
+    const anchor=anchoredMenu?.anchor;
+    setAnchoredMenu(null);
+    window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));
+  }
+  const ui={openSheet,openDialog,openAnchored,toast:notify};
   function openShareSheet({type="post",id,post}={}){
     const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
     openSheet("share",{post:found||{id,type,title:"Shared on Nodemia",account:"Nodemia"},shareType:type,shareId:id||found?.id});
@@ -2644,6 +2654,7 @@ function PublicSite({handle:publicHandle,onChat}){
     {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
     {overlayRoot?createPortal(<>
       {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
+      {anchoredMenu?<AnchoredMenuOverlay menu={anchoredMenu} onClose={closeAnchored}/>:null}
       {routePath!=="/publish"?Sheet():null}
       {routePath!=="/publish"?StoryViewer():null}
 
