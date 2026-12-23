@@ -1,0 +1,214 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const allowedOrigins = new Set([
+  "https://nodemia-yh0s.onrender.com",
+  "https://nodemia-yhos.com",
+  "https://www.nodemia-yhos.com",
+  "http://localhost:3000",
+]);
+
+const rateWindowMs = 15 * 60 * 1000;
+const maxAttemptsPerWindow = 4;
+const attemptsByIp = new Map<string, { count: number; resetAt: number }>();
+
+function readKeyMap(name: string): Record<string, string> {
+  const raw = Deno.env.get(name);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function responseHeaders(origin: string | null, contentType = "application/json") {
+  const allowedOrigin = origin && allowedOrigins.has(origin)
+    ? origin
+    : "https://nodemia-yh0s.onrender.com";
+
+  return {
+    "Access-Control-Allow-Origin": allowedOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Content-Type": contentType,
+    "Vary": "Origin",
+  };
+}
+
+function json(data: unknown, status: number, origin: string | null) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: responseHeaders(origin),
+  });
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const current = attemptsByIp.get(ip);
+
+  if (!current || current.resetAt <= now) {
+    attemptsByIp.set(ip, { count: 1, resetAt: now + rateWindowMs });
+    return false;
+  }
+
+  current.count += 1;
+  return current.count > maxAttemptsPerWindow;
+}
+
+function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
+  return {
+    apikey: adminKey,
+    Authorization: `Bearer ${adminKey}`,
+    ...extra,
+  };
+}
+
+Deno.serve(async (request: Request) => {
+  const origin = request.headers.get("origin");
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: responseHeaders(origin, "text/plain") });
+  }
+
+  if (request.method !== "POST") {
+    return json({ error: "Method not allowed." }, 405, origin);
+  }
+
+  if (origin && !allowedOrigins.has(origin)) {
+    return json({ error: "Origin not allowed." }, 403, origin);
+  }
+
+  const requestApiKey = request.headers.get("apikey") ?? "";
+  const publishableKeys = readKeyMap("SUPABASE_PUBLISHABLE_KEYS");
+  const allowedPublishableKeys = Object.values(publishableKeys);
+  const legacyAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const validApplicationKey =
+    allowedPublishableKeys.includes(requestApiKey) ||
+    (!!legacyAnonKey && requestApiKey === legacyAnonKey);
+
+  if (!validApplicationKey) {
+    return json({ error: "Unauthorized application." }, 401, origin);
+  }
+
+  const projectUrl = Deno.env.get("SUPABASE_URL");
+  const secretKeys = readKeyMap("SUPABASE_SECRET_KEYS");
+  const adminKey = secretKeys["default"] ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+  if (!projectUrl || !adminKey) {
+    console.error("Username signup is missing required Supabase server configuration.");
+    return json({ error: "Account creation is temporarily unavailable." }, 500, origin);
+  }
+
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-real-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown";
+
+  if (isRateLimited(ip)) {
+    return json({ error: "Too many signup attempts. Please try again later." }, 429, origin);
+  }
+
+  let body: { username?: unknown; email?: unknown; password?: unknown };
+
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request." }, 400, origin);
+  }
+
+  const username = typeof body.username === "string"
+    ? body.username.trim().toLowerCase()
+    : "";
+  const email = typeof body.email === "string"
+    ? body.email.trim().toLowerCase()
+    : "";
+  const password = typeof body.password === "string" ? body.password : "";
+
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+    return json({ error: "Use 3–24 characters for your username: lowercase letters, numbers, or underscores." }, 400, origin);
+  }
+
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ error: "Enter a valid email address." }, 400, origin);
+  }
+
+  if (password.length < 8 || password.length > 72) {
+    return json({ error: "Your password must contain between 8 and 72 characters." }, 400, origin);
+  }
+
+  try {
+    const profileUrl = new URL("/rest/v1/profiles", projectUrl);
+    profileUrl.searchParams.set("select", "id");
+    profileUrl.searchParams.set("username", `eq.${username}`);
+    profileUrl.searchParams.set("limit", "1");
+
+    const lookupResponse = await fetch(profileUrl, {
+      headers: adminHeaders(adminKey, { Accept: "application/json" }),
+    });
+
+    if (!lookupResponse.ok) {
+      console.error("Username availability lookup failed with status:", lookupResponse.status);
+      return json({ error: "Account creation is temporarily unavailable." }, 500, origin);
+    }
+
+    const existingProfiles = await lookupResponse.json();
+    if (Array.isArray(existingProfiles) && existingProfiles.length > 0) {
+      return json({ error: "That username is already taken. Choose another one." }, 409, origin);
+    }
+
+    const createResponse = await fetch(new URL("/auth/v1/admin/users", projectUrl), {
+      method: "POST",
+      headers: adminHeaders(adminKey, { "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { username },
+      }),
+    });
+
+    const createdPayload = await createResponse.json().catch(() => ({}));
+    const createdUser = createdPayload?.user ?? createdPayload;
+
+    if (!createResponse.ok || typeof createdUser?.id !== "string") {
+      const status = createResponse.status;
+      if (status === 422 || status === 409) {
+        return json({ error: "An account with that email may already exist. Try logging in or use another email." }, 409, origin);
+      }
+      console.error("Admin account creation failed with status:", status);
+      return json({ error: "Your account could not be created. Please try again." }, 400, origin);
+    }
+
+    const profileResponse = await fetch(new URL("/rest/v1/profiles", projectUrl), {
+      method: "POST",
+      headers: adminHeaders(adminKey, {
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      }),
+      body: JSON.stringify({
+        id: createdUser.id,
+        username,
+        email,
+      }),
+    });
+
+    if (!profileResponse.ok) {
+      console.error("Profile creation failed with status:", profileResponse.status);
+      await fetch(new URL(`/auth/v1/admin/users/${createdUser.id}`, projectUrl), {
+        method: "DELETE",
+        headers: adminHeaders(adminKey),
+      }).catch(() => undefined);
+      return json({ error: "Your account profile could not be created. Please try again." }, 500, origin);
+    }
+
+    return json({
+      success: true,
+      message: "Account created. Log in with your username and password.",
+    }, 201, origin);
+  } catch (error) {
+    console.error("Username signup failed:", error instanceof Error ? error.message : "Unknown error");
+    return json({ error: "Account creation is temporarily unavailable. Please try again." }, 500, origin);
+  }
+});

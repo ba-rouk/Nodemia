@@ -2,3 +2,6 @@ project_id = "kyiurasswfqwiorhvbwi"
 
 [functions.username-login]
 verify_jwt = false
+
+[functions.username-signup]
+verify_jwt = false
