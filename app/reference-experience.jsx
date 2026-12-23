@@ -350,8 +350,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     });
   };
 
-  const previousNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex-distance+reelItems.length)%reelItems.length];return[item.id,item];})).values()):[];
-  const nextNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex+distance)%reelItems.length];return[item.id,item];})).values()):[];
+  const previousNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex-distance+reelItems.length)%reelItems.length];return[item.id,item];})).values()).filter(item=>item.id!==reelItems[activeIndex]?.id):[];
+  const nextNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex+distance)%reelItems.length];return[item.id,item];})).values()).filter(item=>item.id!==reelItems[activeIndex]?.id):[];
   const neighborCard=(item,index,side)=><button type="button" key={item.id} className={"nr-reel-neighbor nr-reel-neighbor-"+side} onClick={()=>scrollTo(reelItems.findIndex(row=>row.id===item.id))}><span className={"nr-reel-neighbor-poster nr-scene-"+item.scene}/><span className="nr-reel-neighbor-person">{item.initials}</span><strong>{item.account}</strong></button>;
   return <div className="nr-reels-page">
     <div className="nr-reels-desktop-brand">nodemia<span>.</span></div>
