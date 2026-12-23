@@ -312,6 +312,25 @@ try {
     throw new Error("Edit website is visible on another user's profile.");
   }
 
+  // Checkout remains an order-request flow while payment methods are deferred.
+  await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
+  await page.getByRole("button", { name: "Add to cart" }).first().click();
+  await page.waitForTimeout(300);
+  await page.goto(baseURL + "/cart", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Checkout", exact: true }).waitFor({ state: "visible", timeout: 8000 });
+  await page.getByRole("button", { name: "Checkout", exact: true }).click();
+  const checkoutSheet = page.getByRole("dialog", { name: "Checkout" });
+  await checkoutSheet.waitFor({ state: "visible", timeout: 5000 });
+  if (await checkoutSheet.getByText("Mobile money", { exact: true }).count() || await checkoutSheet.getByText("Card", { exact: true }).count()) {
+    throw new Error("Deferred payment methods are still visible in checkout.");
+  }
+  if ((await checkoutSheet.innerText()).includes("payment UI simulation")) {
+    throw new Error("Obsolete simulated-payment messaging is still visible.");
+  }
+  await checkoutSheet.getByRole("button", { name: "Review order", exact: true }).waitFor({ state: "visible" });
+  await checkoutSheet.getByRole("button", { name: "Close" }).click();
+
   // Desktop Reels shell and controls.
   await page.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
