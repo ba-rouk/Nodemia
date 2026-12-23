@@ -2574,3 +2574,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .home-post-card { margin-bottom: 18px; }
   .home-discovery-strip { max-width: 720px; margin: 0 auto 24px; }
 }
+
+/* Account recovery link uses the existing Nodemia auth form treatment. */
+.forgot-password-link {
+  align-self: flex-end;
+  margin-top: 9px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #c2b6ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.forgot-password-link:hover { color: #e2dcff; }
+.forgot-password-link:focus-visible {
+  outline: 2px solid #c2b6ff;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
