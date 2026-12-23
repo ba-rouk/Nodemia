@@ -5,6 +5,7 @@ const widths = [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
   { width: 768, height: 900 },
+  { width: 1280, height: 900 },
   { width: 1440, height: 1000 }
 ];
 
