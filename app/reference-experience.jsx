@@ -528,7 +528,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const Home = () => <div className="nr-home-workspace"><section className="nr-home-page">
     <header className="nr-site-header">
       <div className="nr-site-header-inner">
-        <button className="nr-home-create" aria-label="Create a post" onClick={() => go("/create/media")}><Icon name="plus" size={25}/></button>
+        <button className="nr-home-create" aria-label="Create a post" onClick={() => window.matchMedia("(min-width: 700px)").matches ? onOpenSheet?.({kind:"create"}) : go("/create/media")}><Icon name="plus" size={25}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
           <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={24}/></button>
