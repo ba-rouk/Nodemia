@@ -32,7 +32,7 @@ const POST_TYPES = Object.freeze({
   hotel: { label: "Hotel", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, locationRequired: true, priceRequired: true, amenities: true },
   music: { label: "Music", title: true, titleRequired: false, song: true, songRequired: true, tags: true, poll: true, prompt: true, artist: true },
   event: { label: "Event", title: true, titleRequired: true, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true, locationRequired: true, dateTime: true, ticketPrice: true },
-  service: { label: "Service", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, startingPrice: true },
+  service: { label: "Service", title: true, titleRequired: false, song: false, tags: false, poll: false, prompt: false, location: true, startingPrice: true },
   education: { label: "Education", title: true, titleRequired: true, song: false, tags: true, poll: true, prompt: true, priceOptional: true }
 });
 const RWANDA_PLACES = ["Kigali","Rubavu","Musanze","Huye","Rusizi","Nyungwe","Akagera","Kayonza","Rwamagana","Nyagatare","Nyanza","Gisenyi","Kibuye","Lake Kivu","Kigali Convention Centre","Kigali Innovation City"];
@@ -1061,7 +1061,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const item={id,name:file.name,type:file.type,url,thumb:url,duration:0,width:0,height:0};
       const add=()=>{
         setMediaItems(rows=>[item,...rows]);
-        setSelectedMedia(rows=>rows.length<10?(multiSelect?[...rows,id]:rows.length?[...rows]:[id]):rows);
+        setSelectedMedia(rows=>rows.length<10?(rows.includes(id)?rows:[...rows,id]):rows);
         try{
           const req=indexedDB.open("nodemia-media",1);
           req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
@@ -2208,7 +2208,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {config.location?<><label className="nd-field"><span>{createType==="event"?"Venue":createType==="hotel"?"Location":"Location"}</span><input list="nodemia-rwanda-places" value={createLocation} onChange={event=>setCreateLocation(event.target.value)} placeholder="Search or enter a location"/><datalist id="nodemia-rwanda-places">{RWANDA_PLACES.map(place=><option key={place} value={place}/>)}</datalist><button type="button" className="nd-text-clear" onClick={()=>setCreateLocation("")}>Clear location</button></label>{errorFor("location")}</>:null}
           {config.amenities?<div className="nd-field"><span>Amenities</span><div className="nd-choice-chips">{HOTEL_AMENITIES.map(item=><Chip key={item} active={createAmenities.includes(item)} onClick={()=>setCreateAmenities(rows=>rows.includes(item)?rows.filter(x=>x!==item):[...rows,item])}>{item}</Chip>)}</div></div>:null}
           {config.song?<div className="nd-create-section">
-            <div className="nd-inline-actions"><Button variant="soft" onClick={()=>setSongPanelOpen(value=>!value)}>{createSong.url?"Song: "+(createSong.title||songService||"Listen")+" ✎":"Add song"}</Button>{createSong.url?<Button variant="ghost" onClick={()=>setCreateSong({title:"",url:""})}>Remove song</Button>:null}</div>
+            <div className="nd-inline-actions"><Button variant="soft" onClick={()=>setSongPanelOpen(value=>!value)}>{createSong.url?<><span>Song: {createSong.title||songService||"Listen"}</span><Icon name="pencil" size={15}/></>:"Add song"}</Button>{createSong.url?<Button variant="ghost" onClick={()=>setCreateSong({title:"",url:""})}>Remove song</Button>:null}</div>
             {songPanelOpen?<div className="nd-song-panel"><label className="nd-field"><span>Song title · optional (60 max)</span><input maxLength={60} value={createSong.title} onChange={event=>setCreateSong(current=>({...current,title:event.target.value.slice(0,60)}))}/></label><label className="nd-field"><span>Song link · required</span><input type="url" value={createSong.url} onChange={event=>setCreateSong(current=>({...current,url:event.target.value}))} placeholder="https://open.spotify.com/…"/></label>{createSong.url&&!songService?<small className="nd-field-error">Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.</small>:null}{songService?<span className="nd-song-service-chip">{songService} · link verified</span>:null}<Button variant="soft" onClick={()=>{if(!songService){setCreateErrors(rows=>({...rows,song:"Enter a supported HTTPS song link."}));return;}setCreateErrors(rows=>({...rows,song:""}));setSongPanelOpen(false);}}>Save song</Button>{errorFor("song")}</div>:null}
           </div>:null}
           {config.tags?<div className="nd-create-section"><div className="nd-inline-actions"><Button variant="soft" onClick={openTagPicker}>Tag people</Button><span>{createTags.length} tagged</span></div><div className="nd-tag-selected">{createTags.map(tag=><button type="button" key={tag.id} onClick={()=>toggleTagged(tag)}>@{tag.handle||tag.name} ×</button>)}</div></div>:null}
