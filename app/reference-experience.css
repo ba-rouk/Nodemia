@@ -1300,7 +1300,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 
 /* Nodemia desktop workspace: fixed left rail, Home feed + notifications, and a 40/60 inbox. */
 @media (min-width: 1024px) {
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-app-viewport {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-app-viewport {
     position: absolute !important;
     inset: 0 0 0 88px !important;
     width: calc(100% - 88px) !important;
@@ -1314,14 +1314,13 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     background: var(--nd-paper) !important;
     transition: inset .2s ease, width .2s ease;
   }
-  .nd-app-shell.nd-reference-shell.nd-sidebar-expanded:not(.nd-no-sidebar) .nd-app-viewport,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover ~ .nd-app-viewport,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within ~ .nd-app-viewport {
-    inset-left: 264px !important;
+  .nd-app-shell.nd-sidebar-expanded:not(.nd-no-sidebar) .nd-app-viewport,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover ~ .nd-app-viewport,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within ~ .nd-app-viewport {
     left: 264px !important;
     width: calc(100% - 264px) !important;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
     position: absolute !important;
     z-index: 80 !important;
     top: 0 !important;
@@ -1333,47 +1332,47 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     padding: 22px 12px 18px;
     transition: width .2s ease, padding .2s ease;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within {
     width: 264px;
     padding-left: 18px;
     padding-right: 18px;
     box-shadow: 12px 0 34px rgba(12,36,25,.12);
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-sidebar-brand {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-sidebar-brand {
     justify-content: center;
     gap: 10px;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-sidebar-brand .nd-wordmark {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-sidebar-brand .nd-wordmark {
     display: none;
     font-size: 28px;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded .nd-sidebar-brand,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover .nd-sidebar-brand,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within .nd-sidebar-brand {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded .nd-sidebar-brand,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover .nd-sidebar-brand,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within .nd-sidebar-brand {
     justify-content: space-between;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded .nd-wordmark,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover .nd-wordmark,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within .nd-wordmark {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded .nd-wordmark,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover .nd-wordmark,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within .nd-wordmark {
     display: inline;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar nav>button {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar nav>button {
     justify-content: center;
     min-width: 0;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded nav>button,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover nav>button,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within nav>button {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded nav>button,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover nav>button,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within nav>button {
     justify-content: flex-start;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar nav>button span {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar nav>button span {
     display: none;
   }
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded nav>button span,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover nav>button span,
-  .nd-app-shell.nd-reference-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within nav>button span {
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar.is-expanded nav>button span,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover nav>button span,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within nav>button span {
     display: block;
   }
 
@@ -1612,8 +1611,8 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     overflow-y: auto;
   }
   .nd-app-shell.nd-reference-shell .nd-chat-desktop-thread .nd-thread-composer-wrap { flex: 0 0 auto; margin-top: auto; }
-  .nd-app-shell.nd-reference-shell .nd-messages-page.is-list-only { padding-right: 8px; }
-  .nd-app-shell.nd-reference-shell .nd-thread-with-list {
+  .nd-app-shell .nd-messages-page.is-list-only { padding-right: 8px; }
+  .nd-app-shell .nd-thread-with-list {
     display: grid;
     width: 100%;
     max-width: none;
@@ -1623,7 +1622,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     margin: 0;
     padding: 20px 24px 28px;
   }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list {
+  .nd-app-shell .nd-thread-desktop-list {
     display: block;
     min-width: 0;
     height: calc(100dvh - 48px);
@@ -1632,25 +1631,25 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     border-radius: 18px;
     background: #fff;
   }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-messages-page {
+  .nd-app-shell .nd-thread-desktop-list .nd-messages-page {
     height: 100%;
     min-height: 100%;
     overflow-y: auto;
     padding: 12px 15px 22px;
   }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-messages-layout { display: block; min-height: 100%; }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-chat-list-pane { border: 0; padding: 0; }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-chat-desktop-thread { display: none !important; }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-chat-list-pane .nd-chat-stories-area {
+  .nd-app-shell .nd-thread-desktop-list .nd-messages-layout { display: block; min-height: 100%; }
+  .nd-app-shell .nd-thread-desktop-list .nd-chat-list-pane { border: 0; padding: 0; }
+  .nd-app-shell .nd-thread-desktop-list .nd-chat-desktop-thread { display: none !important; }
+  .nd-app-shell .nd-thread-desktop-list .nd-chat-list-pane .nd-chat-stories-area {
     display: block !important;
     height: 6.55rem !important;
     min-height: 6.55rem;
     opacity: 1 !important;
   }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-chat-stories-row { opacity: 1 !important; transform: none !important; }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-chat-story-tile { opacity: 1 !important; transform: none !important; }
-  .nd-app-shell.nd-reference-shell .nd-thread-desktop-list .nd-chat-search { margin-top: 10px; }
-  .nd-app-shell.nd-reference-shell .nd-thread-page {
+  .nd-app-shell .nd-thread-desktop-list .nd-chat-stories-row { opacity: 1 !important; transform: none !important; }
+  .nd-app-shell .nd-thread-desktop-list .nd-chat-story-tile { opacity: 1 !important; transform: none !important; }
+  .nd-app-shell .nd-thread-desktop-list .nd-chat-search { margin-top: 10px; }
+  .nd-app-shell .nd-thread-page {
     display: flex;
     min-width: 0;
     height: calc(100dvh - 48px);
@@ -1661,8 +1660,8 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     border-radius: 18px;
     background: #fff;
   }
-  .nd-app-shell.nd-reference-shell .nd-thread-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-  .nd-app-shell.nd-reference-shell .nd-thread-composer-wrap { flex: 0 0 auto; margin-top: auto; }
+  .nd-app-shell .nd-thread-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .nd-app-shell .nd-thread-composer-wrap { flex: 0 0 auto; margin-top: auto; }
 }
 
 @media (max-width: 1023px) {
