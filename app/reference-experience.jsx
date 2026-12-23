@@ -473,14 +473,18 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
   const closeOverlay = () => onCloseSheet?.();
-  const openPostOptions = key => onOpenSheet?.({
-    title:"Post options",
-    render:()=> <div className="nr-dialog-actions">
-      <button type="button" onClick={()=>{const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));closeOverlay();onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[key]?"Remove from Saved":"Save post"}</button>
-      <button type="button" onClick={()=>{closeOverlay();onOpenShare?.({type:"product",id:key==="product"?"mossgrove-lamp":"kivu-lodge"});}}>Share post</button>
-      <button type="button" onClick={()=>{closeOverlay();onNotify?.("Post reported.");}}>Report</button>
-    </div>
-  });
+  const openPostOptions = key => {
+    const postId=key==="product"?"mossgrove-lamp":"kivu-lodge";
+    const isSaved=savedPostIds.includes(postId);
+    return onOpenSheet?.({
+      title:"Post options",
+      render:()=> <div className="nr-dialog-actions">
+        <button type="button" onClick={()=>{onToggleSaved(postId,!isSaved);closeOverlay();onNotify?.(!isSaved?"Post saved to your collection.":"Post removed from Saved.");}}>{isSaved?"Remove from Saved":"Save post"}</button>
+        <button type="button" onClick={()=>{closeOverlay();onOpenShare?.({type:"product",id:postId});}}>Share post</button>
+        <button type="button" onClick={()=>{closeOverlay();onNotify?.("Post reported.");}}>Report</button>
+      </div>
+    });
+  };
   const openProductDetails = kind => onOpenSheet?.({
     title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
     render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
