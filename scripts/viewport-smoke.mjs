@@ -253,7 +253,7 @@ try {
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
 
   // Shared post menu and Saved storage from the real Home product post.
-  const productMenu = page.locator(".nr-post").first().getByRole("button", { name: "More post options" });
+  const productMenu = page.locator(".nd-post-card").first().getByRole("button", { name: "More post options" });
   await productMenu.click();
   await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -298,7 +298,7 @@ try {
   // Desktop Reels shell and controls.
   await page.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
-  await page.waitForSelector(".nr-reel-desktop-header", { timeout: 8000 });
+  await page.waitForSelector(".nr-reels-desktop-brand", { timeout: 8000 });
   await page.waitForSelector(".nr-reels-desktop-controls", { timeout: 8000 });
   if (await page.locator(".nd-desktop-sidebar").isVisible()) {
     throw new Error("Desktop sidebar should be hidden on the Reels viewer.");
