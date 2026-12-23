@@ -2672,6 +2672,9 @@ function PublicSite({handle:publicHandle,onChat}){
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
       notifications={NOTIFICATIONS}
+      initialReelPost={reelStartPost}
+      initialReelTime={reelStartPost?.startTime||0}
+      onCloseReels={()=>{setReelStartPost(null);go(reelReturnRoute||"/home");}}
       onToggleSuggestionFollow={toggleSuggestionFollow}
       onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
