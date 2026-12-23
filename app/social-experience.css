@@ -3708,13 +3708,13 @@ body { font-size: 14px; }
 .nd-chat-list-pane .nd-search-line input,
 .nd-thread-head input,
 .nd-thread-head .nd-search-line input {
-  background:var(--nd-white);
+  background:var(--nd-paper);
   border:1px solid var(--nd-border);
 }
 .nd-chat-list-pane .nd-search-line { border:1px solid var(--nd-border); }
 .nd-chat-list-pane .nd-search-line input,
-.nd-thread-head input,
 .nd-thread-head .nd-search-line input { border:0; }
+.nd-thread-head input { border:1px solid var(--nd-border); }
 
 @media(min-width:700px) {
   .nd-create-selected-strip { display:flex; min-height:78px; align-items:center; gap:8px; overflow-x:auto; padding:8px 2px; }
