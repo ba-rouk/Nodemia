@@ -632,7 +632,7 @@ button,input,textarea,select { font:inherit; }
   .nd-sidebar-ai { display:grid; width:64px; height:64px; flex:0 0 64px; place-items:center; align-self:center; margin-top:16px; border:0; border-radius:50%; background:var(--nd-green); box-shadow:0 8px 24px #0a2a1e2b; color:#fff; }
   .nd-sidebar-ai b { font-size:26px; font-weight:850; letter-spacing:-.08em; }
   .nd-app-viewport { inset:0 0 0 88px; width:calc(100% - 88px); height:100%; background:var(--nd-paper); transition:left .2s ease,width .2s ease; }
-  .nd-sidebar-expanded .nd-app-viewport { left:264px; width:calc(100% - 264px); }
+  .nd-sidebar-expanded .nd-app-viewport { left:232px; width:calc(100% - 232px); }
   .nd-page { max-width:1120px; margin:0 auto; padding:28px 32px 48px; }
   .nd-main-page { max-width:1120px; padding:0 0 48px; }
   .nd-screen-header { min-height:76px; margin:0 0 26px; padding:12px 0; background:rgba(255,255,255,.97); }
