@@ -504,6 +504,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
+  useEffect(()=>{if(route.split("?")[0]!=="/messages"||!threadsLoaded||!chatItems.length||chat||!window.matchMedia("(min-width: 1024px)").matches)return;const initial=chatItems.find(item=>item.id==="mossgrove")||chatItems[0];setChat(initial);setContextPost(null);setChatText(threadDrafts[initial.id]||"");setPendingDraftChoice(null);},[route,threadsLoaded,chatItems]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
@@ -925,12 +926,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   useEffect(()=>{
     const read=()=>{
-      const next=normalizeRoutePath(window.location.hash.replace(/^#/,"")||"/home");
+      const hashRoute=window.location.hash.replace(/^#/,"");
+      const pathRoute=window.location.pathname&&window.location.pathname!=="/"?window.location.pathname+window.location.search:"/home";
+      const next=normalizeRoutePath(hashRoute||pathRoute);
       setRoute(next);
       setRouteReady(true);
       setGlobalError(null);
     };
-    if(!window.location.hash)window.location.hash="#/home";
+    if(!window.location.hash&&window.location.pathname==="/")window.location.hash="#/home";
     read();
     window.addEventListener("hashchange",read);
     return()=>window.removeEventListener("hashchange",read);
@@ -1500,14 +1503,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
-  function Messages(){
+  function Messages({listOnly=false}={}){
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
     const expand=()=>{setChatStoriesExpanded(true);setProgress(1);};
     const collapse=()=>{setChatStoriesExpanded(false);setProgress(0);};
     const start=e=>{if(window.matchMedia("(min-width: 1024px)").matches||e.target.closest("input,textarea,select"))return;const t=e.touches?.[0];if(!t)return;const view=e.currentTarget.closest(".nd-app-viewport");chatTouchRef.current={y:t.clientY,x:t.clientX,time:Date.now(),scrollTop:view?.scrollTop||0};};
     const move=e=>{const t=e.touches?.[0],start=chatTouchRef.current;if(!t||!start)return;const dy=t.clientY-start.y;if(Math.abs(dy)<8)return;const view=e.currentTarget.closest(".nd-app-viewport");const top=view?.scrollTop||0;if(dy>0&&!chatStoriesExpanded&&top<=0){e.preventDefault();setProgress(Math.min(1,dy/118));}else if(dy<0&&chatStoriesExpanded){setProgress(Math.max(0,1+dy/118));}};
     const end=e=>{const start=chatTouchRef.current;if(!start)return;const t=e.changedTouches?.[0];const dy=t?t.clientY-start.y:0;const elapsed=Date.now()-start.time;const progress=Math.min(1,Math.max(0,dy/118));if(!chatStoriesExpanded&&dy>0&&(progress>=.4||(dy>32&&elapsed<220)))expand();else if(chatStoriesExpanded&&dy<0)collapse();else setProgress(chatStoriesExpanded?1:0);chatTouchRef.current=null;};
-    return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
+    const chooseChat=c=>{if(window.matchMedia("(min-width: 1024px)").matches){setChat(c);setContextPost(null);setPendingDraftChoice(null);setChatText(threadDrafts[c.id]||"");}else openChat(c,null);};
+    return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")+(listOnly?" is-list-only":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
       <div className="nd-messages-layout"><section className="nd-chat-list-pane">
         <header className="nd-chats-head"><h1>Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
         <div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
@@ -1515,17 +1519,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         </div>
         <SearchBar value={search} onChange={setSearch} placeholder="Ask nodemia AI or Search chats…"/>
         <div className="nd-scroll-chips">{["All","Unread","Groups","Business"].map(x=><Chip key={x} active={filter===x} onClick={()=>setFilter(x)}>{x}{x==="Business"?" · 1":""}</Chip>)}</div>
-        <div className="nd-chat-list">{visibleChats.map(c=><button className="nd-chat-row" key={c.id} onClick={()=>openChat(c,null)}><Avatar initials={c.initials} tone={c.tone} size="chat"/><span><strong>{c.name}</strong><small>{c.preview}</small>{c.kind==="business"?<em>AI handled</em>:null}</span><time>{c.time}{c.unread?<i>{c.unread}</i>:null}</time></button>)}</div>
-      </section><aside className="nd-chat-desktop-thread"><Empty title="Select a chat" text="Choose a conversation from the inbox to open it here."/></aside></div>
+        <div className="nd-chat-list">{visibleChats.map(c=><button className={"nd-chat-row"+(chat?.id===c.id?" is-active":"")} key={c.id} onClick={()=>chooseChat(c)}><Avatar initials={c.initials} tone={c.tone} size="chat"/><span><strong>{c.name}</strong><small>{c.preview}</small>{c.kind==="business"?<em>AI handled</em>:null}</span><time>{c.time}{c.unread?<i>{c.unread}</i>:null}</time></button>)}</div>
+      </section>{listOnly?null:<aside className="nd-chat-desktop-thread">{chat?<Thread embedded/>:<Empty title="Select a chat" text="Choose a conversation from the inbox to open it here."/>}</aside>}</div>
     </div>;
   }
 
-  function Thread(){
+  function Thread({embedded=false}={}){
     const id=route.split("/")[2]?.split("?")[0]||"";
     const activeChat=chatItems.find(x=>x.id===id)||chatItems.find(x=>x.id===chat?.id)||chat||chatItems[0]||{id:"conversation",name:"Conversation",initials:"ND",tone:"forest",kind:"person",messages:[]};
     const initialDraft=chatText;
     const accountId=businessAccountId(activeChat.name);
-    return <div className="nd-thread-with-list"><aside className="nd-thread-desktop-list">{Messages()}</aside><div className="nd-page nd-thread-page">
+    const threadPanel = <div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
         <button className="nd-thread-back" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back"/></button>
         <Avatar initials={activeChat.initials} tone={activeChat.tone}/>
@@ -1576,7 +1580,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendCustomerMessage(activeChat,text,contextPost)}/>
       </div>
       <input id="nd-chat-attachment" type="file" hidden multiple accept="image/*,video/*,.pdf,.doc,.docx,.txt" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value="";if(files.length)notify("Selected for attachment: "+files.map(file=>file.name).join(", ")+". Sending files is not connected yet.");}}/>
-    </div></div>;
+    </div>;
+    if(embedded)return threadPanel;
+    return <div className="nd-thread-with-list"><aside className="nd-thread-desktop-list">{Messages({listOnly:true})}</aside>{threadPanel}</div>;
   }
 
   function Profile({publicProfile=false,publicHandle=""}) {
@@ -2289,8 +2295,8 @@ function PublicSite({handle:publicHandle,onChat}){
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
   const sharedNavRoute=mainTab||routePath==="/publish";
   const hideNav=!routeReady||routePath==="/publish"||!sharedNavRoute||routePath.startsWith("/create")||routePath.startsWith("/chat/");
-  const hideSidebar=sharedNavRoute||routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/chat/")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
-  const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Chats","send"],["explore","Explore","search"],["notifications","Notifications","heart"],["create","Create","plus"],["profile","Profile","user"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
+  const hideSidebar=routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
+  const navItems=[["home","Home","home"],["explore","Explore","search"],["messages","Messages","send"],["notifications","Notifications","heart"],["create","Create/Post","plus"],["profile","Profile","user"],["settings","Settings","settings"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(["/home","/reels","/messages","/profile"].includes(routePath)&&scrolled!==(top>90))setScrolled(top>90);if(routePath==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
   function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(id==="profile"&&routePath.startsWith("/profile")||routePath==="/"+id)?"is-active":""} onClick={()=>go(id==="create"?"/create/media":id==="profile"?"/profile":"/"+id)}><Icon name={active&&icon==="home"?"homeActive":active&&icon==="reels"?"reelsActive":icon} size={28}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
   return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
