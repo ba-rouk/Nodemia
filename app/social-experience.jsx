@@ -1788,6 +1788,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
             <strong>Drag photos and videos here</strong>
             <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
+            {selectedMedia.length?<div className="nd-create-selected-strip" aria-label="Selected media, drag to reorder">
+              {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <div className="nd-create-selected-item" key={id} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;setSelectedMedia(rows=>{const next=[...rows],value=next.splice(from,1)[0];next.splice(index,0,value);return next;});}}>
+                {item?.thumb?<img src={item.thumb} alt={item.name||"Selected media"}/>:<span>{item?.name||"Media"}</span>}
+                <small>{index+1}</small>
+                <div><button type="button" aria-label={"Move item "+(index+1)+" earlier"} disabled={index===0} onClick={()=>setSelectedMedia(rows=>{const next=[...rows];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}><Icon name="arrowLeft" size={14}/></button><button type="button" aria-label={"Remove item "+(index+1)} onClick={()=>setSelectedMedia(rows=>rows.filter(value=>value!==id))}><Icon name="close" size={14}/></button></div>
+              </div>;})}
+            </div>:null}
+            <button type="button" className="nd-create-fit-toggle" onClick={()=>setCropFill(value=>!value)}>{cropFill?"Fill preview":"Fit preview"}</button>
             <button type="button" onClick={()=>document.getElementById("nd-create-desktop-file")?.click()}>Select from computer</button>
             <input id="nd-create-desktop-file" hidden type="file" multiple accept="image/*,video/*" onChange={importMedia}/>
           </div>
