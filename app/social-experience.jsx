@@ -1364,32 +1364,89 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else openSheet("details",{post:p});
   }
   function publishMock(){
+    const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
+    const errors={};
+    if(selected.length>10)errors.media="Choose up to 10 photos or videos.";
+    if(createType==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
+    if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
+    if(config.priceRequired&&(!createPrice.trim()||!Number.isFinite(Number(createPrice))||Number(createPrice)<=0))errors.price="Enter a valid price in RWF.";
+    if(config.stockRequired&&(!createStock.trim()||!Number.isFinite(Number(createStock))||Number(createStock)<0))errors.stock="Enter a valid stock quantity.";
+    if(config.locationRequired&&!createLocation.trim())errors.location="A venue or location is required.";
+    if(config.dateTime&&(!createEventDate||new Date(createEventDate).getTime()<=Date.now()))errors.dateTime="Choose a future event date and time.";
+    if(config.songRequired&&!songService)errors.song="A valid song link is required for Music posts.";
+    if(config.song&&createSong.url&&!songService)errors.song="Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.";
+    if(config.poll&&createPoll.question&&(!createPoll.question.trim()||createPoll.options.filter(value=>value.trim()).length<2))errors.poll="Add a question and at least two poll options.";
+    if(createOptions.scheduleAt&&new Date(createOptions.scheduleAt).getTime()<=Date.now())errors.schedule="Choose a future date and time.";
+    if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);return;}
+    setCreateErrors({});
+    setCreateSaveBusy(true);
     const media=selected[0]||null;
     if(createType==="story"){
-      if(!media){notify("Choose a photo or video before sharing your story.");return;}
-      const story={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now()};
-      setUserStories(rows=>[...rows,story]);
+      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
+      setUserStories(rows=>[...rows,storyItem]);
       if(addStoryToMood){
         setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
         const boardId=moodBoards[0]?.id;
         if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:(rows[boardId]||[]).includes(media.id)?rows[boardId]:[...(rows[boardId]||[]),media.id]}));
       }
-      const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,story]:[...userStories,story];
-      if(storyAddOrigin==="viewer"&&storyGroup.length){
-        setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
-      }
-      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);
-      setSelectedMedia([]);setCreateCaption("");announceStory("Your new story is ready.");
-      go("/home");
-      return;
+      const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,storyItem]:[...userStories,storyItem];
+      if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
+      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);announceStory("Your new story is ready.");go("/home");return;
     }
-    const p={id:"local-"+Date.now(),type:createType,category:"Local business",account:profileName,initials,tone:"forest",detail:"Just now · "+createLocation,verified:false,likes:"0",comments:"0",media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",title:createTitle||"New "+createType,description:createCaption||"A new item from Nodemia.",price:Number(createPrice)||75000,stock:Number(createStock)||1,caption:createCaption||"A new moment shared with my community.",suggested:false,response:"Usually replies in 1 hour",rating:"4.8",amenities:["Wi-Fi","Breakfast"],venue:createLocation,aiAssisted:createAiLabel,...(media?{mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb}))}:{})};
-    setPostsAdded(v=>[p,...v]);
-    setSelectedMedia([]);
+    const now=Date.now();
+    const category=createType==="music"?"Music":createType==="event"||createType==="education"?"Tech":["product","hotel","service"].includes(createType)?"Local business":"For you";
+    const price=config.priceRequired||config.priceOptional?Number(createPrice||0):config.ticketPrice?Number(createTicketPrice||0):config.startingPrice?Number(createStartingPrice||0):0;
+    const song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
+    const poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
+    const post={
+      id:"local-"+now,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
+      initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
+      media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
+      caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
+      ...(config.title&&createTitle.trim()?{title:createTitle.trim()}:{}),
+      ...(config.location&&createLocation.trim()?{location:createLocation.trim(),venue:createLocation.trim()}:{}),
+      ...(config.priceRequired||config.priceOptional||config.ticketPrice||config.startingPrice?{price}:{}),
+      ...(config.stockRequired?{stock:Number(createStock)}:{}),
+      ...(config.variants&&createVariants.trim()?{variants:createVariants.split(",").map(value=>value.trim()).filter(Boolean)}:{}),
+      ...(config.amenities?{amenities:createAmenities,rating:"4.8"}:{}),
+      ...(config.dateTime?{eventDate:createEventDate,detail:"Event · "+createEventDate+" · "+createLocation}:{}),
+      ...(config.ticketPrice?{ticketPrice:Number(createTicketPrice||0)}:{}),
+      ...(config.artist&&createArtist.trim()?{artist:createArtist.trim()}:{}),
+      ...(config.startingPrice?{response:"Usually replies in 1 hour"}:{}),
+      ...(song?{song}:{}),
+      ...(config.tags&&createTags.length?{tags:createTags.map(item=>({id:item.id,handle:item.handle,name:item.name}))}:{}),
+      ...(poll?{poll}:{}),
+      ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
+      postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
+      ...(media?{mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
+      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb}))}:{})
+    };
+    const destinationSnapshot=[...createShareDestinations];
+    if(createOptions.scheduleAt){
+      const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
+      setScheduledPosts(rows=>[scheduled,...rows]);
+      notify("Your post is scheduled. It will publish when the scheduled time arrives.");
+    }else{
+      setPostsAdded(rows=>[post,...rows]);
+      const taggedNotifications=createTags.map((tag,index)=>({id:"tag-"+now+"-"+index,kind:"tagged",title:"You were tagged in a post",detail:profileName+" tagged you in a post.",postId:post.id,handle:tag.handle,createdAt:now,unread:true}));
+      if(taggedNotifications.length){const existing=getNotificationItems(storageAccountId);saveNotificationItems(storageAccountId,[...taggedNotifications,...existing].slice(0,200));}
+      setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
+      notify("Your post is now on Home and your profile.");
+    }
+    setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setCreateErrors({});setCreateSaveBusy(false);
     go("/home");
-    notify("Your post is visible in this preview.");
+    if(destinationSnapshot.length&&!createOptions.scheduleAt){
+      const url=buildShareLink("post",post.id);
+      openSheet("custom",{title:"Share now",render:()=> <div className="nd-share-now-list">
+        {destinationSnapshot.includes("whatsapp")?<button type="button" onClick={()=>window.open("https://wa.me/?text="+encodeURIComponent((post.title||post.caption||"A post on Nodemia")+" "+url),"_blank","noopener,noreferrer")}>Share on WhatsApp</button>:null}
+        {destinationSnapshot.includes("native")&&typeof navigator!=="undefined"&&navigator.share?<button type="button" onClick={()=>navigator.share({title:post.title||"Nodemia post",text:post.caption||"",url}).catch(()=>{})}>Share to…</button>:null}
+        {destinationSnapshot.includes("copy")?<button type="button" onClick={()=>navigator.clipboard?.writeText(url).then(()=>notify("Link copied."))}>Copy link</button>:null}
+        <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
+      </div>});
+    }
   }
+
   function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdTriggeredRef.current=false;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);holdTimer.current=null;holdTriggeredRef.current=true;setFabProgress(0);openAssistant();}},60);}
   function endHold(event){if(holdTimer.current)window.clearInterval(holdTimer.current);holdTimer.current=null;setFabProgress(0);if(event?.type==="pointerleave")holdTriggeredRef.current=false;}
   function openAssistantFromTap(){if(holdTriggeredRef.current){holdTriggeredRef.current=false;return;}openAssistant();}
