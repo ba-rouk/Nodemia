@@ -44,6 +44,7 @@ function detectSongService(value) {
     if (url.protocol !== "https:" || !SONG_HOSTS.has(url.hostname.toLowerCase())) return "";
     const host = url.hostname.toLowerCase();
     if (host.includes("spotify")) return "Spotify";
+    if (host === "music.youtube.com") return "YouTube Music";
     if (host.includes("youtube") || host === "youtu.be") return "YouTube";
     if (host === "music.apple.com") return "Apple Music";
     if (host.includes("soundcloud")) return "SoundCloud";
@@ -1122,14 +1123,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore]);
   const feedPosts=useMemo(()=>{
     const visible=allPosts.filter(post=>{
-      if(hiddenPostIds.includes(post.id))return false;
+      if(!canSeePost(post))return false;
       if(mutedTopics.includes(post.category)||mutedTopics.includes(post.account))return false;
-      if(post.audience==="Followers"&&!isOwnPost(post)&&!following[resolveFollowId(post.account)])return false;
-      if(post.audience==="Close friends"&&!isOwnPost(post)&&!(post.closeFriends||[]).includes(username))return false;
       return true;
     });
     return activeFeed==="For you"?visible.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):visible.filter(p=>p.category===activeFeed);
-  },[allPosts,activeFeed,hiddenPostIds,mutedTopics,following,username]);
+  },[allPosts,activeFeed,hiddenPostIds,mutedTopics,following,username,createCloseFriends]);
   useEffect(()=>{
     if(route.split("?")[0]!=="/explore"||normalizeSearch(exploreQuery))return;
     const node=exploreSentinelRef.current;
@@ -1401,6 +1400,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const ownNames=[profileName,username,user?.user_metadata?.full_name].filter(Boolean).map(value=>String(value).trim().toLowerCase());
     return (post.ownerId&&post.ownerId===user?.id)||ownNames.includes(owner)||(accountType==="Business"&&owner===String(profileName||"").trim().toLowerCase());
   }
+  function canSeePost(post){
+    if(!post)return false;
+    if(hiddenPostIds.includes(post.id)&&!isOwnPost(post))return false;
+    if(post.audience==="Followers"&&!isOwnPost(post)&&!following[resolveFollowId(post.account)])return false;
+    if(post.audience==="Close friends"&&!isOwnPost(post)&&!(post.closeFriends||[]).includes(username))return false;
+    return true;
+  }
   function openChat(c,p){
     if(p&&isOwnPost(p)){notify("You cannot start a chat with your own account.");return;}
     const currentDraft=(chat?.id===c.id&&chatText.trim())?chatText:(threadDrafts[c.id]||"");
@@ -1604,6 +1610,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
       caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
+      ...(createAudience==="Close friends"?{closeFriends:[...createCloseFriends]}:{}),
       ...(config.title&&createTitle.trim()?{title:createTitle.trim()}:{}),
       ...(config.location&&createLocation.trim()?{location:createLocation.trim(),venue:createLocation.trim()}:{}),
       ...(config.priceRequired||config.priceOptional||config.ticketPrice||config.startingPrice?{price}:{}),
@@ -1838,8 +1845,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const amount=Number(raw.replace(/[^0-9.]/g,""))||0;
       return amount*(raw.includes("M")?1000000:raw.includes("K")?1000:1);
     };
-    const rankedPosts=allPosts.filter(post=>!hiddenPostIds.includes(post.id)&&!mutedTopics.includes(post.category)&&!mutedTopics.includes(post.account))
-      .filter(post=>post.audience!=="Followers"||isOwnPost(post)||!!following[resolveFollowId(post.account)])
+    const rankedPosts=allPosts.filter(post=>canSeePost(post)&&!mutedTopics.includes(post.category)&&!mutedTopics.includes(post.account))
       .sort((a,b)=>{
         const score=post=>{
           const engagement=numberValue(post.likes)+2*numberValue(post.comments)+3*numberValue(post.shares);
@@ -2906,7 +2912,7 @@ function PublicSite({handle:publicHandle,onChat}){
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
-      notifications={NOTIFICATIONS}
+      notifications={[...notificationRows,...NOTIFICATIONS]}
       initialReelPost={reelStartPost}
       initialReelTime={reelStartPost?.startTime||0}
       onCloseReels={()=>{setReelStartPost(null);go(reelReturnRoute||"/home");window.requestAnimationFrame(()=>{const viewport=document.querySelector(".nd-app-viewport");if(viewport)viewport.scrollTop=reelReturnScrollTop;});}}
