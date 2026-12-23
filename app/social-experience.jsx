@@ -1451,13 +1451,39 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){setSheet(null);sheet.onClose?.();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){setSheet(null);sheet.onClose?.();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={()=>{setSheet(null);sheet.onClose?.();}} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
-  function Home(){return <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}><header className="nd-home-top"><button className="nd-top-icon" onClick={()=>go("/create/media")}><Icon name="plus" size={26}/></button><Wordmark/><div><button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button><button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button></div></header><div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
-      <button type="button" className="nd-social-story-open" onClick={()=>openStoryGroup(group)}>
-        <span className={"nd-story-box "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:<Avatar initials={group.initials} tone={group.tone} size="story"/>}</span>
-        <small>{group.name}</small>
-      </button>
-      {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
-    </div>)}</div><div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>{feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} following={following} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}</div>;}
+  function Home(){
+    return <div className="nd-home-desktop-layout">
+      <section className="nd-home-feed-column">
+        <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}>
+          <header className="nd-home-top">
+            <button className="nd-top-icon" onClick={()=>go("/create/media")}><Icon name="plus" size={26}/></button>
+            <Wordmark/>
+            <div>
+              <button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button>
+              <button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button>
+            </div>
+          </header>
+          <div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
+            <button type="button" className="nd-social-story-open" onClick={()=>openStoryGroup(group)}>
+              <span className={"nd-story-box "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:<Avatar initials={group.initials} tone={group.tone} size="story"/>}</span>
+              <small>{group.name}</small>
+            </button>
+            {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
+          </div>)}</div>
+          <div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>
+          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} following={following} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
+        </div>
+      </section>
+      <aside className="nd-home-notifications" aria-label="Recent notifications">
+        <header><h2>Notifications</h2><button type="button" onClick={()=>go("/notifications")}>View all</button></header>
+        {NOTIFICATIONS.slice(0,5).map(n=><button type="button" className="nd-home-notification-row" key={n.id} onClick={()=>go("/notifications")}>
+          <span className={"nd-home-notification-avatar tone-"+n.kind}>{n.title.split(/\\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
+          <span className="nd-home-notification-copy"><strong>{n.title}</strong><small>{n.detail}</small></span>
+          {n.unread?<i aria-label="Unread"/>:null}
+        </button>)}
+      </aside>
+    </div>;
+  }
 
   function Explore(){const results=PEOPLE.filter(p=>!search||p.handle.includes(search.toLowerCase()));return <div className="nd-page"><Header title="Explore" subtitle="Discover accounts, businesses and ideas."/><SearchBar value={search} onChange={setSearch} placeholder="Search people, places, products…" rightAction={()=>openSheet("saved-posts")}/><div className="nd-scroll-chips">{["For you","Premier League","Gospel Music","FC Barcelona","Kigali"].map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}</div>{search?<div className="nd-tabs">{["Top","Accounts","Businesses","Products","Places","Audio"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div>:null}<div className="nd-explore-grid">{POSTS.concat(POSTS.slice(1,4)).map((p,i)=><button key={p.id+i} className={"nd-explore-tile nd-explore-"+p.media} onClick={()=>openSheet("details",{post:p})}><span>{p.account}</span><small><Icon name="eye" size={13}/> {["997K","82K","12.4K","4.1K"][i%4]}</small></button>)}</div><Title title="People to discover" action="See all" onAction={()=>setSearch("m")}/>{results.map(p=><div className="nd-person-row" key={p.handle}><Avatar initials={p.initials} tone={p.tone}/><div><b>@{p.handle}</b><small>{p.followers} followers</small></div><Button variant={following[resolveFollowId(p.handle)]?"outline":"soft"} onClick={()=>toggleFollow(p.handle)}>{following[resolveFollowId(p.handle)]?"Following":"Follow"}</Button></div>)}</div>;}
 
