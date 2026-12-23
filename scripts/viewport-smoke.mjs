@@ -253,9 +253,23 @@ try {
   await page.getByRole("button", { name: "Discard" }).waitFor({ state: "visible", timeout: 5000 });
   await page.getByRole("button", { name: "Discard" }).click();
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
+  await page.waitForSelector(".nd-create-dialog", { state: "detached", timeout: 8000 });
+  await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 8000 });
 
   // Shared post menu and Saved storage from the real Home product post.
-  const productMenu = page.locator(".nr-post").first().getByRole("button", { name: "More post options" });
+  const postMenuButtons = page.locator('button[aria-label="More post options"]');
+  const postMenuCount = await postMenuButtons.count();
+  if (!postMenuCount) {
+    const homeAudit = await page.evaluate(() => ({
+      url: location.href,
+      homeVisible: !!document.querySelector(".nr-home-workspace"),
+      staticHomePosts: document.querySelectorAll(".nr-post").length,
+      dynamicFeedPosts: document.querySelectorAll(".nd-post-card").length,
+      bodyText: (document.body?.innerText || "").slice(0, 1800)
+    }));
+    throw new Error("Home post menu is missing after discarding Create: " + JSON.stringify(homeAudit));
+  }
+  const productMenu = postMenuButtons.first();
   await productMenu.click();
   await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
