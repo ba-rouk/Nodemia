@@ -2249,6 +2249,7 @@ function PublicSite({handle:publicHandle,onChat}){
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
+      notifications={NOTIFICATIONS}
       onToggleSuggestionFollow={toggleSuggestionFollow}
       onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
