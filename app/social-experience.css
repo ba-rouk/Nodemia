@@ -3518,3 +3518,48 @@ body { font-size: 14px; }
     max-height:85dvh;
   }
 }
+
+/* Desktop Create modal and in-dialog media selection. */
+@media (min-width:700px) {
+  .nd-bottom-sheet:has(.nd-create-dialog),
+  .nd-bottom-sheet:has(.nd-create-details-page) {
+    top:50%; bottom:auto; left:50%; right:auto; transform:translate(-50%,-50%);
+    width:min(560px,calc(100vw - 32px)); max-width:560px; max-height:calc(100dvh - 32px);
+    border-radius:24px; overflow:hidden;
+  }
+  .nd-bottom-sheet:has(.nd-create-dialog) .nd-sheet-head {
+    min-height:58px; justify-content:center; border-bottom:1px solid var(--nd-border);
+  }
+  .nd-bottom-sheet:has(.nd-create-dialog) .nd-sheet-head h2 { flex:1; text-align:center; }
+  .nd-bottom-sheet:has(.nd-create-dialog) .nd-sheet-head button { width:44px; height:44px; }
+  .nd-bottom-sheet:has(.nd-create-dialog) .nd-sheet-body { max-height:calc(100dvh - 92px); overflow-y:auto; padding:0; }
+  .nd-create-dialog { display:flex; min-height:0; flex-direction:column; gap:14px; padding:16px 18px 18px; }
+  .nd-create-dialog-modes { display:flex; justify-content:center; gap:8px; }
+  .nd-create-dialog-modes button { min-height:40px; padding:0 18px; border:1px solid var(--nd-border); border-radius:999px; background:var(--nd-paper); color:var(--nd-ink); }
+  .nd-create-dialog-modes button.is-active { background:var(--nd-forest); color:var(--nd-white); }
+  .nd-create-dropzone { display:flex; min-height:440px; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; border:1px dashed var(--nd-border); border-radius:18px; background:var(--nd-paper); text-align:center; transition:background .15s ease,border-color .15s ease; }
+  .nd-create-dropzone.is-dragging { background:var(--nd-mint); border-color:var(--nd-green); }
+  .nd-create-drop-icons { display:flex; align-items:center; gap:14px; color:var(--nd-muted); }
+  .nd-create-dropzone>strong { color:var(--nd-ink); font-size:19px; }
+  .nd-create-dropzone>p { max-width:300px; margin:0; color:var(--nd-muted); font-size:13px; }
+  .nd-create-dropzone>button { min-height:46px; padding:0 22px; border:0; border-radius:12px; background:var(--nd-green); color:var(--nd-white); font-weight:700; }
+  .nd-create-dialog-footer { display:flex; justify-content:space-between; align-items:center; min-height:48px; }
+  .nd-create-dialog-footer>span { color:var(--nd-muted); font-size:12px; }
+}
+.nd-anchored-menu-backdrop { position:fixed; z-index:calc(var(--z-sheet) + 40); inset:0; }
+.nd-anchored-menu-spotlight { position:fixed; z-index:calc(var(--z-sheet) + 41); display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--nd-border); border-radius:16px; background:var(--nd-white); color:var(--nd-ink); }
+.nd-anchored-menu-spotlight>header { display:flex; min-height:56px; flex:0 0 56px; align-items:center; justify-content:space-between; gap:12px; padding:0 14px; border-bottom:1px solid var(--nd-border); background:var(--nd-white); }
+.nd-anchored-menu-spotlight>header strong { font-size:15px; font-weight:750; }
+.nd-anchored-menu-spotlight>header button { display:grid; width:44px; height:44px; flex:0 0 44px; place-items:center; border:0; border-radius:50%; background:transparent; color:var(--nd-ink); }
+.nd-anchored-menu-body { min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; }
+.nd-post-options-list { display:flex; flex-direction:column; padding:6px 0; }
+.nd-post-options-list button { display:flex; min-height:44px; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; padding:8px 16px; border:0; background:transparent; color:var(--nd-ink); font-size:13px; text-align:left; }
+.nd-post-options-list button:hover { background:var(--nd-paper); }
+.nd-post-options-list button:disabled { opacity:.48; }
+.nd-post-options-list button.is-danger { color:var(--nd-danger); }
+.nd-post-options-list button small { color:var(--nd-muted); font-size:11px; }
+.nd-post-options-divider { padding:9px 16px 5px; border-top:1px solid var(--nd-border); color:var(--nd-muted); font-size:10px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+.nd-download-choice,.nd-report-reasons { display:flex; flex-direction:column; gap:8px; padding:14px; }
+.nd-download-choice>button,.nd-report-reasons>button { min-height:44px; padding:10px 12px; border:1px solid var(--nd-border); border-radius:10px; background:var(--nd-white); color:var(--nd-ink); text-align:left; }
+.nd-report-reasons>button.is-selected { border-color:var(--nd-green); background:var(--nd-mint); }
+.nd-download-choice small { color:var(--nd-muted); font-size:11px; }
