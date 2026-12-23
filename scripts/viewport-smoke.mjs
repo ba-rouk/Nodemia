@@ -273,7 +273,13 @@ try {
   const productMenu = postMenuButtons.first();
   await productMenu.click();
   await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const saveAction = page.getByRole("button", { name: "Save", exact: true });
+  const unsaveAction = page.getByRole("button", { name: "Unsave", exact: true });
+  if (await saveAction.count()) {
+    await saveAction.click();
+  } else if (!(await unsaveAction.count())) {
+    throw new Error("The post menu did not expose a Save or Unsave action.");
+  }
   await page.goto(baseURL + "/saved", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-saved-page", { timeout: 8000 });
   if (!(await page.locator(".nd-saved-page .nd-post-card").count())) {
