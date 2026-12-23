@@ -2769,6 +2769,23 @@ function PublicSite({handle:publicHandle,onChat}){
         {!rows.length?<Empty title={search?"No matches":"No people here yet"} text={path==="/followers"?"People who follow you will appear here.":"Accounts you follow will appear here."} action="Explore" onAction={()=>go("/explore")}/>:null}
       </div>;
     }
+    if(path.startsWith("/u/")){
+      const handle=segment.replace(/^@/,"").toLowerCase();
+      const person=PEOPLE.find(item=>String(item.handle).toLowerCase()===handle);
+      if(!person)return <div className="nd-page"><Header title="Profile not found" onBack={()=>go("/explore")}/><Empty title="This account isn’t available" text="The account may have changed its username or been removed." action="Explore" onAction={()=>go("/explore")}/></div>;
+      const personPosts=allPosts.filter(post=>String(post.account||"").toLowerCase()===String(person.name||person.handle).toLowerCase()||String(post.ownerHandle||"").toLowerCase()===handle);
+      const followed=!!following[resolveFollowId(person.handle)];
+      return <div className="nd-page nd-public-profile-page">
+        <Header title={person.name||person.handle} subtitle={"@"+person.handle} onBack={()=>go("/explore")}/>
+        <div className="nd-public-profile-hero">
+          <Avatar initials={person.initials} tone={person.tone} size="xl"/>
+          <div><h2>{person.name||person.handle} {person.verified?<Verified/>:null}</h2><small>@{person.handle} · {person.followers||"New"} followers</small></div>
+          <Button variant={followed?"outline":"soft"} onClick={()=>toggleFollow(person.handle)}>{followed?"Following":"Follow"}</Button>
+        </div>
+        <div className="nd-profile-grid">{personPosts.map(post=><button key={post.id} className="nd-grid-tile" onClick={()=>openSheet("details",{post})}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||"Post"}/>:<span>{post.title||post.caption}</span>}</button>)}</div>
+        {!personPosts.length?<Empty title="No public posts yet" text="New public posts from this account will appear here." action="Explore" onAction={()=>go("/explore")}/>:null}
+      </div>;
+    }
     if(path==="/tagged"){
       const tagged=allPosts.filter(post=>canSeePost(post)&&(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username)||normalizeSearch(tag.id)===normalizeSearch(user?.id)));
       return <div className="nd-page"><Header title="Tagged" onBack={()=>go("/profile")}/>{tagged.length?renderPosts(tagged):<Empty title="No tagged posts yet" text="Posts that mention your Nodemia account will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
