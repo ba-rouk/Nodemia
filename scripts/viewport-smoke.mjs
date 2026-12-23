@@ -162,7 +162,7 @@ try {
   await page.setViewportSize(widths[3]);
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
-  await page.waitForSelector(".nd-home-notifications", { timeout: 8000 });
+  await page.waitForSelector(".nr-home-notifications", { timeout: 8000 });
   const sidebar = page.locator(".nd-desktop-sidebar");
   if (!(await sidebar.isVisible())) throw new Error("Desktop left navigation is not visible on Home.");
   await sidebar.hover();
