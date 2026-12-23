@@ -273,12 +273,13 @@ function syncHomeVideoPlayback() {
   winner.play();
 }
 
-function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
+function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=>{} }) {
   const videoRef = useRef(null);
   const wrapRef = useRef(null);
   const recordRef = useRef(null);
   const mutedRef = useRef(muted);
   const hideTimerRef = useRef(null);
+  const videoTapRef=useRef({lastAt:0,x:0,y:0,timer:null});
   const [autoplayAllowed, setAutoplayAllowed] = useState(true);
   const [manualPlaybackStarted, setManualPlaybackStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -338,6 +339,23 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
     setPlaying(false);
     setControlsVisible(true);
     if (manual) syncHomeVideoPlayback();
+  };
+  const videoPointerDown=event=>{
+    if(event.target.closest(".nd-home-video-controls,button,input,a"))return;
+    videoTapRef.current.down={x:event.clientX,y:event.clientY};
+  };
+  const videoPointerUp=event=>{
+    if(event.target.closest(".nd-home-video-controls,button,input,a"))return;
+    const down=videoTapRef.current.down||{x:event.clientX,y:event.clientY};
+    if(Math.hypot(event.clientX-down.x,event.clientY-down.y)>30)return;
+    const now=Date.now(),previous=videoTapRef.current;
+    if(previous.lastAt&&now-previous.lastAt<=300&&Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<=30){
+      window.clearTimeout(previous.timer);previous.lastAt=0;
+      onOpenInReels(videoRef.current?.currentTime||0);return;
+    }
+    window.clearTimeout(previous.timer);
+    previous.lastAt=now;previous.x=event.clientX;previous.y=event.clientY;
+    previous.timer=window.setTimeout(()=>{videoTapRef.current.lastAt=0;revealControls();},250);
   };
   const togglePlayback = event => {
     event.stopPropagation();
@@ -441,8 +459,8 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
     return () => window.clearTimeout(hideTimerRef.current);
   }, [playing,controlsVisible,seeking,hasFocus]);
 
-  return <div ref={wrapRef} className={"nd-home-video-wrap"+(controlsVisible?" controls-visible":"")+(playBlocked?" is-play-blocked":"")+(!autoplayAllowed&&!manualPlaybackStarted?" is-autoplay-disabled":"")} style={{aspectRatio:ratio||"4 / 5"}}
-    onClick={toggleControls}
+  return <div ref={wrapRef} className={"nd-home-video-wrap"+(controlsVisible?" controls-visible":"")+(playBlocked?" is-play-blocked":"")+(!autoplayAllowed&&!manualPlaybackStarted?" is-autoplay-disabled":"")} style={{aspectRatio:ratio||"4 / 5",touchAction:"manipulation"}}
+    onPointerDown={videoPointerDown} onPointerUp={videoPointerUp}
     onFocusCapture={()=>{setHasFocus(true);revealControls();}}
     onBlurCapture={()=>window.setTimeout(()=>{const focused=!!wrapRef.current?.contains(document.activeElement);setHasFocus(focused);if(!focused)scheduleHide();},0)}>
     <video ref={videoRef} className="nd-home-video" src={url} poster={poster||undefined} muted={muted} loop playsInline preload="metadata"
@@ -468,14 +486,14 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange }) {
   </div>;
 }
 
-function Media({ post, videoMuted = true, onVideoMute = () => {} }) {
+function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{} }) {
   const url=post.mediaUrl||(post.videoUrl||post.imageUrl||"");
   const isVideo=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl;
   if(url){
     const ratio=post.mediaWidth&&post.mediaHeight?post.mediaWidth+" / "+post.mediaHeight:undefined;
     const style=(ratio||isVideo)?{"--nd-media-aspect":ratio||"4 / 5"}:undefined;
     return <div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy"/>}
+      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy"/>}
     </div>;
   }
   const m=post.media;
@@ -487,7 +505,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {} }) {
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
 }
-function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, onVote, videoMuted, onVideoMute }) {
+function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute }) {
   const commerce=post.type!=="ordinary";
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
@@ -511,7 +529,7 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
       {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
       <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
     </header>
-    <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute}/>
+    <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels}/>
     <div className="nd-post-actions">
       <div className="nd-post-social-actions">
         <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label="Like post"><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{post.likes}</span>}</button>
