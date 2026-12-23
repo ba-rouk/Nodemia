@@ -710,7 +710,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const activeState=overlayStateRef.current||{};
       if(event.key==="Escape"){
         event.preventDefault();
-        if(activeState.sheet){setSheet(null);activeState.sheet.onClose?.();}
+        if(activeState.sheet){requestCloseSheet();}
         else if(activeState.anchoredMenu){const anchor=activeState.anchoredMenu.anchor;setAnchoredMenu(null);window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));}
         else if(activeState.storyDialog)setStoryDialog("");
         else if(activeState.storyMenuOpen)closeStoryMenu();
@@ -1248,6 +1248,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function openSheet(kind,data={}){
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
+  }
+  function requestCloseSheet(){
+    if(!sheet)return;
+    const active=sheet;
+    const createActive=active.kind==="create"||active.kind==="create-details";
+    const dirty=!!(selectedMedia.length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length);
+    if(createActive&&dirty){
+      const discard=()=>{
+        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");
+        setSheet(null);go("/home");
+      };
+      setSheet({kind:"ui-dialog",title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post?",alert:true,onClose:()=>setSheet(active),actions:[
+        {label:"Keep editing",variant:"outline",onClick:()=>setSheet(active)},
+        {label:"Discard",variant:"danger",onClick:discard}
+      ]});
+      return;
+    }
+    setSheet(null);active.onClose?.();
   }
   function registerBusinessOverlay(open,close){setBusinessOverlayOpen(!!open);if(typeof close==="function")setBusinessOverlayClose(()=>close);}
   function openDialog({title,message,actions=[],alert=false,onClose}={}){
@@ -1801,7 +1819,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
-    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){setSheet(null);sheet.onClose?.();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){setSheet(null);sheet.onClose?.();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={()=>{setSheet(null);sheet.onClose?.();}} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
+    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
   function Home(){
