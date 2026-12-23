@@ -540,6 +540,62 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
   </article>;
 }
 
+function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downloadDisabled=false,downloadReason="",onSelect=()=>{}}) {
+  const isVideo=String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
+  const items=[
+    {label:"Why am I seeing this?",value:"why"},
+    {label:"Show more like this",value:"more"},
+    {label:"Show less",value:"less"},
+    {label:"Mute topic",value:"mute"},
+    {label:isSaved?"Unsave":"Save",value:"save"},
+    {label:"Download",value:"download",disabled:downloadDisabled,reason:downloadReason},
+    {label:"Share to…",value:"share"},
+    {label:"Copy link",value:"copy"},
+    {label:following?"Unfollow":"Follow",value:"follow"},
+    ...(isVideo?[{label:"Open in Reels",value:"reels"}]:[]),
+    {label:"Report",value:"report",danger:true}
+  ];
+  const ownerItems=isOwner?[
+    {label:"Edit",value:"edit"},
+    {label:"Hide like count",value:"hide-likes"},
+    {label:"Turn off comments",value:"turn-off-comments"},
+    {label:"Pin to profile",value:"pin"},
+    {label:"Archive",value:"archive"},
+    {label:"Delete",value:"delete",danger:true}
+  ]:[];
+  return <div className="nd-post-options-list" role="list">
+    {items.map(item=><button type="button" role="listitem" key={item.value} disabled={!!item.disabled} className={item.danger?"is-danger":""} title={item.reason||undefined} onClick={()=>onSelect(item.value)}><span>{item.label}</span>{item.reason?<small>{item.reason}</small>:null}</button>)}
+    {ownerItems.length?<><div className="nd-post-options-divider">Owner options</div>{ownerItems.map(item=><button type="button" role="listitem" key={item.value} className={item.danger?"is-danger":""} onClick={()=>onSelect(item.value)}>{item.label}</button>)}</>:null}
+  </div>;
+}
+
+function AnchoredMenuOverlay({menu,onClose}) {
+  const [rect,setRect]=useState(null);
+  useEffect(()=>{
+    const update=()=>{
+      const anchor=menu?.anchor;
+      if(!anchor?.isConnected){onClose();return;}
+      const box=anchor.getBoundingClientRect();
+      const width=Math.max(240,Math.min(420,box.width,window.innerWidth-24));
+      const height=Math.max(220,Math.min(box.height,window.innerHeight-32));
+      const left=Math.max(12,Math.min(window.innerWidth-width-12,box.left+(box.width-width)/2));
+      const top=Math.max(16,Math.min(window.innerHeight-height-16,box.top));
+      setRect({left,top,width,height});
+    };
+    update();
+    window.addEventListener("resize",update);
+    window.addEventListener("scroll",update,true);
+    return()=>{window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);};
+  },[menu?.anchor,onClose]);
+  if(!rect)return null;
+  return <div className="nd-anchored-menu-backdrop" onMouseDown={onClose} onTouchStart={onClose}>
+    <section className="nd-anchored-menu-spotlight" role="dialog" aria-modal="true" aria-labelledby="nd-anchored-menu-title" data-post-id={menu.postId} style={{left:rect.left,top:rect.top,width:rect.width,height:rect.height,boxShadow:"0 0 0 100vmax rgba(0,0,0,.36)"}} onMouseDown={event=>event.stopPropagation()} onTouchStart={event=>event.stopPropagation()}>
+      <header><strong id="nd-anchored-menu-title">{menu.title||"Post options"}</strong><button type="button" aria-label="Close post options" onClick={onClose}><Icon name="close" size={20}/></button></header>
+      <div className="nd-anchored-menu-body">{menu.render?.()}</div>
+    </section>
+  </div>;
+}
+
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
