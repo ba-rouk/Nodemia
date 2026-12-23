@@ -1122,6 +1122,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     });
     return activeFeed==="For you"?visible.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):visible.filter(p=>p.category===activeFeed);
   },[allPosts,activeFeed,hiddenPostIds,mutedTopics,following,username]);
+  useEffect(()=>{
+    if(route.split("?")[0]!=="/explore"||normalizeSearch(exploreQuery))return;
+    const node=exploreSentinelRef.current;
+    if(!node)return;
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)&&exploreLimit<allPosts.length)setExploreLimit(value=>Math.min(value+24,allPosts.length));
+    },{root:document.querySelector(".nd-app-viewport"),rootMargin:"360px 0px"});
+    observer.observe(node);
+    return()=>observer.disconnect();
+  },[route,exploreQuery,exploreLimit,allPosts.length]);
   const homeStories=useMemo(()=>{
     const ownItems=userStories.map(item=>{
       const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
