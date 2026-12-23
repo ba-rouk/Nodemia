@@ -220,6 +220,88 @@ try {
   await page.goto(baseURL + "/chat/mossgrove", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-thread-with-list .nd-thread-page", { timeout: 12000 });
 
+  // Desktop Create flow: modal, multi-media preview, type-specific form fields,
+  // and discard confirmation.
+  await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
+  await page.locator(".nd-desktop-sidebar").hover();
+  await page.getByRole("button", { name: "Create/Post" }).click();
+  await page.waitForSelector(".nd-create-dialog", { timeout: 8000 });
+  await page.locator("#nd-create-desktop-file").setInputFiles({
+    name: "nodemia-test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=", "base64")
+  });
+  await page.waitForSelector(".nd-create-selected-item", { timeout: 8000 });
+  await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).click();
+  await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
+  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" }).click();
+  if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Price" }).isVisible())) {
+    throw new Error("Product creation does not show its price field.");
+  }
+  if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Stock" }).isVisible())) {
+    throw new Error("Product creation does not show its stock field.");
+  }
+  if (await page.getByRole("button", { name: "Add song" }).count()) {
+    throw new Error("Product creation must not offer Add song.");
+  }
+  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Ordinary" }).click();
+  await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
+  await page.getByRole("button", { name: "Close" }).last().click();
+  await page.getByRole("button", { name: "Discard" }).waitFor({ state: "visible", timeout: 5000 });
+  await page.getByRole("button", { name: "Discard" }).click();
+  await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
+
+  // Shared post menu and Saved storage from the real Home product post.
+  const productMenu = page.locator(".nr-post").first().getByRole("button", { name: "More post options" });
+  await productMenu.click();
+  await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.goto(baseURL + "/saved", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-saved-page", { timeout: 8000 });
+  if (!(await page.locator(".nd-saved-page .nd-post-card").count())) {
+    throw new Error("Saved page did not show the post saved from Home.");
+  }
+
+  // Explore switches from popular media to accounts-first search results.
+  await page.goto(baseURL + "/explore", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-explore-search-page", { timeout: 8000 });
+  const exploreInput = page.locator(".nd-explore-search-page input[type=search]");
+  await exploreInput.fill("kigali");
+  await page.waitForSelector(".nd-search-account-result", { timeout: 8000 });
+  if (!(await page.getByText("Accounts", { exact: true }).isVisible())) {
+    throw new Error("Explore search does not show accounts before other results.");
+  }
+  await exploreInput.press("Escape");
+  await page.waitForSelector(".nd-popular-post-tile", { timeout: 8000 });
+
+  // Notifications tabs and read action.
+  await page.goto(baseURL + "/notifications", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-notifications-page", { timeout: 8000 });
+  for (const tab of ["All", "Follows", "Comments", "Orders"]) {
+    await page.getByRole("button", { name: tab, exact: true }).waitFor({ state: "visible" });
+  }
+  await page.getByRole("button", { name: "Orders", exact: true }).click();
+
+  // Owner-only website action must not appear on another account's profile.
+  await page.goto(baseURL + "/profile", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
+  await page.getByRole("button", { name: "Edit website" }).waitFor({ state: "visible" });
+  await page.goto(baseURL + "/u/kigali.frames", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-public-profile-page", { timeout: 8000 });
+  if (await page.getByRole("button", { name: "Edit website" }).count()) {
+    throw new Error("Edit website is visible on another user's profile.");
+  }
+
+  // Desktop Reels shell and controls.
+  await page.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
+  await page.waitForSelector(".nr-reel-desktop-header", { timeout: 8000 });
+  await page.waitForSelector(".nr-reels-desktop-controls", { timeout: 8000 });
+  if (await page.locator(".nd-desktop-sidebar").isVisible()) {
+    throw new Error("Desktop sidebar should be hidden on the Reels viewer.");
+  }
+
   await page.setViewportSize(widths[1]);
   await page.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-app-shell", { timeout: 10000 });
