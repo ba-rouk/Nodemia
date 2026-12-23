@@ -145,7 +145,15 @@ function SuggestedAccountsSheet({ suggestions = [], following = {}, onToggleFoll
   })}</div>;
 }
 
-function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {} }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, initialPost=null, initialTime=0, onCloseReels=()=>{} }) {
+  const reelItems=useMemo(()=>initialPost?[{
+    id:initialPost.id,account:initialPost.account||"Creator",initials:initialPost.initials||"ND",verified:!!initialPost.verified,
+    title:initialPost.title||initialPost.headline||"Video post",caption:initialPost.caption||initialPost.description||"",
+    category:initialPost.category||"For you",type:initialPost.type||"ordinary",likes:Number(initialPost.likes)||0,
+    comments:Number(initialPost.comments)||0,shares:Number(initialPost.shares)||0,scene:initialPost.type==="product"?"lamp":initialPost.type==="hotel"?"lake":"design",
+    price:initialPost.price?Number(initialPost.price).toLocaleString("en-US")+" RWF":"",videoSrc:initialPost.videoUrl||initialPost.mediaUrl||"",
+    videoPoster:initialPost.mediaThumb||initialPost.imageUrl||"",chatTarget:initialPost.account,sourcePost:initialPost
+  },...reelItems.filter(item=>item.id!==initialPost.id)]:reelItems,[initialPost]);
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
@@ -168,9 +176,11 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const [actionSheet, setActionSheet] = useState(null);
 
   const scrollTo = (index) => {
-    const next = ((index % REEL_ITEMS.length) + REEL_ITEMS.length) % REEL_ITEMS.length;
+    const next = ((index % reelItems.length) + reelItems.length) % reelItems.length;
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
+  useEffect(()=>{if(!initialPost)return;setActiveIndex(0);const frame=window.requestAnimationFrame(()=>itemRefs.current[0]?.scrollIntoView({behavior:"auto",block:"start"}));return()=>window.cancelAnimationFrame(frame);},[initialPost]);
+
   const showHeartBurst = (item) => {
     setBurstId(item.id);
     window.setTimeout(() => setBurstId(current => current === item.id ? "" : current), 650);
@@ -241,7 +251,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
             if (!video.src) video.src = source;
             video.loop = !autoScroll;
             video.muted = muted;
-            if (!(paused[REEL_ITEMS[index].id] ?? false)) video.play().catch(() => {});
+            if (!(paused[reelItems[index].id] ?? false)) video.play().catch(() => {});
             else video.pause();
           } else {
             video.pause();
@@ -260,7 +270,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   }, [muted, paused, autoScroll, tabVisible]);
 
   useEffect(() => {
-    const item = REEL_ITEMS[activeIndex];
+    const item = reelItems[activeIndex];
     const node = itemRefs.current[activeIndex];
     const video = node?.querySelector("video");
     if (!item || !video) return;
@@ -272,7 +282,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   }, [activeIndex, muted, paused, autoScroll, tabVisible]);
 
   useEffect(() => {
-    const item = REEL_ITEMS[activeIndex];
+    const item = reelItems[activeIndex];
     if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     const timer = window.setTimeout(() => {
       if (!document.hidden && !commentReel && !actionSheet && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
@@ -281,7 +291,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
-    const item = REEL_ITEMS[activeIndex];
+    const item = reelItems[activeIndex];
     if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     delete endedReelsRef.current[item.id];
     scrollTo(activeIndex + 1);
@@ -292,9 +302,9 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
       if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
       if (event.key === "ArrowDown" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
       else if (event.key === "ArrowUp" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
-      else if (event.code === "Space") { event.preventDefault(); togglePlayback(REEL_ITEMS[activeIndex]); }
+      else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
       else if (event.key.toLowerCase() === "m") { event.preventDefault(); toggleMute(); }
-      else if (event.key.toLowerCase() === "l") { event.preventDefault(); like(REEL_ITEMS[activeIndex]); }
+      else if (event.key.toLowerCase() === "l") { event.preventDefault(); like(reelItems[activeIndex]); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -329,7 +339,12 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     });
   };
 
+  const previousNeighbors=reelItems.slice(Math.max(0,activeIndex-2),activeIndex).slice(-2);
+  const nextNeighbors=reelItems.slice(activeIndex+1,activeIndex+3);
+  const neighborCard=(item,index,side)=><button type="button" key={item.id} className={"nr-reel-neighbor nr-reel-neighbor-"+side} onClick={()=>scrollTo(reelItems.findIndex(row=>row.id===item.id)}><span className={"nr-reel-neighbor-poster nr-scene-"+item.scene}/><span className="nr-reel-neighbor-person">{item.initials}</span><strong>{item.account}</strong></button>;
   return <div className="nr-reels-page">
+    <div className="nr-reels-desktop-brand">nodemia<span>.</span></div>
+    <button type="button" className="nr-reels-desktop-close" aria-label="Close Reels" onClick={onCloseReels}><Icon name="close" size={21}/></button>
     <div className="nr-reels-topbar">
       <h1>Reels</h1>
       <div className="nr-reels-top-tabs"><button className={tab==="For you"?"is-active":""} onClick={()=>setTab("For you")}>For you</button><span>|</span><button className={tab==="Following"?"is-active":""} onClick={()=>setTab("Following")}>Following</button></div>
@@ -337,17 +352,20 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
       <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
     <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
+    <div className="nr-reels-desktop-stage">
+      <aside className="nr-reels-neighbor-column nr-reels-neighbor-left">{previousNeighbors.map((item,index)=>neighborCard(item,index,"left"))}</aside>
     <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed"
       onTouchStart={pauseAutoAdvance} onTouchEnd={resumeAutoAdvance} onTouchCancel={resumeAutoAdvance}
       onPointerDown={pauseAutoAdvance} onPointerUp={resumeAutoAdvance} onPointerCancel={resumeAutoAdvance}
       onScroll={resumeAutoAdvance}>
-      {REEL_ITEMS.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
+      {reelItems.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
         <div className="nr-reel-frame">
           <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
             role="button" tabIndex={0} aria-label={(paused[item.id] ?? false) ? "Play reel" : "Pause reel"}
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){window.clearTimeout(reelTapTimer.current);lastTap.current=0;like(item);}else{lastTap.current=now;reelTapTimer.current=window.setTimeout(()=>{togglePlayback(item);lastTap.current=0;},320);}}}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
             <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop={!autoScroll} playsInline preload="metadata" aria-hidden="true"
+              onLoadedMetadata={event=>{if(index===0&&initialPost&&initialTime>0){try{event.currentTarget.currentTime=Math.min(initialTime,event.currentTarget.duration||initialTime);}catch(error){}}}}
               onEnded={()=>{endedReelsRef.current[item.id]=true;if(autoScroll && tabVisible && !interactionPaused && !commentReel && !actionSheet && !(paused[item.id] ?? false) && activeIndex===index){delete endedReelsRef.current[item.id];scrollTo(index+1);}}}/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
@@ -384,7 +402,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
         </div>
       </article>)}
     </main>
-
+      <aside className="nr-reels-neighbor-column nr-reels-neighbor-right">{nextNeighbors.map((item,index)=>neighborCard(item,index,"right"))}</aside>
+    </div>
   </div>;
 }
 
