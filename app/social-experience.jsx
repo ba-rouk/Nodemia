@@ -2798,7 +2798,13 @@ function PublicSite({handle:publicHandle,onChat}){
     return <div className="nd-page"><Header title="Page not found" onBack={()=>go("/home")}/><Empty title="This page doesn’t exist" text="The link may be outdated or the page may have moved." action="Go home" onAction={()=>go("/home")}/><Button variant="outline" className="nd-full" onClick={()=>go("/explore")}>Explore Nodemia</Button></div>;
   }
 
-  function Cart(){const lines=cart.length?cart:[POSTS[1]],total=lines.reduce((s,p)=>s+Number(p.price||75000),0);return <div className="nd-page"><Header title="Your cart" subtitle="Review items before checkout."/>{lines.map((p,i)=><Card key={p.id+i}><div className="nd-row-between"><b>{p.title||p.headline}</b><button onClick={()=>setCart(v=>v.filter((_,n)=>n!==i))}>Remove</button></div><p>{p.account} · Qty 1</p><Money value={p.price||75000}/></Card>)}<Card><div className="nd-row-between"><b>Total</b><b><Money value={total}/></b></div></Card><Button className="nd-full" onClick={()=>openSheet("checkout",{post:lines[0],total})}>Checkout</Button><Callout warning>Payments are simulated. No payment provider is contacted.</Callout></div>;}
+  function Cart(){
+    const total=cart.reduce((sum,item)=>sum+Number(item.price||0),0);
+    return <div className="nd-page"><Header title="Your cart" subtitle="Review items before checkout." onBack={()=>go("/home")}/>
+      {cart.map((p,i)=><Card key={p.id+i}><div className="nd-row-between"><b>{p.title||p.headline}</b><button type="button" onClick={()=>setCart(rows=>rows.filter((_,index)=>index!==i))}>Remove</button></div><p>{p.account} · Qty 1</p><Money value={p.price||0}/></Card>)}
+      {cart.length?<><Card><div className="nd-row-between"><b>Total</b><b><Money value={total}/></b></div></Card><Button className="nd-full" onClick={()=>openSheet("checkout",{post:cart[0],total})}>Checkout</Button><Callout warning>Payments are simulated. No payment provider is contacted.</Callout></>:<Empty title="Your cart is empty" text="Add a product from a post to keep it here while you browse." action="Explore products" onAction={()=>go("/explore")}/>}
+    </div>;
+  }
 
   const routePath=normalizeRoutePath(route).split("?")[0];
   useEffect(()=>{
@@ -2975,8 +2981,9 @@ function PublicSite({handle:publicHandle,onChat}){
     if(routePath.startsWith("/integrations"))return Integrations();
     if(routePath.startsWith("/settings"))return Settings();
     if(routePath==="/cart")return Cart();
+    if(routePath==="/followers"||routePath==="/following"||routePath==="/tagged"||routePath==="/drafts"||routePath==="/scheduled"||routePath.startsWith("/audio")||routePath.startsWith("/hashtag/")||routePath.startsWith("/place/")||routePath==="/orders"||routePath==="/bookings"||routePath==="/analytics"||routePath==="/domain"||routePath==="/help"||routePath==="/about"||routePath==="/terms"||routePath==="/privacy"||routePath==="/catalogue")return ExtraPages();
     if(routePath.startsWith("/site/"))return PublicSite({handle:routePath.split("/")[2],onChat:()=>openChat(chatItems[0])});
-    return <div className="nd-page"><Header title="Nodemia" subtitle="Your programmable social space."/><Empty title="Route ready" text={route}/><Button onClick={()=>go("/home")}>Back home</Button></div>;
+    return ExtraPages();
   }
 
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
