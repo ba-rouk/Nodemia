@@ -157,6 +157,63 @@ try {
     throw new Error("Reels feed does not end at the navigation edge: " + JSON.stringify(reelGeometry));
   }
 
+  // Desktop-only workspace checks. These assertions run after the mobile flows
+  // and explicitly verify that the screenshot layout is not applied to mobile.
+  await page.setViewportSize(widths[3]);
+  await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
+  await page.waitForSelector(".nr-home-notifications", { timeout: 8000 });
+  const sidebar = page.locator(".nd-desktop-sidebar");
+  if (!(await sidebar.isVisible())) throw new Error("Desktop left navigation is not visible on Home.");
+  await sidebar.hover();
+  await page.waitForTimeout(250);
+  const expandedWidth = await sidebar.evaluate(node => node.getBoundingClientRect().width);
+  const homeLabel = sidebar.getByText("Home", { exact: true });
+  if (expandedWidth < 200 || !(await homeLabel.isVisible())) {
+    throw new Error("Desktop sidebar did not expand with text labels on hover: " + expandedWidth);
+  }
+  const desktopHome = await page.evaluate(() => ({
+    columns: getComputedStyle(document.querySelector(".nr-home-workspace")).gridTemplateColumns,
+    posts: document.querySelectorAll(".nr-home-page .nr-feed-grid .nr-post").length,
+    notifications: !!document.querySelector(".nr-home-notifications")
+  }));
+  if (!desktopHome.notifications || desktopHome.posts < 1) throw new Error("Desktop Home feed/notifications layout did not render: " + JSON.stringify(desktopHome));
+
+  await page.goto(baseURL + "/messages", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-chat-desktop-thread .nd-thread-page", { timeout: 12000 });
+  const desktopMessages = await page.evaluate(() => {
+    const grid = document.querySelector(".nd-messages-layout");
+    const list = document.querySelector(".nd-chat-list-pane");
+    const story = document.querySelector(".nd-chat-story-photo");
+    const chat = document.querySelector(".nd-chat-desktop-thread .nd-thread-page");
+    const lr = list?.getBoundingClientRect(), sr = story?.getBoundingClientRect(), cr = chat?.getBoundingClientRect();
+    return {
+      columns: grid ? getComputedStyle(grid).gridTemplateColumns : "",
+      listWidth: lr?.width ?? 0,
+      chatWidth: cr?.width ?? 0,
+      storyWidth: sr?.width ?? 0,
+      storyHeight: sr?.height ?? 0,
+      threadVisible: !!chat
+    };
+  });
+  if (!desktopMessages.threadVisible || desktopMessages.chatWidth < desktopMessages.listWidth) {
+    throw new Error("Desktop Messages split layout failed: " + JSON.stringify(desktopMessages));
+  }
+  if (Math.abs(desktopMessages.storyWidth - desktopMessages.storyHeight) > 1) {
+    throw new Error("Desktop chat story tiles are not square: " + JSON.stringify(desktopMessages));
+  }
+
+  // Verify deep links reload through the app's catch-all route and restore the
+  // selected chat without requiring a prior in-app navigation.
+  await page.goto(baseURL + "/chat/mossgrove", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-thread-with-list .nd-thread-page", { timeout: 12000 });
+
+  await page.setViewportSize(widths[1]);
+  await page.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-app-shell", { timeout: 10000 });
+  const mobileRail = page.locator(".nd-desktop-sidebar");
+  if (await mobileRail.isVisible()) throw new Error("Desktop sidebar leaked into the mobile layout.");
+
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
   process.stdout.write("Viewport smoke checks passed: 320x568, 390x844, 768x900, 1440x1000; Home follow toggle; Share sheet; story open/close; Reels/nav geometry.\n");
 } finally {
