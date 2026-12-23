@@ -310,7 +310,7 @@ try {
   await page.goto(baseURL + "/profile", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
   await page.getByRole("button", { name: "Edit website" }).waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  await page.getByRole("tab", { name: "Saved", exact: true }).click();
   await page.waitForSelector(".nd-profile-collection", { timeout: 5000 });
   await page.goto(baseURL + "/u/kigali.frames", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
