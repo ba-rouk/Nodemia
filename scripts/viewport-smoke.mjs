@@ -190,12 +190,13 @@ try {
   if (!desktopHome.notifications || desktopHome.posts < 1) throw new Error("Desktop Home feed/notifications layout did not render: " + JSON.stringify(desktopHome));
 
   await page.goto(baseURL + "/messages", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-chat-desktop-thread .nd-thread-page", { timeout: 12000 });
+  await page.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state", { timeout: 12000 });
   const desktopMessages = await page.evaluate(() => {
     const grid = document.querySelector(".nd-messages-layout");
     const list = document.querySelector(".nd-chat-list-pane");
     const story = document.querySelector(".nd-chat-story-photo");
-    const chat = document.querySelector(".nd-chat-desktop-thread .nd-thread-page");
+    const chat = document.querySelector(".nd-chat-desktop-thread");
+    const emptyState = chat?.querySelector(".nd-chat-empty-state");
     const lr = list?.getBoundingClientRect(), sr = story?.getBoundingClientRect(), cr = chat?.getBoundingClientRect();
     return {
       columns: grid ? getComputedStyle(grid).gridTemplateColumns : "",
@@ -203,14 +204,15 @@ try {
       chatWidth: cr?.width ?? 0,
       storyWidth: sr?.width ?? 0,
       storyHeight: sr?.height ?? 0,
-      threadVisible: !!chat
+      threadVisible: !!emptyState,
+      storyTrayCount: document.querySelectorAll(".nd-chat-story-photo").length
     };
   });
   if (!desktopMessages.threadVisible || desktopMessages.chatWidth < desktopMessages.listWidth) {
     throw new Error("Desktop Messages split layout failed: " + JSON.stringify(desktopMessages));
   }
-  if (Math.abs(desktopMessages.storyWidth - desktopMessages.storyHeight) > 1) {
-    throw new Error("Desktop chat story tiles are not square: " + JSON.stringify(desktopMessages));
+  if (desktopMessages.storyTrayCount !== 0) {
+    throw new Error("The story tray should be omitted on desktop Messages: " + JSON.stringify(desktopMessages));
   }
 
   // Verify deep links reload through the app's catch-all route and restore the
