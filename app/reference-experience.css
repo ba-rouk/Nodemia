@@ -1849,3 +1849,30 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   .nr-home-workspace { display: block; width: 100%; padding: 0; }
   .nr-home-notifications { display: none !important; }
 }
+
+/* Profile website controls and Saved collection. */
+.nr-profile-url { min-height:44px; height:auto; flex-wrap:wrap; justify-content:flex-start; padding:4px 8px; }
+.nr-profile-url>span { flex:1 1 145px; }
+.nr-profile-url>button { min-height:44px; padding:0 5px; }
+.nr-profile-url>.nr-publish-website { margin-left:auto; }
+.nr-profile-url>.nr-edit-website { font-weight:600; }
+.nr-profile-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.nr-saved-profile-panel { padding-top:8px; }
+.nr-saved-privacy,.nr-profile-empty { color:var(--nd-muted); font-size:12px; text-align:center; }
+.nr-saved-filters { display:flex; gap:8px; justify-content:center; padding:8px 0 12px; }
+.nr-saved-filters button { min-height:36px; padding:0 16px; border:1px solid var(--nd-border); border-radius:999px; background:var(--nd-paper); color:var(--nd-ink); font-size:12px; }
+.nr-saved-filters button.is-active { background:var(--nd-ink); color:var(--nd-white); }
+.nr-saved-grid-tile { display:block; width:100%; padding:0; border:0; background:var(--nd-white); cursor:pointer; }
+.nr-saved-grid-tile>img { width:100%; height:100%; object-fit:cover; }
+.nr-saved-cover-fallback { display:grid; width:100%; height:100%; place-items:center; color:var(--nd-ink); font-weight:700; }
+.nr-saved-badge,.nr-saved-multiple { position:absolute; top:8px; right:8px; display:grid; width:26px; height:26px; place-items:center; border-radius:50%; background:var(--nd-white); color:var(--nd-ink); }
+.nr-saved-multiple { right:auto; left:8px; }
+.nr-saved-grid-menu { position:absolute; right:7px; bottom:5px; padding:0 6px; border-radius:8px; background:var(--nd-white); color:var(--nd-ink); }
+.nr-saved-empty { display:flex; min-height:230px; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--nd-ink); }
+.nr-saved-empty p { max-width:260px; margin:0; color:var(--nd-muted); font-size:13px; }
+.nr-saved-empty button { min-height:44px; padding:0 24px; border:0; border-radius:999px; background:var(--nd-green); color:var(--nd-white); font-weight:700; }
+@media(max-width:380px) {
+  .nr-profile-url { justify-content:space-between; }
+  .nr-profile-url>span { flex-basis:100%; }
+  .nr-profile-url>.nr-publish-website { margin-left:auto; }
+}
