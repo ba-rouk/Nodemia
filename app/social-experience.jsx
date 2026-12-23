@@ -1505,7 +1505,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <section className="nd-home-feed-column">
         <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}>
           <header className="nd-home-top">
-            <button className="nd-top-icon" onClick={()=>go("/create/media")}><Icon name="plus" size={26}/></button>
+            <button className="nd-top-icon" aria-label="Create a post" onClick={()=>openSheet("create")}><Icon name="plus" size={26}/></button>
             <Wordmark/>
             <div>
               <button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button>
@@ -1579,6 +1579,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Messages({listOnly=false}={}){
+    const showStoryTray=typeof window==="undefined"||window.matchMedia("(max-width: 699px)").matches;
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
     const expand=()=>{setChatStoriesExpanded(true);setProgress(1);};
     const collapse=()=>{setChatStoriesExpanded(false);setProgress(0);};
@@ -1589,13 +1590,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")+(listOnly?" is-list-only":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
       <div className="nd-messages-layout"><section className="nd-chat-list-pane">
         <header className="nd-chats-head"><h1>Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
-        <div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
+        {showStoryTray?<div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
           <div className="nd-chat-stories-row">{homeStories.map((group,i)=><button key={group.id} className="nd-chat-story-tile" onClick={()=>openStoryGroup(group)}><span className={"nd-chat-story-photo tone-"+group.tone+" "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:group.initials}{group.own?<i>+</i>:null}</span><small>{group.own?"My story":group.name}</small></button>)}</div>
-        </div>
+        </div>:null}
         <SearchBar value={search} onChange={setSearch} placeholder="Ask nodemia AI or Search chats…"/>
         <div className="nd-scroll-chips">{["All","Unread","Groups","Business"].map(x=><Chip key={x} active={filter===x} onClick={()=>setFilter(x)}>{x}{x==="Business"?" · 1":""}</Chip>)}</div>
         <div className="nd-chat-list">{visibleChats.map(c=><button className={"nd-chat-row"+(chat?.id===c.id?" is-active":"")} key={c.id} onClick={()=>chooseChat(c)}><Avatar initials={c.initials} tone={c.tone} size="chat"/><span><strong>{c.name}</strong><small>{c.preview}</small>{c.kind==="business"?<em>AI handled</em>:null}</span><time>{c.time}{c.unread?<i>{c.unread}</i>:null}</time></button>)}</div>
-      </section>{listOnly?null:<aside className="nd-chat-desktop-thread">{chat?<Thread embedded/>:<Empty title="Select a chat" text="Choose a conversation from the inbox to open it here."/>}</aside>}</div>
+      </section>{listOnly?null:<aside className="nd-chat-desktop-thread">{chat?<Thread embedded/>:<div className="nd-chat-empty-state"><Icon name="chat" size={34}/><strong>Select a chat to start messaging</strong><p>Choose a conversation from your inbox or start a new one.</p><Button onClick={()=>openSheet("new-message",{title:"New message"})}>New message</Button></div>}</aside>}</div>
     </div>;
   }
 
@@ -2340,6 +2341,9 @@ function PublicSite({handle:publicHandle,onChat}){
       mediaItems={mediaItems}
       studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
       posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
+      savedPostItems={allPosts.filter(post=>!!saved[post.id])}
+      profilePostCount={allPosts.filter(post=>isOwnPost(post)).length}
+      onOpenSavedPost={post=>post.openMenu?openSheet("post-menu",{post}):openSheet("details",{post})}
       renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={post=>openSheet("post-menu",{post})} onAction={postAction} onAsk={askPost}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
@@ -2374,7 +2378,7 @@ function PublicSite({handle:publicHandle,onChat}){
   const hideSidebar=routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
   const navItems=[["home","Home","home"],["explore","Explore","search"],["messages","Messages","send"],["notifications","Notifications","heart"],["create","Create/Post","plus"],["profile","Profile","user"],["settings","Settings","settings"],...(accountType==="Business"?[["studio","Business Studio","spark"]]:[])];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(["/home","/reels","/messages","/profile"].includes(routePath)&&scrolled!==(top>90))setScrolled(top>90);if(routePath==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
-  function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(id==="profile"&&routePath.startsWith("/profile")||routePath==="/"+id)?"is-active":""} onClick={()=>go(id==="create"?"/create/media":id==="profile"?"/profile":"/"+id)}><Icon name={icon} size={28}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
+  function DesktopSidebar(){return <aside className={"nd-desktop-sidebar"+(sidebarExpanded?" is-expanded":"")}><div className="nd-sidebar-brand"><Wordmark/><button onClick={()=>setSidebarExpanded(v=>!v)} aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"}><Icon name="menu" size={24}/></button></div><nav>{navItems.map(([id,label,icon])=><button key={id} className={(id==="profile"&&routePath.startsWith("/profile")||routePath==="/"+id)?"is-active":""} onClick={()=>id==="create"?openSheet("create"):id==="profile"?go("/profile"):go("/"+id)}><Icon name={icon} size={20}/><span>{label}</span></button>)}</nav><button className="nd-sidebar-ai" onClick={openAssistant} aria-label="Open nodemia AI"><b>n.</b></button></aside>;}
   return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
