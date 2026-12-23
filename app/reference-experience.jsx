@@ -653,7 +653,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
               {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.headline||"Saved post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
               {(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl)?<span className="nr-saved-badge"><Icon name="play" size={15}/></span>:null}
               {(post.mediaItems||[]).length>1?<span className="nr-saved-multiple"><Icon name="image" size={15}/></span>:null}
-              <span className="nr-saved-grid-menu" onClick={event=>{event.stopPropagation();onOpenSavedPost({...post,openMenu:true});}}>•••</span>
+              <span className="nr-saved-grid-menu" onClick={event=>{event.stopPropagation();onOpenSavedPost({...post,openMenu:true},event.currentTarget.closest(".nr-saved-grid-tile"));}}>•••</span>
             </button>
           ))}
         </div>
