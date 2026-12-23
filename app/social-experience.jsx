@@ -1937,7 +1937,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         {hashtagMatches.length?<section className="nd-search-result-section"><h2>Hashtags</h2>{hashtagMatches.map(tag=><button type="button" key={tag} className="nd-search-compact-result" onClick={()=>go("/hashtag/"+encodeURIComponent(tag.slice(1)))}><b>{tag}</b></button>)}</section>:null}
         {!navigable.length?<div className="nd-search-no-results">No results for “{exploreQuery.trim()}”.</div>:null}
       </div>:<div className="nd-explore-popular">
-        <div className="nd-explore-popular-heading"><h1>Popular posts</h1><small>Discover what people are sharing</small></div>
         <div className="nd-explore-popular-grid">
           {rankedPosts.slice(0,exploreLimit).map(post=>{
             const video=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl||(post.mediaItems||[]).length===1&&String(post.mediaItems[0]?.type||"").startsWith("video/");
@@ -2768,7 +2767,7 @@ function PublicSite({handle:publicHandle,onChat}){
     const rows=allPosts.filter(post=>canSeePost(post)&&!!saved[post.id]&&(filter==="All"||(filter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))));
     return <div className="nd-page nd-saved-page"><Header title="Saved" subtitle="Only you can see what you’ve saved." onBack={()=>go("/profile")}/>
       <div className="nd-scroll-chips">{["All","Posts","Reels"].map(value=><Chip key={value} active={filter===value} onClick={()=>setFilter(value)}>{value}</Chip>)}</div>
-      {rows.length?rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={item=>openSheet("post-menu",{post:item})} onAction={postAction} onAsk={askPost} onVote={votePoll}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
+      {rows.length?rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
     </div>;
   }
 
@@ -3029,7 +3028,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenTaggedPost={post=>openSheet("details",{post})}
       profilePostCount={allPosts.filter(post=>isOwnPost(post)).length}
       onOpenSavedPost={(post,anchor)=>post.openMenu?openPostMenu(post,anchor):openSheet("details",{post})}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost}/>}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
