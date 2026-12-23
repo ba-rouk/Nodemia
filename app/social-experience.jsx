@@ -635,6 +635,7 @@ function AnchoredMenuOverlay({menu,onClose}) {
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
+  useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
   const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
@@ -676,7 +677,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
   const [profilePhoto,setProfilePhoto]=useState(PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
-  const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
+  const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[chatStoryVisible,setChatStoryVisible]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelReturnScrollTop,setReelReturnScrollTop]=useState(0),[reelStartPost,setReelStartPost]=useState(null);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const exploreSentinelRef=useRef(null);
@@ -1991,7 +1992,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Messages({listOnly=false}={}){
-    const showStoryTray=typeof window==="undefined"||window.matchMedia("(max-width: 699px)").matches;
+    const showStoryTray=chatStoryVisible;
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
     const expand=()=>{setChatStoriesExpanded(true);setProgress(1);};
     const collapse=()=>{setChatStoriesExpanded(false);setProgress(0);};
