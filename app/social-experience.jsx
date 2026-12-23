@@ -1542,6 +1542,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>10)errors.media="Choose up to 10 photos or videos.";
+    if(createType==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
     if(createType==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
     if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
     if(config.priceRequired&&(!createPrice.trim()||!Number.isFinite(Number(createPrice))||Number(createPrice)<=0))errors.price="Enter a valid price in RWF.";
