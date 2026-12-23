@@ -600,8 +600,8 @@ function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downl
     {label:"Delete",value:"delete",danger:true}
   ]:[];
   return <div className="nd-post-options-list" role="list">
-    {items.map(item=><button type="button" role="listitem" key={item.value} disabled={!!item.disabled} className={item.danger?"is-danger":""} title={item.reason||undefined} onClick={()=>onSelect(item.value)}><span>{item.label}</span>{item.reason?<small>{item.reason}</small>:null}</button>)}
-    {ownerItems.length?<><div className="nd-post-options-divider">Owner options</div>{ownerItems.map(item=><button type="button" role="listitem" key={item.value} className={item.danger?"is-danger":""} onClick={()=>onSelect(item.value)}>{item.label}</button>)}</>:null}
+    {items.map(item=><button type="button" key={item.value} disabled={!!item.disabled} className={item.danger?"is-danger":""} title={item.reason||undefined} onClick={()=>onSelect(item.value)}><span>{item.label}</span>{item.reason?<small>{item.reason}</small>:null}</button>)}
+    {ownerItems.length?<><div className="nd-post-options-divider">Owner options</div>{ownerItems.map(item=><button type="button" key={item.value} className={item.danger?"is-danger":""} onClick={()=>onSelect(item.value)}>{item.label}</button>)}</>:null}
   </div>;
 }
 
