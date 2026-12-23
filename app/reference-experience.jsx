@@ -459,7 +459,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -473,17 +473,12 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
   const closeOverlay = () => onCloseSheet?.();
-  const openPostOptions = key => {
+  const openPostOptions = (key,event) => {
     const postId=key==="product"?"mossgrove-lamp":"kivu-lodge";
-    const isSaved=savedPostIds.includes(postId);
-    return onOpenSheet?.({
-      title:"Post options",
-      render:()=> <div className="nr-dialog-actions">
-        <button type="button" onClick={()=>{onToggleSaved(postId,!isSaved);closeOverlay();onNotify?.(!isSaved?"Post saved to your collection.":"Post removed from Saved.");}}>{isSaved?"Remove from Saved":"Save post"}</button>
-        <button type="button" onClick={()=>{closeOverlay();onOpenShare?.({type:"product",id:postId});}}>Share post</button>
-        <button type="button" onClick={()=>{closeOverlay();onNotify?.("Post reported.");}}>Report</button>
-      </div>
-    });
+    const post=key==="product"
+      ?{id:postId,type:"product",category:"Local business",account:"Mossgrove Studio",initials:"MS",tone:"sunset",title:"Minimal Desk Lamp",caption:"A considered light for focused work.",price:75000,stock:8,likes:"486",comments:"18",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}}
+      :{id:postId,type:"hotel",category:"Local business",account:"Kivu View Lodge",initials:"KV",tone:"green",title:"Lake Kivu Garden Suite",caption:"A quiet stay on the shores of Lake Kivu.",price:185000,likes:"1,204",comments:"26",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}};
+    onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
   };
   const openProductDetails = kind => onOpenSheet?.({
     title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
@@ -503,7 +498,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const likeCount = (key, initial) => Number(initial) + (liked[key] ? 1 : 0);
 
   const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} title={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
-  const CartButton = () => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={19}/></button>;
+  const CartButton = ({kind="product"}) => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => onAddToCart(kind)}><Icon name="cart" size={19}/></button>;
 
   const isFollowingSuggestion = suggestion => !!following[resolveFollowId(suggestion.id)];
   const followSuggestion = suggestion => onToggleSuggestionFollow?.(suggestion.id);
@@ -571,7 +566,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </nav>
     <main className="nr-feed-grid">
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("product")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("product",event)}>···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
@@ -582,14 +577,14 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
             <button className="nr-action-pill nr-buy-pill" onClick={() => openProductDetails("product")}>Buy</button>
-            <CartButton/>
+            <CartButton kind="product"/>
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
         </div>
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("hotel")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("hotel",event)}>···</button></header>
         <LakeArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
