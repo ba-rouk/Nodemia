@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { resolveFollowId } from "../lib/follow-suggestions";
 
 const paths = {
@@ -22,6 +22,9 @@ const paths = {
   globe: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
   arrowUpRight: <path d="M7 17 17 7M7 7h10v10"/>,
   arrowLeft: <path d="m15 18-6-6 6-6M9 12h12"/>,
+  arrowRight: <path d="M5 12h14m-7-7 7 7-7 7"/> ,
+  arrowUp: <path d="M12 19V5m-7 7 7-7 7 7"/> ,
+  arrowDown: <path d="M12 5v14m-7-7 7 7 7-7"/> ,
   check: <path d="m5 12 4 4L19 6"/>,
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></>,
   refresh: <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
@@ -145,7 +148,15 @@ function SuggestedAccountsSheet({ suggestions = [], following = {}, onToggleFoll
   })}</div>;
 }
 
-function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {} }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, initialPost=null, initialTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{} }) {
+  const reelItems=useMemo(()=>initialPost?[{
+    id:initialPost.id,account:initialPost.account||"Creator",initials:initialPost.initials||"ND",verified:!!initialPost.verified,
+    title:initialPost.title||initialPost.headline||"Video post",caption:initialPost.caption||initialPost.description||"",
+    category:initialPost.category||"For you",type:initialPost.type||"ordinary",likes:Number(initialPost.likes)||0,
+    comments:Number(initialPost.comments)||0,shares:Number(initialPost.shares)||0,scene:initialPost.type==="product"?"lamp":initialPost.type==="hotel"?"lake":"design",
+    price:initialPost.price?Number(initialPost.price).toLocaleString("en-US")+" RWF":"",videoSrc:initialPost.videoUrl||initialPost.mediaUrl||"",
+    videoPoster:initialPost.mediaThumb||initialPost.imageUrl||"",chatTarget:initialPost.account,sourcePost:initialPost
+  },...REEL_ITEMS.filter(item=>item.id!==initialPost.id)]:REEL_ITEMS,[initialPost]);
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
@@ -154,7 +165,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const endedReelsRef = useRef({});
   const [activeIndex, setActiveIndex] = useState(0);
   const [liked, setLiked] = useState({});
-  const [saved, setSaved] = useState({});
+  const saved=useMemo(()=>Object.fromEntries(savedPostIds.map(id=>[String(id),true])),[savedPostIds]);
   const [paused, setPaused] = useState({});
   const [muted, setMuted] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.muted") !== "false"; } catch(e) { return true; } });
   const [autoScroll, setAutoScroll] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.autoScroll") !== "false"; } catch(e) { return true; } });
@@ -168,9 +179,19 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const [actionSheet, setActionSheet] = useState(null);
 
   const scrollTo = (index) => {
-    const next = ((index % REEL_ITEMS.length) + REEL_ITEMS.length) % REEL_ITEMS.length;
+    const next = ((index % reelItems.length) + reelItems.length) % reelItems.length;
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
+  const wheelLock=useRef(false);
+  const onReelsWheel=event=>{
+    if(wheelLock.current||Math.abs(event.deltaY)<18)return;
+    wheelLock.current=true;
+    scrollTo(activeIndex+(event.deltaY>0?1:-1));
+    window.setTimeout(()=>{wheelLock.current=false;},420);
+  };
+
+  useEffect(()=>{if(!initialPost)return;setActiveIndex(0);const frame=window.requestAnimationFrame(()=>itemRefs.current[0]?.scrollIntoView({behavior:"auto",block:"start"}));return()=>window.cancelAnimationFrame(frame);},[initialPost]);
+
   const showHeartBurst = (item) => {
     setBurstId(item.id);
     window.setTimeout(() => setBurstId(current => current === item.id ? "" : current), 650);
@@ -241,7 +262,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
             if (!video.src) video.src = source;
             video.loop = !autoScroll;
             video.muted = muted;
-            if (!(paused[REEL_ITEMS[index].id] ?? false)) video.play().catch(() => {});
+            if (!(paused[reelItems[index].id] ?? false)) video.play().catch(() => {});
             else video.pause();
           } else {
             video.pause();
@@ -260,7 +281,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   }, [muted, paused, autoScroll, tabVisible]);
 
   useEffect(() => {
-    const item = REEL_ITEMS[activeIndex];
+    const item = reelItems[activeIndex];
     const node = itemRefs.current[activeIndex];
     const video = node?.querySelector("video");
     if (!item || !video) return;
@@ -272,7 +293,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   }, [activeIndex, muted, paused, autoScroll, tabVisible]);
 
   useEffect(() => {
-    const item = REEL_ITEMS[activeIndex];
+    const item = reelItems[activeIndex];
     if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     const timer = window.setTimeout(() => {
       if (!document.hidden && !commentReel && !actionSheet && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
@@ -281,7 +302,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
-    const item = REEL_ITEMS[activeIndex];
+    const item = reelItems[activeIndex];
     if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     delete endedReelsRef.current[item.id];
     scrollTo(activeIndex + 1);
@@ -290,11 +311,11 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   useEffect(() => {
     const onKey = (event) => {
       if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
-      if (event.key === "ArrowDown" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
-      else if (event.key === "ArrowUp" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
-      else if (event.code === "Space") { event.preventDefault(); togglePlayback(REEL_ITEMS[activeIndex]); }
+      if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
+      else if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
+      else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
       else if (event.key.toLowerCase() === "m") { event.preventDefault(); toggleMute(); }
-      else if (event.key.toLowerCase() === "l") { event.preventDefault(); like(REEL_ITEMS[activeIndex]); }
+      else if (event.key.toLowerCase() === "l") { event.preventDefault(); like(reelItems[activeIndex]); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -315,7 +336,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     setActionSheet({action,item});
     onOpenSheet?.({
       title:action==="More"?"Reel options":action+" · "+item.title,
-      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
+      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];onToggleSaved(item.id,next);setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
       onClose:()=>setActionSheet(null)
     });
   };
@@ -329,25 +350,46 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     });
   };
 
+  const previousNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex-distance+reelItems.length)%reelItems.length];return[item.id,item];})).values()).filter(item=>item.id!==reelItems[activeIndex]?.id):[];
+  const nextNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex+distance)%reelItems.length];return[item.id,item];})).values()).filter(item=>item.id!==reelItems[activeIndex]?.id):[];
+  const neighborCard=(item,index,side)=><button type="button" key={item.id} className={"nr-reel-neighbor nr-reel-neighbor-"+side} onClick={()=>scrollTo(reelItems.findIndex(row=>row.id===item.id))}><span className={"nr-reel-neighbor-poster nr-scene-"+item.scene}/><span className="nr-reel-neighbor-person">{item.initials}</span><strong>{item.account}</strong></button>;
   return <div className="nr-reels-page">
+    <div className="nr-reels-desktop-brand">nodemia<span>.</span></div>
+    <button type="button" className="nr-reels-desktop-close" aria-label="Close Reels" onClick={onCloseReels}><Icon name="close" size={21}/></button>
     <div className="nr-reels-topbar">
       <h1>Reels</h1>
       <div className="nr-reels-top-tabs"><button className={tab==="For you"?"is-active":""} onClick={()=>setTab("For you")}>For you</button><span>|</span><button className={tab==="Following"?"is-active":""} onClick={()=>setTab("Following")}>Following</button></div>
       <button type="button" className="nr-auto-scroll-toggle" aria-label="Auto-scroll" aria-pressed={autoScroll} title={autoScroll ? "Auto-scroll on" : "Auto-scroll off"} onClick={toggleAutoScroll}><Icon name="refresh" size={22}/></button>
       <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
-    <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
+    <div className="nr-reels-desktop-controls"><button type="button" aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}><Icon name="arrowLeft" size={20}/></button><button type="button" aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}><Icon name="arrowRight" size={20}/></button></div>
+    <div className="nr-reels-desktop-stage" onWheel={onReelsWheel}>
+      <aside className="nr-reels-neighbor-column nr-reels-neighbor-left">{previousNeighbors.map((item,index)=>neighborCard(item,index,"left"))}</aside>
     <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed"
       onTouchStart={pauseAutoAdvance} onTouchEnd={resumeAutoAdvance} onTouchCancel={resumeAutoAdvance}
       onPointerDown={pauseAutoAdvance} onPointerUp={resumeAutoAdvance} onPointerCancel={resumeAutoAdvance}
       onScroll={resumeAutoAdvance}>
-      {REEL_ITEMS.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
+      {reelItems.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
         <div className="nr-reel-frame">
+          <div className="nr-reel-desktop-progress" aria-hidden="true"><span style={{width:((activeIndex+1)/Math.max(1,reelItems.length)*100)+"%"}}/></div>
+          <header className="nr-reel-desktop-header">
+            <div className="nr-reel-desktop-creator">
+              <span className={"nr-reel-avatar nr-avatar-"+(item.type==="hotel"?"green":"orange")}>{item.initials}</span>
+              <span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><small>{item.sourcePost?.createdAt?new Date(item.sourcePost.createdAt).toLocaleDateString():"Recently"}</small></span>
+              <button type="button" aria-label={"Follow "+item.account} aria-pressed={!!following[resolveFollowId(item.account)]} onClick={()=>onToggleFollow(item.account)}>{following[resolveFollowId(item.account)]?"Following":"Follow"}</button>
+            </div>
+            <div className="nr-reel-desktop-header-actions">
+              <button type="button" aria-label={muted?"Unmute reel":"Mute reel"} onClick={toggleMute}><Icon name={muted?"volumeMute":"volume"} size={20}/></button>
+              <button type="button" aria-label={(paused[item.id]??false)?"Play reel":"Pause reel"} onClick={()=>togglePlayback(item)}><Icon name={(paused[item.id]??false)?"play":"pause"} size={20}/></button>
+              <button type="button" aria-label="Post options" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><Icon name="more" size={20}/></button>
+            </div>
+          </header>
           <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
             role="button" tabIndex={0} aria-label={(paused[item.id] ?? false) ? "Play reel" : "Pause reel"}
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){window.clearTimeout(reelTapTimer.current);lastTap.current=0;like(item);}else{lastTap.current=now;reelTapTimer.current=window.setTimeout(()=>{togglePlayback(item);lastTap.current=0;},320);}}}
             onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();togglePlayback(item);}}}>
             <video data-src={item.videoSrc || ""} poster={item.videoPoster||undefined} muted={muted} loop={!autoScroll} playsInline preload="metadata" aria-hidden="true"
+              onLoadedMetadata={event=>{if(index===0&&initialPost&&initialTime>0){try{event.currentTarget.currentTime=Math.min(initialTime,event.currentTarget.duration||initialTime);}catch(error){}}}}
               onEnded={()=>{endedReelsRef.current[item.id]=true;if(autoScroll && tabVisible && !interactionPaused && !commentReel && !actionSheet && !(paused[item.id] ?? false) && activeIndex===index){delete endedReelsRef.current[item.id];scrollTo(index+1);}}}/>
             <div className="nr-scene-design-label">{item.scene==="lamp"?"MOSSGROVE OBJECTS":item.scene==="lake"?"LAKE KIVU · RWANDA":item.scene==="design"?"NODEMIA CREATOR":item.scene==="music"?"ORIGINAL AUDIO":"KIGALI · RWANDA"}</div>
             <div className="nr-scene-art-copy"><span>{item.scene==="lamp"?"OBJECTS FOR FOCUSED WORK":item.scene==="lake"?"A SLOWER KIND OF ESCAPE":item.scene==="design"?"DESIGN IN MOTION":item.scene==="music"?"SOUND & MOMENT":"MADE WITH INTENTION"}</span><strong>{item.scene==="lamp"?"LIGHT UP YOUR SPACE":item.scene==="lake"?"ESCAPE TO THE WATER":item.scene==="design"?"MAKE IDEAS VISIBLE":item.scene==="music"?"FEEL THE RHYTHM":"LOCAL MAKERS. REAL STORIES."}</strong></div>
@@ -376,15 +418,16 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
               <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
               <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
               <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
-              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>selectAction("More",item)}><span aria-hidden="true">···</span></button>
+              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>onToggleSaved(item.id,!saved[item.id])}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
+              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><span aria-hidden="true">···</span></button>
             </aside>
           </div>
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
     </main>
-
+      <aside className="nr-reels-neighbor-column nr-reels-neighbor-right">{nextNeighbors.map((item,index)=>neighborCard(item,index,"right"))}</aside>
+    </div>
   </div>;
 }
 
@@ -432,7 +475,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -440,19 +483,19 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [cart, setCart] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [savedPosts, setSavedPosts] = useState({});
+  const [savedFilter, setSavedFilter] = useState("All");
   const suggestionsTrackRef = useRef(null);
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
   const closeOverlay = () => onCloseSheet?.();
-  const openPostOptions = key => onOpenSheet?.({
-    title:"Post options",
-    render:()=> <div className="nr-dialog-actions">
-      <button type="button" onClick={()=>{const next=!savedPosts[key];setSavedPosts(v=>({...v,[key]:next}));closeOverlay();onNotify?.(next?"Post saved to your collection.":"Post removed from your collection.");}}>{savedPosts[key]?"Remove from Saved":"Save post"}</button>
-      <button type="button" onClick={()=>{closeOverlay();onOpenShare?.({type:"product",id:key==="product"?"mossgrove-lamp":"kivu-lodge"});}}>Share post</button>
-      <button type="button" onClick={()=>{closeOverlay();onNotify?.("Post reported.");}}>Report</button>
-    </div>
-  });
+  const openPostOptions = (key,event) => {
+    const postId=key==="product"?"mossgrove-lamp":"kivu-lodge";
+    const post=key==="product"
+      ?{id:postId,type:"product",category:"Local business",account:"Mossgrove Studio",initials:"MS",tone:"sunset",title:"Minimal Desk Lamp",caption:"A considered light for focused work.",price:75000,stock:8,likes:"486",comments:"18",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}}
+      :{id:postId,type:"hotel",category:"Local business",account:"Kivu View Lodge",initials:"KV",tone:"green",title:"Lake Kivu Garden Suite",caption:"A quiet stay on the shores of Lake Kivu.",price:185000,likes:"1,204",comments:"26",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}};
+    onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
+  };
   const openProductDetails = kind => onOpenSheet?.({
     title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
     render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
@@ -471,7 +514,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const likeCount = (key, initial) => Number(initial) + (liked[key] ? 1 : 0);
 
   const ChatButton = ({ target, label }) => <button className="nr-chat-circle" type="button" aria-label={label} title={label} onClick={() => onChat?.(target)}><Icon name="chat" size={21}/></button>;
-  const CartButton = () => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => setCart(v=>v+1)}><Icon name="cart" size={19}/></button>;
+  const CartButton = ({kind="product"}) => <button className="nr-cart-circle" type="button" aria-label="Add to cart" title="Add to cart" onClick={() => onAddToCart(kind)}><Icon name="cart" size={19}/></button>;
 
   const isFollowingSuggestion = suggestion => !!following[resolveFollowId(suggestion.id)];
   const followSuggestion = suggestion => onToggleSuggestionFollow?.(suggestion.id);
@@ -508,7 +551,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const Home = () => <div className="nr-home-workspace"><section className="nr-home-page">
     <header className="nr-site-header">
       <div className="nr-site-header-inner">
-        <button className="nr-home-create" aria-label="Create a post" onClick={() => go("/create/media")}><Icon name="plus" size={25}/></button>
+        <button className="nr-home-create" aria-label="Create a post" onClick={() => window.matchMedia("(min-width: 700px)").matches ? onOpenSheet?.({kind:"create"}) : go("/create/media")}><Icon name="plus" size={25}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
           <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={24}/></button>
@@ -539,7 +582,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </nav>
     <main className="nr-feed-grid">
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("product")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("product",event)}>···</button></header>
         <LampArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
@@ -550,14 +593,14 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
             <button className="nr-action-pill nr-buy-pill" onClick={() => openProductDetails("product")}>Buy</button>
-            <CartButton/>
+            <CartButton kind="product"/>
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
         </div>
         <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={() => openPostOptions("hotel")}>···</button></header>
+        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("hotel",event)}>···</button></header>
         <LakeArtwork/>
         <div className="nr-actions">
           <div className="nr-social-actions">
@@ -568,7 +611,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
             <button className="nr-action-pill nr-book-pill" onClick={() => openProductDetails("hotel")}>Book</button>
-            <CartButton/>
+            <CartButton kind="hotel"/>
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
         </div>
@@ -592,16 +635,58 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
   const Profile = () => <div className="nr-profile-page">
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>
-      <div className="nr-profile-stats"><div><strong>24</strong><small>Posts</small></div><div><strong>536</strong><small>Followers</small></div><div><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></div></div>
+      <div className="nr-profile-stats"><div><strong>{Number.isFinite(profilePostCount)?profilePostCount:24}</strong><small>Posts</small></div><button type="button" className="nr-profile-stat" onClick={()=>go("/followers")}><strong>536</strong><small>Followers</small></button><button type="button" className="nr-profile-stat" onClick={()=>go("/following")}><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></button></div>
       <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button><button onClick={() => { if (typeof navigator !== "undefined" && navigator.share) navigator.share({ title: "nodemia", url: "https://barouk.nodemia.com" }).catch(()=>{}); else if (typeof navigator !== "undefined") navigator.clipboard?.writeText("https://barouk.nodemia.com"); }}>Share profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>{studioLinkLabel}</button>:null}</div>
 
     </header>
     <main className="nr-profile-sheet nr-profile-sheet-wide">
-      <div className="nr-profile-url"><span><Icon name="globe" size={16}/>barouk.nodemia.com</span><button onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
+      <div className="nr-profile-url"><span><Icon name="globe" size={16}/>barouk.nodemia.com</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
       <section className="nr-profile-section"><h2>Mood boards</h2><div className="nr-mood-row">{[{id:"ui-ux",label:"UI | UX",className:"nr-mood-ui"},{id:"forms",label:"Forms",className:"nr-mood-forms"},{id:"photography",label:"Photos",className:"nr-mood-photos"},{id:"type",label:"Type",className:"nr-mood-type"}].map(board=>{const ids=moodBoardMedia[board.id]||[];const media=ids.length?mediaItems.find(item=>item.id===ids[ids.length-1]):null;return <div key={board.id} className={"nr-mood "+board.className+(media?" has-story-media":"")}>{media?<img className="nr-mood-story-preview" src={media.thumb||media.url} alt="Saved Mood board media"/>:null}<span>{board.label}</span></div>;})}</div></section>
       <section className="nr-profile-section"><div className="nr-section-heading"><h2>Highlights</h2><button onClick={() => go("/create/media")}>New</button></div><div className="nr-highlights"><button onClick={() => go("/create/media")}><span><Icon name="plus" size={23}/></span><small>New</small></button><button onClick={() => setProfileTab("Posts")}><span className="is-filled"><Icon name="sparkle" size={23}/></span><small>Work</small></button><button onClick={() => setProfileTab("Reels")}><span><Icon name="music" size={23}/></span><small>Music</small></button></div></section>
-      <div className="nr-profile-tabs" role="tablist">{["Posts","Reels","Tagged"].map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab}</button>)}</div>
-      <div className="nr-profile-grid" aria-label={profileTab + " grid"}><div className="nr-grid-tile nr-grid-green"><div className="nr-abstract-ui"/></div><div className="nr-grid-tile nr-grid-orange"/><div className="nr-grid-tile nr-grid-grey"><div className="nr-pedestal"/></div><div className="nr-grid-tile nr-grid-green"><div className="nr-abstract-ui"/></div><div className="nr-grid-tile nr-grid-sage"/><div className="nr-grid-tile nr-grid-grey"><div className="nr-pedestal"/></div></div>
+      <div className="nr-profile-tabs" role="tablist">{["Posts","Reels","Tagged","Saved"].map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/><span>Saved</span></>:tab}</button>)}</div>
+      {profileTab==="Saved"&&<section className="nr-saved-profile-panel">
+        <p className="nr-saved-privacy">Only you can see what you’ve saved.</p>
+        <div className="nr-saved-filters" role="group" aria-label="Filter saved posts">{["All","Posts","Reels"].map(value=><button key={value} type="button" className={savedFilter===value?"is-active":""} onClick={()=>setSavedFilter(value)}>{value}</button>)}</div>
+        <div className="nr-profile-grid nr-saved-grid" aria-label="Saved posts">
+          {savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).map(post=>(
+            <button type="button" className="nr-grid-tile nr-saved-grid-tile" key={post.id} onClick={()=>onOpenSavedPost(post)}>
+              {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.headline||"Saved post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
+              {(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl)?<span className="nr-saved-badge"><Icon name="play" size={15}/></span>:null}
+              {(post.mediaItems||[]).length>1?<span className="nr-saved-multiple"><Icon name="image" size={15}/></span>:null}
+              <span className="nr-saved-grid-menu" onClick={event=>{event.stopPropagation();onOpenSavedPost({...post,openMenu:true},event.currentTarget.closest(".nr-saved-grid-tile"));}}>•••</span>
+            </button>
+          ))}
+        </div>
+        {!savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).length&&<div className="nr-saved-empty"><Icon name="bookmark" size={32}/><strong>Nothing saved yet</strong><p>Save posts and reels to find them here.</p><button type="button" onClick={()=>go("/explore")}>Explore</button></div>}
+      </section>}
+
+      {profileTab==="Tagged"&&<section className="nr-tagged-profile-section">
+        <div className="nr-profile-grid nr-tagged-profile-grid" aria-label="Posts you are tagged in">
+          {taggedPostItems.map(post=>(
+            <button key={post.id} type="button" className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenTaggedPost(post)}>
+              {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Tagged post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
+            </button>
+          ))}
+        </div>
+        {!taggedPostItems.length&&<div className="nr-profile-empty"><p>Posts you’re tagged in will appear here.</p></div>}
+      </section>}
+
+      {profileTab==="Reels"&&<div className="nr-profile-grid">
+        {posts.filter(post=>post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl).map(post=>(
+          <button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>
+            {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}
+            <span className="nr-saved-badge"><Icon name="play" size={15}/></span>
+          </button>
+        ))}
+      </div>}
+
+      {profileTab==="Posts"&&<div className="nr-profile-grid" aria-label="Posts grid">
+        {posts.filter(post=>post.ownerId||post.account==="Ba Rouk"||post.account==="Nodemia").map(post=>(
+          <button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>
+            {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}
+          </button>
+        ))}
+      </div>}
     </main>
   </div>;
   const PublicProfile = () => <div className="nr-public-site">
@@ -625,7 +710,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>;
 
   if (route === "/profile") return Profile();
-  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet} following={following} onToggleFollow={onToggleFollow}/>;
+  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet} following={following} onToggleFollow={onToggleFollow} initialPost={initialReelPost} initialTime={initialReelTime} onCloseReels={onCloseReels} savedPostIds={savedPostIds} onToggleSaved={onToggleSaved} onOpenPostMenu={onOpenPostMenu}/>;
   if (route === "/publish") return Publish();
   if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;
