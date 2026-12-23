@@ -666,7 +666,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
   const [profilePhoto,setProfilePhoto]=useState(PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
-  const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelStartPost,setReelStartPost]=useState(null);
+  const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelReturnScrollTop,setReelReturnScrollTop]=useState(0),[reelStartPost,setReelStartPost]=useState(null);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const exploreSentinelRef=useRef(null);
   const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null);
@@ -1356,7 +1356,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(action==="share"){closeAnchored();openShareSheet({type:post.type==="reel"?"reel":post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post});return;}
     if(action==="copy"){const url=buildShareLink(post.type==="reel"?"reel":post.type==="product"||post.type==="hotel"?"product":"post",post.id);closeAnchored();navigator.clipboard?.writeText(url).then(()=>notify("Link copied.")).catch(()=>notify(url));return;}
     if(action==="follow"){toggleFollow(post.account||post.ownerId);closeAnchored();return;}
-    if(action==="reels"){closeAnchored();setReelReturnRoute(route);setReelStartPost(post);go("/reels");return;}
+    if(action==="reels"){closeAnchored();setReelReturnRoute(route);setReelReturnScrollTop(document.querySelector(".nd-app-viewport")?.scrollTop||0);setReelStartPost(post);go("/reels");return;}
     if(action==="edit"&&isOwner){closeAnchored();loadPostIntoComposer(post);return;}
     if(action==="hide-likes"&&isOwner){updatePostOption(post,"hideLikes",true);closeAnchored();return;}
     if(action==="turn-off-comments"&&isOwner){updatePostOption(post,"commentsOn",false);closeAnchored();return;}
@@ -1375,7 +1375,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const media=post&&post.mediaItems&&post.mediaItems.length===1?post.mediaItems[0]:null;
     const videoType=String((post&&post.mediaType)||(media&&media.type)||"").startsWith("video/")||(post&&post.videoUrl);
     if(!post||!videoType){notify("Only single-video posts can open in Reels.");return;}
-    setReelReturnRoute(route.split("?")[0]||"/home");
+    setReelReturnRoute(route.split("?")[0]||"/home");setReelReturnScrollTop(document.querySelector(".nd-app-viewport")?.scrollTop||0);
     setReelStartPost({...post,mediaUrl:post.mediaUrl||(media&&media.url),mediaType:post.mediaType||(media&&media.type),mediaThumb:post.mediaThumb||(media&&media.thumb),startTime:Number(time)||0});
     go("/reels");
   }
@@ -2909,7 +2909,10 @@ function PublicSite({handle:publicHandle,onChat}){
       notifications={NOTIFICATIONS}
       initialReelPost={reelStartPost}
       initialReelTime={reelStartPost?.startTime||0}
-      onCloseReels={()=>{setReelStartPost(null);go(reelReturnRoute||"/home");}}
+      onCloseReels={()=>{setReelStartPost(null);go(reelReturnRoute||"/home");window.requestAnimationFrame(()=>{const viewport=document.querySelector(".nd-app-viewport");if(viewport)viewport.scrollTop=reelReturnScrollTop;});}}
+      savedPostIds={Object.keys(saved).filter(id=>saved[id])}
+      onToggleSaved={(id,next)=>setSaved(rows=>({...rows,[id]:typeof next==="boolean"?next:!rows[id]}))}
+      onOpenPostMenu={openPostMenu}
       onToggleSuggestionFollow={toggleSuggestionFollow}
       onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
