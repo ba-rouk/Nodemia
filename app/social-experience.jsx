@@ -2939,6 +2939,7 @@ function PublicSite({handle:publicHandle,onChat}){
       savedPostIds={Object.keys(saved).filter(id=>saved[id])}
       onToggleSaved={(id,next)=>setSaved(rows=>({...rows,[id]:typeof next==="boolean"?next:!rows[id]}))}
       onOpenPostMenu={openPostMenu}
+      onAddToCart={kind=>{const id=kind==="hotel"?"kivu-lodge":"mossgrove-lamp";const product=allPosts.find(item=>item.id===id);if(product){setCart(rows=>[...rows,product]);notify(product.title+" added to cart.");}}}
       onToggleSuggestionFollow={toggleSuggestionFollow}
       onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
