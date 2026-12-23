@@ -153,7 +153,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     comments:Number(initialPost.comments)||0,shares:Number(initialPost.shares)||0,scene:initialPost.type==="product"?"lamp":initialPost.type==="hotel"?"lake":"design",
     price:initialPost.price?Number(initialPost.price).toLocaleString("en-US")+" RWF":"",videoSrc:initialPost.videoUrl||initialPost.mediaUrl||"",
     videoPoster:initialPost.mediaThumb||initialPost.imageUrl||"",chatTarget:initialPost.account,sourcePost:initialPost
-  },...reelItems.filter(item=>item.id!==initialPost.id)]:reelItems,[initialPost]);
+  },...REEL_ITEMS.filter(item=>item.id!==initialPost.id)]:REEL_ITEMS,[initialPost]);
   const feedRef = useRef(null);
   const itemRefs = useRef([]);
   const lastTap = useRef(0);
