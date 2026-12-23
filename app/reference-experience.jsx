@@ -595,7 +595,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
             <button className="nr-action-pill nr-book-pill" onClick={() => openProductDetails("hotel")}>Book</button>
-            <CartButton/>
+            <CartButton kind="hotel"/>
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
         </div>
