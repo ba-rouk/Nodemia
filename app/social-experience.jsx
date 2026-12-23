@@ -1716,7 +1716,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
     function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
-    if(sheet.kind==="create"){title="Create something";body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span>{["▧","▶","◫","●","▦","✦","▣","▤","◉","↗"][i]}</span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;}
+    if(sheet.kind==="create"){
+      title="Create new post";
+      if(window.matchMedia("(min-width: 700px)").matches){
+        body=<div className="nd-create-dialog">
+          <div className="nd-create-dialog-modes">{["Post","Story","Reel"].map(item=><button type="button" key={item} className={(createType===(item==="Post"?"ordinary":item.toLowerCase()))?"is-active":""} onClick={()=>setCreateType(item==="Post"?"ordinary":item.toLowerCase())}>{item}</button>)}</div>
+          <div className={"nd-create-dropzone"+(multiSelect?" is-dragging":"")} onDragOver={event=>{event.preventDefault();event.currentTarget.classList.add("is-dragging");}} onDragLeave={event=>event.currentTarget.classList.remove("is-dragging")} onDrop={event=>{event.preventDefault();event.currentTarget.classList.remove("is-dragging");importMedia({target:{files:event.dataTransfer.files,value:""}});}}>
+            <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
+            <strong>Drag photos and videos here</strong>
+            <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
+            <button type="button" onClick={()=>document.getElementById("nd-create-desktop-file")?.click()}>Select from computer</button>
+            <input id="nd-create-desktop-file" hidden type="file" multiple accept="image/*,video/*" onChange={importMedia}/>
+          </div>
+          {Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}
+          <div className="nd-create-dialog-footer"><span>{selectedMedia.length} selected</span><Button disabled={!selectedMedia.length||(createType==="reel"&&(selectedMedia.length!==1||!String(mediaItems.find(item=>item.id===selectedMedia[0])?.type||"").startsWith("video/")))} onClick={()=>{setSheet({kind:"create-details",title:"Post details"});}}>Next</Button></div>
+        </div>;
+      }else{
+        body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span>{["▧","▶","◫","●","▦","✦","▣","▤","◉","↗"][i]}</span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
+      }
+    }
+    else if(sheet.kind==="create-details"){title="Create new post";body=Create();}
     else if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} replyTag={sheet.replyTag||""} onNotify={notify} onAdd={text=>{const taggedText=sheet.replyTag?"Reply to prompt: "+sheet.replyTag+" — "+text:text;setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text:taggedText,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
     else if(sheet.kind==="share"){
       title="Share";
