@@ -250,8 +250,9 @@ try {
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
   await page.locator(".nd-sheet-head button[aria-label='Close']").click();
-  await page.getByRole("button", { name: "Discard" }).waitFor({ state: "visible", timeout: 5000 });
-  await page.getByRole("button", { name: "Discard" }).click();
+  const discardDialog = page.getByRole("alertdialog", { name: "Discard post?" });
+  await discardDialog.waitFor({ state: "visible", timeout: 5000 });
+  await discardDialog.getByRole("button", { name: "Discard", exact: true }).click();
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
   await page.waitForSelector(".nd-create-dialog", { state: "detached", timeout: 8000 });
   await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 8000 });
