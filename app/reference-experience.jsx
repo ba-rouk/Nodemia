@@ -22,6 +22,9 @@ const paths = {
   globe: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
   arrowUpRight: <path d="M7 17 17 7M7 7h10v10"/>,
   arrowLeft: <path d="m15 18-6-6 6-6M9 12h12"/>,
+  arrowRight: <path d="M5 12h14m-7-7 7 7-7 7"/> ,
+  arrowUp: <path d="M12 19V5m-7 7 7-7 7 7"/> ,
+  arrowDown: <path d="M12 5v14m-7-7 7 7 7-7"/> ,
   check: <path d="m5 12 4 4L19 6"/>,
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></>,
   refresh: <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
@@ -347,8 +350,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     });
   };
 
-  const previousNeighbors=reelItems.slice(Math.max(0,activeIndex-2),activeIndex).slice(-2);
-  const nextNeighbors=reelItems.slice(activeIndex+1,activeIndex+3);
+  const previousNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex-distance+reelItems.length)%reelItems.length];return[item.id,item];})).values()):[];
+  const nextNeighbors=reelItems.length>1?Array.from(new Map([1,2].map(distance=>{const item=reelItems[(activeIndex+distance)%reelItems.length];return[item.id,item];})).values()):[];
   const neighborCard=(item,index,side)=><button type="button" key={item.id} className={"nr-reel-neighbor nr-reel-neighbor-"+side} onClick={()=>scrollTo(reelItems.findIndex(row=>row.id===item.id))}><span className={"nr-reel-neighbor-poster nr-scene-"+item.scene}/><span className="nr-reel-neighbor-person">{item.initials}</span><strong>{item.account}</strong></button>;
   return <div className="nr-reels-page">
     <div className="nr-reels-desktop-brand">nodemia<span>.</span></div>
@@ -359,7 +362,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
       <button type="button" className="nr-auto-scroll-toggle" aria-label="Auto-scroll" aria-pressed={autoScroll} title={autoScroll ? "Auto-scroll on" : "Auto-scroll off"} onClick={toggleAutoScroll}><Icon name="refresh" size={22}/></button>
       <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
-    <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
+    <div className="nr-reels-desktop-controls"><button type="button" aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}><Icon name="arrowLeft" size={20}/></button><button type="button" aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}><Icon name="arrowRight" size={20}/></button></div>
     <div className="nr-reels-desktop-stage" onWheel={onReelsWheel}>
       <aside className="nr-reels-neighbor-column nr-reels-neighbor-left">{previousNeighbors.map((item,index)=>neighborCard(item,index,"left"))}</aside>
     <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed"
@@ -368,6 +371,19 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
       onScroll={resumeAutoAdvance}>
       {reelItems.map((item,index) => <article className="nr-reel-item" key={item.id} data-index={index} ref={node=>itemRefs.current[index]=node}>
         <div className="nr-reel-frame">
+          <div className="nr-reel-desktop-progress" aria-hidden="true"><span style={{width:((activeIndex+1)/Math.max(1,reelItems.length)*100)+"%"}}/></div>
+          <header className="nr-reel-desktop-header">
+            <div className="nr-reel-desktop-creator">
+              <span className={"nr-reel-avatar nr-avatar-"+(item.type==="hotel"?"green":"orange")}>{item.initials}</span>
+              <span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><small>{item.sourcePost?.createdAt?new Date(item.sourcePost.createdAt).toLocaleDateString():"Recently"}</small></span>
+              <button type="button" aria-label={"Follow "+item.account} aria-pressed={!!following[resolveFollowId(item.account)]} onClick={()=>onToggleFollow(item.account)}>{following[resolveFollowId(item.account)]?"Following":"Follow"}</button>
+            </div>
+            <div className="nr-reel-desktop-header-actions">
+              <button type="button" aria-label={muted?"Unmute reel":"Mute reel"} onClick={toggleMute}><Icon name={muted?"volumeMute":"volume"} size={20}/></button>
+              <button type="button" aria-label={(paused[item.id]??false)?"Play reel":"Pause reel"} onClick={()=>togglePlayback(item)}><Icon name={(paused[item.id]??false)?"play":"pause"} size={20}/></button>
+              <button type="button" aria-label="Post options" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><Icon name="more" size={20}/></button>
+            </div>
+          </header>
           <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
             role="button" tabIndex={0} aria-label={(paused[item.id] ?? false) ? "Play reel" : "Pause reel"}
             onClick={()=>{const now=Date.now();if(now-lastTap.current<320){window.clearTimeout(reelTapTimer.current);lastTap.current=0;like(item);}else{lastTap.current=now;reelTapTimer.current=window.setTimeout(()=>{togglePlayback(item);lastTap.current=0;},320);}}}
