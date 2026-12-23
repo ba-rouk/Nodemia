@@ -91,11 +91,16 @@ function AssistantComposer({onSubmit,onMenu}) {
   <button type="submit" aria-label="Send">➤</button>
  </form>;
 }
-function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items" }) {
+function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items", onFocus=()=>{}, onBlur=()=>{}, onKeyDown, showClear=false, onClear=()=>{} }) {
   const [draft,setDraft]=useState(value||"");
   useEffect(()=>{setDraft(value||"");},[value]);
-  useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),160);return()=>clearTimeout(timer);},[draft,value,onChange]);
-  return <div className="nd-search-line nd-stable-search"><Icon name="search"/><input key="stable-search-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder={placeholder} autoComplete="off"/>{rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}</div>;
+  useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),150);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  return <div className="nd-search-line nd-stable-search">
+    <Icon name="search"/>
+    <input key="stable-search-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onKeyDown={onKeyDown} onBlur={()=>{onChange(draft);onBlur();}} placeholder={placeholder} autoComplete="off"/>
+    {showClear&&draft?<button type="button" onClick={()=>{setDraft("");onChange("");onClear();}} aria-label="Clear search"><Icon name="close"/></button>:null}
+    {rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}
+  </div>;
 }
 function CaptionField(props) { return <Field {...props}/>; }
 function AIInput({ value, onChange }) {
