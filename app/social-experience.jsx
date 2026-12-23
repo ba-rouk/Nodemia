@@ -513,7 +513,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
   return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
 }
-function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute }) {
+function PostCard({ post, liked, following = {}, onLike, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer" }) {
   const commerce=post.type!=="ordinary";
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
@@ -524,8 +524,10 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
     education:[["Course","Explore course"],["Enroll","Enrol"],["Ask","Ask for information"]]
   };
   const actionItems=actions[post.type]||[];
-  const [pollVote,setPollVote]=useState(()=>post.poll?.votes?.[post.accountId||"viewer"]??null);
+  const [pollVote,setPollVote]=useState(()=>post.poll?.votes?.[viewerId]??null);
+  const [pollClock,setPollClock]=useState(0);
   const pollEnded=!!(post.poll?.endsAt&&Date.now()>=Number(post.poll.endsAt));
+  useEffect(()=>{if(!post.poll?.endsAt)return;const timer=window.setInterval(()=>setPollClock(Date.now()),10000);return()=>window.clearInterval(timer);},[post.poll?.endsAt]);
   const pollVotes=post.poll?.votes||{};
   const pollCounts=(post.poll?.options||[]).map((option,index)=>Object.values(pollVotes).filter(value=>Number(value)===index).length);
   const pollTotal=pollCounts.reduce((sum,value)=>sum+value,0);
@@ -1842,7 +1844,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
           </div>)}</div>
           <div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>
-          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} following={following} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
+          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} following={following} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
         </div>
       </section>
       <aside className="nd-home-notifications" aria-label="Recent notifications">
@@ -2748,7 +2750,7 @@ function PublicSite({handle:publicHandle,onChat}){
     const path=routePath;
     const segment=decodeURIComponent(path.split("/").slice(2).join("/")||"");
     const goBack=()=>go("/settings");
-    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost}/>);
+    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId}/>);
     const personList=PEOPLE.filter(person=>!search||normalizeSearch((person.handle||"")+" "+(person.name||"")).includes(normalizeSearch(search)));
     if(path==="/followers"||path==="/following"){
       const list=path==="/followers"?PEOPLE.filter(person=>followerHandles.includes(person.handle)):PEOPLE.filter(person=>!!following[resolveFollowId(person.handle)]);
