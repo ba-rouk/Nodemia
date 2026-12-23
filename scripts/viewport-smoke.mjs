@@ -254,7 +254,7 @@ try {
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
 
   // Shared post menu and Saved storage from the real Home product post.
-  const productMenu = page.locator(".nd-post-card").first().getByRole("button", { name: "More post options" });
+  const productMenu = page.locator(".nr-post").first().getByRole("button", { name: "More post options" });
   await productMenu.click();
   await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
