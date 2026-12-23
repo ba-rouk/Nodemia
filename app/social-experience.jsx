@@ -509,7 +509,7 @@ function PostCard({ post, liked, following = {}, onLike, onComments, onShare, on
       <Avatar initials={post.initials} tone={post.tone}/>
       <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
       {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
-      <button className="nd-icon-quiet" onClick={()=>onMenu(post)} aria-label="More"><Icon name="more"/></button>
+      <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
     </header>
     <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute}/>
     <div className="nd-post-actions">
@@ -613,7 +613,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [cart,setCart]=useState([]),[notificationTab,setNotificationTab]=useState("All"),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[addStoryToMood,setAddStoryToMood]=useState(true);
-  const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[createSaveBusy,setCreateSaveBusy]=useState(false),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
+  const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
 
   useEffect(()=>{saveSharedPosts(storageAccountId,postsAdded);},[postsAdded,storageAccountId]);
@@ -1268,6 +1268,74 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const followCount=Object.values(following||{}).filter(Boolean).length;
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
+  function updatePostOption(post,key,value){
+    setPostOptionsStore(rows=>({...rows,[post.id]:{...(rows[post.id]||post.postOptions||{}),[key]:value}}));
+    setPostsAdded(rows=>rows.map(item=>item.id===post.id?{...item,postOptions:{...(item.postOptions||{}),[key]:value}}:item));
+  }
+  function downloadableItems(post){
+    const rows=(post.mediaItems||[]).map((item,index)=>({url:item.url||item.mediaUrl||"",name:item.name||"",type:item.type||"",index}));
+    if(!rows.length){const url=post.videoUrl||post.mediaUrl||post.imageUrl||post.mediaThumb||"";if(url)rows.push({url,name:post.title||post.headline||"media",type:post.mediaType||"",index:0});}
+    return rows.filter(item=>/^https:\/\//i.test(item.url)||item.url.startsWith("blob:")||item.url.startsWith("data:"));
+  }
+  async function downloadPostMedia(post,item,index){
+    const filenameBase="nodemia-"+String(post.account||username).toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+String(post.id||"post").replace(/[^a-z0-9-]+/gi,"-")+"-"+(index+1);
+    const ext=(item.name||"").split(".").pop()||((item.type||"").includes("video")?"mp4":"jpg");
+    try{
+      let blob;
+      if(item.url.startsWith("blob:")||item.url.startsWith("data:")){const response=await fetch(item.url);blob=await response.blob();}
+      else {const response=await fetch(item.url,{mode:"cors"});if(!response.ok)throw new Error("Download blocked");blob=await response.blob();}
+      const objectUrl=URL.createObjectURL(blob),link=document.createElement("a");link.href=objectUrl;link.download=filenameBase+"."+ext;link.rel="noopener noreferrer";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
+      return true;
+    }catch(error){
+      window.open(item.url,"_blank","noopener,noreferrer");
+      notify("The media was opened in a new tab because the source blocked a direct download.");
+      return false;
+    }
+  }
+  function downloadFromPost(post,index){
+    const items=downloadableItems(post);
+    if(!items.length){notify("No media to download.");return;}
+    if(items.length===1||typeof index==="number"){downloadPostMedia(post,items[typeof index==="number"?index:0],typeof index==="number"?index:0);return;}
+    openSheet("custom",{title:"Download media",render:()=> <div className="nd-download-choice">
+      <button type="button" onClick={()=>{setSheet(null);downloadPostMedia(post,items[0],0);}}>This item</button>
+      <button type="button" onClick={async()=>{setSheet(null);for(let i=0;i<items.length;i++){await downloadPostMedia(post,items[i],i);if(i<items.length-1)await new Promise(resolve=>window.setTimeout(resolve,350));}notify("Download requests completed. Your browser may ask permission for multiple files.");}}>All items</button>
+      <small>Your browser may ask permission for multiple downloads.</small>
+    </div>});
+  }
+  function handlePostMenuAction(post,action){
+    const isOwner=isOwnPost(post);
+    if(action==="why"){setAnchoredMenu(null);openSheet("why",{post});return;}
+    if(action==="more"){setMutedTopics(rows=>rows.filter(value=>value!==(post.category||"")));notify("Your feed will show more posts like this.");closeAnchored();return;}
+    if(action==="less"||action==="mute"){setMutedTopics(rows=>[...new Set([...rows,post.category||post.account])]);notify(action==="mute"?"Topic muted.":"Your feed will show fewer posts like this.");closeAnchored();return;}
+    if(action==="save"){setAnchoredMenu(null);if(saved[post.id])setSaved(rows=>({...rows,[post.id]:false}));else setSaved(rows=>({...rows,[post.id]:true}));notify(saved[post.id]?"Removed from Saved.":"Added to Saved.");return;}
+    if(action==="download"){closeAnchored();downloadFromPost(post);return;}
+    if(action==="share"){closeAnchored();openShareSheet({type:post.type==="reel"?"reel":post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post});return;}
+    if(action==="copy"){const url=buildShareLink(post.type==="reel"?"reel":post.type==="product"||post.type==="hotel"?"product":"post",post.id);closeAnchored();navigator.clipboard?.writeText(url).then(()=>notify("Link copied.")).catch(()=>notify(url));return;}
+    if(action==="follow"){toggleFollow(post.account||post.ownerId);closeAnchored();return;}
+    if(action==="reels"){closeAnchored();setReelReturnRoute(route);setReelStartPost(post);go("/reels");return;}
+    if(action==="edit"&&isOwner){closeAnchored();loadPostIntoComposer(post);return;}
+    if(action==="hide-likes"&&isOwner){updatePostOption(post,"hideLikes",true);closeAnchored();return;}
+    if(action==="turn-off-comments"&&isOwner){updatePostOption(post,"commentsOn",false);closeAnchored();return;}
+    if(action==="pin"&&isOwner){updatePostOption(post,"pinned",true);closeAnchored();return;}
+    if(action==="archive"&&isOwner){setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);closeAnchored();notify("Post archived.");return;}
+    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
+    if(action==="report"){
+      closeAnchored();setReportReason("");
+      openSheet("custom",{title:"Report post",render:()=> <div className="nd-report-reasons">{["Spam","Harassment or bullying","False information","Violence or dangerous content","Scam or fraud","Other"].map(reason=><button type="button" key={reason} className={reportReason===reason?"is-selected":""} onClick={()=>setReportReason(reason)}>{reason}</button>)}<Button className="nd-full" disabled={!reportReason} onClick={()=>{setSheet(null);openDialog({title:"Submit report?",message:"Your report will be recorded and this post will be hidden from your feed.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Submit report",variant:"danger",onClick:()=>{setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);notify("Post reported and hidden.");}}]});}}>Continue</Button></div>});return;
+    }
+  }
+  function loadPostIntoComposer(post){
+    setEditingPostId(post.id);setCreateType(post.type||"ordinary");setCreateCaption(post.caption||"");setCreateTitle(post.title||"");setCreateLocation(post.location||post.venue||"");setCreatePrice(String(post.price??""));setCreateStock(String(post.stock??""));setCreateAiLabel(!!post.aiAssisted);setCreateAudience(post.audience||"Everyone");setCreateSong(post.song||{title:"",url:""});setCreateTags(post.tags||[]);setCreatePoll(post.poll||{question:"",options:["",""],duration:"1 day"});setCreatePrompt(post.prompt?.text||"");setCreateVariants((post.variants||[]).join(", "));setCreateAmenities(post.amenities||[]);setCreateEventDate(post.eventDate||"");setCreateTicketPrice(String(post.ticketPrice??""));setCreateArtist(post.artist||"");setCreateStartingPrice(String(post.price??""));setSelectedMedia((post.mediaItems||[]).map(item=>item.id).filter(id=>mediaItems.some(media=>media.id===id)));setSheet(null);go("/create/details");
+  }
+  function openPostMenu(post,anchor){
+    if(!post)return;
+    const downloadable=downloadableItems(post);
+    const disabled=downloadable.length===0||(!isOwnPost(post)&&post.postOptions?.allowDownloads===false);
+    const reason=downloadable.length===0?"No media to download":disabled?"The creator disabled downloads":"";
+    const render=()=> <PostOptionsList post={post} isOwner={isOwnPost(post)} isSaved={!!saved[post.id]} following={!!following[resolveFollowId(post.account)]} downloadDisabled={disabled} downloadReason={reason} onSelect={action=>handlePostMenuAction(post,action)}/>;
+    if(window.matchMedia("(min-width: 700px)").matches)ui.openAnchored({anchor,title:"Post options",postId:post.id,render});
+    else openSheet("post-menu",{post});
+  }
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
   function businessAccountId(name) {
     const value=String(name||"").toLowerCase();
