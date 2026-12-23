@@ -165,6 +165,16 @@ try {
   await page.waitForSelector(".nr-home-notifications", { timeout: 8000 });
   const sidebar = page.locator(".nd-desktop-sidebar");
   if (!(await sidebar.isVisible())) throw new Error("Desktop left navigation is not visible on Home.");
+  const desktopFloatingNavigation = await page.evaluate(() => {
+    const selectors = [".nd-unified-nav-wrap", ".nd-floating-controls", ".nd-bottom-nav", ".nd-ai-fab"];
+    return selectors.filter(selector => [...document.querySelectorAll(selector)].some(node => {
+      const style = getComputedStyle(node), rect = node.getBoundingClientRect();
+      return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+    }));
+  });
+  if (desktopFloatingNavigation.length) {
+    throw new Error("Floating navigation must be removed on desktop: " + desktopFloatingNavigation.join(", "));
+  }
   await sidebar.hover();
   await page.waitForTimeout(250);
   const expandedWidth = await sidebar.evaluate(node => node.getBoundingClientRect().width);
@@ -211,6 +221,7 @@ try {
   await page.setViewportSize(widths[1]);
   await page.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-app-shell", { timeout: 10000 });
+  await page.waitForSelector(".nd-unified-nav-wrap", { state: "visible", timeout: 8000 });
   const mobileRail = page.locator(".nd-desktop-sidebar");
   if (await mobileRail.isVisible()) throw new Error("Desktop sidebar leaked into the mobile layout.");
 
