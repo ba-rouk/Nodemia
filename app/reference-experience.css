@@ -1885,6 +1885,14 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     width:232px;
     padding:18px 12px;
   }
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover nav>button,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within nav>button {
+    justify-content:flex-start;
+  }
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover nav>button span,
+  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within nav>button span {
+    display:block;
+  }
   .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar nav {
     display:flex;
     flex-direction:column;
