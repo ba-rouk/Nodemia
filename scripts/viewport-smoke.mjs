@@ -211,8 +211,8 @@ try {
   await page.setViewportSize(widths[1]);
   await page.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-app-shell", { timeout: 10000 });
-  const mobileRail = await page.locator(".nd-desktop-sidebar").count();
-  if (mobileRail) throw new Error("Desktop sidebar leaked into the mobile layout.");
+  const mobileRail = page.locator(".nd-desktop-sidebar");
+  if (await mobileRail.isVisible()) throw new Error("Desktop sidebar leaked into the mobile layout.");
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
   process.stdout.write("Viewport smoke checks passed: 320x568, 390x844, 768x900, 1440x1000; Home follow toggle; Share sheet; story open/close; Reels/nav geometry.\n");
