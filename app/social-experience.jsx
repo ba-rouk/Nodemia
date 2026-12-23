@@ -2720,6 +2720,84 @@ function PublicSite({handle:publicHandle,onChat}){
     </div>;
   }
 
+  function ExtraPages(){
+    const path=routePath;
+    const segment=decodeURIComponent(path.split("/").slice(2).join("/")||"");
+    const goBack=()=>go("/settings");
+    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} following={following} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost}/>);
+    const personList=PEOPLE.filter(person=>!search||normalizeSearch((person.handle||"")+" "+(person.name||"")).includes(normalizeSearch(search)));
+    if(path==="/followers"||path==="/following"){
+      const list=path==="/followers"?PEOPLE.filter(person=>followerHandles.includes(person.handle)):PEOPLE.filter(person=>!!following[resolveFollowId(person.handle)]);
+      const rows=list.filter(person=>!search||normalizeSearch(person.handle+" "+(person.name||"")).includes(normalizeSearch(search)));
+      return <div className="nd-page nd-relationship-page"><Header title={path==="/followers"?"Followers":"Following"} onBack={()=>go("/profile")}/>
+        <SearchBar value={search} onChange={setSearch} placeholder="Search people…" showClear={!!search} onClear={()=>setSearch("")}/>
+        {rows.map(person=><div className="nd-person-list-row" key={person.handle}><Avatar initials={person.initials} tone={person.tone} size="md"/><button type="button" className="nd-person-list-copy" onClick={()=>go("/u/"+encodeURIComponent(person.handle))}><b>@{person.handle}</b><small>{person.name||person.handle}</small></button><Button variant={following[resolveFollowId(person.handle)]?"outline":"soft"} onClick={()=>toggleFollow(person.handle)}>{following[resolveFollowId(person.handle)]?"Following":"Follow"}</Button></div>)}
+        {!rows.length?<Empty title={search?"No matches":"No people here yet"} text={path==="/followers"?"People who follow you will appear here.":"Accounts you follow will appear here."} action="Explore" onAction={()=>go("/explore")}/>:null}
+      </div>;
+    }
+    if(path==="/tagged"){
+      const tagged=allPosts.filter(post=>(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username)||normalizeSearch(tag.id)===normalizeSearch(user?.id)));
+      return <div className="nd-page"><Header title="Tagged" onBack={()=>go("/profile")}/>{tagged.length?renderPosts(tagged):<Empty title="No tagged posts yet" text="Posts that mention your Nodemia account will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
+    }
+    if(path==="/drafts"){
+      return <div className="nd-page"><Header title="Drafts" onBack={goBack} subtitle="Saved post details from this account."/>
+        {postDrafts.map(draft=><Card key={draft.id}><div className="nd-row-between"><b>{draft.title||draft.caption||"Untitled draft"}</b><span className="nd-status">Draft</span></div><small>{POST_TYPES[draft.type]?.label||draft.type} · {new Date(draft.updatedAt||Date.now()).toLocaleString()}</small><p>{draft.caption||"No caption yet."}</p><div className="nd-inline-actions"><Button onClick={()=>{setCreateType(draft.type||"ordinary");setCreateCaption(draft.caption||"");setCreateTitle(draft.title||"");setCreateLocation(draft.location||"");setCreatePrice(String(draft.price||""));setCreateStock(String(draft.stock||""));setCreateSong(draft.song||{title:"",url:""});setCreateTags(draft.tags||[]);setCreatePoll(draft.poll||{question:"",options:["",""],duration:"1 day"});setCreatePrompt(draft.prompt||"");setCreateVariants(draft.variants||"");setCreateAmenities(draft.amenities||[]);setCreateEventDate(draft.eventDate||"");setCreateTicketPrice(draft.ticketPrice||"");setCreateArtist(draft.artist||"");setCreateStartingPrice(draft.startingPrice||"");setCreateAiLabel(!!draft.aiAssisted);setCreateAudience(draft.audience||"Everyone");setCreateOptions(draft.options||createOptions);setSelectedMedia(draft.mediaIds||[]);setEditingDraftId(draft.id);go("/create/details");}}>Continue editing</Button><Button variant="outline" onClick={()=>setPostDrafts(rows=>rows.filter(item=>item.id!==draft.id))}>Delete draft</Button></div></Card>)}
+        {!postDrafts.length?<Empty title="No drafts yet" text="Save a post as a draft to come back to it later." action="Create post" onAction={()=>openSheet("create")}/>:null}
+      </div>;
+    }
+    if(path==="/scheduled"){
+      return <div className="nd-page"><Header title="Scheduled" onBack={goBack} subtitle="Posts waiting for their scheduled time."/>
+        {scheduledPosts.map(post=><Card key={post.id}><div className="nd-row-between"><b>{post.title||post.caption||"Scheduled post"}</b><span className="nd-status">Scheduled</span></div><small>{new Date(post.scheduledAt).toLocaleString()}</small><div className="nd-inline-actions"><Button onClick={()=>{const {scheduledAt,status,...publishedPost}=post;setPostsAdded(rows=>[...rows,{...publishedPost,status:"published",publishedAt:Date.now()}]);setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));notify("Post published.");}}>Publish now</Button><Button variant="outline" onClick={()=>setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id))}>Cancel schedule</Button></div></Card>)}
+        {!scheduledPosts.length?<Empty title="Nothing scheduled" text="Choose a future date in More options when creating a post." action="Create post" onAction={()=>openSheet("create")}/>:null}
+      </div>;
+    }
+    if(path.startsWith("/audio")){
+      const query=normalizeSearch(segment);
+      const rows=allPosts.filter(post=>post.song&&(!query||normalizeSearch([post.song.title,post.song.service,post.song.url].join(" ")).includes(query)));
+      return <div className="nd-page"><Header title={segment||"Audio"} subtitle="Posts using this song." onBack={()=>go("/explore")}/>{rows.length?renderPosts(rows):<Empty title="No posts use this audio yet" text="Add a verified song link to a post and it will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
+    }
+    if(path.startsWith("/hashtag/")){
+      const tag=normalizeSearch(segment.replace(/^#/,""));
+      const rows=allPosts.filter(post=>normalizeSearch([post.caption,post.title,post.headline].join(" ")).includes("#"+tag)||(post.hashtags||[]).some(item=>normalizeSearch(item)===tag));
+      return <div className="nd-page"><Header title={"#"+segment.replace(/^#/,"")} subtitle="Posts tagged with this topic." onBack={()=>go("/explore")}/>{rows.length?renderPosts(rows):<Empty title="No posts with this hashtag" text="When someone uses this hashtag, their public posts will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
+    }
+    if(path.startsWith("/place/")){
+      const place=segment;
+      const rows=allPosts.filter(post=>normalizeSearch(post.location||post.venue||"").includes(normalizeSearch(place)));
+      return <div className="nd-page"><Header title={place} subtitle="Public posts from this place." onBack={()=>go("/explore")}/><Card><b>{place}</b><p>Discover posts, businesses and experiences associated with this place.</p></Card>{rows.length?renderPosts(rows):<Empty title="No posts from this place yet" text="New public posts with this location will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
+    }
+    if(path==="/orders"){
+      return <div className="nd-page"><Header title="Orders" subtitle="Your locally saved order requests." onBack={goBack}/>
+        {orders.map(order=><Card key={order.id}><div className="nd-row-between"><b>{order.reference}</b><span className="nd-status">{order.status}</span></div><strong>{order.title}</strong><p>{order.account} · {order.customer}</p><Money value={order.amount}/><small>{order.deliveryArea} · {new Date(order.createdAt).toLocaleString()}</small></Card>)}
+        {!orders.length?<Empty title="No orders yet" text="Order requests you prepare from product posts will be listed here. Payments are not processed by this demo." action="Explore products" onAction={()=>go("/explore")}/>:null}
+      </div>;
+    }
+    if(path==="/bookings"){
+      return <div className="nd-page"><Header title="Bookings" subtitle="Your saved booking requests." onBack={goBack}/>
+        {bookings.map(item=><Card key={item.id}><div className="nd-row-between"><b>{item.title}</b><span className="nd-status">{item.status}</span></div><p>{item.account}</p><p>{item.checkIn} — {item.checkOut} · {item.guests} guests</p></Card>)}
+        {!bookings.length?<Empty title="No bookings yet" text="Booking requests created from hotel and service posts will appear here." action="Explore" onAction={()=>go("/explore")}/>:null}
+      </div>;
+    }
+    if(path==="/catalogue"){go("/studio/products");return null;}
+    if(path==="/analytics"){
+      const products=allPosts.filter(post=>["product","hotel","service","education"].includes(post.type));
+      return <div className="nd-page"><Header title="Analytics" subtitle="Counts calculated from your Nodemia workspace." onBack={()=>go("/studio")}/>
+        <div className="nd-stat-grid">{[["Published posts",allPosts.length],["Products and services",products.length],["Saved items",Object.values(saved).filter(Boolean).length],["Scheduled posts",scheduledPosts.length],["Orders",orders.length],["Bookings",bookings.length]].map(([label,value])=><Card key={label}><small>{label}</small><b>{value}</b></Card>)}</div>
+      </div>;
+    }
+    if(path==="/domain"){
+      return <div className="nd-page"><Header title="Domain" subtitle="Manage the link connected to your Nodemia profile." onBack={()=>go("/settings")}/><Card><b>barouk.nodemia.com</b><p>Your profile domain is available in the current preview. DNS and SSL changes are managed from Publishing.</p><Button className="nd-full" onClick={()=>go("/publish")}>Open publishing settings</Button></Card></div>;
+    }
+    if(path==="/help"){
+      return <div className="nd-page"><Header title="Help and support" onBack={()=>go("/settings")}/><Card><b>Account and sign-in</b><p>Use Forgot password on the login screen to recover access with your account email.</p></Card><Card><b>Posts and media</b><p>Photos and videos are selected from your device. Videos are limited to 90 seconds and up to 10 media items per post.</p></Card><Card><b>Orders and bookings</b><p>Requests are saved in your account workspace. Payment and seller confirmation are not processed by this preview.</p></Card><Button variant="outline" className="nd-full" onClick={()=>openSheet("custom",{title:"Support request",render:()=> <div className="nd-support-request"><Field label="What do you need help with?" value={aiPrompt} onChange={setAiPrompt}/><Button className="nd-full" onClick={()=>{const text=aiPrompt.trim();if(!text){notify("Describe the issue first.");return;}navigator.clipboard?.writeText("Nodemia support request: "+text).then(()=>notify("Support request copied. Share it with the support team."));setSheet(null);}}>Copy support request</Button></div>})}>Contact support</Button></div>;
+    }
+    if(path==="/about"||path==="/terms"||path==="/privacy"){
+      const copy=path==="/about"?["About Nodemia","Nodemia is a social space where people, creators and local businesses can share posts, stories, products and conversations. You control your audience and how your content is used."]:path==="/terms"?["Terms of use","Use Nodemia respectfully and only share content you have rights to publish. Business availability, prices and fulfilment are confirmed by the seller. Preview transactions are not processed as payments."]:["Privacy","Your Saved items, drafts, audience settings and workspace preferences are stored in your account-scoped app data. Close friends and audience settings are intended to limit post visibility in supported screens."];
+      return <div className="nd-page"><Header title={copy[0]} onBack={()=>go("/settings")}/><Card><p>{copy[1]}</p></Card></div>;
+    }
+    return <div className="nd-page"><Header title="Page not found" onBack={()=>go("/home")}/><Empty title="This page doesn’t exist" text="The link may be outdated or the page may have moved." action="Go home" onAction={()=>go("/home")}/><Button variant="outline" className="nd-full" onClick={()=>go("/explore")}>Explore Nodemia</Button></div>;
+  }
+
   function Cart(){const lines=cart.length?cart:[POSTS[1]],total=lines.reduce((s,p)=>s+Number(p.price||75000),0);return <div className="nd-page"><Header title="Your cart" subtitle="Review items before checkout."/>{lines.map((p,i)=><Card key={p.id+i}><div className="nd-row-between"><b>{p.title||p.headline}</b><button onClick={()=>setCart(v=>v.filter((_,n)=>n!==i))}>Remove</button></div><p>{p.account} · Qty 1</p><Money value={p.price||75000}/></Card>)}<Card><div className="nd-row-between"><b>Total</b><b><Money value={total}/></b></div></Card><Button className="nd-full" onClick={()=>openSheet("checkout",{post:lines[0],total})}>Checkout</Button><Callout warning>Payments are simulated. No payment provider is contacted.</Callout></div>;}
 
   const routePath=normalizeRoutePath(route).split("?")[0];
