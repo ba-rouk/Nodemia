@@ -145,7 +145,7 @@ function SuggestedAccountsSheet({ suggestions = [], following = {}, onToggleFoll
   })}</div>;
 }
 
-function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, initialPost=null, initialTime=0, onCloseReels=()=>{} }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, initialPost=null, initialTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{} }) {
   const reelItems=useMemo(()=>initialPost?[{
     id:initialPost.id,account:initialPost.account||"Creator",initials:initialPost.initials||"ND",verified:!!initialPost.verified,
     title:initialPost.title||initialPost.headline||"Video post",caption:initialPost.caption||initialPost.description||"",
@@ -162,7 +162,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const endedReelsRef = useRef({});
   const [activeIndex, setActiveIndex] = useState(0);
   const [liked, setLiked] = useState({});
-  const [saved, setSaved] = useState({});
+  const saved=useMemo(()=>Object.fromEntries(savedPostIds.map(id=>[String(id),true])),[savedPostIds]);
   const [paused, setPaused] = useState({});
   const [muted, setMuted] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.muted") !== "false"; } catch(e) { return true; } });
   const [autoScroll, setAutoScroll] = useState(() => { try { return window.localStorage.getItem("nodemia.reels.autoScroll") !== "false"; } catch(e) { return true; } });
@@ -179,6 +179,14 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     const next = ((index % reelItems.length) + reelItems.length) % reelItems.length;
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
+  const wheelLock=useRef(false);
+  const onReelsWheel=event=>{
+    if(wheelLock.current||Math.abs(event.deltaY)<18)return;
+    wheelLock.current=true;
+    scrollTo(activeIndex+(event.deltaY>0?1:-1));
+    window.setTimeout(()=>{wheelLock.current=false;},420);
+  };
+
   useEffect(()=>{if(!initialPost)return;setActiveIndex(0);const frame=window.requestAnimationFrame(()=>itemRefs.current[0]?.scrollIntoView({behavior:"auto",block:"start"}));return()=>window.cancelAnimationFrame(frame);},[initialPost]);
 
   const showHeartBurst = (item) => {
@@ -325,7 +333,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     setActionSheet({action,item});
     onOpenSheet?.({
       title:action==="More"?"Reel options":action+" · "+item.title,
-      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];setSaved(v=>({...v,[item.id]:next}));setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
+      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];onToggleSaved(item.id,next);setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
       onClose:()=>setActionSheet(null)
     });
   };
@@ -341,7 +349,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   const previousNeighbors=reelItems.slice(Math.max(0,activeIndex-2),activeIndex).slice(-2);
   const nextNeighbors=reelItems.slice(activeIndex+1,activeIndex+3);
-  const neighborCard=(item,index,side)=><button type="button" key={item.id} className={"nr-reel-neighbor nr-reel-neighbor-"+side} onClick={()=>scrollTo(reelItems.findIndex(row=>row.id===item.id)}><span className={"nr-reel-neighbor-poster nr-scene-"+item.scene}/><span className="nr-reel-neighbor-person">{item.initials}</span><strong>{item.account}</strong></button>;
+  const neighborCard=(item,index,side)=><button type="button" key={item.id} className={"nr-reel-neighbor nr-reel-neighbor-"+side} onClick={()=>scrollTo(reelItems.findIndex(row=>row.id===item.id))}><span className={"nr-reel-neighbor-poster nr-scene-"+item.scene}/><span className="nr-reel-neighbor-person">{item.initials}</span><strong>{item.account}</strong></button>;
   return <div className="nr-reels-page">
     <div className="nr-reels-desktop-brand">nodemia<span>.</span></div>
     <button type="button" className="nr-reels-desktop-close" aria-label="Close Reels" onClick={onCloseReels}><Icon name="close" size={21}/></button>
@@ -352,7 +360,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
       <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
     <div className="nr-reels-desktop-controls"><button aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}>↑</button><button aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}>↓</button></div>
-    <div className="nr-reels-desktop-stage">
+    <div className="nr-reels-desktop-stage" onWheel={onReelsWheel}>
       <aside className="nr-reels-neighbor-column nr-reels-neighbor-left">{previousNeighbors.map((item,index)=>neighborCard(item,index,"left"))}</aside>
     <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed"
       onTouchStart={pauseAutoAdvance} onTouchEnd={resumeAutoAdvance} onTouchCancel={resumeAutoAdvance}
@@ -394,8 +402,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
               <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={22}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
               <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
               <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
-              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>setSaved(v=>({...v,[item.id]:!v[item.id]}))}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={()=>selectAction("More",item)}><span aria-hidden="true">···</span></button>
+              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>onToggleSaved(item.id,!saved[item.id])}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
+              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><span aria-hidden="true">···</span></button>
             </aside>
           </div>
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
