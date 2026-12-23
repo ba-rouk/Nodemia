@@ -1085,8 +1085,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
-  const allPosts=useMemo(()=>[...postsAdded,...POSTS],[postsAdded]);
-  const feedPosts=useMemo(()=>activeFeed==="For you"?allPosts.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):allPosts.filter(p=>p.category===activeFeed),[allPosts,activeFeed]);
+  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore]);
+  const feedPosts=useMemo(()=>{
+    const visible=allPosts.filter(post=>{
+      if(hiddenPostIds.includes(post.id))return false;
+      if(mutedTopics.includes(post.category)||mutedTopics.includes(post.account))return false;
+      if(post.audience==="Followers"&&!isOwnPost(post)&&!following[resolveFollowId(post.account)])return false;
+      if(post.audience==="Close friends"&&!isOwnPost(post)&&!(post.closeFriends||[]).includes(username))return false;
+      return true;
+    });
+    return activeFeed==="For you"?visible.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):visible.filter(p=>p.category===activeFeed);
+  },[allPosts,activeFeed,hiddenPostIds,mutedTopics,following,username]);
   const homeStories=useMemo(()=>{
     const ownItems=userStories.map(item=>{
       const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
