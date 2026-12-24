@@ -510,6 +510,10 @@ try {
   if(await desktopPage.locator(".nd-chat-empty-state").count())throw new Error("Messages empty state remained after selecting a conversation.");
   if(!(await launcher.isVisible()))throw new Error("Launcher disappeared after new conversation.");
   if(desktopFailures.length)throw new Error("Desktop browser page errors: "+desktopFailures.join(" | "));
+  // Restore the route expected by the existing WIDE notifications assertions.
+  await desktopPage.locator(".nd-desktop-sidebar").hover();
+  await desktopPage.getByRole("button",{name:"Home",exact:true}).click();
+  await desktopPage.waitForSelector(".nr-home-notifications",{timeout:8000});
   await desktopPage.setViewportSize({ width: 1280, height: 720 });
   if (await desktopPage.locator(".nr-home-notifications").isVisible().catch(()=>false) !== true) {
     throw new Error("Desktop notifications panel did not appear at WIDE.");
