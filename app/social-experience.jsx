@@ -3151,7 +3151,7 @@ function PublicSite({handle:publicHandle,onChat}){
       <nav id="nd-primary-navigation" aria-label="Primary">{navItems.map(([id,label,icon])=><button type="button" key={id} className={isActive(id)?"is-active":""} aria-current={isActive(id)?"page":undefined} onClick={()=>navigate(id)}><Icon name={icon} size={20}/><span>{label}</span>{id==="notifications"&&unread.length?<i className="nd-sidebar-unread" aria-label={unread.length+" unread notifications"}/>:null}</button>)}</nav>
       <div className="nd-sidebar-bottom-group">
         <button type="button" className={"nd-sidebar-bottom-link"+(routePath==="/profile"||routePath.startsWith("/u/")?" is-active":"")} aria-current={routePath==="/profile"?"page":undefined} onClick={()=>go("/profile")}><Icon name="user" size={20}/><span>Profile</span></button>
-        <button type="button" className="nd-sidebar-bottom-link nd-sidebar-assistant" onClick={openAssistant} aria-label="Open AI assistant"><span className="nd-sidebar-ai-mark">n</span><span>AI assistant</span></button>
+        <button type="button" className="nd-sidebar-bottom-link nd-sidebar-assistant" onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onClick={openAssistantFromTap} aria-label="Open AI assistant"><span className="nd-sidebar-ai-mark">n</span><span>AI assistant</span></button>
         <button type="button" className="nd-sidebar-bottom-link" onClick={()=>openSheet("menu")}><Icon name="more" size={20}/><span>Menu/More</span></button>
       </div>
     </aside>;

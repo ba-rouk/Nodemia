@@ -2552,3 +2552,8 @@ html[data-shell="desktop"] .nr-reels-desktop-close { display: grid; position: ab
   html[data-shell="desktop"] .nd-story-stage.is-transitioning { transition: none !important; }
   html[data-shell="desktop"] .nr-reels-feed { scroll-behavior: auto !important; }
 }
+
+/* The desktop AI entry retains the existing four-second press-and-hold action. */
+html[data-shell="desktop"] .nd-sidebar-assistant { touch-action: manipulation; user-select: none; }
+html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assistant { display: none !important; }
+html[data-shell="desktop"] .nr-reels-desktop-controls button:disabled { opacity: .35; cursor: not-allowed; }

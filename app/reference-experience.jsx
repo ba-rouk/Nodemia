@@ -362,7 +362,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
       <button type="button" className="nr-auto-scroll-toggle" aria-label="Auto-scroll" aria-pressed={autoScroll} title={autoScroll ? "Auto-scroll on" : "Auto-scroll off"} onClick={toggleAutoScroll}><Icon name="refresh" size={22}/></button>
       <button type="button" aria-label="Search reels" onClick={()=>onNavigate?.("/explore")}><Icon name="search" size={23}/></button>
     </div>
-    <div className="nr-reels-desktop-controls"><button type="button" aria-label="Previous reel" onClick={()=>scrollTo(activeIndex-1)}><Icon name="arrowLeft" size={20}/></button><button type="button" aria-label="Next reel" onClick={()=>scrollTo(activeIndex+1)}><Icon name="arrowRight" size={20}/></button></div>
+    <div className="nr-reels-desktop-controls"><button type="button" aria-label="Previous reel" disabled={activeIndex===0} onClick={()=>scrollTo(activeIndex-1)}><Icon name="arrowUp" size={20}/></button><button type="button" aria-label="Next reel" disabled={activeIndex>=reelItems.length-1} onClick={()=>scrollTo(activeIndex+1)}><Icon name="arrowDown" size={20}/></button></div>
     <div className="nr-reels-desktop-stage" onWheel={onReelsWheel}>
       <aside className="nr-reels-neighbor-column nr-reels-neighbor-left">{previousNeighbors.map((item,index)=>neighborCard(item,index,"left"))}</aside>
     <main ref={feedRef} className="nr-reels-feed" aria-label="Reels feed"
