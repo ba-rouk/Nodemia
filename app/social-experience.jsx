@@ -639,8 +639,8 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{post.likes}</span>}</button>
-        <button onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={22}/><span>{post.comments}</span></button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{likeCount.toLocaleString("en-US")}</span>}</button>
+        <button onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={22}/><span>{commentCount.toLocaleString("en-US")}</span></button>
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined?<span>{post.shares}</span>:null}</button>
       </div>
       {commerce?<div className="nd-transaction-actions">
