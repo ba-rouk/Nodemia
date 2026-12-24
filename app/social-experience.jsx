@@ -3159,35 +3159,17 @@ function PublicSite({handle:publicHandle,onChat}){
       onDismissSuggestion={dismissSuggestion}
       onCloseSheet={()=>setSheet(null)}
       onChat={(target)=>{
-        const referencePosts={
-          product:{id:"reference-lamp",type:"product",category:"Local business",title:"Minimal Desk Lamp",account:"Mossgrove Studio",price:75000,stock:8,description:"Warm emerald anodized finish",imageUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"},
-          hotel:{id:"reference-hotel",type:"hotel",category:"Local business",title:"Lake Kivu Garden Suite",account:"Kivu View Lodge",price:185000,description:"Wi-Fi · Breakfast · Lake view",imageUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85"},
-          creator:{id:"reference-creator",type:"ordinary",title:"Ba R",account:"nodemia creator"},
-          music:{id:"reference-music",type:"ordinary",title:"A little music for the day",account:"Aline K."},
-          service:{id:"reference-service",type:"service",category:"Local business",title:"Brand identity package",account:"Umurava Creative",price:350000,description:"Logo, visual system and launch kit",imageUrl:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",initials:"UC",tone:"green"},
-          event:{id:"reference-event",type:"event",category:"Tech",title:"Design Systems Kigali",account:"Kigali Design Week",price:5000,description:"Saturday · 10:00–16:00 · Kigali Innovation City",imageUrl:"https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1200&q=85",initials:"KD",tone:"forest"},
-          education:{id:"reference-education",type:"education",category:"Tech",title:"Product Design Foundations",account:"Design Lab Rwanda",price:90000,description:"Beginner · 6 weeks",imageUrl:"https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=85",initials:"DL",tone:"mint"},
-          local:{id:"reference-local",type:"business",category:"Local business",title:"Made locally, made with care",account:"Kigali Makers",description:"Independent makers building something meaningful in Kigali.",imageUrl:"https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1200&q=85",initials:"KM",tone:"green"},
-          chair:{id:"reference-chair",type:"product",category:"Local business",title:"Arc Side Chair",account:"Mossgrove Studio",price:245000,stock:3,description:"Sculpted timber with a soft matte finish."},
-          tray:{id:"reference-tray",type:"product",category:"Local business",title:"Soko Desk Tray",account:"Mossgrove Studio",price:32000,stock:0,description:"A small catch-all for everyday objects."}
-        };
-        const targetPost=referencePosts[target]||referencePosts.product;
-        const conversations={
-          hotel:{id:"kivu-view",name:"Kivu View Lodge",initials:"KV",tone:"green",preview:"Ask about Lake Kivu Garden Suite",kind:"business"},
-          service:{id:"umurava-creative",name:"Umurava Creative",initials:"UC",tone:"green",preview:"Ask about Brand identity package",kind:"business"},
-          event:{id:"kigali-design-week",name:"Kigali Design Week",initials:"KD",tone:"forest",preview:"Ask about Design Systems Kigali",kind:"business"},
-          education:{id:"design-lab-rwanda",name:"Design Lab Rwanda",initials:"DL",tone:"mint",preview:"Ask about Product Design Foundations",kind:"business"},
-          local:{id:"kigali-makers",name:"Kigali Makers",initials:"KM",tone:"green",preview:"Ask Kigali Makers a question",kind:"business"},
-          music:{id:"aline-music",name:"Aline K.",initials:"AK",tone:"sunset",preview:"Start a conversation",kind:"person"},
-          creator:{id:"nodemia-creator",name:"nodemia creator",initials:"BR",tone:"forest",preview:"Start a conversation",kind:"person"}
-        };
-        const seed=conversations[target]||conversations.creator;
-        const conversationId=seed.id;
+        const query=String(target||"creator").trim().toLowerCase();
+        const targetPost=allPosts.find(post=>[post.id,post.account,post.ownerHandle].some(value=>String(value||"").trim().toLowerCase()===query))
+          ||allPosts.find(post=>String(post.type||"").toLowerCase()===query)
+          ||allPosts[0];
+        if(!targetPost)return;
+        const accountName=targetPost.account||"Creator";
+        const kind=["product","hotel","service","event","education","business"].includes(targetPost.type)?"business":"person";
+        const conversationId=targetPost.conversationId||("account-"+String(targetPost.ownerHandle||accountName||targetPost.id).toLowerCase().replace(/[^a-z0-9]+/g,"-"));
+        const seed={id:conversationId,name:accountName,initials:targetPost.initials||accountName.slice(0,2).toUpperCase(),tone:targetPost.tone||"mint",preview:targetPost.title?"Ask about "+targetPost.title:"Start a conversation",kind};
         let conversation=chatItems.find(item=>item.id===conversationId);
-        if(!conversation){
-          conversation={...seed,time:"Now",unread:0,messages:[]};
-          setChatItems(rows=>[conversation,...rows]);
-        }
+        if(!conversation){conversation={...seed,time:"Now",unread:0,messages:[]};setChatItems(rows=>[conversation,...rows]);}
         openChat(conversation,targetPost);
       }}
       stories={homeStories}
