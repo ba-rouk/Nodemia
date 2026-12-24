@@ -3806,3 +3806,66 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   html[data-shell="desktop"] .nd-home-notification-copy { min-width: 0; overflow-wrap: anywhere; }
   html[data-shell="desktop"] .nd-home-notification-copy small { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 }
+
+
+/* Section 14: compact secondary navigation and two-column profile settings. */
+.nd-settings-two-column {
+  display: grid;
+  width: min(100%, 980px);
+  min-width: 0;
+  grid-template-columns: minmax(170px, 220px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 3vw, 32px);
+  margin: 0 auto;
+}
+.nd-settings-secondary-nav {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 12px 12px 0;
+  border-right: 1px solid var(--nd-border);
+}
+.nd-settings-secondary-nav>strong {
+  padding: 4px 10px 10px;
+  color: var(--nd-muted);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.nd-settings-secondary-nav>button {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--nd-ink);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+}
+.nd-settings-secondary-nav>button.is-active {
+  background: var(--nd-mint);
+  color: var(--nd-green);
+  font-weight: 750;
+}
+.nd-settings-detail { min-width: 0; width: 100%; padding: 6px 0 28px; }
+.nd-profile-identity-edit { align-items: center; gap: 14px; padding: 10px 0 18px; }
+.nd-profile-identity-edit .nd-photo-edit-preview { width: 68px; height: 68px; flex: 0 0 68px; border-radius: 50%; }
+.nd-profile-identity-edit .nd-photo-edit-preview img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.nd-profile-identity-edit>div:last-child { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.nd-profile-identity-edit>div:last-child>b { color: var(--nd-ink); font-size: 15px; font-weight: 700; }
+.nd-profile-identity-edit>div:last-child>small { color: var(--nd-muted); font-size: 12px; }
+.nd-edit-profile-settings .nd-profile-gender-field { margin: 10px 0; }
+.nd-edit-profile-settings .nd-setting-row { min-height: 58px; gap: 12px; padding: 10px 0; }
+.nd-edit-profile-settings .nd-setting-row>span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+@media (max-width: 699px) {
+  .nd-settings-two-column { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .nd-settings-secondary-nav { position: static; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; padding: 0 0 10px; border-right: 0; border-bottom: 1px solid var(--nd-border); }
+  .nd-settings-secondary-nav>strong { grid-column: 1 / -1; padding-bottom: 4px; }
+  .nd-settings-secondary-nav>button { min-width: 0; font-size: 12px; }
+  .nd-settings-detail { padding-top: 0; }
+}
