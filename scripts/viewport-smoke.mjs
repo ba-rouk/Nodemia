@@ -295,7 +295,24 @@ try {
     throw new Error("Home post menu is missing after discarding Create: " + JSON.stringify(homeAudit));
   }
   const productMenu = postMenuButtons.first();
-  await productMenu.click();
+  try {
+    await productMenu.click({ timeout: 5000 });
+  } catch (error) {
+    const interactionGeometry = await page.evaluate(() => {
+      const post = document.querySelector(".nr-feed-grid .nr-post");
+      const button = document.querySelector('button[aria-label="More post options"]');
+      const feed = document.querySelector(".nr-home-page .nr-feed-grid");
+      const panel = document.querySelector(".nr-home-notifications");
+      const rect = node => {
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        const s = getComputedStyle(node);
+        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, position:s.position, zIndex:s.zIndex, display:s.display, pointerEvents:s.pointerEvents };
+      };
+      return { viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel) };
+    });
+    throw new Error("Desktop post control was blocked: " + JSON.stringify(interactionGeometry) + " | " + error.message);
+  }
   await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
   const saveAction = page.getByRole("button", { name: "Save", exact: true });
   const unsaveAction = page.getByRole("button", { name: "Unsave", exact: true });
