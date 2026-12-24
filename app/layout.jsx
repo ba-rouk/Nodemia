@@ -28,11 +28,11 @@ export default function RootLayout({ children }) {
           try {
             var preference = window.localStorage.getItem("nodemia.shell");
             desktop = preference === "desktop" || (preference !== "mobile" && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
-            var sidebar = window.localStorage.getItem("nodemia.sidebar");
-            root.dataset.sidebar = sidebar === "rail" ? "rail" : "open";
+            // A new desktop session starts collapsed; hover/focus state is temporary.
+            root.dataset.sidebar = "rail";
           } catch (error) {
             desktop = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-            root.dataset.sidebar = "open";
+            root.dataset.sidebar = "rail";
           }
           root.dataset.shell = desktop ? "desktop" : "mobile";
         })();`}} />

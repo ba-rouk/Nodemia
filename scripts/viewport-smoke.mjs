@@ -393,8 +393,8 @@ try {
   await page.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   await page.waitForSelector(".nr-reels-desktop-brand", { timeout: 8000 });
   await page.waitForSelector(".nr-reels-desktop-controls", { timeout: 8000 });
-  if (await page.locator(".nd-desktop-sidebar").isVisible()) {
-    throw new Error("Desktop sidebar should be hidden on the Reels viewer.");
+  if (!(await page.locator(".nd-desktop-sidebar").isVisible())) {
+    throw new Error("Desktop sidebar must remain visible on Reels.");
   }
 
   await page.evaluate(() => { localStorage.setItem("nodemia.shell", "mobile"); });
@@ -404,6 +404,10 @@ try {
   await page.waitForSelector(".nd-unified-nav-wrap", { state: "visible", timeout: 8000 });
   const mobileRail = page.locator(".nd-desktop-sidebar");
   if (await mobileRail.isVisible()) throw new Error("Desktop sidebar leaked into the mobile layout.");
+  await page.locator(".nd-unified-ai").click();
+  await page.getByRole("dialog",{name:"nodemia AI"}).waitFor({state:"visible",timeout:5000});
+  if(await page.locator(".nd-assistant-page").count())throw new Error("Mobile assistant opened desktop page instead of its sheet.");
+  await page.locator(".nd-sheet-head button[aria-label='Close']").click();
 
   // A desktop device remains desktop when the browser is narrowed or resized.
   const desktopContext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
@@ -418,6 +422,10 @@ try {
   await desktopPage.waitForSelector(".nr-home-workspace", { timeout: 15000 });
   const desktopShell = await desktopPage.evaluate(() => document.documentElement.dataset.shell);
   if (desktopShell !== "desktop") throw new Error("Explicit desktop override did not select desktop shell.");
+  await desktopPage.mouse.move(700,350);
+  const initialWidth=await desktopPage.locator(".nd-desktop-sidebar").evaluate(node=>node.getBoundingClientRect().width);
+  if(initialWidth>80)throw new Error("Desktop sidebar did not start collapsed at 72px: "+initialWidth);
+  if(await desktopPage.locator('.nd-desktop-sidebar button[aria-label="Home"] span').isVisible())throw new Error("Collapsed sidebar exposed the Home text label.");
   const desktopWidths = [
     { width: 1024, height: 768 },
     { width: 1280, height: 720 },
@@ -462,14 +470,50 @@ try {
     if (geometry.sidebarPosition !== "fixed") throw new Error("Desktop sidebar is not a fixed overlay at " + viewport.width + "px.");
     if (geometry.dockDisplay !== "none") throw new Error("Mobile navigation dock is visible in desktop mode at " + viewport.width + "px.");
   }
-  await desktopPage.setViewportSize({ width: 1024, height: 768 });
-  const beforeToggle = await desktopPage.locator(".nr-home-page .nr-feed-grid").boundingBox();
-  const collapse = desktopPage.getByRole("button", { name: "Collapse sidebar" });
-  if (await collapse.count()) await collapse.click();
-  const afterToggle = await desktopPage.locator(".nr-home-page .nr-feed-grid").boundingBox();
-  if (beforeToggle && afterToggle && (Math.abs(beforeToggle.x-afterToggle.x)>1 || Math.abs(beforeToggle.width-afterToggle.width)>1)) {
-    throw new Error("Sidebar toggle moved or resized the centered feed.");
-  }
+  await desktopPage.setViewportSize({width:1280,height:720});
+  await desktopPage.mouse.move(700,350);await desktopPage.waitForTimeout(180);
+  if(await desktopPage.locator(".nd-desktop-sidebar").evaluate(node=>node.getBoundingClientRect().width)>80)throw new Error("Sidebar did not collapse on pointer leave.");
+  const homeNav=desktopPage.locator('.nd-desktop-sidebar button[aria-label="Home"]');await homeNav.focus();await desktopPage.waitForTimeout(180);
+  if(await desktopPage.locator(".nd-desktop-sidebar").evaluate(node=>node.getBoundingClientRect().width)<200)throw new Error("Keyboard focus did not expand the sidebar.");
+  await desktopPage.evaluate(()=>document.activeElement?.blur());await desktopPage.mouse.move(700,350);await desktopPage.waitForTimeout(180);
+  if(await desktopPage.locator(".nd-desktop-sidebar").evaluate(node=>node.getBoundingClientRect().width)>80)throw new Error("Sidebar did not collapse after focus left.");
+
+  await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Open AI assistant"}).click();
+  await desktopPage.waitForSelector(".nd-assistant-page",{timeout:8000});
+  if(await desktopPage.locator(".nd-unified-nav-wrap").isVisible().catch(()=>false))throw new Error("Mobile dock appeared on desktop assistant page.");
+  const assistantComposer=desktopPage.locator(".nd-assistant-page .nd-assistant-composer input");
+  await assistantComposer.fill("Desktop assistant acceptance message");await assistantComposer.press("Enter");
+  await desktopPage.getByText("Desktop assistant acceptance message",{exact:true}).waitFor({state:"visible",timeout:5000});
+  await desktopPage.getByRole("button",{name:"Minimize assistant"}).click();await desktopPage.waitForSelector(".nd-assistant-float-launcher",{timeout:5000});
+  await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Reels",exact:true}).click();await desktopPage.waitForSelector(".nr-reels-desktop-stage",{timeout:8000});
+  const launcher=desktopPage.locator(".nd-assistant-float-launcher");
+  if(!(await launcher.isVisible())||!(await desktopPage.locator(".nd-desktop-sidebar").isVisible()))throw new Error("Sidebar or assistant launcher disappeared on Reels.");
+  const drag=await launcher.boundingBox();await desktopPage.mouse.move(drag.x+drag.width/2,drag.y+drag.height/2);await desktopPage.mouse.down();await desktopPage.mouse.move(-250,-250,{steps:8});await desktopPage.mouse.up();await desktopPage.waitForTimeout(350);
+  const moved=await launcher.boundingBox();if(!moved||moved.x<0||moved.y<0||moved.x+moved.width>1280||moved.y+moved.height>720)throw new Error("Assistant launcher escaped viewport bounds.");
+  await launcher.click();await desktopPage.waitForSelector(".nd-assistant-page",{timeout:5000});
+  await desktopPage.getByText("Desktop assistant acceptance message",{exact:true}).waitFor({state:"visible",timeout:5000});
+  await desktopPage.getByRole("button",{name:"Minimize assistant"}).click();await desktopPage.waitForSelector(".nd-assistant-float-launcher",{timeout:5000});
+  await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Menu/More"}).click();
+  await desktopPage.getByRole("dialog",{name:"Menu"}).getByRole("button",{name:/Settings/}).click();await desktopPage.waitForFunction(()=>location.hash.includes("/settings"));
+  if(!(await launcher.isVisible())||!(await desktopPage.locator(".nd-desktop-sidebar").isVisible()))throw new Error("Sidebar/launcher missing on Settings.");
+  await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Profile",exact:true}).click();await desktopPage.waitForSelector(".nr-profile-page",{timeout:8000});
+  if(!(await launcher.isVisible()))throw new Error("Launcher missing on Profile.");
+  await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Messages",exact:true}).click();await desktopPage.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state",{timeout:8000});
+  if(!(await launcher.isVisible()))throw new Error("Launcher missing on Messages.");
+  const surfaces=await desktopPage.evaluate(()=>({head:getComputedStyle(document.querySelector(".nd-chats-head")).backgroundColor,list:getComputedStyle(document.querySelector(".nd-chat-list-pane")).backgroundColor}));
+  if(surfaces.head!==surfaces.list)throw new Error("Chats header surface does not match conversation list.");
+  const empty=await desktopPage.locator(".nd-chat-empty-state").boundingBox(),pane=await desktopPage.locator(".nd-chat-desktop-thread").boundingBox();
+  if(!empty||!pane||Math.abs((empty.y+empty.height/2)-(pane.y+pane.height/2))>3)throw new Error("Messages empty state is not centered in its pane.");
+  await desktopPage.locator(".nd-chat-empty-state").getByRole("button",{name:"New message",exact:true}).click();
+  const compose=desktopPage.getByRole("dialog",{name:"New message"});await compose.waitFor({state:"visible",timeout:5000});
+  await compose.getByRole("button",{name:"Message Yael",exact:true}).click();await desktopPage.waitForSelector(".nd-thread-page",{timeout:8000});
+  if(await desktopPage.locator(".nd-chat-empty-state").count())throw new Error("Messages empty state remained after selecting a conversation.");
+  if(!(await launcher.isVisible()))throw new Error("Launcher disappeared after new conversation.");
+  if(desktopFailures.length)throw new Error("Desktop browser page errors: "+desktopFailures.join(" | "));
+  // Restore the route expected by the existing WIDE notifications assertions.
+  await desktopPage.locator(".nd-desktop-sidebar").hover();
+  await desktopPage.getByRole("button",{name:"Home",exact:true}).click();
+  await desktopPage.waitForSelector(".nr-home-notifications",{timeout:8000});
   await desktopPage.setViewportSize({ width: 1280, height: 720 });
   if (await desktopPage.locator(".nr-home-notifications").isVisible().catch(()=>false) !== true) {
     throw new Error("Desktop notifications panel did not appear at WIDE.");
