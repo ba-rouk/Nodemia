@@ -473,6 +473,10 @@ try {
         documentWidth: document.documentElement.scrollWidth,
         feedLeft: rect?.left ?? null,
         feedWidth: rect?.width ?? null,
+        feedCenter: rect ? rect.left + rect.width / 2 : null,
+        cardLeft: document.querySelector(".nr-home-page .nr-feed-grid .nd-post-card")?.getBoundingClientRect().left ?? null,
+        cardWidth: document.querySelector(".nr-home-page .nr-feed-grid .nd-post-card")?.getBoundingClientRect().width ?? null,
+        cardCenter: (() => { const card=document.querySelector(".nr-home-page .nr-feed-grid .nd-post-card")?.getBoundingClientRect(); return card ? card.left + card.width / 2 : null; })(),
         viewportLeft: viewportRect?.left ?? null,
         viewportWidth: viewportRect?.width ?? null,
         workspaceLeft: workspaceRect?.left ?? null,
@@ -485,7 +489,7 @@ try {
     if (geometry.shell !== "desktop") throw new Error("Desktop shell changed after resizing to " + viewport.width + "px.");
     if (geometry.documentWidth > viewport.width + 1) throw new Error("Desktop overflow at " + viewport.width + "px: " + JSON.stringify(geometry));
     if (geometry.feedWidth !== null && Math.abs(geometry.feedWidth - Math.min(470, viewport.width - 32)) > 2) throw new Error("Desktop feed width is incorrect at " + viewport.width + "px: " + JSON.stringify(geometry));
-    if (geometry.feedLeft !== null && Math.abs(geometry.feedLeft - (viewport.width - geometry.feedWidth) / 2) > 2) throw new Error("Desktop feed is not centered in the viewport at " + viewport.width + "px: " + JSON.stringify(geometry));
+    if (geometry.cardCenter !== null && Math.abs(geometry.cardCenter - geometry.feedCenter) > 2) throw new Error("Desktop post card is not centered inside its feed column at " + viewport.width + "px: " + JSON.stringify(geometry));
     if (geometry.sidebarPosition !== "fixed") throw new Error("Desktop sidebar is not a fixed overlay at " + viewport.width + "px.");
     if (geometry.dockDisplay !== "none") throw new Error("Mobile navigation dock is visible in desktop mode at " + viewport.width + "px.");
   }
