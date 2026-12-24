@@ -21,7 +21,6 @@ import {
   INTERESTS, NOTIFICATIONS, ORDER_STATUSES, PEOPLE, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
 } from "../lib/mock-data";
 
-const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
 const APP_WORDMARK = "nodemia.";
 const SIDEBAR_SHOW_WORDMARK = false;
 
@@ -666,6 +665,7 @@ function AnchoredMenuOverlay({menu,onClose}) {
 }
 
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
+  const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);

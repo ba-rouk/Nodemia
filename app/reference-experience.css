@@ -2514,7 +2514,7 @@ html[data-shell="desktop"] .nd-story-neighbor-media { position: absolute; inset:
 html[data-shell="desktop"] .nd-story-neighbor-media:after { position: absolute; inset: 0; background: color-mix(in srgb,var(--nd-forest) 65%,transparent); content: ""; }
 html[data-shell="desktop"] .nd-story-neighbor-media img { width: 100%; height: 100%; object-fit: cover; }
 html[data-shell="desktop"] .nd-story-neighbor-text { position: absolute; inset: 0; background: color-mix(in srgb,var(--nd-green) 38%,var(--nd-forest)); }
-@media (max-width: 1000px) {
+@media (max-width: 1279px) {
   html[data-shell="desktop"] .nd-story-desktop-neighbors { width: calc(100vw - 22px); }
   html[data-shell="desktop"] .nd-story-neighbor-column { gap: 0; }
   html[data-shell="desktop"] .nd-story-neighbor-card:nth-child(2) { display: none; }
