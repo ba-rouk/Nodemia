@@ -2974,3 +2974,12 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
 @media (max-width: 699px) {
   html[data-shell="desktop"] .nr-home-workspace { grid-template-columns: minmax(0,1fr) minmax(180px,.75fr) !important; }
 }
+
+
+/* Section 14: keep the compact close control inside the story frame on desktop. */
+@media (min-width: 700px) {
+  html[data-shell="desktop"] .nd-story-viewer-header .nd-story-control[aria-label="Close story"] {
+    display: grid !important;
+  }
+  html[data-shell="desktop"] .nd-story-desktop-close { display: none !important; }
+}
