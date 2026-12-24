@@ -114,6 +114,55 @@ function AssistantComposer({onSubmit,onMenu}) {
   <button type="submit" aria-label="Send">➤</button>
  </form>;
 }
+function NewMessageComposer({contacts,onChoose}) {
+  const [query,setQuery]=useState("");
+  const needle=normalizeSearch(query);
+  const matches=(contacts||[]).filter(contact=>!needle||normalizeSearch(contact.name+" "+contact.handle).includes(needle)).slice(0,30);
+  return <div className="nd-new-message-picker">
+    <label className="nd-new-message-search"><span>To</span><input aria-label="Search people and businesses" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search people and businesses…" autoComplete="off"/></label>
+    <div className="nd-new-message-results">
+      {matches.map(contact=><button type="button" key={contact.id} aria-label={"Message "+contact.name} onClick={()=>onChoose(contact)}>
+        <span className={"nd-new-message-avatar tone-"+(contact.tone||"forest")}>{contact.initials||String(contact.name||"N").slice(0,2).toUpperCase()}</span>
+        <span><strong>{contact.name}</strong><small>@{contact.handle||contact.id}</small></span><Icon name="arrowRight" size={18}/>
+      </button>)}
+      {!matches.length?<p className="nd-new-message-no-results">No matching contacts.</p>:null}
+    </div>
+  </div>;
+}
+function FloatingAssistantLauncher({onOpen}) {
+  const [position,setPosition]=useState(null);
+  const positionRef=useRef(null),pointerRef=useRef(null),suppressClickRef=useRef(false);
+  const clamp=value=>({left:Math.max(12,Math.min(Math.max(12,window.innerWidth-76),Number(value?.left)||12)),top:Math.max(12,Math.min(Math.max(12,window.innerHeight-76),Number(value?.top)||12))});
+  const update=value=>{positionRef.current=value;setPosition(value);};
+  useEffect(()=>{
+    let initial={left:Math.max(12,window.innerWidth-84),top:Math.max(12,window.innerHeight-84)};
+    try{const saved=JSON.parse(window.localStorage.getItem("nodemia.assistant.position")||"null");if(saved&&Number.isFinite(Number(saved.left))&&Number.isFinite(Number(saved.top)))initial=saved;}catch(error){}
+    update(clamp(initial));
+    const resize=()=>update(clamp(positionRef.current||initial));
+    window.addEventListener("resize",resize);return()=>window.removeEventListener("resize",resize);
+  },[]);
+  function down(event){
+    if(event.button!==undefined&&event.button!==0)return;
+    const rect=event.currentTarget.getBoundingClientRect(),origin=positionRef.current||{left:rect.left,top:rect.top};
+    pointerRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:origin.left,top:origin.top,moved:false};
+    try{event.currentTarget.setPointerCapture(event.pointerId);}catch(error){}
+  }
+  function move(event){
+    const drag=pointerRef.current;if(!drag||drag.pointerId!==event.pointerId)return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+    drag.moved=true;update(clamp({left:drag.left+dx,top:drag.top+dy}));
+  }
+  function up(event){
+    const drag=pointerRef.current;if(!drag||drag.pointerId!==event.pointerId)return;
+    if(drag.moved){try{window.localStorage.setItem("nodemia.assistant.position",JSON.stringify(positionRef.current));}catch(error){}suppressClickRef.current=true;window.setTimeout(()=>{suppressClickRef.current=false;},300);}
+    pointerRef.current=null;
+  }
+  return <button type="button" className="nd-assistant-float-launcher" style={position?{left:position.left,top:position.top,right:"auto",bottom:"auto"}:undefined} aria-label="Reopen nodemia AI" title="Drag to move · Click to open" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={event=>{if(suppressClickRef.current){suppressClickRef.current=false;event.preventDefault();return;}onOpen();}}>
+    <span className="nd-assistant-float-mark">n</span><span className="nd-assistant-float-grip" aria-hidden="true">⋮⋮</span>
+  </button>;
+}
+
 function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items", onFocus=()=>{}, onBlur=()=>{}, onKeyDown, showClear=false, onClear=()=>{} }) {
   const [draft,setDraft]=useState(value||"");
   useEffect(()=>{setDraft(value||"");},[value]);
@@ -722,6 +771,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false);
+  const [assistantMinimized,setAssistantMinimized]=useState(false);
+  const assistantReturnRoute=useRef("/home");
 
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
@@ -1084,7 +1135,23 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-    function openAssistant(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;setAssistantMenu(false);openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});}
+    function openAssistant(){
+      const current=normalizeRoutePath(route).split("?")[0];
+      if(current==="/publish")return;
+      setAssistantMenu(false);
+      if(DESKTOP_MODE){if(current!=="/assistant")assistantReturnRoute.current=current;setAssistantMinimized(false);setSheet(null);go("/assistant");return;}
+      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});
+    }
+  function minimizeAssistant(){
+    if(!DESKTOP_MODE)return;
+    setAssistantMinimized(true);setAssistantMenu(false);setSheet(null);
+    go(assistantReturnRoute.current&&assistantReturnRoute.current!=="/assistant"?assistantReturnRoute.current:"/home");
+  }
+  function reopenAssistant(){
+    const current=normalizeRoutePath(route).split("?")[0];
+    if(current!=="/assistant")assistantReturnRoute.current=current;
+    setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
+  }
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
   function importMedia(e){
     const files=Array.from(e.target.files||[]);
@@ -1884,6 +1951,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const suggested=getRankedContacts(8,contacts);
       body=<ShareSheet post={p} contacts={contacts} suggested={suggested} link={buildShareLink(sheet.shareType||"post",sheet.shareId||p.id)} onSend={sendSharedPost} onToast={notify}/>;
     }
+    else if(sheet.kind==="new-message"){
+      title="New message";
+      const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
+      body=<NewMessageComposer contacts={contacts} onChoose={contact=>{
+        const existing=chatItems.find(item=>String(item.id)===String(contact.id))||chatItems.find(item=>String(item.name||"").trim().toLowerCase()===String(contact.name||"").trim().toLowerCase());
+        const conversation=existing||{id:String(contact.id||("new-"+Date.now())),name:contact.name,initials:contact.initials||String(contact.name||"ND").slice(0,2).toUpperCase(),tone:contact.tone||"forest",preview:"Start a conversation",time:"Now",unread:0,kind:contact.kind||"person",messages:[]};
+        if(!existing)setChatItems(rows=>[conversation,...rows]);
+        setSheet(null);openChat(conversation,null);
+      }}/>;
+    }
     else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=><p key={message.id}>{message.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item" key={path} onClick={()=>{setSheet(null);go(path);}}><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
@@ -2209,6 +2286,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
+
+  function AssistantPage(){
+    return <div className="nd-page nd-assistant-page">
+      <header className="nd-assistant-page-header"><span className="nd-assistant-page-mark" aria-hidden="true">n</span><div><h1>nodemia AI</h1><p>Your assistant conversation</p></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
+      <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
+        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=><article className="nd-assistant-page-message" key={message.id}><small>You</small><p>{message.text}</p></article>)}
+      </div>
+      <p className="nd-assistant-page-notice">Messages are kept in this conversation state. Automated assistant replies are not connected in this build.</p>
+      {assistantMenu?<div className="nd-assistant-page-menu">{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
+      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
+    </div>;
+  }
 
   function Ai(){return <div className="nd-page"><Header title="nodemia AI" subtitle="Your feed and profile, under your control."/><div className="nd-ai-greeting"><span>✦</span><h2>Hey {profileName.split(" ")[0]||"there"}.</h2><p>What would you like to shape today?</p></div><form className="nd-ai-ask" onSubmit={e=>{e.preventDefault();if(aiPrompt.trim())openSheet("approval",{title:"AI proposal",action:"feed",before:"Current feed mix",after:aiPrompt,risk:"This changes your mock feed preference only."});}}><AIInput value={aiPrompt} onChange={setAiPrompt}/><button type="button" onClick={()=>notify("Microphone not enabled in mock mode.")}><Icon name="mic"/></button><button><Icon name="send"/></button></form><div className="nd-suggestion-chips">{["Show only football","Music this week","Local businesses near me","Customize my profile","Draft a post","Why this post?"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Title title="Saved feeds" action="+ New" onAction={()=>openSheet("new-feed")}/>{feedModes.map((x,i)=><div className="nd-feed-row" key={x}><button onClick={()=>{setActiveFeed(x);go("/home");}}>{activeFeed===x?"●":"○"}</button><b>{x}</b><Toggle checked={i!==3} onChange={()=>notify("Feed toggled locally.")}/><button onClick={()=>setAiPrompt("Edit "+x)}>Edit</button><button onClick={()=>setFeedModes(v=>v.filter(y=>y!==x))}>×</button></div>)}<Title title="Feed tuner"/><Callout>Excluded topics</Callout><div className="nd-choice-chips">{aiExcluded.map(x=><Chip key={x} onClick={()=>setAiExcluded(v=>v.filter(y=>y!==x))}>{x} ×</Chip>)}<Chip onClick={()=>setAiExcluded(v=>[...v,"Celebrity news"])}>+ Add</Chip></div><div className="nd-range-label"><span>Following</span><b>{discovery}% Discovery</b></div><input className="nd-range" type="range" min="0" max="100" value={discovery} onChange={e=>setDiscovery(Number(e.target.value))}/><div className="nd-choice-chips">{["Reels","Photos","Text","Products"].map(x=><Chip key={x} active={aiFormats.includes(x)} onClick={()=>setAiFormats(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Card><b>AI proposal</b><p>Your feed is currently balanced toward followed accounts with additional discovery.</p><div className="nd-inline-actions"><Button onClick={()=>{go("/home");notify("Feed settings applied in mock mode.")}}>Apply</Button><Button variant="outline" onClick={()=>setDiscovery(70)}>Adjust</Button><Button variant="ghost" onClick={()=>setDiscovery(50)}>Undo</Button></div></Card></div>;}
 
@@ -3116,6 +3205,7 @@ function PublicSite({handle:publicHandle,onChat}){
     if(routePath==="/saved")return Saved();
     if(routePath.startsWith("/onboarding/")||routePath==="/welcome")return Onboarding();
     if(routePath.startsWith("/create"))return Create();
+    if(routePath==="/assistant")return <AssistantPage/>;
     if(routePath==="/ai")return Ai();
     if(routePath==="/customize")return Customize();
     if(routePath.startsWith("/studio"))return Studio();
@@ -3132,31 +3222,31 @@ function PublicSite({handle:publicHandle,onChat}){
   const mainTab=["/home","/reels","/messages","/profile"].includes(routePath);
   const sharedNavRoute=mainTab||routePath==="/publish";
   const hideNav=!routeReady||routePath==="/publish"||!sharedNavRoute||routePath.startsWith("/create")||routePath.startsWith("/chat/");
-  const hideSidebar=routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/settings/")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview"||routePath==="/reels";
+  const hideSidebar=routePath==="/welcome"||routePath.startsWith("/onboarding")||routePath.startsWith("/create")||routePath.startsWith("/studio/")||routePath.startsWith("/site/")||routePath==="/publish/preview";
   const navItems=[["home","Home","home"],["reels","Reels","reels"],["messages","Messages","send"],["search","Search","search"],["notifications","Notifications","heart"],["create","Create/Post","plus"]];
   function onViewportScroll(e){const top=e.currentTarget.scrollTop;if(["/home","/reels","/messages","/profile"].includes(routePath)&&scrolled!==(top>90))setScrolled(top>90);if(routePath==="/messages"&&top>0&&chatStoriesExpanded){setChatStoriesExpanded(false);const node=chatStoriesRef.current;if(node)node.style.setProperty("--p","0");}}
   function DesktopSidebar(){
     const toggle=()=>{
       const root=document.documentElement;
+      if(window.matchMedia("(hover: hover) and (pointer: fine)").matches)return;
       const next=root.dataset.sidebar==="open"?"rail":"open";
       root.dataset.sidebar=next;
-      try{window.localStorage.setItem("nodemia.sidebar",next);}catch(e){}
       setSidebarExpanded(next==="open");
     };
     const isActive=id=>id==="home"?routePath==="/home":id==="reels"?routePath==="/reels":id==="messages"?routePath==="/messages"||routePath.startsWith("/chat/"):id==="search"?routePath==="/explore":id==="notifications"?routePath==="/notifications":false;
     const navigate=id=>id==="create"?openSheet("create"):id==="search"?go("/explore"):id==="notifications"?go("/notifications"):go("/"+id);
     return <aside className="nd-desktop-sidebar">
-      <div className="nd-sidebar-header">{SIDEBAR_SHOW_WORDMARK?<span className="nd-sidebar-wordmark">{APP_WORDMARK}</span>:<span aria-hidden="true"/>}</div>
+      <div className="nd-sidebar-header"><span className="nd-sidebar-wordmark" aria-label="Nodemia">n.</span></div>
       <button type="button" className="nd-sidebar-collapse" aria-expanded={sidebarExpanded} aria-controls="nd-primary-navigation" aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"} onClick={toggle}><span><Icon name={sidebarExpanded?"arrowLeft":"arrowRight"} size={16}/></span></button>
-      <nav id="nd-primary-navigation" aria-label="Primary">{navItems.map(([id,label,icon])=><button type="button" key={id} className={isActive(id)?"is-active":""} aria-current={isActive(id)?"page":undefined} onClick={()=>navigate(id)}><Icon name={icon} size={20}/><span>{label}</span>{id==="notifications"&&unread.length?<i className="nd-sidebar-unread" aria-label={unread.length+" unread notifications"}/>:null}</button>)}</nav>
+      <nav id="nd-primary-navigation" aria-label="Primary">{navItems.map(([id,label,icon])=><button type="button" key={id} aria-label={label} className={isActive(id)?"is-active":""} aria-current={isActive(id)?"page":undefined} onClick={()=>navigate(id)}><Icon name={icon} size={20}/><span>{label}</span>{id==="notifications"&&unread.length?<i className="nd-sidebar-unread" aria-label={unread.length+" unread notifications"}/>:null}</button>)}</nav>
       <div className="nd-sidebar-bottom-group">
-        <button type="button" className={"nd-sidebar-bottom-link"+(routePath==="/profile"||routePath.startsWith("/u/")?" is-active":"")} aria-current={routePath==="/profile"?"page":undefined} onClick={()=>go("/profile")}><Icon name="user" size={20}/><span>Profile</span></button>
-        <button type="button" className="nd-sidebar-bottom-link nd-sidebar-assistant" onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onClick={openAssistantFromTap} aria-label="Open AI assistant"><span className="nd-sidebar-ai-mark">n</span><span>AI assistant</span></button>
-        <button type="button" className="nd-sidebar-bottom-link" onClick={()=>openSheet("menu")}><Icon name="more" size={20}/><span>Menu/More</span></button>
+        <button type="button" className={"nd-sidebar-bottom-link"+(routePath==="/profile"||routePath.startsWith("/u/")?" is-active":"")} aria-label="Profile" aria-current={routePath==="/profile"?"page":undefined} onClick={()=>go("/profile")}><Icon name="user" size={20}/><span>Profile</span></button>
+        <button type="button" className="nd-sidebar-bottom-link nd-sidebar-assistant" onClick={openAssistant} aria-label="Open AI assistant"><span className="nd-sidebar-ai-mark">n</span><span>AI assistant</span></button>
+        <button type="button" className="nd-sidebar-bottom-link" aria-label="Menu/More" onClick={()=>openSheet("menu")}><Icon name="more" size={20}/><span>Menu/More</span></button>
       </div>
     </aside>;
   }
-  return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
+  return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded||sheet?.kind==="menu"?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
     {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
@@ -3167,6 +3257,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {routePath!=="/publish"?StoryViewer():null}
 
       {!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
+      {DESKTOP_MODE&&assistantMinimized&&routePath!=="/assistant"&&routePath!=="/publish"?<FloatingAssistantLauncher onOpen={reopenAssistant}/>:null}
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
     </>,overlayRoot):null}
   </main>;
