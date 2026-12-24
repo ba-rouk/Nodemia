@@ -3783,3 +3783,26 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 @media (prefers-reduced-motion: reduce) {
   .nd-story-viewer-header, .nd-story-viewer-footer { transition: none !important; }
 }
+
+
+/* Section 14: media-less posts retain an ordinary in-card identity row. */
+.nd-avatar > img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.nd-post-media-stage.is-text-only { overflow: visible; background: var(--nd-white); }
+.nd-post-head-inline { position: relative; inset: auto; min-height: 58px; padding: 10px 14px; color: var(--nd-ink); background: transparent; }
+.nd-post-head-inline .nd-post-who strong { color: var(--nd-ink); text-shadow: none; font-size: 15px; font-weight: 650; }
+.nd-post-head-inline .nd-post-who small { color: var(--nd-muted); text-shadow: none; font-size: 13px; }
+.nd-post-head-inline .nd-icon-quiet { color: var(--nd-ink); }
+.nd-post-media-detail-inline { display: flex; flex-direction: column; gap: 4px; padding: 2px 14px 12px; color: var(--nd-ink); }
+.nd-post-media-detail-inline small { color: var(--nd-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.nd-post-media-detail-inline strong { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.nd-post-media-detail-inline span { font-size: 14px; line-height: 1.4; }
+.nd-post-media-detail-inline b { font-size: 20px; font-weight: 800; }
+.nd-post-media-detail-inline em { color: var(--nd-muted); font-size: 12px; font-style: normal; }
+.nd-learn-more-link { display: block; padding: 3px 0 0; border: 0; background: transparent; color: var(--nd-green); font-size: 12px; text-align: left; text-decoration: underline; }
+@media (min-width: 700px) {
+  html[data-shell="desktop"] .nd-home-feed-column .nd-feed-modes { z-index: 18; display: flex; min-width: 0; max-width: 100%; flex: 0 0 auto; flex-wrap: nowrap; white-space: nowrap; scrollbar-width: thin; }
+  html[data-shell="desktop"] .nd-home-feed-column .nd-feed-modes .nd-chip,
+  html[data-shell="desktop"] .nd-home-feed-column .nd-feed-modes .nd-add-mode { flex: 0 0 auto; }
+  html[data-shell="desktop"] .nd-home-notification-copy { min-width: 0; overflow-wrap: anywhere; }
+  html[data-shell="desktop"] .nd-home-notification-copy small { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+}
