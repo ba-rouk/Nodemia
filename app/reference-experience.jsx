@@ -55,46 +55,6 @@ function StatusBar({ profile = false }) {
     : <div className="nr-status"><span>9:41</span><span className="nr-status-right"><Icon name="wifi" size={16}/><Icon name="signal" size={16}/><Icon name="battery" size={18}/></span><i className="nr-punch"/></div>;
 }
 
-function LampArtwork() {
-  return <div className="nr-photo nr-lamp-photo" data-slot="home-product-lamp">
-    <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85" alt="Desk lamp product photograph" loading="lazy"/>
-    {/* Vector fallback remains behind the photo. */}
-    <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="nrLampWall" x2="0" y2="1"><stop stopColor="#b9b3a9"/><stop offset=".74" stopColor="#ded3bd"/><stop offset="1" stopColor="#b48c64"/></linearGradient>
-        <radialGradient id="nrLampGlow"><stop stopColor="#fff5c3" stopOpacity=".95"/><stop offset=".28" stopColor="#ffdda0" stopOpacity=".5"/><stop offset="1" stopColor="#ffd69a" stopOpacity="0"/></radialGradient>
-        <linearGradient id="nrWood" x2="0" y2="1"><stop stopColor="#b4875f"/><stop offset="1" stopColor="#805b3b"/></linearGradient>
-        <linearGradient id="nrMetal" x2="1" y2="1"><stop stopColor="#0c4038"/><stop offset=".5" stopColor="#176052"/><stop offset="1" stopColor="#082d29"/></linearGradient>
-      </defs>
-      <rect width="780" height="385" fill="url(#nrLampWall)"/><ellipse cx="560" cy="247" rx="180" ry="155" fill="url(#nrLampGlow)"/><rect y="299" width="780" height="86" fill="url(#nrWood)"/>
-      <path d="M0 316Q180 307 350 322T780 315" stroke="#e1bb8f" strokeWidth="3" fill="none" opacity=".55"/>
-      <path d="M580 294V140q0-12-10-19l-59-43" stroke="#123f37" strokeWidth="12" strokeLinecap="round" fill="none"/><path d="M580 294V140q0-12-10-19l-59-43" stroke="#367365" strokeWidth="3" strokeLinecap="round" fill="none"/>
-      <path d="M510 80 548 93 568 40Q571 34 563 32l-25-8q-8-2-10 6Z" fill="url(#nrMetal)"/><path d="M511 82 568 102 583 137q3 10-7 8l-75-26q-8-3-4-11Z" fill="url(#nrMetal)"/>
-      <ellipse cx="580" cy="295" rx="51" ry="9" fill="#0c433b"/><path d="M529 295q51 20 102 0l-8 9q-43 12-86 0Z" fill="#0b332d"/><ellipse cx="580" cy="294" rx="51" ry="7" fill="#28675a"/>
-      <circle cx="560" cy="119" r="56" fill="url(#nrLampGlow)"/>
-    </svg>
-    <div className="nr-photo-overlay"><div className="nr-eyebrow">Mossgrove Objects</div><div className="nr-photo-title">Minimal Desk Lamp</div><div className="nr-photo-subtitle">Warm emerald anodized finish</div><div className="nr-price-line">75,000 RWF <span>8 in stock</span></div></div>
-  </div>;
-}
-
-function LakeArtwork() {
-  return <div className="nr-photo nr-lake-photo" data-slot="home-lake-kivu">
-    <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85" alt="Beach and water travel photograph" loading="lazy"/>
-    {/* Vector fallback remains behind the photo. */}
-    <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs><linearGradient id="nrSky" y2="1"><stop stopColor="#8ec4e7"/><stop offset="1" stopColor="#dceaf0"/></linearGradient><linearGradient id="nrLake" y2="1"><stop stopColor="#4d91ae"/><stop offset="1" stopColor="#164f69"/></linearGradient><linearGradient id="nrHill" y2="1"><stop stopColor="#5a8061"/><stop offset="1" stopColor="#254f3d"/></linearGradient></defs>
-      <rect width="780" height="210" fill="url(#nrSky)"/><g fill="#fff" opacity=".65"><ellipse cx="170" cy="58" rx="68" ry="13"/><ellipse cx="207" cy="50" rx="42" ry="16"/><ellipse cx="615" cy="80" rx="75" ry="12"/></g>
-      <path d="M0 180Q90 120 175 155T350 150Q490 82 610 160T780 135V280H0Z" fill="#71927a"/><path d="M0 208Q110 135 205 189T390 165Q535 115 640 178T780 154V300H0Z" fill="url(#nrHill)"/>
-      <path d="M0 234Q120 186 215 210T425 190Q560 151 780 200V385H0Z" fill="#254b3b"/><path d="M0 235Q160 220 310 242T780 217V385H0Z" fill="url(#nrLake)"/>
-      <path d="M0 263Q120 248 230 265T490 252T780 253" stroke="#8ab5c2" strokeWidth="3" fill="none" opacity=".4"/><path d="M0 314Q160 296 310 321T780 299" stroke="#9bc0c6" strokeWidth="2" fill="none" opacity=".3"/>
-      <path d="M60 187 101 164 149 190Z" fill="#a94f32"/><rect x="75" y="187" width="65" height="27" fill="#e2d7bd"/><path d="M78 187 110 169 143 187" fill="#9f4b31"/>
-      <path d="M182 210 218 188 261 209Z" fill="#a84e33"/><rect x="194" y="209" width="57" height="25" fill="#ded3ba"/><path d="M192 210 221 190 255 210" fill="#8e402b"/>
-      <g fill="#244d36"><circle cx="51" cy="174" r="25"/><circle cx="159" cy="186" r="30"/><circle cx="284" cy="196" r="26"/><circle cx="700" cy="191" r="32"/></g>
-    </svg>
-    <div className="nr-photo-overlay"><div className="nr-eyebrow">Lake Kivu • Rwanda</div><div className="nr-photo-title">Escape to the water</div></div>
-  </div>;
-}
-
 function ProductCard({ title, price, slot, kind, onAsk, onShare }) {
   return <article className="nr-product-card">
     <div className={"nr-product-art nr-product-art-" + kind} data-slot={slot}>
@@ -475,8 +435,12 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
-  const [category, setCategory] = useState("For you");
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+  const productPost=posts.find(post=>post.type==="product")||null;
+  const hotelPost=posts.find(post=>post.type==="hotel")||null;
+  const [localCategory, setLocalCategory] = useState("For you");
+  const category = activeFeed || localCategory;
+  const setCategory = value => { if (typeof onFeedChange === "function") onFeedChange(value); else setLocalCategory(value); };
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
   const [profileTab, setProfileTab] = useState("Posts");
@@ -485,21 +449,24 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [savedPosts, setSavedPosts] = useState({});
   const [savedFilter, setSavedFilter] = useState("All");
   const suggestionsTrackRef = useRef(null);
+  const categoryNavRef = useRef(null);
+  useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
   const closeOverlay = () => onCloseSheet?.();
   const openPostOptions = (key,event) => {
-    const postId=key==="product"?"mossgrove-lamp":"kivu-lodge";
-    const post=key==="product"
-      ?{id:postId,type:"product",category:"Local business",account:"Mossgrove Studio",initials:"MS",tone:"sunset",title:"Minimal Desk Lamp",caption:"A considered light for focused work.",price:75000,stock:8,likes:"486",comments:"18",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}}
-      :{id:postId,type:"hotel",category:"Local business",account:"Kivu View Lodge",initials:"KV",tone:"green",title:"Lake Kivu Garden Suite",caption:"A quiet stay on the shores of Lake Kivu.",price:185000,likes:"1,204",comments:"26",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}};
-    onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
+    const post=key==="product"?productPost:hotelPost;
+    if(post)onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
   };
-  const openProductDetails = kind => onOpenSheet?.({
-    title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
-    render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
-  });
+  const openProductDetails = kind => {
+    const post=kind==="product"?productPost:hotelPost;
+    if(!post)return;
+    return onOpenSheet?.({
+      title:post.title,
+      render:()=> <><p>{post.priceLabel||new Intl.NumberFormat("en-RW").format(Number(post.price)||0)+" RWF"}{post.stock!==undefined?" · "+post.stock+" in stock":""}{kind==="hotel"?(post.amenities?.length?" · "+post.amenities.join(" · "):""):""}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind);}}>Ask seller</button></div></>
+    });
+  };
   const openPublishConfirm = () => onOpenDialog?.({
     title:"Publish nodemia.com?",
     message:"This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.",
@@ -548,7 +515,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
 
-  const Home = () => <div className="nr-home-workspace"><section className="nr-home-page">
+  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
     <header className="nr-site-header">
       <div className="nr-site-header-inner">
         <button className="nr-home-create" aria-label="Create a post" onClick={() => window.matchMedia("(min-width: 700px)").matches ? onOpenSheet?.({kind:"create"}) : go("/create/media")}><Icon name="plus" size={25}/></button>
@@ -559,6 +526,9 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
+    <nav ref={categoryNavRef} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+      {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
+    </nav>
     <div className="nr-stories-row" aria-label="Stories">
       {stories.map((story, index) => <div className="nr-story-tile" key={story.id}>
         <button type="button" className="nr-story-tile-open" onClick={()=>{
@@ -574,50 +544,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         {story.own?<button type="button" className="nr-story-add" aria-label="Add another story" title="Add another story" onClick={event=>{event.stopPropagation();onAddStory?.();}}><Icon name="plus" size={14}/></button>:null}
       </div>)}
     </div>
-    <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
-      {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
-        <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")}
-          aria-pressed={category === item} onClick={() => item === "+" ? go("/settings/feed") : setCategory(item)}>{item}</button>
-      )}
-    </nav>
+
     <main className="nr-feed-grid">
-      {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("product",event)}>···</button></header>
-        <LampArtwork/>
-        <div className="nr-actions">
-          <div className="nr-social-actions">
-            <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
-            <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
-            <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>7</span></button>
-          </div>
-          <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
-            <button className="nr-action-pill nr-buy-pill" onClick={() => openProductDetails("product")}>Buy</button>
-            <CartButton kind="product"/>
-            <ChatButton target="product" label="Chat with Mossgrove Studio"/>
-          </div>
-        </div>
-        <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
-      </article>:null}
-      {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("hotel",event)}>···</button></header>
-        <LakeArtwork/>
-        <div className="nr-actions">
-          <div className="nr-social-actions">
-            <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
-            <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
-            <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/></button>
-          </div>
-          <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
-            <button className="nr-action-pill nr-book-pill" onClick={() => openProductDetails("hotel")}>Book</button>
-            <CartButton kind="hotel"/>
-            <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
-          </div>
-        </div>
-        <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
-        <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
-      </article>:null}
       {category==="For you"?<SuggestedForYou/>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
@@ -625,13 +553,13 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </section>
     <aside className="nr-home-notifications" aria-label="Recent notifications">
       <header><h2>Notifications</h2><button type="button" onClick={()=>go("/notifications")}>View all</button></header>
-      {(notifications||[]).slice(0,5).map((notice,index)=><button type="button" className="nr-home-notification" key={notice.id||index} onClick={()=>go("/notifications")}>
+      {homeNotifications.map((notice,index)=><button type="button" className="nr-home-notification" key={notice.id||index} onClick={()=>{onMarkNotificationRead(notice.id);go("/notifications");}}>
         <span className={"nr-home-notification-avatar nr-notice-"+(notice.kind||"default")}>{String(notice.title||"N").split(" ").slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
         <span className="nr-home-notification-text"><strong>{notice.title}</strong><small>{notice.detail}</small></span>
         {notice.unread?<i aria-label="Unread"/>:null}
       </button>)}
     </aside>
-  </div>;
+  </div>; };
 
   const Profile = () => <div className="nr-profile-page">
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>

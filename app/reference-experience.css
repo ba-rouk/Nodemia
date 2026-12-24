@@ -1667,9 +1667,9 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 }
 
 @media (max-width: 1023px) {
-  .nd-desktop-sidebar { display: none !important; }
-  .nd-home-notifications { display: none !important; }
-  .nd-home-desktop-layout { display: block; width: 100%; padding: 0; }
+  html[data-shell="mobile"] .nd-desktop-sidebar { display: none !important; }
+  html[data-shell="mobile"] .nd-home-notifications { display: none !important; }
+  html[data-shell="mobile"] .nd-home-desktop-layout { display: block; width: 100%; padding: 0; }
 }
 
 /* Desktop Home composition for the actual ReferenceExperience home route. */
@@ -1678,7 +1678,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     display: grid;
     width: 100%;
     min-height: 100%;
-    grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
     gap: clamp(22px, 2.8vw, 42px);
     padding: 0 clamp(22px, 2.6vw, 38px) 34px;
     background: var(--nd-paper);
@@ -1698,6 +1698,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   .nr-home-page .nr-site-header { display: none !important; }
   .nr-home-page .nr-chip-row.nr-sticky-chips {
     order: 1;
+    flex-wrap: nowrap;
     position: sticky;
     top: 0;
     z-index: 20;
@@ -1754,16 +1755,17 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     padding: 10px 0 36px;
   }
   .nr-home-page .nr-post {
-    width: 100%;
-    max-width: none;
-    margin: 0;
+    width: min(100%, 530px);
+    max-width: 530px;
+    align-self: center;
+    margin: 0 auto;
     border: 1px solid var(--nd-border);
     border-radius: 18px;
     overflow: hidden;
     background: #fff;
     box-shadow: 0 3px 18px rgba(15,45,30,.045);
   }
-  .nr-home-page .nr-post-head { padding: 0 16px; }
+  .nr-home-page .nr-post-head:not(.nr-post-head-overlay) { padding: 0 16px; }
   .nr-home-page .nr-photo { width: 100%; aspect-ratio: 2.1 / 1; height: auto; }
   .nr-home-page .nr-actions { padding: 7px 14px; }
   .nr-home-page .nr-caption { padding: 0 14px 13px; }
@@ -1848,8 +1850,10 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   .nr-home-notification>i { width: 7px; height: 7px; border-radius: 50%; background: var(--nd-green); }
 }
 @media (max-width: 1023px) {
-  .nr-home-workspace { display: block; width: 100%; padding: 0; }
-  .nr-home-notifications { display: none !important; }
+  html[data-shell="mobile"] .nr-home-workspace { display: block; width: 100%; padding: 0; }
+  html[data-shell="mobile"] .nr-home-notifications { display: none !important; }
+  html[data-shell="desktop"] .nr-home-workspace { display: grid; width: 100%; min-height: 100%; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); gap: 14px; padding: 0 12px 28px; }
+  html[data-shell="desktop"] .nr-home-notifications { display: block !important; min-width: 0; padding-left: 12px; }
 }
 
 /* Profile website controls and Saved collection. */
@@ -2429,7 +2433,8 @@ html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
   html[data-shell="desktop"] .nr-home-notification-text small { font-size: 13px !important; }
 }
 @media (max-width: 1279px) {
-  html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
+  html[data-shell="desktop"] .nr-home-workspace { grid-template-columns: minmax(0, 1.55fr) minmax(260px, .9fr); gap: 18px; padding-inline: 16px; }
+  html[data-shell="desktop"] .nr-home-notifications { display: block !important; padding-left: 16px; }
 }
 
 /* Desktop post card variant extends the common card and shared store actions. */
@@ -2701,3 +2706,280 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-resu
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-results>button small { color:var(--nd-muted); }
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-avatar { display:grid; width:38px; height:38px; flex:0 0 38px; place-items:center; border-radius:50%; background:var(--nd-mint); color:var(--nd-green); font-size:12px; font-weight:750; }
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-no-results { padding:16px 8px; color:var(--nd-muted); }
+
+
+/* Section 14: unified post media stage and compact desktop feed proportions. */
+html[data-shell="desktop"] .nd-home-desktop-layout {
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: clamp(18px, 2vw, 30px);
+  padding-inline: clamp(16px, 2vw, 28px);
+}
+html[data-shell="desktop"] .nd-home-feed-column .nd-post-card {
+  width: min(100%, 530px);
+  max-width: 530px;
+  align-self: center;
+  margin: 12px auto 20px;
+}
+html[data-shell="desktop"] .nd-home-notifications { min-width: 0; padding-left: clamp(14px, 1.8vw, 26px); }
+.nd-post-media-stage { position: relative; isolation: isolate; width: 100%; overflow: hidden; background: var(--nd-paper); }
+.nd-post-media-stage > .nd-media { width: 100%; }
+.nd-post-head-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  min-height: 70px;
+  padding: 12px 14px;
+  color: var(--nd-white);
+  background: linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0));
+}
+.nd-post-head-overlay .nd-post-who strong,
+.nd-post-head-overlay .nd-post-who small { color: var(--nd-white); text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+.nd-post-head-overlay .nd-icon-quiet { color: var(--nd-white); }
+.nd-post-head-overlay .nd-icon-quiet:hover { background: rgba(0,0,0,.22); }
+.nd-post-media-detail {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 42px 16px 16px;
+  color: var(--nd-white);
+  background: linear-gradient(0deg, rgba(0,0,0,.78), rgba(0,0,0,0));
+  pointer-events: none;
+}
+.nd-post-media-detail small { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.nd-post-media-detail strong { font-size: clamp(20px, 2vw, 22px); font-weight: 800; line-height: 1.12; }
+.nd-post-media-detail span { max-width: 42ch; font-size: 14px; line-height: 1.35; }
+.nd-post-media-detail b { font-size: 21px; font-weight: 800; }
+.nd-post-media-detail em { font-size: 12px; font-style: normal; }
+.nd-post-card .nd-post-actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 2px;
+}
+.nd-post-card .nd-post-social-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.nd-post-card .nd-post-social-actions button { display: inline-flex; min-width: 34px; height: 36px; align-items: center; justify-content: center; gap: 4px; padding: 0 3px; }
+.nd-post-card .nd-post-social-actions button span { display: inline !important; font-size: 13px; }
+.nd-post-card .nd-transaction-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 62%;
+  flex: 0 1 auto !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nd-post-card .nd-transaction-actions::-webkit-scrollbar { display: none; }
+.nd-post-card .nd-post-bookmark-desktop { flex: 0 0 34px; width: 34px; height: 36px; margin-left: 0; }
+.nd-post-card .nd-post-caption { padding: 6px 14px 0; font-size: 15px; line-height: 1.45; }
+.nd-post-card .nd-post-relative-time { padding: 3px 14px 0; font-size: 12px; }
+.nd-profile-gender-field { display: grid; gap: 7px; padding: 8px 0; color: var(--nd-ink); font-size: 13px; font-weight: 650; }
+.nd-profile-gender-field select { min-height: 42px; padding: 0 12px; border: 1px solid var(--nd-border); border-radius: 10px; background: var(--nd-white); color: var(--nd-ink); font: inherit; }
+.nd-setting-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--nd-green); }
+@media (max-width: 900px) {
+  html[data-shell="desktop"] .nd-home-desktop-layout { grid-template-columns: minmax(0, 1fr) minmax(230px, .72fr); gap: 12px; padding-inline: 12px; }
+  html[data-shell="desktop"] .nd-home-feed-column .nd-post-card { width: min(100%, 530px); }
+  html[data-shell="desktop"] .nd-post-card .nd-post-social-actions { gap: 2px; }
+  html[data-shell="desktop"] .nd-post-card .nd-transaction-actions { max-width: 54%; }
+}
+@media (max-width: 620px) {
+  .nd-post-card .nd-post-actions { gap: 4px; padding-inline: 8px; }
+  .nd-post-card .nd-post-social-actions button { min-width: 30px; gap: 2px; }
+  .nd-post-card .nd-post-social-actions button span { font-size: 12px; }
+  .nd-post-card .nd-transaction-actions { max-width: 58%; }
+}
+
+/* Text-only posts keep their creator identity in the normal card header. */
+.nd-post-head-inline { position: relative; inset: auto; min-height: 62px; padding: 10px 14px; color: var(--nd-ink); background: transparent; }
+.nd-post-head-inline .nd-post-who strong, .nd-post-head-inline .nd-post-who small { color: var(--nd-ink); text-shadow: none; }
+.nd-post-head-inline .nd-icon-quiet { color: var(--nd-ink); }
+.nd-post-media-stage.is-text-only { overflow: visible; background: transparent; }
+.nd-post-media-stage.is-text-only > .nd-media { display: none; }
+.nd-post-media-stage.has-media > .nd-media { display: block; }
+.nd-post-media-stage .nd-avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.nd-post-head-overlay .nd-follow-pill { color: var(--nd-white); border-color: rgba(255,255,255,.65); background: rgba(0,0,0,.18); }
+.nd-post-head-overlay .nd-follow-pill.is-following { color: var(--nd-white); }
+.nd-home-feed-column .nd-feed-modes {
+  z-index: 8; display: flex; flex-wrap: nowrap; width: 100%; max-width: 100%;
+  overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none;
+}
+.nd-home-feed-column .nd-feed-modes::-webkit-scrollbar { display: none; }
+.nd-home-feed-column .nd-feed-modes .nd-chip,
+.nd-home-feed-column .nd-feed-modes .nd-add-mode { flex: 0 0 auto; }
+@media (max-width: 1023px) and (min-width: 700px) {
+  html[data-shell="desktop"] .nr-home-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .68fr); gap: 10px; padding-inline: 10px; }
+  html[data-shell="desktop"] .nr-home-notifications { display: block !important; padding-left: 10px; }
+  html[data-shell="desktop"] .nr-home-page .nr-post, html[data-shell="desktop"] .nr-home-page .nd-post-card { width: min(100%, 530px); max-width: 530px; align-self: center; }
+}
+
+/* Story controls sit directly on the story media, with the existing warm glass backdrop. */
+.nd-story-overlay {
+  background: color-mix(in srgb, var(--nd-orange) 26%, var(--nd-forest)) !important;
+  backdrop-filter: blur(28px) saturate(1.2);
+}
+.nd-story-stage { position: relative !important; isolation: isolate; }
+.nd-story-progress {
+  position: absolute !important; z-index: 9; top: 10px; left: 12px;
+  width: calc(100% - 24px); min-height: 4px; flex: none !important;
+}
+.nd-story-viewer-header {
+  position: absolute !important; z-index: 9; top: 18px; right: 12px; left: 12px;
+  display: flex; min-height: 42px !important; margin: 0 !important; padding-top: 8px;
+  gap: 6px; color: var(--nd-white);
+  background: linear-gradient(180deg, rgba(0,0,0,.32), transparent);
+}
+.nd-story-viewer-header .nd-avatar { width: 30px !important; height: 30px !important; flex: 0 0 30px; }
+.nd-story-viewer-header strong { max-width: 112px; font-size: 12px !important; }
+.nd-story-creator-time { flex: 0 0 auto; color: rgba(255,255,255,.78); font-size: 10px; }
+.nd-story-stage-content { min-height: 0; margin: 0 !important; padding: 56px 0 66px; }
+.nd-story-viewer-footer {
+  position: absolute !important; z-index: 10; right: 12px; bottom: 10px; left: 12px;
+  display: flex; min-height: 46px; flex: none !important; align-items: center;
+  padding: 0 !important; border-radius: 999px; background: rgba(0,0,0,.24);
+  backdrop-filter: blur(14px);
+}
+.nd-story-viewer-footer form { width: 100%; gap: 6px; }
+.nd-story-viewer-footer form input { min-width: 0; height: 40px; background: rgba(255,255,255,.14); }
+.nd-story-viewer-footer form button { width: 38px; min-width: 38px; height: 38px; }
+@media (max-width: 699px) {
+  .nd-story-stage-content { padding-top: 58px; padding-bottom: 70px; }
+  .nd-story-viewer-footer { bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+
+
+/* Active ReferenceExperience Home feed: keep its content and notifications balanced. */
+html[data-shell="desktop"] .nr-home-page .nd-post-card {
+  width: min(100%, 530px);
+  max-width: 530px;
+  align-self: center;
+  margin-inline: auto;
+}
+.nr-photo { position: relative; }
+.nr-post-head-overlay {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: 0;
+  left: 0;
+  min-height: 66px;
+  height: auto;
+  padding: 10px 14px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(0,0,0,.66), rgba(0,0,0,0));
+}
+.nr-post-head-overlay .nr-post-author strong,
+.nr-post-head-overlay .nr-post-author small { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+.nr-post-head-overlay .nr-more { color: #fff; background: rgba(0,0,0,.18); }
+.nr-photo-overlay { z-index: 2; }
+.nr-post-time { display: block; padding: 0 14px 12px; color: var(--nd-muted); font-size: 12px; }
+.nr-home-page .nr-actions { flex-wrap: nowrap !important; white-space: nowrap; }
+.nr-home-page .nr-business-actions { max-width: 62%; overflow-x: auto; }
+.nr-home-page .nr-feed-grid { align-items: stretch; }
+@media (max-width: 699px) {
+  html[data-shell="desktop"] .nr-home-workspace { display: grid; grid-template-columns: minmax(0,1fr); }
+  html[data-shell="desktop"] .nr-home-notifications { position: relative; display: block !important; height: auto; padding: 18px 14px 30px; border-left: 0; border-top: 1px solid var(--nd-border); }
+}
+
+
+/* Section 14: active ReferenceExperience desktop Home layout. */
+html[data-shell="desktop"] .nr-home-workspace {
+  display: grid !important;
+  width: 100%;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr) !important;
+  gap: clamp(16px, 2vw, 28px);
+  padding: 0 clamp(14px, 2vw, 28px) 32px;
+  background: var(--nd-paper);
+}
+html[data-shell="desktop"] .nr-home-page { min-width: 0; }
+html[data-shell="desktop"] .nr-home-page .nr-site-header { display: none !important; }
+html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 54px;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 10px 0;
+  white-space: nowrap;
+}
+html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips .nr-chip { flex: 0 0 auto; }
+html[data-shell="desktop"] .nr-home-page .nr-stories-row { order: 2; }
+html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips { order: 1; }
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0 36px;
+}
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid > .nd-post-card {
+  width: min(100%, 530px);
+  max-width: 530px;
+  align-self: center;
+  margin: 0 auto 18px;
+}
+html[data-shell="desktop"] .nr-home-notifications {
+  display: block !important;
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  padding: 24px 0 36px 20px;
+}
+html[data-shell="desktop"] .nr-home-notification {
+  align-items: start;
+  grid-template-columns: 40px minmax(0,1fr) 7px;
+  gap: 10px;
+  padding: 12px 8px 12px 0;
+}
+html[data-shell="desktop"] .nr-home-notification-text { min-width: 0; overflow-wrap: anywhere; }
+html[data-shell="desktop"] .nr-home-notification-text small {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  line-height: 1.4;
+}
+html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-top: 7px; }
+@media (max-width: 1023px) {
+  html[data-shell="desktop"] .nr-home-workspace {
+    grid-template-columns: minmax(0, 1.45fr) minmax(215px, 1fr) !important;
+    gap: 12px;
+    padding-inline: 10px;
+  }
+  html[data-shell="desktop"] .nr-home-notifications { padding-left: 10px; }
+  html[data-shell="desktop"] .nr-home-page .nr-feed-grid > .nd-post-card { width: 100%; max-width: 530px; }
+}
+@media (max-width: 699px) {
+  html[data-shell="desktop"] .nr-home-workspace { grid-template-columns: minmax(0,1fr) minmax(180px,.75fr) !important; }
+}
+
+
+/* Section 14: keep the compact close control inside the story frame on desktop. */
+@media (min-width: 700px) {
+  html[data-shell="desktop"] .nd-story-viewer-header .nd-story-control[aria-label="Close story"] {
+    display: grid !important;
+  }
+  html[data-shell="desktop"] .nd-story-desktop-close { display: none !important; }
+}
