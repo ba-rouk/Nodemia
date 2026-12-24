@@ -425,7 +425,7 @@ try {
   await desktopPage.mouse.move(700,350);
   const initialWidth=await desktopPage.locator(".nd-desktop-sidebar").evaluate(node=>node.getBoundingClientRect().width);
   if(initialWidth>80)throw new Error("Desktop sidebar did not start collapsed at 72px: "+initialWidth);
-  if(await desktopPage.locator(".nd-desktop-sidebar").getByRole("button",{name:"Home",exact:true}).isVisible())throw new Error("Collapsed sidebar exposed Home label.");
+  if(await desktopPage.locator('.nd-desktop-sidebar button[aria-label="Home"] span').isVisible())throw new Error("Collapsed sidebar exposed the Home text label.");
   const desktopWidths = [
     { width: 1024, height: 768 },
     { width: 1280, height: 720 },
