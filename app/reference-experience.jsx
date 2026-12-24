@@ -477,10 +477,12 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const productPost={id:"product",type:"product",account:"Mossgrove Studio",initials:"MS",verified:true,category:"Product",location:"Kigali, Rwanda",title:"Minimal Desk Lamp",description:"Warm emerald anodized finish",price:75000,priceLabel:"75,000 RWF",stock:8,likes:486,caption:"A considered light for focused work.",timeLabel:"2h",comments:18,shares:7,mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"};
   const hotelPost={id:"hotel",type:"hotel",account:"Kivu View Lodge",initials:"KV",verified:true,category:"Hotel",location:"Rubavu, Rwanda",title:"Escape to the water",description:"A quiet stay on the shores of Lake Kivu.",price:185000,priceLabel:"185,000 RWF / night",rating:"4.8",suiteTitle:"Lake Kivu Garden Suite",amenities:["Wi-Fi","Breakfast","Lake view"],likes:1204,caption:"A quiet stay on the shores of Lake Kivu.",timeLabel:"5h",comments:26,shares:19,mediaUrl:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85"};
-  const [category, setCategory] = useState("For you");
+  const [localCategory, setLocalCategory] = useState("For you");
+  const category = activeFeed || localCategory;
+  const setCategory = value => { if (typeof onFeedChange === "function") onFeedChange(value); else setLocalCategory(value); };
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
   const [profileTab, setProfileTab] = useState("Posts");
@@ -564,10 +566,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
       </div>
     </header>
     <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
-      {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
-        <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")}
-          aria-pressed={category === item} onClick={() => item === "+" ? go("/settings/feed") : setCategory(item)}>{item}</button>
-      )}
+      {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
     <div className="nr-stories-row" aria-label="Stories">
       {stories.map((story, index) => <div className="nr-story-tile" key={story.id}>
