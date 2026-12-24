@@ -1850,8 +1850,10 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   .nr-home-notification>i { width: 7px; height: 7px; border-radius: 50%; background: var(--nd-green); }
 }
 @media (max-width: 1023px) {
-  .nr-home-workspace { display: block; width: 100%; padding: 0; }
-  .nr-home-notifications { display: none !important; }
+  html[data-shell="mobile"] .nr-home-workspace { display: block; width: 100%; padding: 0; }
+  html[data-shell="mobile"] .nr-home-notifications { display: none !important; }
+  html[data-shell="desktop"] .nr-home-workspace { display: grid; width: 100%; min-height: 100%; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); gap: 14px; padding: 0 12px 28px; }
+  html[data-shell="desktop"] .nr-home-notifications { display: block !important; min-width: 0; padding-left: 12px; }
 }
 
 /* Profile website controls and Saved collection. */
@@ -2886,4 +2888,89 @@ html[data-shell="desktop"] .nr-home-page .nd-post-card {
 @media (max-width: 699px) {
   html[data-shell="desktop"] .nr-home-workspace { display: grid; grid-template-columns: minmax(0,1fr); }
   html[data-shell="desktop"] .nr-home-notifications { position: relative; display: block !important; height: auto; padding: 18px 14px 30px; border-left: 0; border-top: 1px solid var(--nd-border); }
+}
+
+
+/* Section 14: active ReferenceExperience desktop Home layout. */
+html[data-shell="desktop"] .nr-home-workspace {
+  display: grid !important;
+  width: 100%;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr) !important;
+  gap: clamp(16px, 2vw, 28px);
+  padding: 0 clamp(14px, 2vw, 28px) 32px;
+  background: var(--nd-paper);
+}
+html[data-shell="desktop"] .nr-home-page { min-width: 0; }
+html[data-shell="desktop"] .nr-home-page .nr-site-header { display: none !important; }
+html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 54px;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 10px 0;
+  white-space: nowrap;
+}
+html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips .nr-chip { flex: 0 0 auto; }
+html[data-shell="desktop"] .nr-home-page .nr-stories-row { order: 2; }
+html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips { order: 1; }
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0 36px;
+}
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid > .nd-post-card {
+  width: min(100%, 530px);
+  max-width: 530px;
+  align-self: center;
+  margin: 0 auto 18px;
+}
+html[data-shell="desktop"] .nr-home-notifications {
+  display: block !important;
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  padding: 24px 0 36px 20px;
+}
+html[data-shell="desktop"] .nr-home-notification {
+  align-items: start;
+  grid-template-columns: 40px minmax(0,1fr) 7px;
+  gap: 10px;
+  padding: 12px 8px 12px 0;
+}
+html[data-shell="desktop"] .nr-home-notification-text { min-width: 0; overflow-wrap: anywhere; }
+html[data-shell="desktop"] .nr-home-notification-text small {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  line-height: 1.4;
+}
+html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-top: 7px; }
+@media (max-width: 1023px) {
+  html[data-shell="desktop"] .nr-home-workspace {
+    grid-template-columns: minmax(0, 1.45fr) minmax(215px, 1fr) !important;
+    gap: 12px;
+    padding-inline: 10px;
+  }
+  html[data-shell="desktop"] .nr-home-notifications { padding-left: 10px; }
+  html[data-shell="desktop"] .nr-home-page .nr-feed-grid > .nd-post-card { width: 100%; max-width: 530px; }
+}
+@media (max-width: 699px) {
+  html[data-shell="desktop"] .nr-home-workspace { grid-template-columns: minmax(0,1fr) minmax(180px,.75fr) !important; }
 }
