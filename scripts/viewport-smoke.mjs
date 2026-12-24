@@ -120,7 +120,7 @@ try {
   await followButton.click();
   if ((await followButton.innerText()).trim() !== "Follow") throw new Error("Follow state did not toggle back to Follow.");
 
-  const shareButton = page.getByRole("button", { name: "Share product post" }).first();
+  const shareButton = page.locator('.nd-post-card[data-post-id="mossgrove-lamp"] button[aria-label="Share post"]').first();
   await shareButton.click();
   await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
   // Measure after the sheet entrance transition; the initial translateY(25px)
