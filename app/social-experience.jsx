@@ -1880,7 +1880,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           </div>
           <header className="nd-story-viewer-header">
             <Avatar initials={story.initials} tone={story.tone} size="xs"/>
-            <strong>{story.own?"My story":story.name}</strong>
+            <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):"now"}</time>
             <span className="nd-story-header-spacer"/>
             {DESKTOP_MODE?<button type="button" className="nd-story-control nd-story-play-toggle" aria-label={storyManualPaused?"Play story":"Pause story"} aria-pressed={storyManualPaused} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();setStoryManualPaused(value=>!value);}}><Icon name={storyManualPaused?"play":"pause"} size={20}/></button>:null}
             {isVideo?<button type="button" className="nd-story-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
@@ -1909,11 +1909,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           </div>
           {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
           {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
-        </div>
         <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
           <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
             onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
             onSubmit={()=>closeStoryViewer("Story reply saved locally.")}/>
+        </div>
         </div>
         <button type="button" className="nd-story-desktop-nav is-previous" aria-label="Previous story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();previousStory();}}><Icon name="back" size={26}/></button>
         <button type="button" className="nd-story-desktop-nav is-next" aria-label="Next story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();advanceStory(storyId,storyGenerationRef.current);}}><Icon name="arrowRight" size={26}/></button>
