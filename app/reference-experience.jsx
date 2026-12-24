@@ -55,8 +55,9 @@ function StatusBar({ profile = false }) {
     : <div className="nr-status"><span>9:41</span><span className="nr-status-right"><Icon name="wifi" size={16}/><Icon name="signal" size={16}/><Icon name="battery" size={18}/></span><i className="nr-punch"/></div>;
 }
 
-function LampArtwork() {
+function LampArtwork({ post, onMore }) {
   return <div className="nr-photo nr-lamp-photo" data-slot="home-product-lamp">
+    <header className="nr-post-head nr-post-head-overlay"><div className="nr-avatar nr-avatar-orange">{post.initials}</div><div className="nr-post-author"><strong>{post.account}{post.verified?<span className="nr-verified">✓</span>:null}</strong><small>{post.category} · {post.location}</small></div><button className="nr-more" aria-label="More post options" onClick={onMore}>···</button></header>
     <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85" alt="Desk lamp product photograph" loading="lazy"/>
     {/* Vector fallback remains behind the photo. */}
     <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -73,12 +74,13 @@ function LampArtwork() {
       <ellipse cx="580" cy="295" rx="51" ry="9" fill="#0c433b"/><path d="M529 295q51 20 102 0l-8 9q-43 12-86 0Z" fill="#0b332d"/><ellipse cx="580" cy="294" rx="51" ry="7" fill="#28675a"/>
       <circle cx="560" cy="119" r="56" fill="url(#nrLampGlow)"/>
     </svg>
-    <div className="nr-photo-overlay"><div className="nr-eyebrow">Mossgrove Objects</div><div className="nr-photo-title">Minimal Desk Lamp</div><div className="nr-photo-subtitle">Warm emerald anodized finish</div><div className="nr-price-line">75,000 RWF <span>8 in stock</span></div></div>
+    <div className="nr-photo-overlay"><div className="nr-eyebrow">{post.category}</div><div className="nr-photo-title">{post.title}</div><div className="nr-photo-subtitle">{post.description}</div><div className="nr-price-line">{post.priceLabel} <span>{post.stock} in stock</span></div></div>
   </div>;
 }
 
-function LakeArtwork() {
+function LakeArtwork({ post, onMore }) {
   return <div className="nr-photo nr-lake-photo" data-slot="home-lake-kivu">
+    <header className="nr-post-head nr-post-head-overlay"><div className="nr-avatar nr-avatar-green">{post.initials}</div><div className="nr-post-author"><strong>{post.account}{post.verified?<span className="nr-verified">✓</span>:null}</strong><small>{post.category} · {post.location}</small></div><button className="nr-more" aria-label="More post options" onClick={onMore}>···</button></header>
     <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85" alt="Beach and water travel photograph" loading="lazy"/>
     {/* Vector fallback remains behind the photo. */}
     <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -91,7 +93,7 @@ function LakeArtwork() {
       <path d="M182 210 218 188 261 209Z" fill="#a84e33"/><rect x="194" y="209" width="57" height="25" fill="#ded3ba"/><path d="M192 210 221 190 255 210" fill="#8e402b"/>
       <g fill="#244d36"><circle cx="51" cy="174" r="25"/><circle cx="159" cy="186" r="30"/><circle cx="284" cy="196" r="26"/><circle cx="700" cy="191" r="32"/></g>
     </svg>
-    <div className="nr-photo-overlay"><div className="nr-eyebrow">Lake Kivu • Rwanda</div><div className="nr-photo-title">Escape to the water</div></div>
+    <div className="nr-photo-overlay"><div className="nr-eyebrow">{post.category}</div><div className="nr-photo-title">{post.title}</div><div className="nr-photo-subtitle">{post.description}</div><div className="nr-price-line">{post.priceLabel}</div></div>
   </div>;
 }
 
@@ -476,6 +478,8 @@ function ScaledPhonePreview({ children }) {
 }
 
 export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+  const productPost={id:"product",type:"product",account:"Mossgrove Studio",initials:"MS",verified:true,category:"Product",location:"Kigali, Rwanda",title:"Minimal Desk Lamp",description:"Warm emerald anodized finish",price:75000,priceLabel:"75,000 RWF",stock:8,likes:486,comments:18,shares:7,mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"};
+  const hotelPost={id:"hotel",type:"hotel",account:"Kivu View Lodge",initials:"KV",verified:true,category:"Hotel",location:"Rubavu, Rwanda",title:"Escape to the water",description:"A quiet stay on the shores of Lake Kivu.",price:185000,priceLabel:"185,000 RWF / night",likes:1204,comments:26,shares:19,mediaUrl:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85"};
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -490,16 +494,16 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
   const closeOverlay = () => onCloseSheet?.();
   const openPostOptions = (key,event) => {
-    const postId=key==="product"?"mossgrove-lamp":"kivu-lodge";
-    const post=key==="product"
-      ?{id:postId,type:"product",category:"Local business",account:"Mossgrove Studio",initials:"MS",tone:"sunset",title:"Minimal Desk Lamp",caption:"A considered light for focused work.",price:75000,stock:8,likes:"486",comments:"18",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}}
-      :{id:postId,type:"hotel",category:"Local business",account:"Kivu View Lodge",initials:"KV",tone:"green",title:"Lake Kivu Garden Suite",caption:"A quiet stay on the shores of Lake Kivu.",price:185000,likes:"1,204",comments:"26",mediaType:"image/jpeg",mediaUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",imageUrl:"https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",postOptions:{allowDownloads:true,commentsOn:true}};
+    const post=key==="product"?productPost:hotelPost;
     onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
   };
-  const openProductDetails = kind => onOpenSheet?.({
-    title:kind==="product"?"Minimal Desk Lamp":"Lake Kivu Garden Suite",
-    render:()=> <><p>{kind==="product"?"75,000 RWF · 8 in stock":"185,000 RWF / night · Wi-Fi · Breakfast · Lake view"}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind==="product"?"product":"hotel");}}>Ask seller</button></div></>
-  });
+  const openProductDetails = kind => {
+    const post=kind==="product"?productPost:hotelPost;
+    return onOpenSheet?.({
+      title:post.title,
+      render:()=> <><p>{post.priceLabel}{post.stock!==undefined?" · "+post.stock+" in stock":""}{kind==="hotel"?" · Wi-Fi · Breakfast · Lake view":""}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind);}}>Ask seller</button></div></>
+    });
+  };
   const openPublishConfirm = () => onOpenDialog?.({
     title:"Publish nodemia.com?",
     message:"This updates the Nodemia preview state only. It does not configure DNS, issue SSL, or deploy a public website.",
@@ -582,13 +586,12 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </nav>
     <main className="nr-feed-grid">
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-orange">MS</div><div className="nr-post-author"><strong>Mossgrove Studio</strong><small>Product • Kigali, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("product",event)}>···</button></header>
-        <LampArtwork/>
+        <LampArtwork post={productPost} onMore={event=>openPostOptions("product",event)}/>
         <div className="nr-actions">
           <div className="nr-social-actions">
-            <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",486)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",486)}</span></button>
-            <button className="nr-metric" aria-label="18 comments" onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>18</span></button>
-            <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>7</span></button>
+            <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",productPost.likes)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",productPost.likes)}</span></button>
+            <button className="nr-metric" aria-label={productPost.comments+" comments"} onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>{productPost.comments}</span></button>
+            <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>{productPost.shares}</span></button>
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
@@ -597,15 +600,14 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
         </div>
-        <p className="nr-caption">Mossgrove Studio • A considered light for focused work.</p>
+        <p className="nr-caption"><strong>{productPost.account}</strong> • {productPost.caption||"A considered light for focused work."}</p>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <header className="nr-post-head"><div className="nr-avatar nr-avatar-green">KV</div><div className="nr-post-author"><strong>Kivu View Lodge <span className="nr-verified">✓</span></strong><small>Hotel • Rubavu, Rwanda</small></div><button className="nr-more" aria-label="More post options" onClick={event => openPostOptions("hotel",event)}>···</button></header>
-        <LakeArtwork/>
+        <LakeArtwork post={hotelPost} onMore={event=>openPostOptions("hotel",event)}/>
         <div className="nr-actions">
           <div className="nr-social-actions">
-            <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",1204)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",1204).toLocaleString("en-US")}</span></button>
-            <button className="nr-metric" aria-label="26 comments" onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>26</span></button>
+            <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",hotelPost.likes)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",hotelPost.likes).toLocaleString("en-US")}</span></button>
+            <button className="nr-metric" aria-label={hotelPost.comments+" comments"} onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>{hotelPost.comments}</span></button>
             <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/></button>
           </div>
           <div className="nr-business-actions">
@@ -615,7 +617,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
         </div>
-        <p className="nr-caption">Kivu View Lodge • A quiet stay on the shores of Lake Kivu.</p>
+        <p className="nr-caption"><strong>{hotelPost.account}</strong> • {hotelPost.caption||hotelPost.description}</p>
         <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
       </article>:null}
       {category==="For you"?<SuggestedForYou/>:null}
