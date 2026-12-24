@@ -301,7 +301,11 @@ function Icon({ name, size = 21, filled = false }) {
   };
   return <svg {...p}>{path[name] || <circle cx="12" cy="12" r="8"/>}</svg>;
 }
-function Avatar({ initials="ND", tone="forest", size="md" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{initials}</span>; }
+function Avatar({ initials="ND", tone="forest", size="md", src="", alt="" }) {
+  return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>
+    {src?<img src={src} alt={alt} loading="lazy"/>:initials}
+  </span>;
+}
 function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
 function Wordmark() { return <span className="nd-wordmark">nodemia<span>.</span></span>; }
 function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn nd-btn-"+variant+" "+className}>{children}</button>; }
@@ -563,24 +567,32 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
   </div>;
 }
 
-function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{} }) {
+function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, identity=null, commerceOverlay=null }) {
   const url=post.mediaUrl||(post.videoUrl||post.imageUrl||"");
   const isVideo=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl;
+  let mediaBody=null;
   if(url){
     const ratio=post.mediaWidth&&post.mediaHeight?post.mediaWidth+" / "+post.mediaHeight:undefined;
     const style=(ratio||isVideo)?{"--nd-media-aspect":ratio||"4 / 5"}:undefined;
-    return <div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy"/>}
+    mediaBody=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")} style={style}>
+      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)}/>:<img src={url} alt={post.title||post.headline||post.caption||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy"/>}
     </div>;
+  }else{
+    const m=post.media;
+    if(m==="match") mediaBody=<div className="nd-media nd-media-match"><span>{post.category||post.detail||""}</span><strong>{post.headline||post.title||post.description||""}</strong></div>;
+    else if(m==="product") mediaBody=<div className="nd-media nd-media-product"><div className="nd-lamp-art"><i/><b/></div></div>;
+    else if(m==="hotel") mediaBody=<div className="nd-media nd-media-hotel"><small>{post.location||post.detail||""}</small><strong>{post.title||post.headline||""}</strong></div>;
+    else if(m==="music") mediaBody=<div className="nd-media nd-media-music"><b aria-hidden="true">▶</b><strong>{post.title||post.headline||""}</strong><div className="nd-wave">{Array.from({length:25},(_,i)=><i key={i} style={{height:(8+(i*11)%24)+"px"}}/>)}</div></div>;
+    else if(m==="event") mediaBody=<div className="nd-media nd-media-event"><small>{post.category||post.detail||""}</small><strong>{post.title||post.headline||""}</strong><span>{post.eventDate||post.venue||post.location||""}</span></div>;
+    else if(m==="service") mediaBody=<div className="nd-media nd-media-service"><strong>{post.title||post.headline||post.description||""}</strong></div>;
+    else if(m==="education") mediaBody=<div className="nd-media nd-media-education"><small>{post.category||post.detail||""}</small><strong>{post.title||post.headline||post.description||""}</strong></div>;
   }
-  const m=post.media;
-  if(m==="match") return <div className="nd-media nd-media-match"><span>LIVE MATCHDAY</span><strong>{post.headline}</strong></div>;
-  if(m==="product") return <div className="nd-media nd-media-product"><div className="nd-lamp-art"><i/><b/></div><span>MOSSGROVE OBJECTS</span></div>;
-  if(m==="hotel") return <div className="nd-media nd-media-hotel"><small>LAKE KIVU · RWANDA</small><strong>Escape to the water</strong></div>;
-  if(m==="music") return <div className="nd-media nd-media-music"><b>▶</b><strong>{post.title}</strong><div className="nd-wave">{Array.from({length:25},(_,i)=><i key={i} style={{height:(8+(i*11)%24)+"px"}}/>)}</div></div>;
-  if(m==="event") return <div className="nd-media nd-media-event"><small>UP NEXT · KIGALI</small><strong>DESIGN<br/>SYSTEMS</strong><span>01 / 18 · KIGALI</span></div>;
-  if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
-  return <div className="nd-media nd-media-education"><small>DESIGN LAB RWANDA</small><strong>Learn to<br/>design better.</strong></div>;
+  if(!mediaBody)return null;
+  return <div className={"nd-post-media-frame"+(isVideo?" is-video":"")}>
+    {mediaBody}
+    {identity}
+    {commerceOverlay}
+  </div>;
 }
 function CaptionText({value=""}){
   const parts=String(value||"").split(/(#[\\p{L}\\p{N}_]+|@[a-zA-Z0-9_.]+)/gu);
@@ -591,14 +603,19 @@ function CaptionText({value=""}){
   })}</>;
 }
 function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer" }) {
-  const commerce=post.type!=="ordinary";
+  const commerce=["product","hotel","music","event","service","education"].includes(post.type);
+  const hasMedia=!!(post.mediaUrl||post.videoUrl||post.imageUrl||post.media);
   const [captionExpanded,setCaptionExpanded]=useState(false);
   const [relativeNow,setRelativeNow]=useState(0);
   useEffect(()=>{const refresh=()=>setRelativeNow(Date.now());refresh();const timer=window.setInterval(refresh,60000);return()=>window.clearInterval(timer);},[]);
   const likeCount=(Number(String(post.likes||0).replace(/,/g,""))||0)+(liked?1:0);
   const commentCount=Number(String(post.comments||0).replace(/,/g,""))||0;
+  const shareCount=post.shares??post.shareCount;
   const relativeTime=formatPostRelativeTime(post.createdAt,relativeNow);
-  const fullPostDate=post.createdAt?new Date(post.createdAt).toLocaleString(): "";
+  const fullPostDate=post.createdAt?new Date(post.createdAt).toLocaleString():"";
+  const creatorName=post.account||post.creatorName||post.ownerHandle||"Creator";
+  const creatorAvatar=post.creatorAvatarUrl||post.avatarUrl||post.profilePhoto||post.ownerAvatarUrl||"";
+  const creatorDetail=post.detail||[post.category,post.location].filter(Boolean).join(" · ");
   const actions={
     product:[["Details","View details"],["Buy","Buy"]],
     hotel:[["Check","Check availability"],["Book","Book"]],
@@ -616,44 +633,57 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const pollCounts=(post.poll?.options||[]).map((option,index)=>Object.values(pollVotes).filter(value=>Number(value)===index).length);
   const pollTotal=pollCounts.reduce((sum,value)=>sum+value,0);
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
+  const identity=<header className="nd-post-head">
+    <Avatar initials={post.initials||String(creatorName).slice(0,2).toUpperCase()} tone={post.tone||"forest"} src={creatorAvatar} alt={creatorName+" profile photo"}/>
+    <div className="nd-post-who">
+      <strong>{creatorName} {post.verified?<Verified/>:null}</strong>
+      {creatorDetail?<small>{creatorDetail}</small>:null}
+    </div>
+    {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(creatorName)]?" is-following":"")} aria-label={(following[resolveFollowId(creatorName)]?"Unfollow ":"Follow ")+creatorName} aria-pressed={!!following[resolveFollowId(creatorName)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(creatorName)]?"Following":"Follow"}</button>:null}
+    <button type="button" className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
+  </header>;
+  const productLabel=post.label||post.brand||post.brandName||post.category||post.type;
+  const commerceTitle=post.title||post.headline||post.name;
+  const commerceDescription=post.description||post.summary||"";
+  const hasPrice=post.price!==undefined&&post.price!==null&&post.price!=="";
+  const hasStock=post.stock!==undefined&&post.stock!==null&&post.stock!=="";
+  const commerceOverlay=commerce?<div className="nd-post-media-details">
+    {productLabel?<small>{productLabel}</small>:null}
+    {commerceTitle?<strong>{commerceTitle}</strong>:null}
+    {commerceDescription?<p>{commerceDescription}</p>:null}
+    <div className="nd-post-media-meta">
+      {hasPrice?<b><Money value={post.price}/>{post.type==="hotel"?" / night":""}</b>:null}
+      {hasStock?<em>{Number(post.stock)===0?"Out of stock":post.stock+" in stock"}</em>:null}
+      {post.availability?<em>{post.availability}</em>:null}
+      {post.rating?<em>★ {post.rating}</em>:null}
+    </div>
+  </div>:null;
   return <article className="nd-post-card" data-post-id={post.id}>
-    <header className="nd-post-head">
-      <Avatar initials={post.initials} tone={post.tone}/>
-      <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
-      {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
-      <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
-    </header>
-    <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels}/>
+    {hasMedia?<Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} identity={identity} commerceOverlay={commerceOverlay}/>:identity}
     <div className="nd-post-actions">
-      <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{post.likes}</span>}</button>
-        <button onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={22}/><span>{post.comments}</span></button>
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/></button>
+      <div className="nd-post-social-actions" aria-label="Post engagement">
+        <button type="button" className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}><Icon name="heart" size={21} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{likeCount.toLocaleString("en-US")}</span>}</button>
+        <button type="button" onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={21}/><span>{commentCount.toLocaleString("en-US")}</span></button>
+        <button type="button" onClick={()=>onShare(post)} aria-label={"Share post"+(shareCount!==undefined?", "+shareCount+" shares":"")}><Icon name="send" size={20}/>{shareCount!==undefined&&shareCount!==null?<span>{Number(shareCount).toLocaleString("en-US")}</span>:null}</button>
       </div>
-      {commerce?<div className="nd-transaction-actions">
+      {commerce?<div className="nd-transaction-actions" aria-label="Post-specific actions">
         {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
         {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart"><Icon name="cart"/></button>:null}
-        <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
+        <button type="button" className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
       </div>:null}
-      <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={22}/></button>
+      <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={20}/></button>
     </div>
-    {!post.postOptions?.hideLikes?<div className="nd-post-likes-line">{likeCount.toLocaleString("en-US")} {likeCount===1?"like":"likes"}</div>:null}
-    <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
+    {post.postOptions?.hideLikes?null:<span className="nd-post-likes-line">{likeCount.toLocaleString("en-US")} {likeCount===1?"like":"likes"}</span>}
+    <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{creatorName}</strong> <CaptionText value={post.caption||""}/></p>
     {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
-    {post.postOptions?.commentsOn===false?null:<button type="button" className="nd-post-comments-link" onClick={()=>onComments(post)}>{commentCount>0?"View all "+commentCount.toLocaleString("en-US")+" "+(commentCount===1?"comment":"comments"):"Add a comment…"}</button>}
     {relativeTime?<time className="nd-post-relative-time" dateTime={new Date(post.createdAt).toISOString()} title={fullPostDate}>{relativeTime}</time>:null}
+    {post.postOptions?.commentsOn===false?null:<button type="button" className="nd-post-comments-link" onClick={()=>onComments(post)}>{commentCount>0?"View all "+commentCount.toLocaleString("en-US")+" "+(commentCount===1?"comment":"comments"):"Add a comment…"}</button>}
     {post.song&&isSafeUrl(post.song.url,"https:")?<a className="nd-post-song-link" href={post.song.url} target="_blank" rel="noopener noreferrer"><Icon name="play" size={14}/> Listen · {post.song.title||post.song.service}</a>:null}
     {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a href={"#/u/"+encodeURIComponent(tag.handle||tag)} key={tag.handle||tag}>@{tag.handle||tag}</a>)}</div>:null}
     {post.location?<a className="nd-post-location" href={"#/place/"+encodeURIComponent(post.location)}><Icon name="info" size={14}/>{post.location}</a>:null}
     {post.aiAssisted?<span className="nd-ai-generated-chip">AI-generated</span>:null}
     {post.prompt?.text?<div className="nd-post-prompt"><b>{post.prompt.text}</b><button type="button" onClick={()=>onComments(post)}>Reply</button></div>:null}
     {post.poll?.question?<div className="nd-post-poll"><strong>{post.poll.question}</strong>{pollEnded?<small>Ended</small>:null}{(post.poll.options||[]).map((option,index)=><button key={index} type="button" className={pollVote===index?"is-selected":""} disabled={pollEnded||pollVote!==null} onClick={()=>vote(index)}><span>{option}</span>{pollVote!==null||pollEnded?<i style={{width:(pollTotal?pollCounts[index]/pollTotal*100:0)+"%"}}/>:null}{pollVote!==null||pollEnded?<b>{pollTotal?Math.round(pollCounts[index]/pollTotal*100):0}%</b>:null}</button>)}{pollVote!==null?<small>{pollTotal} votes</small>:null}</div>:null}
-    {post.type==="product"?<div className="nd-product-inline"><div><small>MOSSGROVE OBJECTS</small><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div><em>{post.stock} in stock</em></div>:null}
-    {post.type==="hotel"?<div className="nd-post-extra"><strong>★ {post.rating} · {post.title}</strong><span><Money value={post.price}/> / night</span><p>{post.amenities.join(" · ")}</p></div>:null}
-    {post.type==="music"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span></div>:null}
-    {post.type==="event"?<div className="nd-post-extra"><strong>{post.title}</strong><span>18 Jan · 10:00 · {post.venue}</span><b><Money value={post.price}/></b></div>:null}
-    {post.type==="service"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><small>{post.response}</small><b><Money value={post.price}/></b></div>:null}
-    {post.type==="education"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div>:null}
   </article>;
 }
 
