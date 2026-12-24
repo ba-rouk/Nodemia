@@ -2169,7 +2169,7 @@ html[data-shell="desktop"] .nr-home-workspace {
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
-html[data-shell="desktop"] .nd-desktop-sidebar {
+html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
   position: fixed !important;
   z-index: var(--z-nav, 50) !important;
   top: 0 !important;
