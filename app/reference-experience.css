@@ -2153,6 +2153,20 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-app-viewport {
   overflow-y: auto !important;
   background: var(--nd-white);
 }
+html[data-shell="desktop"] .nd-app-shell .nd-app-viewport,
+html[data-shell="desktop"] .nd-app-shell.nd-sidebar-expanded .nd-app-viewport {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  transform: none !important;
+}
+html[data-shell="desktop"] .nr-home-workspace {
+  max-width: none !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
 html[data-shell="desktop"] .nd-desktop-sidebar {
   position: fixed !important;
   z-index: var(--z-nav, 50) !important;

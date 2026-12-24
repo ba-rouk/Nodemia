@@ -425,12 +425,20 @@ try {
       const sidebar = document.querySelector(".nd-desktop-sidebar");
       const dock = document.querySelector(".nd-unified-nav-wrap");
       const rect = feed?.getBoundingClientRect();
+      const viewport = document.querySelector(".nd-app-viewport");
+      const workspace = document.querySelector(".nr-home-workspace");
+      const viewportRect = viewport?.getBoundingClientRect();
+      const workspaceRect = workspace?.getBoundingClientRect();
       return {
         shell: document.documentElement.dataset.shell,
         width: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
         feedLeft: rect?.left ?? null,
         feedWidth: rect?.width ?? null,
+        viewportLeft: viewportRect?.left ?? null,
+        viewportWidth: viewportRect?.width ?? null,
+        workspaceLeft: workspaceRect?.left ?? null,
+        workspaceWidth: workspaceRect?.width ?? null,
         sidebarPosition: sidebar ? getComputedStyle(sidebar).position : null,
         sidebarWidth: sidebar?.getBoundingClientRect().width ?? null,
         dockDisplay: dock ? getComputedStyle(dock).display : null
@@ -439,6 +447,7 @@ try {
     if (geometry.shell !== "desktop") throw new Error("Desktop shell changed after resizing to " + viewport.width + "px.");
     if (geometry.documentWidth > viewport.width + 1) throw new Error("Desktop overflow at " + viewport.width + "px: " + JSON.stringify(geometry));
     if (geometry.feedWidth !== null && Math.abs(geometry.feedWidth - Math.min(470, viewport.width - 32)) > 2) throw new Error("Desktop feed width is incorrect at " + viewport.width + "px: " + JSON.stringify(geometry));
+    if (geometry.feedLeft !== null && Math.abs(geometry.feedLeft - (viewport.width - geometry.feedWidth) / 2) > 2) throw new Error("Desktop feed is not centered in the viewport at " + viewport.width + "px: " + JSON.stringify(geometry));
     if (geometry.sidebarPosition !== "fixed") throw new Error("Desktop sidebar is not a fixed overlay at " + viewport.width + "px.");
     if (geometry.dockDisplay !== "none") throw new Error("Mobile navigation dock is visible in desktop mode at " + viewport.width + "px.");
   }
