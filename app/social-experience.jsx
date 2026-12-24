@@ -3143,7 +3143,8 @@ function PublicSite({handle:publicHandle,onChat}){
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
-      notifications={[...notificationRows,...NOTIFICATIONS]}
+      notifications={[...notificationRows,...NOTIFICATIONS].filter((item,index,all)=>all.findIndex(other=>other.id===item.id)===index)}
+      onMarkNotificationRead={markNotificationRead}
       initialReelPost={reelStartPost}
       initialReelTime={reelStartPost?.startTime||0}
       onCloseReels={()=>{setReelStartPost(null);go(reelReturnRoute||"/home");window.requestAnimationFrame(()=>{const viewport=document.querySelector(".nd-app-viewport");if(viewport)viewport.scrollTop=reelReturnScrollTop;});}}
@@ -3191,7 +3192,7 @@ function PublicSite({handle:publicHandle,onChat}){
       moodBoardMedia={moodBoardMedia}
       mediaItems={mediaItems}
       studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
-      posts={feedPosts.filter(post=>!["mossgrove-lamp","kivu-lodge"].includes(post.id))}
+      posts={feedPosts}
       savedPostItems={allPosts.filter(post=>!!saved[post.id])}
       taggedPostItems={allPosts.filter(post=>(post.tags||[]).some(tag=>(tag.handle||tag)===username))}
       onOpenTaggedPost={post=>openSheet("details",{post})}
