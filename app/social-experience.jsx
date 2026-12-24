@@ -307,6 +307,19 @@ function Avatar({ initials="ND", tone="forest", size="md", src="", alt="" }) {
   </span>;
 }
 function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
+function readProfileSettings(accountId,metadata={}) {
+  const defaults={
+    website:metadata.website||metadata.website_url||"",
+    gender:metadata.gender||"",
+    showCommunityBadge:typeof metadata.showCommunityBadge==="boolean"?metadata.showCommunityBadge:typeof metadata.showThreadsBadge==="boolean"?metadata.showThreadsBadge:true,
+    aiGeneratedProfileBadge:typeof metadata.aiGeneratedProfileBadge==="boolean"?metadata.aiGeneratedProfileBadge:false,
+    showAccountSuggestions:typeof metadata.showAccountSuggestions==="boolean"?metadata.showAccountSuggestions:true
+  };
+  try{
+    const stored=JSON.parse(window.localStorage.getItem("nodemia.profile.settings."+accountId)||"null");
+    return stored&&typeof stored==="object"&&!Array.isArray(stored)?{...defaults,...stored}:defaults;
+  }catch(error){return defaults;}
+}
 function Wordmark() { return <span className="nd-wordmark">nodemia<span>.</span></span>; }
 function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn nd-btn-"+variant+" "+className}>{children}</button>; }
 function Chip({ children, active=false, onClick }) { return <button className={"nd-chip"+(active?" is-active":"")} onClick={onClick}>{children}</button>; }
@@ -787,18 +800,38 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{const now=Date.now();setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));},[]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
-  const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(DEMO_USER.handle),[profileName,setProfileName]=useState(DEMO_USER.name),[profileBio,setProfileBio]=useState(DEMO_USER.bio),[interestList,setInterestList]=useState(["Football","Music"]);
+  const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.user_metadata?.handle||String(user?.email||"").split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(user?.user_metadata?.full_name||user?.user_metadata?.name||String(user?.email||"").split("@")[0]||DEMO_USER.name),[profileBio,setProfileBio]=useState(user?.user_metadata?.bio||DEMO_USER.bio),[interestList,setInterestList]=useState(["Football","Music"]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
-  const [profilePhoto,setProfilePhoto]=useState(PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
+  const [profilePhoto,setProfilePhoto]=useState(user?.user_metadata?.avatar_url||user?.user_metadata?.picture||PROFILE_PHOTO_SEED),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
+  const [profileSettings,setProfileSettings]=useState(()=>readProfileSettings(storageAccountId,user?.user_metadata||{}));
+  const profileSettingsAccountRef=useRef(storageAccountId);
+  const [storyReplies,setStoryReplies]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.storyReplies."+storageAccountId)||"[]");}catch(error){return [];}});
+  const storyRepliesAccountRef=useRef(storageAccountId);
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[chatStoryVisible,setChatStoryVisible]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   useEffect(()=>{setSidebarExpanded(document.documentElement.dataset.sidebar==="open");},[]);
+  useEffect(()=>{
+    profileSettingsAccountRef.current=storageAccountId;
+    setProfileSettings(readProfileSettings(storageAccountId,user?.user_metadata||{}));
+  },[storageAccountId,user?.id]);
+  useEffect(()=>{
+    if(profileSettingsAccountRef.current!==storageAccountId)return;
+    try{window.localStorage.setItem("nodemia.profile.settings."+storageAccountId,JSON.stringify(profileSettings));}catch(error){}
+  },[profileSettings,storageAccountId]);
+  useEffect(()=>{
+    storyRepliesAccountRef.current=storageAccountId;
+    try{setStoryReplies(JSON.parse(window.localStorage.getItem("nodemia.storyReplies."+storageAccountId)||"[]"));}catch(error){setStoryReplies([]);}
+  },[storageAccountId]);
+  useEffect(()=>{
+    if(storyRepliesAccountRef.current!==storageAccountId)return;
+    try{window.localStorage.setItem("nodemia.storyReplies."+storageAccountId,JSON.stringify(storyReplies));}catch(error){}
+  },[storyReplies,storageAccountId]);
   const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelReturnScrollTop,setReelReturnScrollTop]=useState(0),[reelStartPost,setReelStartPost]=useState(null);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const exploreSentinelRef=useRef(null);
   const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null);
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
-  const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState("barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
+  const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(user?.user_metadata?.website||"barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false);
   const [assistantMinimized,setAssistantMinimized]=useState(false);
@@ -868,7 +901,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,businessOverlayOpen]);
 
-  const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  const initials=(profileName||"Nodemia").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"ND";
   function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2600);}
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
   function showStoryHeartBurst(id){
@@ -1820,7 +1853,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdTriggeredRef.current=false;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);holdTimer.current=null;holdTriggeredRef.current=true;setFabProgress(0);openAssistant();}},60);}
   function endHold(event){if(holdTimer.current)window.clearInterval(holdTimer.current);holdTimer.current=null;setFabProgress(0);if(event?.type==="pointerleave")holdTriggeredRef.current=false;}
   function openAssistantFromTap(){if(holdTriggeredRef.current){holdTriggeredRef.current=false;return;}openAssistant();}
-  function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
+  function approve(){
+    const a=sheet;setSheet(null);
+    if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}
+    if(a?.action==="profile"){
+      const metadata={
+        full_name:profileName,
+        bio:profileBio,
+        username:handle,
+        website:profileSettings.website,
+        gender:profileSettings.gender,
+        showCommunityBadge:!!profileSettings.showCommunityBadge,
+        aiGeneratedProfileBadge:!!profileSettings.aiGeneratedProfileBadge,
+        showAccountSuggestions:!!profileSettings.showAccountSuggestions
+      };
+      try{window.localStorage.setItem("nodemia.profile.settings."+storageAccountId,JSON.stringify(profileSettings));}catch(error){}
+      if(supabase){
+        supabase.auth.updateUser({data:metadata}).then(({error})=>notify(error?error.message:"Profile metadata updated."));
+        return;
+      }
+      notify("Profile settings saved on this device.");
+      return;
+    }
+    notify("Approved in this mock session.");
+  }
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
   function saveCroppedPhoto(){if(!cropData?.src)return;const image=new Image();image.onload=()=>{const isProfile=cropData.kind==="profile";const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);const width=isProfile?1000:1600,height=Math.round(width/ratio);const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);const dw=image.width*scale,dh=image.height*scale;const dx=(width-dw)/2+(cropData.x||0)*(width/320);const dy=(height-dh)/2+(cropData.y||0)*(height/(isProfile?320:200));ctx.drawImage(image,dx,dy,dw,dh);const result=canvas.toDataURL("image/jpeg",.85);try{if(isProfile){window.localStorage.setItem("nodemia.profilePhoto",result);setProfilePhoto(result);}else{window.localStorage.setItem("nodemia.coverPhoto",result);window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));setCoverPhoto(result);setCoverBlur(cropData.blur);}}catch(e){notify("Photo is ready, but browser storage is full. Try a smaller image.");return;}setSheet(null);setCropData(null);notify("Profile photo updated on this device.");};image.onerror=()=>notify("Unable to crop this image.");image.src=cropData.src;}
