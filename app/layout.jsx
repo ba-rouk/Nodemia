@@ -21,6 +21,22 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
+      <head>
+        <script dangerouslySetInnerHTML={{__html:`(function () {
+          var root = document.documentElement;
+          var desktop = false;
+          try {
+            var preference = window.localStorage.getItem("nodemia.shell");
+            desktop = preference === "desktop" || (preference !== "mobile" && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+            var sidebar = window.localStorage.getItem("nodemia.sidebar");
+            root.dataset.sidebar = sidebar === "rail" ? "rail" : "open";
+          } catch (error) {
+            desktop = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+            root.dataset.sidebar = "open";
+          }
+          root.dataset.shell = desktop ? "desktop" : "mobile";
+        })();`}} />
+      </head>
       <body>{children}<div id="overlay-root" /></body>
     </html>
   );

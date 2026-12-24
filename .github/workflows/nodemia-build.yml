@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/nodemia-social-overlays-sharing
+      - feat/desktop-shell-feed-stories-reels
   pull_request:
     branches:
       - main
