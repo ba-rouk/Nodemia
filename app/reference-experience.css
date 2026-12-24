@@ -2119,14 +2119,11 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 
 
 /* Device-selected application shell and centered desktop feed. */
-:root {
-  --feed-w: 470px;
-  --sb-open: 232px;
-  --sb-rail: 72px;
-  --panel-w: clamp(320px, 26vw, 380px);
-  --nav-h: 0px;
-}
-html[data-shell="desktop"] body { background: var(--nd-white); }
+html[data-shell="desktop"] body { background: var(--nd-white); font-family: 'Figtree','Albert Sans',system-ui,Roboto,sans-serif !important; font-size: 14px !important; letter-spacing: 0 !important; }
+html[data-shell="desktop"] .nd-story-desktop-brand { display: block; }
+html[data-shell="desktop"] .nd-story-desktop-close { display: grid; }
+html[data-shell="desktop"] .nd-story-desktop-account-controls { display: flex; }
+html[data-shell="desktop"] .nd-story-desktop-neighbors { display: flex; }
 html[data-shell="desktop"] .nd-app-shell,
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell {
   position: fixed !important;
@@ -2474,6 +2471,7 @@ html[data-shell="desktop"] .nd-more-menu-item { display: flex; min-height: 48px;
 .nd-shell-mode-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
 /* Desktop story viewer: preserve the original mobile viewer, add the wide stage and account navigation. */
+.nd-story-desktop-brand,.nd-story-desktop-close,.nd-story-desktop-account-controls,.nd-story-desktop-neighbors { display: none; }
 html[data-shell="desktop"] .nd-story-overlay { align-items: center !important; justify-content: center !important; padding: 28px !important; }
 html[data-shell="desktop"] .nd-story-full {
   position: relative !important;
@@ -2519,8 +2517,7 @@ html[data-shell="desktop"] .nd-story-neighbor-text { position: absolute; inset: 
 @media (max-width: 1000px) {
   html[data-shell="desktop"] .nd-story-desktop-neighbors { width: calc(100vw - 22px); }
   html[data-shell="desktop"] .nd-story-neighbor-column { gap: 0; }
-  html[data-shell="desktop"] .nd-story-neighbor-card { display: none; }
-  html[data-shell="desktop"] .nd-story-neighbor-card:nth-child(2) { display: flex; }
+  html[data-shell="desktop"] .nd-story-neighbor-card:nth-child(2) { display: none; }
 }
 @media (min-width: 1280px) {
   html[data-shell="desktop"] .nd-story-neighbor-card:nth-child(2) { display: flex; }
@@ -2543,8 +2540,8 @@ html[data-shell="desktop"] .nr-reels-desktop-controls { position: absolute; z-in
 html[data-shell="desktop"] .nr-reels-desktop-controls button { width: 44px; height: 44px; border: 1px solid var(--nd-border); border-radius: 50%; background: var(--nd-white); color: var(--nd-green); }
 html[data-shell="desktop"] .nr-reel-action-rail { gap: 14px; }
 html[data-shell="desktop"] .nr-reel-action-rail button { min-width: 44px; min-height: 44px; }
-html[data-shell="desktop"] .nr-reels-desktop-brand { position: absolute; top: 12px; left: 20px; color: var(--nd-green); }
-html[data-shell="desktop"] .nr-reels-desktop-close { position: absolute; top: 12px; right: 18px; }
+html[data-shell="desktop"] .nr-reels-desktop-brand { display: block; position: absolute; top: 12px; left: 20px; color: var(--nd-green); }
+html[data-shell="desktop"] .nr-reels-desktop-close { display: grid; position: absolute; top: 12px; right: 18px; }
 @media (max-width: 1000px) {
   html[data-shell="desktop"] .nr-reels-neighbor-column { display: none !important; }
   html[data-shell="desktop"] .nr-reels-desktop-stage { padding-right: 68px; padding-left: 12px; }
