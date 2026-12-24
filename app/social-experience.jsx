@@ -2081,6 +2081,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Home(){
+    const homeNotifications=[...notificationRows,...NOTIFICATIONS.filter(item=>!notificationRows.some(row=>row.id===item.id))]
+      .sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5);
     return <div className="nd-home-desktop-layout">
       <section className="nd-home-feed-column">
         <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}>
@@ -2092,6 +2094,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               <button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button>
             </div>
           </header>
+          <div className="nd-feed-modes" aria-label="Home feed categories">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button type="button" className="nd-add-mode" aria-label="Add feed category" onClick={()=>openSheet("new-feed")}>+</button></div>
           <div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
             <button type="button" className="nd-social-story-open" onClick={()=>openStoryGroup(group)}>
               <span className={"nd-story-box "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:<Avatar initials={group.initials} tone={group.tone} size="story"/>}</span>
@@ -2099,16 +2102,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             </button>
             {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
           </div>)}</div>
-          <div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>
           {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} saved={!!saved[p.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
         </div>
       </section>
       <aside className="nd-home-notifications" aria-label="Recent notifications">
         <header><h2>Notifications</h2><button type="button" onClick={()=>go("/notifications")}>View all</button></header>
-        {NOTIFICATIONS.slice(0,5).map(n=><button type="button" className="nd-home-notification-row" key={n.id} onClick={()=>go("/notifications")}>
-          <span className={"nd-home-notification-avatar tone-"+n.kind}>{n.title.split(" ").slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
-          <span className="nd-home-notification-copy"><strong>{n.title}</strong><small>{n.detail}</small></span>
-          {n.unread?<i aria-label="Unread"/>:null}
+        {homeNotifications.map(n=><button type="button" className="nd-home-notification-row" key={n.id} onClick={()=>{markNotificationRead(n.id);go("/notifications");}}>
+          <span className={"nd-home-notification-avatar tone-"+(n.kind||"default")}>{n.avatarUrl||n.profilePhoto?<img src={n.avatarUrl||n.profilePhoto} alt=""/>:n.initials||String(n.name||n.title||"N").split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
+          <span className="nd-home-notification-copy"><strong>{n.title}</strong><small>{n.detail||n.description||""}</small>{n.time?<time>{n.time}</time>:null}</span>
+          {unread.includes(n.id)||n.unread?<i aria-label="Unread"/>:null}
         </button>)}
       </aside>
     </div>;
