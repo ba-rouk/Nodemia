@@ -3143,6 +3143,9 @@ function PublicSite({handle:publicHandle,onChat}){
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
+      feedModes={feedModes}
+      activeFeed={activeFeed}
+      onFeedChange={setActiveFeed}
       notifications={[...notificationRows,...NOTIFICATIONS].filter((item,index,all)=>all.findIndex(other=>other.id===item.id)===index)}
       onMarkNotificationRead={markNotificationRead}
       initialReelPost={reelStartPost}
