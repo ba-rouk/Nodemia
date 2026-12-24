@@ -1300,10 +1300,11 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 
 /* Nodemia desktop workspace: fixed left rail, Home feed + notifications, and a 40/60 inbox. */
 @media (min-width: 1024px) {
-  .nd-app-shell:not(.nd-no-sidebar) .nd-app-viewport {
+  html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-app-viewport {
     position: absolute !important;
-    inset: 0 0 0 88px !important;
-    width: calc(100% - 88px) !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    max-width: none !important;
     height: 100dvh !important;
     min-height: 100dvh !important;
     max-height: 100dvh !important;
@@ -1312,13 +1313,14 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     overflow-x: hidden !important;
     overflow-y: auto !important;
     background: var(--nd-paper) !important;
-    transition: inset .2s ease, width .2s ease;
+    transition: none !important;
   }
-  .nd-app-shell.nd-sidebar-expanded:not(.nd-no-sidebar) .nd-app-viewport,
-  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover ~ .nd-app-viewport,
-  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within ~ .nd-app-viewport {
-    left: 232px !important;
-    width: calc(100% - 232px) !important;
+  html[data-shell="desktop"] .nd-app-shell.nd-sidebar-expanded:not(.nd-no-sidebar) .nd-app-viewport,
+  html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover ~ .nd-app-viewport,
+  html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within ~ .nd-app-viewport {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
   }
   .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
     position: absolute !important;
