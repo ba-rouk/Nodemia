@@ -404,7 +404,8 @@ try {
   await page.waitForSelector(".nd-unified-nav-wrap", { state: "visible", timeout: 8000 });
   const mobileRail = page.locator(".nd-desktop-sidebar");
   if (await mobileRail.isVisible()) throw new Error("Desktop sidebar leaked into the mobile layout.");
-  await page.locator(".nd-unified-ai").click();await page.waitForSelector(".nd-bottom-sheet .nd-assistant-sheet-conversation",{timeout:5000});
+  await page.locator(".nd-unified-ai").click();
+  await page.getByRole("dialog",{name:"nodemia AI"}).waitFor({state:"visible",timeout:5000});
   if(await page.locator(".nd-assistant-page").count())throw new Error("Mobile assistant opened desktop page instead of its sheet.");
   await page.locator(".nd-sheet-head button[aria-label='Close']").click();
 
@@ -487,7 +488,7 @@ try {
   await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Reels",exact:true}).click();await desktopPage.waitForSelector(".nr-reels-desktop-stage",{timeout:8000});
   const launcher=desktopPage.locator(".nd-assistant-float-launcher");
   if(!(await launcher.isVisible())||!(await desktopPage.locator(".nd-desktop-sidebar").isVisible()))throw new Error("Sidebar or assistant launcher disappeared on Reels.");
-  const drag=await launcher.boundingBox();await desktopPage.mouse.move(drag.x+drag.width/2,drag.y+drag.height/2);await desktopPage.mouse.down();await desktopPage.mouse.move(-250,-250,{steps:8});await desktopPage.mouse.up();await desktopPage.waitForTimeout(150);
+  const drag=await launcher.boundingBox();await desktopPage.mouse.move(drag.x+drag.width/2,drag.y+drag.height/2);await desktopPage.mouse.down();await desktopPage.mouse.move(-250,-250,{steps:8});await desktopPage.mouse.up();await desktopPage.waitForTimeout(350);
   const moved=await launcher.boundingBox();if(!moved||moved.x<0||moved.y<0||moved.x+moved.width>1280||moved.y+moved.height>720)throw new Error("Assistant launcher escaped viewport bounds.");
   await launcher.click();await desktopPage.waitForSelector(".nd-assistant-page",{timeout:5000});
   await desktopPage.getByText("Desktop assistant acceptance message",{exact:true}).waitFor({state:"visible",timeout:5000});
