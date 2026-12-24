@@ -397,6 +397,7 @@ try {
     throw new Error("Desktop sidebar should be hidden on the Reels viewer.");
   }
 
+  await page.evaluate(() => { localStorage.setItem("nodemia.shell", "mobile"); });
   await page.setViewportSize(widths[1]);
   await page.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-app-shell", { timeout: 10000 });
