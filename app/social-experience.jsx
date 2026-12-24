@@ -627,7 +627,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
         <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
       </header>
-      {commerce?<div className="nd-post-media-detail" aria-label="Post details">
+      {commerce?<div className={hasMediaSurface?"nd-post-media-detail":"nd-post-media-detail-inline"} aria-label="Post details">
         <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>
         <strong>{post.title||post.headline||post.account}</strong>
         {post.description?<span>{post.description}</span>:null}
