@@ -1884,7 +1884,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <Avatar initials={story.initials} tone={story.tone} size="xs" photo={story.avatarUrl||story.profilePhoto}/>
             <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):"now"}</time>
             <span className="nd-story-header-spacer"/>
-            {DESKTOP_MODE?<button type="button" className="nd-story-control nd-story-play-toggle" aria-label={storyManualPaused?"Play story":"Pause story"} aria-pressed={storyManualPaused} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();setStoryManualPaused(value=>!value);}}><Icon name={storyManualPaused?"play":"pause"} size={20}/></button>:null}
+            <button type="button" className="nd-story-control nd-story-play-toggle" aria-label={storyManualPaused?"Play story":"Pause story"} aria-pressed={storyManualPaused} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();setStoryManualPaused(value=>!value);}}><Icon name={storyManualPaused?"play":"pause"} size={20}/></button>
             {isVideo?<button type="button" className="nd-story-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
             <button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>
             <button type="button" className="nd-story-control" aria-label="Close story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}><Icon name="close"/></button>
@@ -1997,6 +1997,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Home(){
+    const homeNotificationRows=[...notificationRows,...NOTIFICATIONS].filter((item,index,all)=>all.findIndex(other=>other.id===item.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5);
     return <div className="nd-home-desktop-layout">
       <section className="nd-home-feed-column">
         <div className="nd-page nd-main-page" onScroll={e=>setScrolled(e.currentTarget.scrollTop>90)}>
@@ -2021,7 +2022,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       </section>
       <aside className="nd-home-notifications" aria-label="Recent notifications">
         <header><h2>Notifications</h2><button type="button" onClick={()=>go("/notifications")}>View all</button></header>
-        {NOTIFICATIONS.slice(0,5).map(n=><button type="button" className="nd-home-notification-row" key={n.id} onClick={()=>go("/notifications")}>
+        {homeNotificationRows.map(n=><button type="button" className="nd-home-notification-row" key={n.id} onClick={()=>{markNotificationRead(n.id);go("/notifications");}}>
           <span className={"nd-home-notification-avatar tone-"+n.kind}>{n.title.split(" ").slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
           <span className="nd-home-notification-copy"><strong>{n.title}</strong><small>{n.detail}</small></span>
           {n.unread?<i aria-label="Unread"/>:null}
@@ -2269,8 +2270,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function markNotificationRead(id){
+    const readAt=Date.now();
     setUnread(rows=>rows.filter(value=>value!==id));
-    setNotificationRows(rows=>rows.map(item=>item.id===id?{...item,unread:false,readAt:Date.now()}:item));
+    setNotificationRows(rows=>{const existing=rows.find(item=>item.id===id);const source=existing||NOTIFICATIONS.find(item=>item.id===id);if(!source)return rows;return [...rows.filter(item=>item.id!==id),{...source,unread:false,readAt}].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));});
   }
   function Notifications(){
     const all=[...notificationRows,...NOTIFICATIONS].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
