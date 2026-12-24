@@ -2573,3 +2573,64 @@ html[data-shell="desktop"] .nr-reels-desktop-close { display: grid; position: ab
 html[data-shell="desktop"] .nd-sidebar-assistant { touch-action: manipulation; user-select: none; }
 html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assistant { display: none !important; }
 html[data-shell="desktop"] .nr-reels-desktop-controls button:disabled { opacity: .35; cursor: not-allowed; }
+
+
+/* Touch-first devices keep the mobile shell even when their CSS viewport is wide. */
+html[data-shell="mobile"] .nd-app-shell .nd-app-viewport {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding-bottom: calc(94px + env(safe-area-inset-bottom)) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  transform: none !important;
+}
+html[data-shell="mobile"] .nd-app-shell .nd-desktop-sidebar { display: none !important; }
+html[data-shell="mobile"] .nd-app-shell .nd-unified-nav-wrap {
+  display: flex !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+html[data-shell="mobile"] .nd-app-shell .nd-unified-bottom-nav {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+html[data-shell="mobile"] .nd-app-shell .nd-floating-controls,
+html[data-shell="mobile"] .nd-app-shell .nd-ai-fab { display: block !important; visibility: visible !important; pointer-events: auto !important; }
+html[data-shell="mobile"] .nr-home-workspace {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-shell="mobile"] .nr-home-page {
+  display: block !important;
+  width: min(100%, 760px) !important;
+  max-width: 760px !important;
+  min-width: 0 !important;
+  margin: 0 auto !important;
+  padding: 0 0 calc(var(--nr-nav-height, 0px) + 96px + env(safe-area-inset-bottom)) !important;
+}
+html[data-shell="mobile"] .nr-home-page .nr-chip-row,
+html[data-shell="mobile"] .nr-home-page .nr-stories-row,
+html[data-shell="mobile"] .nr-home-page .nr-feed-grid {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+html[data-shell="mobile"] .nr-home-notifications { display: none !important; }
+html[data-shell="mobile"] .nd-profile-desktop-layout,
+html[data-shell="mobile"] .nd-profile-aside { display: none !important; }
+html[data-shell="mobile"] .nd-profile-mobile-layout { display: flex !important; }
+html[data-shell="mobile"] .nd-chat-desktop-thread { display: none !important; }

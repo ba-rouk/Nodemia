@@ -500,6 +500,20 @@ try {
   if (await tabletPage.evaluate(() => document.documentElement.dataset.shell) !== "mobile") throw new Error("768px touch context did not keep the mobile shell.");
   await tabletPage.locator(".nd-unified-nav-wrap").waitFor({ state: "visible", timeout: 8000 });
   if (await tabletPage.locator(".nd-desktop-sidebar").isVisible()) throw new Error("Desktop sidebar appeared in 768px touch/mobile context.");
+  await tabletPage.setViewportSize({ width: 1024, height: 768 });
+  await tabletPage.waitForTimeout(200);
+  const wideTouch = await tabletPage.evaluate(() => ({
+    shell: document.documentElement.dataset.shell,
+    width: innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    sidebarDisplay: getComputedStyle(document.querySelector(".nd-desktop-sidebar")).display,
+    navDisplay: getComputedStyle(document.querySelector(".nd-unified-nav-wrap")).display,
+    notificationsDisplay: getComputedStyle(document.querySelector(".nr-home-notifications")).display,
+    viewportLeft: document.querySelector(".nd-app-viewport")?.getBoundingClientRect().left
+  }));
+  if (wideTouch.shell !== "mobile" || wideTouch.sidebarDisplay !== "none" || wideTouch.navDisplay === "none" || wideTouch.notificationsDisplay !== "none" || wideTouch.documentWidth > wideTouch.width + 1 || wideTouch.viewportLeft !== 0) {
+    throw new Error("1024px touch tablet did not retain the mobile shell: " + JSON.stringify(wideTouch));
+  }
   await tabletContext.close();
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
