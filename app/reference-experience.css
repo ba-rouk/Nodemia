@@ -1678,7 +1678,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     display: grid;
     width: 100%;
     min-height: 100%;
-    grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
     gap: clamp(22px, 2.8vw, 42px);
     padding: 0 clamp(22px, 2.6vw, 38px) 34px;
     background: var(--nd-paper);
@@ -1698,6 +1698,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
   .nr-home-page .nr-site-header { display: none !important; }
   .nr-home-page .nr-chip-row.nr-sticky-chips {
     order: 1;
+    flex-wrap: nowrap;
     position: sticky;
     top: 0;
     z-index: 20;
@@ -1754,16 +1755,17 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     padding: 10px 0 36px;
   }
   .nr-home-page .nr-post {
-    width: 100%;
-    max-width: none;
-    margin: 0;
+    width: min(100%, 530px);
+    max-width: 530px;
+    align-self: center;
+    margin: 0 auto;
     border: 1px solid var(--nd-border);
     border-radius: 18px;
     overflow: hidden;
     background: #fff;
     box-shadow: 0 3px 18px rgba(15,45,30,.045);
   }
-  .nr-home-page .nr-post-head { padding: 0 16px; }
+  .nr-home-page .nr-post-head:not(.nr-post-head-overlay) { padding: 0 16px; }
   .nr-home-page .nr-photo { width: 100%; aspect-ratio: 2.1 / 1; height: auto; }
   .nr-home-page .nr-actions { padding: 7px 14px; }
   .nr-home-page .nr-caption { padding: 0 14px 13px; }
@@ -2429,8 +2431,8 @@ html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
   html[data-shell="desktop"] .nr-home-notification-text small { font-size: 13px !important; }
 }
 @media (max-width: 1279px) {
-  html[data-shell="desktop"] .nd-home-desktop-layout { grid-template-columns: minmax(0, 1.55fr) minmax(260px, .9fr); gap: 18px; padding-inline: 16px; }
-  html[data-shell="desktop"] .nd-home-notifications { display: block !important; padding-left: 16px; }
+  html[data-shell="desktop"] .nr-home-workspace { grid-template-columns: minmax(0, 1.55fr) minmax(260px, .9fr); gap: 18px; padding-inline: 16px; }
+  html[data-shell="desktop"] .nr-home-notifications { display: block !important; padding-left: 16px; }
 }
 
 /* Desktop post card variant extends the common card and shared store actions. */
@@ -2812,9 +2814,10 @@ html[data-shell="desktop"] .nd-home-notifications { min-width: 0; padding-left: 
 .nd-home-feed-column .nd-feed-modes::-webkit-scrollbar { display: none; }
 .nd-home-feed-column .nd-feed-modes .nd-chip,
 .nd-home-feed-column .nd-feed-modes .nd-add-mode { flex: 0 0 auto; }
-@media (max-width: 1023px) {
-  html[data-shell="desktop"] .nd-home-desktop-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .68fr); gap: 10px; padding-inline: 10px; }
-  html[data-shell="desktop"] .nd-home-notifications { display: block !important; }
+@media (max-width: 1023px) and (min-width: 700px) {
+  html[data-shell="desktop"] .nr-home-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .68fr); gap: 10px; padding-inline: 10px; }
+  html[data-shell="desktop"] .nr-home-notifications { display: block !important; padding-left: 10px; }
+  html[data-shell="desktop"] .nr-home-page .nr-post, html[data-shell="desktop"] .nr-home-page .nd-post-card { width: min(100%, 530px); max-width: 530px; align-self: center; }
 }
 
 /* Story controls sit directly on the story media, with the existing warm glass backdrop. */
@@ -2849,4 +2852,38 @@ html[data-shell="desktop"] .nd-home-notifications { min-width: 0; padding-left: 
 @media (max-width: 699px) {
   .nd-story-stage-content { padding-top: 58px; padding-bottom: 70px; }
   .nd-story-viewer-footer { bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+
+
+/* Active ReferenceExperience Home feed: keep its content and notifications balanced. */
+html[data-shell="desktop"] .nr-home-page .nd-post-card {
+  width: min(100%, 530px);
+  max-width: 530px;
+  align-self: center;
+  margin-inline: auto;
+}
+.nr-photo { position: relative; }
+.nr-post-head-overlay {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: 0;
+  left: 0;
+  min-height: 66px;
+  height: auto;
+  padding: 10px 14px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(0,0,0,.66), rgba(0,0,0,0));
+}
+.nr-post-head-overlay .nr-post-author strong,
+.nr-post-head-overlay .nr-post-author small { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+.nr-post-head-overlay .nr-more { color: #fff; background: rgba(0,0,0,.18); }
+.nr-photo-overlay { z-index: 2; }
+.nr-post-time { display: block; padding: 0 14px 12px; color: var(--nd-muted); font-size: 12px; }
+.nr-home-page .nr-actions { flex-wrap: nowrap !important; white-space: nowrap; }
+.nr-home-page .nr-business-actions { max-width: 62%; overflow-x: auto; }
+.nr-home-page .nr-feed-grid { align-items: stretch; }
+@media (max-width: 699px) {
+  html[data-shell="desktop"] .nr-home-workspace { display: grid; grid-template-columns: minmax(0,1fr); }
+  html[data-shell="desktop"] .nr-home-notifications { position: relative; display: block !important; height: auto; padding: 18px 14px 30px; border-left: 0; border-top: 1px solid var(--nd-border); }
 }
