@@ -164,6 +164,9 @@ try {
     throw new Error("Reels feed does not end at the navigation edge: " + JSON.stringify(reelGeometry));
   }
 
+  // Switch the same desktop browser session to its explicit desktop shell.
+  // Shell selection is locked at navigation time and must not follow viewport width.
+  await page.evaluate(() => { localStorage.setItem("nodemia.shell", "desktop"); });
   // Desktop-only workspace checks. These assertions run after the mobile flows
   // and explicitly verify that the screenshot layout is not applied to mobile.
   await page.setViewportSize(widths[3]);
