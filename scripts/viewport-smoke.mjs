@@ -194,10 +194,22 @@ try {
   }
   const desktopHome = await page.evaluate(() => ({
     columns: getComputedStyle(document.querySelector(".nr-home-workspace")).gridTemplateColumns,
-    posts: document.querySelectorAll(".nr-home-page .nr-feed-grid .nr-post").length,
+    posts: document.querySelectorAll(".nr-home-page .nr-feed-grid .nd-post-card").length,
     notifications: !!document.querySelector(".nr-home-notifications")
   }));
   if (!desktopHome.notifications || desktopHome.posts < 1) throw new Error("Desktop Home feed/notifications layout did not render: " + JSON.stringify(desktopHome));
+  const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
+  await productCard.waitFor({state:"visible",timeout:8000});
+  if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
+  if(!(await productCard.locator(".nd-post-head-overlay").isVisible()))throw new Error("Creator identity is not positioned over the post media.");
+  const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
+  if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
+  const categories=page.locator(".nr-home-page .nr-chip-row.nr-sticky-chips");
+  if(!(await categories.isVisible()))throw new Error("Desktop feed category row is missing.");
+  await page.getByRole("button",{name:"Football",exact:true}).click();
+  if(!(await categories.getByRole("button",{name:"Football",exact:true}).getAttribute("aria-pressed")==="true"))throw new Error("Feed category selection is not wired to the active feed state.");
+  await page.getByRole("button",{name:"For you",exact:true}).click();
+
 
   await page.goto(baseURL + "/messages", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state", { timeout: 12000 });
@@ -299,7 +311,7 @@ try {
     await productMenu.click({ timeout: 5000 });
   } catch (error) {
     const interactionGeometry = await page.evaluate(() => {
-      const post = document.querySelector(".nr-feed-grid .nr-post");
+      const post = document.querySelector(".nr-feed-grid .nd-post-card, .nr-feed-grid .nr-post");
       const button = document.querySelector('button[aria-label="More post options"]');
       const feed = document.querySelector(".nr-home-page .nr-feed-grid");
       const panel = document.querySelector(".nr-home-notifications");
@@ -519,9 +531,18 @@ try {
     throw new Error("Desktop notifications panel did not appear at WIDE.");
   }
   await desktopPage.setViewportSize({ width: 1024, height: 768 });
-  if (await desktopPage.locator(".nr-home-notifications").isVisible().catch(()=>false)) {
-    throw new Error("Desktop notifications panel should be hidden below WIDE.");
+  if (await desktopPage.locator(".nr-home-notifications").isVisible().catch(()=>false) !== true) {
+    throw new Error("Notifications panel became hidden at a narrow desktop width.");
   }
+  await desktopPage.setViewportSize({width:800,height:900});
+  const narrowHome=await desktopPage.evaluate(()=>({shell:document.documentElement.dataset.shell,notifications:getComputedStyle(document.querySelector(".nr-home-notifications")).display,sidebar:getComputedStyle(document.querySelector(".nd-desktop-sidebar")).display,feedWidth:document.querySelector(".nr-home-page")?.getBoundingClientRect().width,categoryTop:document.querySelector(".nr-chip-row.nr-sticky-chips")?.getBoundingClientRect().top,documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth}));
+  if(narrowHome.shell!=="desktop"||narrowHome.notifications==="none"||narrowHome.sidebar==="none"||narrowHome.documentWidth>narrowHome.viewportWidth+1)throw new Error("Narrow desktop Home lost its workspace regions or overflowed: "+JSON.stringify(narrowHome));
+  await desktopPage.goto(baseURL+"/settings/profile",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nd-settings-two-column",{timeout:8000});
+  if(await desktopPage.locator(".nd-settings-detail").getByText("Bio",{exact:true}).count())throw new Error("Bio field is still present in Edit profile settings.");
+  const communityToggle=desktopPage.getByRole("switch",{name:"Show Threads / Community badge"});
+  if(!(await communityToggle.isChecked().catch(async()=>await communityToggle.getAttribute("aria-checked")==="true")))throw new Error("Community badge preference is not enabled by default.");
+  await desktopPage.getByRole("heading",{name:"Notifications"}).waitFor({state:"visible"}).catch(()=>{});
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
