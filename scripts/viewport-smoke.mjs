@@ -49,7 +49,7 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: widths[0] });
 await context.addInitScript(({ savedSession }) => {
   localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
-  localStorage.setItem("nodemia.shell", "mobile");
+  if (!localStorage.getItem("nodemia.shell")) localStorage.setItem("nodemia.shell", "mobile");
 }, { savedSession: session });
 
 const page = await context.newPage();
