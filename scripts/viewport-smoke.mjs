@@ -235,8 +235,23 @@ try {
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
   await page.locator(".nd-desktop-sidebar").hover();
-  await page.getByRole("button", { name: "Create/Post" }).click();
-  await page.waitForSelector(".nd-create-dialog", { timeout: 8000 });
+  const createNavigation = page.getByRole("button", { name: "Create/Post" });
+  await createNavigation.click();
+  try {
+    await page.waitForSelector(".nd-create-dialog", { timeout: 8000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      shell: document.documentElement.dataset.shell,
+      shellPreference: localStorage.getItem("nodemia.shell"),
+      route: document.querySelector(".nd-app-shell")?.getAttribute("data-route"),
+      sidebarButtons: [...document.querySelectorAll(".nd-desktop-sidebar button")].map(button => ({ label: button.innerText, aria: button.getAttribute("aria-label"), expanded: button.getAttribute("aria-expanded") })),
+      sheets: [...document.querySelectorAll(".nd-bottom-sheet")].map(sheet => sheet.innerText.slice(0, 400)),
+      createDialog: !!document.querySelector(".nd-create-dialog"),
+      createMenu: !!document.querySelector(".nd-create-menu"),
+      body: document.body.innerText.slice(-900)
+    }));
+    throw new Error("Desktop Create dialog did not open: " + JSON.stringify(state));
+  }
   await page.locator("#nd-create-desktop-file").setInputFiles({
     name: "nodemia-test.png",
     mimeType: "image/png",
