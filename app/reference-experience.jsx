@@ -478,8 +478,8 @@ function ScaledPhonePreview({ children }) {
 }
 
 export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
-  const productPost={id:"product",type:"product",account:"Mossgrove Studio",initials:"MS",verified:true,category:"Product",location:"Kigali, Rwanda",title:"Minimal Desk Lamp",description:"Warm emerald anodized finish",price:75000,priceLabel:"75,000 RWF",stock:8,likes:486,comments:18,shares:7,mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"};
-  const hotelPost={id:"hotel",type:"hotel",account:"Kivu View Lodge",initials:"KV",verified:true,category:"Hotel",location:"Rubavu, Rwanda",title:"Escape to the water",description:"A quiet stay on the shores of Lake Kivu.",price:185000,priceLabel:"185,000 RWF / night",likes:1204,comments:26,shares:19,mediaUrl:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85"};
+  const productPost={id:"product",type:"product",account:"Mossgrove Studio",initials:"MS",verified:true,category:"Product",location:"Kigali, Rwanda",title:"Minimal Desk Lamp",description:"Warm emerald anodized finish",price:75000,priceLabel:"75,000 RWF",stock:8,likes:486,caption:"A considered light for focused work.",timeLabel:"2h",comments:18,shares:7,mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"};
+  const hotelPost={id:"hotel",type:"hotel",account:"Kivu View Lodge",initials:"KV",verified:true,category:"Hotel",location:"Rubavu, Rwanda",title:"Escape to the water",description:"A quiet stay on the shores of Lake Kivu.",price:185000,priceLabel:"185,000 RWF / night",rating:"4.8",suiteTitle:"Lake Kivu Garden Suite",amenities:["Wi-Fi","Breakfast","Lake view"],likes:1204,caption:"A quiet stay on the shores of Lake Kivu.",timeLabel:"5h",comments:26,shares:19,mediaUrl:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85"};
   const [category, setCategory] = useState("For you");
   const [liked, setLiked] = useState({ product: false, hotel: false });
   const [publishMode, setPublishMode] = useState("mobile");
@@ -600,7 +600,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
             <ChatButton target="product" label="Chat with Mossgrove Studio"/>
           </div>
         </div>
-        <p className="nr-caption"><strong>{productPost.account}</strong> • {productPost.caption||"A considered light for focused work."}</p>
+        <p className="nr-caption"><strong>{productPost.account}</strong> • {productPost.caption}</p><time className="nr-post-time">{productPost.timeLabel}</time>
       </article>:null}
       {(category==="For you"||category==="Local business")?<article className="nr-post">
         <LakeArtwork post={hotelPost} onMore={event=>openPostOptions("hotel",event)}/>
@@ -608,7 +608,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           <div className="nr-social-actions">
             <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",hotelPost.likes)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",hotelPost.likes).toLocaleString("en-US")}</span></button>
             <button className="nr-metric" aria-label={hotelPost.comments+" comments"} onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>{hotelPost.comments}</span></button>
-            <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/></button>
+            <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/><span>{hotelPost.shares}</span></button>
           </div>
           <div className="nr-business-actions">
             <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
@@ -617,8 +617,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
             <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
           </div>
         </div>
-        <p className="nr-caption"><strong>{hotelPost.account}</strong> • {hotelPost.caption||hotelPost.description}</p>
-        <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>4.8 • Lake Kivu Garden Suite</div><div className="nr-hotel-price">185,000 RWF <small>/ night</small></div></div><div className="nr-amenities">Wi-Fi • Breakfast • Lake view</div><div className="nr-hotel-rule"/></div>
+        <p className="nr-caption"><strong>{hotelPost.account}</strong> • {hotelPost.caption}</p><time className="nr-post-time">{hotelPost.timeLabel}</time>
+        <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>{hotelPost.rating} • {hotelPost.suiteTitle}</div><div className="nr-hotel-price">{hotelPost.priceLabel}</div></div><div className="nr-amenities">{hotelPost.amenities.join(" • ")}</div><div className="nr-hotel-rule"/></div>
       </article>:null}
       {category==="For you"?<SuggestedForYou/>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
