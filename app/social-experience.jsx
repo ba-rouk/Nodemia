@@ -617,18 +617,29 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const pollTotal=pollCounts.reduce((sum,value)=>sum+value,0);
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
   return <article className="nd-post-card" data-post-id={post.id}>
-    <header className="nd-post-head">
-      <Avatar initials={post.initials} tone={post.tone}/>
-      <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{post.detail}</small></div>
-      {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
-      <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
-    </header>
-    <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels}/>
+    <div className="nd-post-media-stage">
+      <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels}/>
+      <header className="nd-post-head nd-post-head-overlay">
+        <Avatar initials={post.initials} tone={post.tone}/>
+        <div className="nd-post-who"><strong>{post.account} {post.verified?<Verified/>:null}</strong><small>{[post.category,post.location||post.detail].filter(Boolean).join(" · ")}</small></div>
+        {!commerce?<button type="button" className={"nd-follow-pill"+(following[resolveFollowId(post.account)]?" is-following":"")} aria-label={(following[resolveFollowId(post.account)]?"Unfollow ":"Follow ")+post.account} aria-pressed={!!following[resolveFollowId(post.account)]} onClick={()=>onAction(post,"Follow")}>{following[resolveFollowId(post.account)]?"Following":"Follow"}</button>:null}
+        <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
+      </header>
+      {commerce?<div className="nd-post-media-detail" aria-label="Post details">
+        <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>
+        <strong>{post.title||post.headline||post.account}</strong>
+        {post.description?<span>{post.description}</span>:null}
+        {post.price!==undefined&&post.price!==null?<b><Money value={post.price}/></b>:null}
+        {post.stock!==undefined&&post.stock!==null?<em>{post.stock} in stock</em>:null}
+        {post.type==="hotel"&&post.rating?<span>★ {post.rating} · {post.amenities?.join(" · ")}</span>:null}
+        {post.type==="event"&&post.venue?<span>{post.venue}</span>:null}
+      </div>:null}
+    </div>
     <div className="nd-post-actions">
       <div className="nd-post-social-actions">
         <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{post.likes}</span>}</button>
         <button onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={22}/><span>{post.comments}</span></button>
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/></button>
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined?<span>{post.shares}</span>:null}</button>
       </div>
       {commerce?<div className="nd-transaction-actions">
         {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} onClick={()=>onAction(post,action)}>{label}</button>)}
@@ -648,12 +659,6 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     {post.aiAssisted?<span className="nd-ai-generated-chip">AI-generated</span>:null}
     {post.prompt?.text?<div className="nd-post-prompt"><b>{post.prompt.text}</b><button type="button" onClick={()=>onComments(post)}>Reply</button></div>:null}
     {post.poll?.question?<div className="nd-post-poll"><strong>{post.poll.question}</strong>{pollEnded?<small>Ended</small>:null}{(post.poll.options||[]).map((option,index)=><button key={index} type="button" className={pollVote===index?"is-selected":""} disabled={pollEnded||pollVote!==null} onClick={()=>vote(index)}><span>{option}</span>{pollVote!==null||pollEnded?<i style={{width:(pollTotal?pollCounts[index]/pollTotal*100:0)+"%"}}/>:null}{pollVote!==null||pollEnded?<b>{pollTotal?Math.round(pollCounts[index]/pollTotal*100):0}%</b>:null}</button>)}{pollVote!==null?<small>{pollTotal} votes</small>:null}</div>:null}
-    {post.type==="product"?<div className="nd-product-inline"><div><small>MOSSGROVE OBJECTS</small><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div><em>{post.stock} in stock</em></div>:null}
-    {post.type==="hotel"?<div className="nd-post-extra"><strong>★ {post.rating} · {post.title}</strong><span><Money value={post.price}/> / night</span><p>{post.amenities.join(" · ")}</p></div>:null}
-    {post.type==="music"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span></div>:null}
-    {post.type==="event"?<div className="nd-post-extra"><strong>{post.title}</strong><span>18 Jan · 10:00 · {post.venue}</span><b><Money value={post.price}/></b></div>:null}
-    {post.type==="service"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><small>{post.response}</small><b><Money value={post.price}/></b></div>:null}
-    {post.type==="education"?<div className="nd-post-extra"><strong>{post.title}</strong><span>{post.description}</span><b><Money value={post.price}/></b></div>:null}
   </article>;
 }
 
