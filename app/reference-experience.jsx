@@ -449,6 +449,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [savedPosts, setSavedPosts] = useState({});
   const [savedFilter, setSavedFilter] = useState("All");
   const suggestionsTrackRef = useRef(null);
+  const categoryNavRef = useRef(null);
+  useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
   const toggleLike = (key, initial) => setLiked(v => ({ ...v, [key]: !v[key] }));
@@ -524,7 +526,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
-    <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+    <nav ref={categoryNavRef} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
     <div className="nr-stories-row" aria-label="Stories">
