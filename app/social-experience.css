@@ -3869,3 +3869,18 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-settings-secondary-nav>button { min-width: 0; font-size: 12px; }
   .nd-settings-detail { padding-top: 0; }
 }
+
+
+@media (max-width: 699px) {
+  .nd-story-viewer-header .nd-story-control,
+  .nd-story-viewer-header .nd-story-owner-menu-trigger {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+  .nd-story-viewer-header strong { max-width: 78px; }
+  .nd-story-viewer-footer {
+    bottom: calc(10px + env(safe-area-inset-bottom) + var(--kb-inset, 0px));
+  }
+}
