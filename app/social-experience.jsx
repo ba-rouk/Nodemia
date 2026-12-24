@@ -576,10 +576,10 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const m=post.media;
   if(m==="match") return <div className="nd-media nd-media-match"><span>LIVE MATCHDAY</span><strong>{post.headline}</strong></div>;
   if(m==="product") return <div className="nd-media nd-media-product"><div className="nd-lamp-art"><i/><b/></div><span>{post.account||post.title||"Product"}</span></div>;
-  if(m==="hotel") return <div className="nd-media nd-media-hotel"><small>LAKE KIVU · RWANDA</small><strong>Escape to the water</strong></div>;
+  if(m==="hotel") return <div className="nd-media nd-media-hotel"><small>{post.location||post.category||post.account}</small><strong>{post.title||post.headline||post.caption}</strong></div>;
   if(m==="music") return <div className="nd-media nd-media-music"><b>▶</b><strong>{post.title}</strong><div className="nd-wave">{Array.from({length:25},(_,i)=><i key={i} style={{height:(8+(i*11)%24)+"px"}}/>)}</div></div>;
-  if(m==="event") return <div className="nd-media nd-media-event"><small>UP NEXT · KIGALI</small><strong>DESIGN<br/>SYSTEMS</strong><span>01 / 18 · KIGALI</span></div>;
-  if(m==="service") return <div className="nd-media nd-media-service"><strong>MAKE YOUR<br/>BRAND MEAN<br/>SOMETHING.</strong></div>;
+  if(m==="event") return <div className="nd-media nd-media-event"><small>{post.eventDate||post.venue||post.location||post.category}</small><strong>{post.title||post.headline||post.caption}</strong><span>{post.venue||post.location||""}</span></div>;
+  if(m==="service") return <div className="nd-media nd-media-service"><strong>{post.title||post.headline||post.caption}</strong></div>;
   if(m==="education") return <div className="nd-media nd-media-education"><small>{post.category||post.account}</small><strong>{post.title||post.headline||post.caption}</strong></div>;
   return null;
 }
@@ -631,7 +631,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>
         <strong>{post.title||post.headline||post.account}</strong>
         {post.description?<span>{post.description}</span>:null}
-        {post.price!==undefined&&post.price!==null?<b><Money value={post.price}/></b>:null}
+        {post.price!==undefined&&post.price!==null&&Number(post.price)>0?<b><Money value={post.price}/></b>:null}
         {post.stock!==undefined&&post.stock!==null?<em>{post.stock} in stock</em>:null}
         {post.type==="hotel"&&post.rating?<span>★ {post.rating} · {post.amenities?.join(" · ")}</span>:null}
         {post.type==="event"&&post.venue?<span>{post.venue}</span>:null}
