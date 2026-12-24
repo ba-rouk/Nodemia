@@ -477,7 +477,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const productPost={id:"product",type:"product",account:"Mossgrove Studio",initials:"MS",verified:true,category:"Product",location:"Kigali, Rwanda",title:"Minimal Desk Lamp",description:"Warm emerald anodized finish",price:75000,priceLabel:"75,000 RWF",stock:8,likes:486,caption:"A considered light for focused work.",timeLabel:"2h",comments:18,shares:7,mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"};
   const hotelPost={id:"hotel",type:"hotel",account:"Kivu View Lodge",initials:"KV",verified:true,category:"Hotel",location:"Rubavu, Rwanda",title:"Escape to the water",description:"A quiet stay on the shores of Lake Kivu.",price:185000,priceLabel:"185,000 RWF / night",rating:"4.8",suiteTitle:"Lake Kivu Garden Suite",amenities:["Wi-Fi","Breakfast","Lake view"],likes:1204,caption:"A quiet stay on the shores of Lake Kivu.",timeLabel:"5h",comments:26,shares:19,mediaUrl:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85"};
   const [category, setCategory] = useState("For you");
@@ -552,7 +552,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
 
-  const Home = () => <div className="nr-home-workspace"><section className="nr-home-page">
+  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
     <header className="nr-site-header">
       <div className="nr-site-header-inner">
         <button className="nr-home-create" aria-label="Create a post" onClick={() => window.matchMedia("(min-width: 700px)").matches ? onOpenSheet?.({kind:"create"}) : go("/create/media")}><Icon name="plus" size={25}/></button>
@@ -563,6 +563,12 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
+    <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+      {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
+        <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")}
+          aria-pressed={category === item} onClick={() => item === "+" ? go("/settings/feed") : setCategory(item)}>{item}</button>
+      )}
+    </nav>
     <div className="nr-stories-row" aria-label="Stories">
       {stories.map((story, index) => <div className="nr-story-tile" key={story.id}>
         <button type="button" className="nr-story-tile-open" onClick={()=>{
@@ -578,48 +584,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         {story.own?<button type="button" className="nr-story-add" aria-label="Add another story" title="Add another story" onClick={event=>{event.stopPropagation();onAddStory?.();}}><Icon name="plus" size={14}/></button>:null}
       </div>)}
     </div>
-    <nav className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
-      {["For you", "Football", "Music", "Tech", "Local business", "+"].map(item =>
-        <button key={item} className={"nr-chip" + (category === item ? " is-active" : "") + (item === "+" ? " nr-plus-chip" : "")}
-          aria-pressed={category === item} onClick={() => item === "+" ? go("/settings/feed") : setCategory(item)}>{item}</button>
-      )}
-    </nav>
+
     <main className="nr-feed-grid">
-      {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <LampArtwork post={productPost} onMore={event=>openPostOptions("product",event)}/>
-        <div className="nr-actions">
-          <div className="nr-social-actions">
-            <button className={"nr-metric" + (liked.product ? " is-liked" : "")} aria-label="Like product post" aria-pressed={!!liked.product} onClick={() => toggleLike("product",productPost.likes)}><Icon name={liked.product ? "heartFill" : "heart"} size={22}/><span>{likeCount("product",productPost.likes)}</span></button>
-            <button className="nr-metric" aria-label={productPost.comments+" comments"} onClick={() => onChat?.("product")}><Icon name="message" size={22}/><span>{productPost.comments}</span></button>
-            <button className="nr-metric" aria-label="Share product post" onClick={() => onOpenShare?.({type:"product",id:"mossgrove-lamp"})}><Icon name="send" size={22}/><span>{productPost.shares}</span></button>
-          </div>
-          <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => openProductDetails("product")}>Details</button>
-            <button className="nr-action-pill nr-buy-pill" onClick={() => openProductDetails("product")}>Buy</button>
-            <CartButton kind="product"/>
-            <ChatButton target="product" label="Chat with Mossgrove Studio"/>
-          </div>
-        </div>
-        <p className="nr-caption"><strong>{productPost.account}</strong> • {productPost.caption}</p><time className="nr-post-time">{productPost.timeLabel}</time>
-      </article>:null}
-      {(category==="For you"||category==="Local business")?<article className="nr-post">
-        <LakeArtwork post={hotelPost} onMore={event=>openPostOptions("hotel",event)}/>
-        <div className="nr-actions">
-          <div className="nr-social-actions">
-            <button className={"nr-metric" + (liked.hotel ? " is-liked" : "")} aria-label="Like hotel post" aria-pressed={!!liked.hotel} onClick={() => toggleLike("hotel",hotelPost.likes)}><Icon name={liked.hotel ? "heartFill" : "heart"} size={22}/><span>{likeCount("hotel",hotelPost.likes).toLocaleString("en-US")}</span></button>
-            <button className="nr-metric" aria-label={hotelPost.comments+" comments"} onClick={() => onChat?.("hotel")}><Icon name="message" size={22}/><span>{hotelPost.comments}</span></button>
-            <button className="nr-metric" aria-label="Share hotel post" onClick={() => onOpenShare?.({type:"product",id:"kivu-lodge"})}><Icon name="send" size={22}/><span>{hotelPost.shares}</span></button>
-          </div>
-          <div className="nr-business-actions">
-            <button className="nr-action-pill" onClick={() => openProductDetails("hotel")}>Check</button>
-            <button className="nr-action-pill nr-book-pill" onClick={() => openProductDetails("hotel")}>Book</button>
-            <CartButton kind="hotel"/>
-            <ChatButton target="hotel" label="Chat with Kivu View Lodge"/>
-          </div>
-        </div>
-        <p className="nr-caption"><strong>{hotelPost.account}</strong> • {hotelPost.caption}</p><time className="nr-post-time">{hotelPost.timeLabel}</time>
-        <div className="nr-hotel-info"><div className="nr-hotel-top"><div className="nr-rating"><span>★</span>{hotelPost.rating} • {hotelPost.suiteTitle}</div><div className="nr-hotel-price">{hotelPost.priceLabel}</div></div><div className="nr-amenities">{hotelPost.amenities.join(" • ")}</div><div className="nr-hotel-rule"/></div>
-      </article>:null}
       {category==="For you"?<SuggestedForYou/>:null}
       {posts.filter(post=>category==="For you"||post.category===category).map(post => renderPost ? renderPost(post) : null)}
     </main>
@@ -627,13 +593,13 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </section>
     <aside className="nr-home-notifications" aria-label="Recent notifications">
       <header><h2>Notifications</h2><button type="button" onClick={()=>go("/notifications")}>View all</button></header>
-      {(notifications||[]).slice(0,5).map((notice,index)=><button type="button" className="nr-home-notification" key={notice.id||index} onClick={()=>go("/notifications")}>
+      {homeNotifications.map((notice,index)=><button type="button" className="nr-home-notification" key={notice.id||index} onClick={()=>{onMarkNotificationRead(notice.id);go("/notifications");}}>
         <span className={"nr-home-notification-avatar nr-notice-"+(notice.kind||"default")}>{String(notice.title||"N").split(" ").slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span>
         <span className="nr-home-notification-text"><strong>{notice.title}</strong><small>{notice.detail}</small></span>
         {notice.unread?<i aria-label="Unread"/>:null}
       </button>)}
     </aside>
-  </div>;
+  </div>; };
 
   const Profile = () => <div className="nr-profile-page">
     <header className="nr-profile-header"><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">BR</div><div className="nr-profile-name">nodemia</div><div className="nr-profile-location">Creator &amp; Builder • Kigali, Rwanda</div>
