@@ -315,7 +315,11 @@ try {
       };
       const b = button?.getBoundingClientRect();
       const hit = b ? document.elementFromPoint(b.left+b.width/2,b.top+b.height/2) : null;
-      return { viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, shell:rect(shell), viewport:rect(viewport), workspace:rect(workspace), homePage:rect(homePage), post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel), hit:hit?{tag:hit.tagName,cls:hit.className,aria:hit.getAttribute("aria-label")}:null };
+      const viewportRules = [...document.styleSheets].flatMap(sheet => {
+        try { return [...sheet.cssRules].map(rule => rule.cssText).filter(text => text.includes("nd-app-viewport") && (text.includes("sidebar-expanded") || text.includes("data-shell"))); }
+        catch { return []; }
+      }).slice(-30);
+      return { shellClasses:shell?.className, rootShell:document.documentElement.dataset.shell, viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, viewportRules, shell:rect(shell), viewport:rect(viewport), workspace:rect(workspace), homePage:rect(homePage), post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel), hit:hit?{tag:hit.tagName,cls:hit.className,aria:hit.getAttribute("aria-label")}:null };
     });
     throw new Error("Desktop post control was blocked: " + JSON.stringify(interactionGeometry) + " | " + error.message);
   }
