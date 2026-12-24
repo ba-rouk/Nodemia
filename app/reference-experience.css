@@ -1300,10 +1300,11 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 
 /* Nodemia desktop workspace: fixed left rail, Home feed + notifications, and a 40/60 inbox. */
 @media (min-width: 1024px) {
-  .nd-app-shell:not(.nd-no-sidebar) .nd-app-viewport {
+  html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-app-viewport {
     position: absolute !important;
-    inset: 0 0 0 88px !important;
-    width: calc(100% - 88px) !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    max-width: none !important;
     height: 100dvh !important;
     min-height: 100dvh !important;
     max-height: 100dvh !important;
@@ -1312,13 +1313,14 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     overflow-x: hidden !important;
     overflow-y: auto !important;
     background: var(--nd-paper) !important;
-    transition: inset .2s ease, width .2s ease;
+    transition: none !important;
   }
-  .nd-app-shell.nd-sidebar-expanded:not(.nd-no-sidebar) .nd-app-viewport,
-  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover ~ .nd-app-viewport,
-  .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within ~ .nd-app-viewport {
-    left: 232px !important;
-    width: calc(100% - 232px) !important;
+  html[data-shell="desktop"] .nd-app-shell.nd-sidebar-expanded:not(.nd-no-sidebar) .nd-app-viewport,
+  html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:hover ~ .nd-app-viewport,
+  html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar:focus-within ~ .nd-app-viewport {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
   }
   .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
     position: absolute !important;
@@ -2116,3 +2118,519 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 @media(prefers-reduced-motion:reduce) {
   .nr-reel-desktop-progress>span { transition:none; }
 }
+
+
+/* Device-selected application shell and centered desktop feed. */
+html[data-shell="desktop"] body { background: var(--nd-white); font-family: 'Figtree','Albert Sans',system-ui,Roboto,sans-serif !important; font-size: 14px !important; letter-spacing: 0 !important; }
+html[data-shell="desktop"] .nd-story-desktop-brand { display: block; }
+html[data-shell="desktop"] .nd-story-desktop-close { display: grid; }
+html[data-shell="desktop"] .nd-story-desktop-account-controls { display: flex; }
+html[data-shell="desktop"] .nd-story-desktop-neighbors { display: flex; }
+html[data-shell="desktop"] .nd-app-shell,
+html[data-shell="desktop"] .nd-app-shell.nd-reference-shell {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+html[data-shell="desktop"] .nd-app-viewport,
+html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-app-viewport {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: var(--nd-white);
+}
+html[data-shell="desktop"] .nd-app-shell .nd-app-viewport,
+html[data-shell="desktop"] .nd-app-shell.nd-sidebar-expanded .nd-app-viewport {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  transform: none !important;
+}
+html[data-shell="desktop"] .nr-home-workspace {
+  max-width: none !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
+  position: fixed !important;
+  z-index: var(--z-nav, 50) !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  display: flex !important;
+  width: var(--sb-open) !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  padding: 0 12px 12px !important;
+  border: 0 !important;
+  border-right: 1px solid var(--nd-border) !important;
+  border-radius: 0 !important;
+  background: var(--nd-white) !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  transition: width 200ms ease !important;
+}
+html[data-shell="desktop"][data-sidebar="rail"] .nd-desktop-sidebar { width: var(--sb-rail) !important; }
+html[data-shell="desktop"] .nd-sidebar-header {
+  display: flex;
+  height: 72px;
+  min-height: 72px;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: visible;
+}
+html[data-shell="desktop"] .nd-sidebar-wordmark { color: var(--nd-green); font-size: 21px; font-weight: 800; }
+html[data-shell="desktop"] .nd-sidebar-collapse {
+  position: absolute !important;
+  z-index: 2;
+  top: 14px !important;
+  right: -23px !important;
+  display: grid !important;
+  width: 44px !important;
+  height: 44px !important;
+  place-items: center;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--nd-ink) !important;
+}
+html[data-shell="desktop"] .nd-sidebar-collapse>span {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--nd-border);
+  border-radius: 50%;
+  background: var(--nd-white);
+}
+html[data-shell="desktop"] .nd-desktop-sidebar nav {
+  display: flex !important;
+  min-height: 0;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 !important;
+}
+html[data-shell="desktop"] .nd-desktop-sidebar nav>button,
+html[data-shell="desktop"] .nd-sidebar-bottom-link {
+  position: relative;
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0;
+  height: 40px !important;
+  min-height: 40px !important;
+  flex: 0 0 40px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--nd-ink) !important;
+  text-align: left !important;
+}
+html[data-shell="desktop"] .nd-desktop-sidebar nav>button svg,
+html[data-shell="desktop"] .nd-sidebar-bottom-link>svg { width: 20px !important; height: 20px !important; flex: 0 0 20px !important; }
+html[data-shell="desktop"] .nd-desktop-sidebar nav>button span,
+html[data-shell="desktop"] .nd-sidebar-bottom-link>span:last-child {
+  display: inline !important;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-shell="desktop"][data-sidebar="rail"] .nd-desktop-sidebar nav>button,
+html[data-shell="desktop"][data-sidebar="rail"] .nd-sidebar-bottom-link { justify-content: center !important; gap: 0 !important; padding: 0 !important; }
+html[data-shell="desktop"][data-sidebar="rail"] .nd-desktop-sidebar nav>button span,
+html[data-shell="desktop"][data-sidebar="rail"] .nd-sidebar-bottom-link>span:last-child { display: none !important; }
+html[data-shell="desktop"] .nd-desktop-sidebar nav>button.is-active,
+html[data-shell="desktop"] .nd-sidebar-bottom-link.is-active { background: var(--nd-mint) !important; color: var(--nd-green) !important; }
+html[data-shell="desktop"] .nd-sidebar-unread {
+  position: absolute;
+  top: 7px;
+  left: 25px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nd-orange);
+}
+html[data-shell="desktop"] .nd-sidebar-bottom-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+html[data-shell="desktop"] .nd-sidebar-assistant .nd-sidebar-ai-mark {
+  display: grid !important;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--nd-green);
+  color: var(--nd-white);
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1;
+}
+html[data-shell="desktop"][data-sidebar="rail"] .nd-sidebar-assistant .nd-sidebar-ai-mark { width: 22px; height: 22px; }
+html[data-shell="desktop"] .nd-sidebar-bottom-link { cursor: pointer; }
+html[data-shell="desktop"] .nd-desktop-sidebar button:focus-visible { outline: 2px solid var(--nd-green); outline-offset: 2px; }
+html[data-shell="desktop"] .nd-unified-nav-wrap,
+html[data-shell="desktop"] .nd-floating-controls,
+html[data-shell="desktop"] .nd-ai-fab,
+html[data-shell="desktop"] .nd-mobile-dock { display: none !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-shell="desktop"] .nd-app-shell:not(.nd-no-sidebar) .nd-app-viewport { left: 0 !important; right: 0 !important; margin: 0 !important; }
+html[data-shell="desktop"] .nd-app-shell.nd-no-sidebar .nd-app-viewport { left: 0 !important; width: 100% !important; }
+html[data-shell="desktop"] .nd-app-viewport>.nd-page,
+html[data-shell="desktop"] .nd-app-viewport .nd-profile-page,
+html[data-shell="desktop"] .nd-app-viewport .nr-profile-page,
+html[data-shell="desktop"] .nd-app-viewport .nr-reels-page { padding-bottom: 0 !important; }
+html[data-shell="desktop"] .nd-app-viewport { --nav-h: 0px; }
+@media (max-width: 863px) {
+  html[data-shell="desktop"] .nd-desktop-sidebar { width: var(--sb-rail) !important; }
+  html[data-shell="desktop"] .nd-desktop-sidebar nav>button,
+  html[data-shell="desktop"] .nd-sidebar-bottom-link { justify-content: center !important; gap: 0 !important; padding: 0 !important; }
+  html[data-shell="desktop"] .nd-desktop-sidebar nav>button span,
+  html[data-shell="desktop"] .nd-sidebar-bottom-link>span:last-child { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell="desktop"] .nd-desktop-sidebar { transition: none !important; }
+}
+
+/* One post per row at every shell and viewport width. */
+.nr-feed-grid {
+  display: flex !important;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 16px !important;
+}
+.nr-feed-grid>* {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  grid-column: auto !important;
+  overflow-wrap: anywhere;
+}
+.nr-home-page .nr-feed-grid { grid-template-columns: minmax(0,1fr) !important; }
+.nr-home-page .nr-suggestions-block { width: 100%; min-width: 0; max-width: 100%; grid-column: auto !important; overflow: hidden; }
+.nr-home-page .nr-suggestions-carousel-wrap,
+.nr-home-page .nr-suggestions-track { min-width: 0; max-width: 100%; }
+
+/* Feed cards use a shared, viewport-centred 470px column on desktop. */
+html[data-shell="desktop"] .nr-home-workspace {
+  display: block !important;
+  width: 100% !important;
+  min-height: 100%;
+  padding: 0 !important;
+  background: var(--nd-paper);
+}
+html[data-shell="desktop"] .nr-home-page {
+  display: flex !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+html[data-shell="desktop"] .nr-home-page .nr-site-header { display: none !important; }
+html[data-shell="desktop"] .nr-home-page .nr-chip-row,
+html[data-shell="desktop"] .nr-home-page .nr-stories-row,
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid {
+  width: min(var(--feed-w), calc(100% - 32px)) !important;
+  max-width: var(--feed-w) !important;
+  min-width: 0 !important;
+  margin-inline: auto !important;
+  box-sizing: border-box;
+}
+html[data-shell="desktop"] .nr-home-page .nr-chip-row {
+  order: 1;
+  min-height: 56px;
+  justify-content: flex-start !important;
+  padding: 10px 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+}
+html[data-shell="desktop"] .nr-home-page .nr-stories-row {
+  order: 2;
+  min-height: 104px;
+  padding: 10px 0 14px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+}
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid {
+  order: 3;
+  display: flex !important;
+  width: min(var(--feed-w), calc(100% - 32px)) !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  padding: 12px 0 30px !important;
+}
+html[data-shell="desktop"] .nr-home-page .nr-feed-grid>*,
+html[data-shell="desktop"] .nr-home-page .nr-suggestions-block { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
+@media (min-width: 1280px) {
+  html[data-shell="desktop"] .nr-home-notifications {
+    position: fixed !important;
+    z-index: 30;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    display: block !important;
+    width: var(--panel-w) !important;
+    min-width: 0 !important;
+    height: 100dvh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding: 24px !important;
+    border: 0 !important;
+    border-left: 1px solid var(--nd-border) !important;
+    background: var(--nd-white) !important;
+  }
+  html[data-shell="desktop"] .nr-home-notifications>header { margin-bottom: 12px !important; }
+  html[data-shell="desktop"] .nr-home-notifications>header h2 { font-size: 18px !important; font-weight: 700 !important; }
+  html[data-shell="desktop"] .nr-home-notification { gap: 12px !important; padding: 14px 0 !important; }
+  html[data-shell="desktop"] .nr-home-notification-avatar { width: 40px !important; height: 40px !important; }
+  html[data-shell="desktop"] .nr-home-notification-text strong { font-size: 14px !important; }
+  html[data-shell="desktop"] .nr-home-notification-text small { font-size: 13px !important; }
+}
+@media (max-width: 1279px) {
+  html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
+}
+
+/* Desktop post card variant extends the common card and shared store actions. */
+html[data-shell="desktop"] .nr-home-page .nd-post-card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--nd-border);
+  border-radius: 18px;
+  background: var(--nd-white);
+  box-shadow: 0 3px 18px color-mix(in srgb, var(--nd-ink) 5%, transparent);
+}
+html[data-shell="desktop"] .nd-post-card .nd-post-head { min-height: 64px; padding: 10px 14px; }
+html[data-shell="desktop"] .nd-post-card .nd-post-head>.nd-avatar { width: 40px; height: 40px; border-radius: 50%; }
+html[data-shell="desktop"] .nd-post-card .nd-post-who strong { font-size: 15px; font-weight: 600; }
+html[data-shell="desktop"] .nd-post-card .nd-post-who small { font-size: 12px; color: var(--nd-muted); }
+html[data-shell="desktop"] .nd-post-card .nd-media { width: 100%; min-width: 0; max-width: 100%; }
+html[data-shell="desktop"] .nd-post-card .nd-post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 2px; }
+html[data-shell="desktop"] .nd-post-card .nd-post-social-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+html[data-shell="desktop"] .nd-post-card .nd-post-social-actions button { display: grid; width: 40px; height: 40px; min-width: 40px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--nd-ink); }
+html[data-shell="desktop"] .nd-post-card .nd-post-social-actions button span { display: none !important; }
+html[data-shell="desktop"] .nd-post-card .nd-post-bookmark-desktop { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; margin-left: auto; border: 0; border-radius: 50%; background: transparent; color: var(--nd-ink); }
+html[data-shell="desktop"] .nd-post-card .nd-transaction-actions { display: flex; min-width: 0; max-width: 100%; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 7px; }
+html[data-shell="desktop"] .nd-post-card .nd-post-likes-line { padding: 0 14px; font-size: 13px; font-weight: 650; color: var(--nd-ink); }
+html[data-shell="desktop"] .nd-post-card .nd-post-caption { display: -webkit-box; overflow: hidden; padding: 6px 14px 0; margin: 0; color: var(--nd-ink); font-size: 13px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html[data-shell="desktop"] .nd-post-card .nd-post-caption.is-expanded { display: block; overflow: visible; }
+html[data-shell="desktop"] .nd-post-card .nd-post-caption-more { min-height: 28px; padding: 0 14px; border: 0; background: transparent; color: var(--nd-muted); font-size: 12px; }
+html[data-shell="desktop"] .nd-post-card .nd-post-comments-link { min-height: 30px; padding: 4px 14px; border: 0; background: transparent; color: var(--nd-muted); font-size: 12px; text-align: left; }
+html[data-shell="desktop"] .nd-post-card .nd-post-relative-time { display: block; padding: 2px 14px 0; color: var(--nd-muted); font-size: 12px; }
+html[data-shell="desktop"] .nd-post-card .nd-post-song-link,
+html[data-shell="desktop"] .nd-post-card .nd-post-tags,
+html[data-shell="desktop"] .nd-post-card .nd-post-location,
+html[data-shell="desktop"] .nd-post-card .nd-post-extra,
+html[data-shell="desktop"] .nd-post-card .nd-product-inline { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+html[data-shell="mobile"] .nd-post-bookmark-desktop { display: none !important; }
+
+/* Notifications page stays centred and keeps its existing tabs/read state. */
+html[data-shell="desktop"] .nd-notifications-page { width: min(100%, 680px) !important; max-width: 680px !important; margin-inline: auto !important; padding: 16px 20px !important; }
+
+/* Desktop Create sheet: keep its header and footer visible while the body scrolls. */
+@media (min-width: 700px) {
+  html[data-shell="desktop"] .nd-bottom-sheet:has(.nd-create-dialog) { display: flex; flex-direction: column; }
+  html[data-shell="desktop"] .nd-bottom-sheet:has(.nd-create-dialog)>.nd-sheet-head { flex: 0 0 auto; }
+  html[data-shell="desktop"] .nd-bottom-sheet:has(.nd-create-dialog) .nd-create-dialog { display: flex; min-height: 0; max-height: calc(100dvh - 92px); flex: 1 1 auto; flex-direction: column; overflow: hidden; }
+  html[data-shell="desktop"] .nd-create-dialog .nd-create-dropzone { min-height: 0; flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; }
+  html[data-shell="desktop"] .nd-create-dialog-footer { flex: 0 0 auto; }
+  html[data-shell="desktop"] .nd-create-fit-toggle { display: none !important; }
+}
+html[data-shell="desktop"] .nd-more-menu { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+html[data-shell="desktop"] .nd-more-menu-item { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px; border: 0; border-bottom: 1px solid var(--nd-border); background: var(--nd-white); color: var(--nd-ink); text-align: left; }
+.nd-shell-mode-description { color: var(--nd-muted); font-size: 13px; line-height: 1.5; }
+.nd-shell-mode-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* Desktop story viewer: preserve the original mobile viewer, add the wide stage and account navigation. */
+.nd-story-desktop-brand,.nd-story-desktop-close,.nd-story-desktop-account-controls,.nd-story-desktop-neighbors { display: none; }
+html[data-shell="desktop"] .nd-story-overlay { align-items: center !important; justify-content: center !important; padding: 28px !important; }
+html[data-shell="desktop"] .nd-story-full {
+  position: relative !important;
+  z-index: 2;
+  width: auto !important;
+  height: min(calc(100dvh - 56px), 860px) !important;
+  max-height: min(calc(100dvh - 56px), 860px) !important;
+  min-height: 0 !important;
+  aspect-ratio: 17 / 28;
+  padding: 16px 15px 14px !important;
+  border: 1px solid color-mix(in srgb, var(--nd-white) 22%, transparent);
+  border-radius: 20px;
+  background: var(--nd-forest);
+  overflow: hidden !important;
+}
+html[data-shell="desktop"] .nd-story-stage { min-width: 0; min-height: 0; flex: 1 1 auto; }
+html[data-shell="desktop"] .nd-story-progress { flex: 0 0 3px; gap: 4px; }
+html[data-shell="desktop"] .nd-story-viewer-header { min-height: 42px; margin-top: 10px; gap: 10px; }
+html[data-shell="desktop"] .nd-story-viewer-header .nd-avatar { width: 30px; height: 30px; border-radius: 8px; }
+html[data-shell="desktop"] .nd-story-viewer-header strong { font-size: 14px; font-weight: 600; }
+html[data-shell="desktop"] .nd-story-viewer-header .nd-story-control[aria-label="Close story"] { display: none !important; }
+html[data-shell="desktop"] .nd-story-stage-content { min-height: 0; flex: 1 1 auto; margin-top: 10px; }
+html[data-shell="desktop"] .nd-story-media,
+html[data-shell="desktop"] .nd-story-content { width: 100%; height: 100%; min-height: 0; border-radius: 18px; overflow: hidden; }
+html[data-shell="desktop"] .nd-story-viewer-footer { flex: 0 0 auto; padding: 12px 0 0; }
+html[data-shell="desktop"] .nd-story-desktop-nav { display: grid !important; top: 56%; z-index: 8; width: 48px; height: 48px; place-items: center; border: 1px solid color-mix(in srgb,var(--nd-white) 65%,transparent); border-radius: 50%; background: color-mix(in srgb,var(--nd-forest) 48%,transparent); color: var(--nd-white); }
+html[data-shell="desktop"] .nd-story-desktop-nav.is-previous { left: 10px !important; }
+html[data-shell="desktop"] .nd-story-desktop-nav.is-next { right: 10px !important; }
+html[data-shell="desktop"] .nd-story-desktop-brand { position: fixed; z-index: 4; top: 22px; left: 28px; color: var(--nd-white); font-size: 24px; font-weight: 700; pointer-events: none; }
+html[data-shell="desktop"] .nd-story-desktop-close { position: fixed; z-index: 5; top: 22px; right: 28px; display: grid; width: 44px; height: 44px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--nd-white); }
+html[data-shell="desktop"] .nd-story-desktop-account-controls { position: fixed; z-index: 4; top: 50%; left: 50%; display: flex; width: min(620px, 95vw); justify-content: space-between; transform: translate(-50%,-50%); pointer-events: none; }
+html[data-shell="desktop"] .nd-story-desktop-account-controls button { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid color-mix(in srgb,var(--nd-white) 55%,transparent); border-radius: 50%; background: color-mix(in srgb,var(--nd-forest) 65%,transparent); color: var(--nd-white); pointer-events: auto; }
+html[data-shell="desktop"] .nd-story-desktop-neighbors { position: fixed; z-index: 1; top: 50%; left: 50%; display: flex; width: min(1040px, calc(100vw - 48px)); justify-content: space-between; transform: translate(-50%,-50%); pointer-events: none; }
+html[data-shell="desktop"] .nd-story-neighbor-column { display: flex; align-items: center; gap: 42px; }
+html[data-shell="desktop"] .nd-story-neighbor-card { position: relative; display: flex; width: 160px; aspect-ratio: 3 / 5; flex-direction: column; align-items: center; justify-content: center; gap: 10px; overflow: hidden; padding: 12px; border: 1px solid color-mix(in srgb,var(--nd-white) 18%,transparent); border-radius: 14px; background: var(--nd-forest); color: var(--nd-white); opacity: .45; pointer-events: auto; }
+html[data-shell="desktop"] .nd-story-neighbor-card:hover { opacity: .9; }
+html[data-shell="desktop"] .nd-story-neighbor-card .nd-avatar { z-index: 1; width: 52px; height: 52px; border-radius: 50%; font-size: 14px; }
+html[data-shell="desktop"] .nd-story-neighbor-card strong { z-index: 1; max-width: 100%; font-size: 14px; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+html[data-shell="desktop"] .nd-story-neighbor-media { position: absolute; inset: 0; overflow: hidden; }
+html[data-shell="desktop"] .nd-story-neighbor-media:after { position: absolute; inset: 0; background: color-mix(in srgb,var(--nd-forest) 65%,transparent); content: ""; }
+html[data-shell="desktop"] .nd-story-neighbor-media img { width: 100%; height: 100%; object-fit: cover; }
+html[data-shell="desktop"] .nd-story-neighbor-text { position: absolute; inset: 0; background: color-mix(in srgb,var(--nd-green) 38%,var(--nd-forest)); }
+@media (max-width: 1279px) {
+  html[data-shell="desktop"] .nd-story-desktop-neighbors { width: calc(100vw - 22px); }
+  html[data-shell="desktop"] .nd-story-neighbor-column { gap: 0; }
+  html[data-shell="desktop"] .nd-story-neighbor-card:nth-child(2) { display: none; }
+}
+@media (min-width: 1280px) {
+  html[data-shell="desktop"] .nd-story-neighbor-card:nth-child(2) { display: flex; }
+}
+.nd-story-report-reasons { display: flex; flex-direction: column; gap: 6px; }
+.nd-story-report-reasons>button { min-height: 44px; padding: 8px 10px; border: 1px solid var(--nd-border); border-radius: 10px; background: var(--nd-white); color: var(--nd-ink); text-align: left; }
+.nd-story-report-confirm>div { display: flex; flex-wrap: wrap; gap: 8px; }
+.nd-story-report-confirm button { min-height: 44px; padding: 0 12px; border: 1px solid var(--nd-border); border-radius: 10px; background: var(--nd-white); color: var(--nd-ink); }
+
+/* Reels remain the full desktop experience even when the desktop window is narrow. */
+html[data-shell="desktop"] .nr-reels-page { position: relative; display: flex; width: 100%; height: 100dvh !important; min-height: 0 !important; max-height: 100dvh; flex-direction: column; overflow: hidden !important; padding: 0 !important; }
+html[data-shell="desktop"] .nr-reels-topbar { flex: 0 0 58px; min-height: 58px; }
+html[data-shell="desktop"] .nr-reels-desktop-stage { display: flex; min-width: 0; min-height: 0; flex: 1 1 auto; align-items: center; justify-content: center; gap: 22px; padding: 12px 18px 18px; overflow: hidden; }
+html[data-shell="desktop"] .nr-reels-feed { display: flex; width: min(420px, calc((100dvh - 108px) * .5625)); min-width: 0; max-width: 100%; height: 100%; flex: 0 1 auto; flex-direction: column; gap: 16px; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+html[data-shell="desktop"] .nr-reel-item { height: 100%; min-height: 100%; flex: 0 0 100%; scroll-snap-align: start; }
+html[data-shell="desktop"] .nr-reel-frame { width: auto; height: 100%; max-height: 100%; aspect-ratio: 9 / 16; border-radius: 20px; }
+html[data-shell="desktop"] .nr-reels-neighbor-column { display: flex; width: 150px; min-width: 0; flex: 0 1 150px; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+html[data-shell="desktop"] .nr-reel-neighbor { width: min(145px,100%); min-width: 0; }
+html[data-shell="desktop"] .nr-reels-desktop-controls { position: absolute; z-index: 14; top: 50%; right: 16px; left: auto; display: flex; flex-direction: column; gap: 12px; transform: translateY(-50%); }
+html[data-shell="desktop"] .nr-reels-desktop-controls button { width: 44px; height: 44px; border: 1px solid var(--nd-border); border-radius: 50%; background: var(--nd-white); color: var(--nd-green); }
+html[data-shell="desktop"] .nr-reel-action-rail { gap: 14px; }
+html[data-shell="desktop"] .nr-reel-action-rail button { min-width: 44px; min-height: 44px; }
+html[data-shell="desktop"] .nr-reels-desktop-brand { display: block; position: absolute; top: 12px; left: 20px; color: var(--nd-green); }
+html[data-shell="desktop"] .nr-reels-desktop-close { display: grid; position: absolute; top: 12px; right: 18px; }
+@media (max-width: 1000px) {
+  html[data-shell="desktop"] .nr-reels-neighbor-column { display: none !important; }
+  html[data-shell="desktop"] .nr-reels-desktop-stage { padding-right: 68px; padding-left: 12px; }
+  html[data-shell="desktop"] .nr-reels-feed { width: min(360px, calc((100dvh - 98px) * .5625)); }
+  html[data-shell="desktop"] .nr-reels-desktop-controls { right: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell="desktop"] .nd-story-stage.is-transitioning { transition: none !important; }
+  html[data-shell="desktop"] .nr-reels-feed { scroll-behavior: auto !important; }
+}
+
+/* The desktop AI entry retains the existing four-second press-and-hold action. */
+html[data-shell="desktop"] .nd-sidebar-assistant { touch-action: manipulation; user-select: none; }
+html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assistant { display: none !important; }
+html[data-shell="desktop"] .nr-reels-desktop-controls button:disabled { opacity: .35; cursor: not-allowed; }
+
+
+/* Touch-first devices keep the mobile shell even when their CSS viewport is wide. */
+html[data-shell="mobile"] .nd-app-shell .nd-app-viewport {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding-bottom: calc(94px + env(safe-area-inset-bottom)) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  transform: none !important;
+}
+html[data-shell="mobile"] .nd-app-shell .nd-desktop-sidebar { display: none !important; }
+html[data-shell="mobile"] .nd-app-shell .nd-unified-nav-wrap {
+  display: flex !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+html[data-shell="mobile"] .nd-app-shell .nd-unified-bottom-nav {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+html[data-shell="mobile"] .nd-app-shell .nd-floating-controls,
+html[data-shell="mobile"] .nd-app-shell .nd-ai-fab { display: block !important; visibility: visible !important; pointer-events: auto !important; }
+html[data-shell="mobile"] .nr-home-workspace {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-shell="mobile"] .nr-home-page {
+  display: block !important;
+  width: min(100%, 760px) !important;
+  max-width: 760px !important;
+  min-width: 0 !important;
+  margin: 0 auto !important;
+  padding: 0 0 calc(var(--nr-nav-height, 0px) + 96px + env(safe-area-inset-bottom)) !important;
+}
+html[data-shell="mobile"] .nr-home-page .nr-chip-row,
+html[data-shell="mobile"] .nr-home-page .nr-stories-row,
+html[data-shell="mobile"] .nr-home-page .nr-feed-grid {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+html[data-shell="mobile"] .nr-home-notifications { display: none !important; }
+html[data-shell="mobile"] .nd-profile-desktop-layout,
+html[data-shell="mobile"] .nd-profile-aside { display: none !important; }
+html[data-shell="mobile"] .nd-profile-mobile-layout { display: flex !important; }
+html[data-shell="mobile"] .nd-chat-desktop-thread { display: none !important; }

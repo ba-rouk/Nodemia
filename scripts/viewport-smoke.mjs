@@ -5,8 +5,13 @@ const widths = [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
   { width: 768, height: 900 },
-  { width: 1280, height: 900 },
-  { width: 1440, height: 1000 }
+  { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 640, height: 800 },
+  { width: 800, height: 900 }
 ];
 
 const now = Math.floor(Date.now() / 1000);
@@ -44,6 +49,7 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: widths[0] });
 await context.addInitScript(({ savedSession }) => {
   localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
+  if (!localStorage.getItem("nodemia.shell")) localStorage.setItem("nodemia.shell", "mobile");
 }, { savedSession: session });
 
 const page = await context.newPage();
@@ -158,12 +164,15 @@ try {
     throw new Error("Reels feed does not end at the navigation edge: " + JSON.stringify(reelGeometry));
   }
 
+  // Switch the same desktop browser session to its explicit desktop shell.
+  // Shell selection is locked at navigation time and must not follow viewport width.
+  await page.evaluate(() => { localStorage.setItem("nodemia.shell", "desktop"); });
   // Desktop-only workspace checks. These assertions run after the mobile flows
   // and explicitly verify that the screenshot layout is not applied to mobile.
-  await page.setViewportSize(widths[3]);
+  await page.setViewportSize(widths[4]);
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
-  await page.waitForSelector(".nr-home-notifications", { timeout: 8000 });
+  await page.waitForSelector(".nr-home-notifications", { state: "visible", timeout: 8000 });
   const sidebar = page.locator(".nd-desktop-sidebar");
   if (!(await sidebar.isVisible())) throw new Error("Desktop left navigation is not visible on Home.");
   const desktopFloatingNavigation = await page.evaluate(() => {
@@ -226,8 +235,23 @@ try {
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
   await page.locator(".nd-desktop-sidebar").hover();
-  await page.getByRole("button", { name: "Create/Post" }).click();
-  await page.waitForSelector(".nd-create-dialog", { timeout: 8000 });
+  const createNavigation = page.getByRole("button", { name: "Create/Post" });
+  await createNavigation.click();
+  try {
+    await page.waitForSelector(".nd-create-dialog", { timeout: 8000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      shell: document.documentElement.dataset.shell,
+      shellPreference: localStorage.getItem("nodemia.shell"),
+      route: document.querySelector(".nd-app-shell")?.getAttribute("data-route"),
+      sidebarButtons: [...document.querySelectorAll(".nd-desktop-sidebar button")].map(button => ({ label: button.innerText, aria: button.getAttribute("aria-label"), expanded: button.getAttribute("aria-expanded") })),
+      sheets: [...document.querySelectorAll(".nd-bottom-sheet")].map(sheet => sheet.innerText.slice(0, 400)),
+      createDialog: !!document.querySelector(".nd-create-dialog"),
+      createMenu: !!document.querySelector(".nd-create-menu"),
+      body: document.body.innerText.slice(-900)
+    }));
+    throw new Error("Desktop Create dialog did not open: " + JSON.stringify(state));
+  }
   await page.locator("#nd-create-desktop-file").setInputFiles({
     name: "nodemia-test.png",
     mimeType: "image/png",
@@ -271,7 +295,34 @@ try {
     throw new Error("Home post menu is missing after discarding Create: " + JSON.stringify(homeAudit));
   }
   const productMenu = postMenuButtons.first();
-  await productMenu.click();
+  try {
+    await productMenu.click({ timeout: 5000 });
+  } catch (error) {
+    const interactionGeometry = await page.evaluate(() => {
+      const post = document.querySelector(".nr-feed-grid .nr-post");
+      const button = document.querySelector('button[aria-label="More post options"]');
+      const feed = document.querySelector(".nr-home-page .nr-feed-grid");
+      const panel = document.querySelector(".nr-home-notifications");
+      const viewport = document.querySelector(".nd-app-viewport");
+      const shell = document.querySelector(".nd-app-shell");
+      const workspace = document.querySelector(".nr-home-workspace");
+      const homePage = document.querySelector(".nr-home-page");
+      const rect = node => {
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        const s = getComputedStyle(node);
+        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, position:s.position, zIndex:s.zIndex, display:s.display, pointerEvents:s.pointerEvents, marginLeft:s.marginLeft, paddingLeft:s.paddingLeft, transform:s.transform, leftStyle:s.left };
+      };
+      const b = button?.getBoundingClientRect();
+      const hit = b ? document.elementFromPoint(b.left+b.width/2,b.top+b.height/2) : null;
+      const viewportRules = [...document.styleSheets].flatMap(sheet => {
+        try { return [...sheet.cssRules].map(rule => rule.cssText).filter(text => text.includes("nd-app-viewport") && (text.includes("sidebar-expanded") || text.includes("data-shell"))); }
+        catch { return []; }
+      }).slice(-30);
+      return { shellClasses:shell?.className, rootShell:document.documentElement.dataset.shell, viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, viewportRules, shell:rect(shell), viewport:rect(viewport), workspace:rect(workspace), homePage:rect(homePage), post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel), hit:hit?{tag:hit.tagName,cls:hit.className,aria:hit.getAttribute("aria-label")}:null };
+    });
+    throw new Error("Desktop post control was blocked: " + JSON.stringify(interactionGeometry) + " | " + error.message);
+  }
   await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
   const saveAction = page.getByRole("button", { name: "Save", exact: true });
   const unsaveAction = page.getByRole("button", { name: "Unsave", exact: true });
@@ -346,6 +397,7 @@ try {
     throw new Error("Desktop sidebar should be hidden on the Reels viewer.");
   }
 
+  await page.evaluate(() => { localStorage.setItem("nodemia.shell", "mobile"); });
   await page.setViewportSize(widths[1]);
   await page.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-app-shell", { timeout: 10000 });
@@ -353,8 +405,120 @@ try {
   const mobileRail = page.locator(".nd-desktop-sidebar");
   if (await mobileRail.isVisible()) throw new Error("Desktop sidebar leaked into the mobile layout.");
 
+  // A desktop device remains desktop when the browser is narrowed or resized.
+  const desktopContext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  await desktopContext.addInitScript(({ savedSession }) => {
+    localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
+    localStorage.setItem("nodemia.shell", "desktop");
+  }, { savedSession: session });
+  const desktopPage = await desktopContext.newPage();
+  const desktopFailures = [];
+  desktopPage.on("pageerror", error => desktopFailures.push(error.stack || error.message));
+  await desktopPage.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nr-home-workspace", { timeout: 15000 });
+  const desktopShell = await desktopPage.evaluate(() => document.documentElement.dataset.shell);
+  if (desktopShell !== "desktop") throw new Error("Explicit desktop override did not select desktop shell.");
+  const desktopWidths = [
+    { width: 1024, height: 768 },
+    { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 640, height: 800 },
+    { width: 800, height: 900 },
+    { width: 768, height: 1024 }
+  ];
+  for (const viewport of desktopWidths) {
+    await desktopPage.setViewportSize(viewport);
+    await desktopPage.waitForTimeout(100);
+    const geometry = await desktopPage.evaluate(() => {
+      const feed = document.querySelector(".nr-home-page .nr-feed-grid");
+      const sidebar = document.querySelector(".nd-desktop-sidebar");
+      const dock = document.querySelector(".nd-unified-nav-wrap");
+      const rect = feed?.getBoundingClientRect();
+      const viewport = document.querySelector(".nd-app-viewport");
+      const workspace = document.querySelector(".nr-home-workspace");
+      const viewportRect = viewport?.getBoundingClientRect();
+      const workspaceRect = workspace?.getBoundingClientRect();
+      return {
+        shell: document.documentElement.dataset.shell,
+        width: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        feedLeft: rect?.left ?? null,
+        feedWidth: rect?.width ?? null,
+        viewportLeft: viewportRect?.left ?? null,
+        viewportWidth: viewportRect?.width ?? null,
+        workspaceLeft: workspaceRect?.left ?? null,
+        workspaceWidth: workspaceRect?.width ?? null,
+        sidebarPosition: sidebar ? getComputedStyle(sidebar).position : null,
+        sidebarWidth: sidebar?.getBoundingClientRect().width ?? null,
+        dockDisplay: dock ? getComputedStyle(dock).display : null
+      };
+    });
+    if (geometry.shell !== "desktop") throw new Error("Desktop shell changed after resizing to " + viewport.width + "px.");
+    if (geometry.documentWidth > viewport.width + 1) throw new Error("Desktop overflow at " + viewport.width + "px: " + JSON.stringify(geometry));
+    if (geometry.feedWidth !== null && Math.abs(geometry.feedWidth - Math.min(470, viewport.width - 32)) > 2) throw new Error("Desktop feed width is incorrect at " + viewport.width + "px: " + JSON.stringify(geometry));
+    if (geometry.feedLeft !== null && Math.abs(geometry.feedLeft - (viewport.width - geometry.feedWidth) / 2) > 2) throw new Error("Desktop feed is not centered in the viewport at " + viewport.width + "px: " + JSON.stringify(geometry));
+    if (geometry.sidebarPosition !== "fixed") throw new Error("Desktop sidebar is not a fixed overlay at " + viewport.width + "px.");
+    if (geometry.dockDisplay !== "none") throw new Error("Mobile navigation dock is visible in desktop mode at " + viewport.width + "px.");
+  }
+  await desktopPage.setViewportSize({ width: 1024, height: 768 });
+  const beforeToggle = await desktopPage.locator(".nr-home-page .nr-feed-grid").boundingBox();
+  const collapse = desktopPage.getByRole("button", { name: "Collapse sidebar" });
+  if (await collapse.count()) await collapse.click();
+  const afterToggle = await desktopPage.locator(".nr-home-page .nr-feed-grid").boundingBox();
+  if (beforeToggle && afterToggle && (Math.abs(beforeToggle.x-afterToggle.x)>1 || Math.abs(beforeToggle.width-afterToggle.width)>1)) {
+    throw new Error("Sidebar toggle moved or resized the centered feed.");
+  }
+  await desktopPage.setViewportSize({ width: 1280, height: 720 });
+  if (await desktopPage.locator(".nr-home-notifications").isVisible().catch(()=>false) !== true) {
+    throw new Error("Desktop notifications panel did not appear at WIDE.");
+  }
+  await desktopPage.setViewportSize({ width: 1024, height: 768 });
+  if (await desktopPage.locator(".nr-home-notifications").isVisible().catch(()=>false)) {
+    throw new Error("Desktop notifications panel should be hidden below WIDE.");
+  }
+  await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
+  for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
+    await desktopPage.setViewportSize(viewport);
+    const shell = await desktopPage.evaluate(() => document.documentElement.dataset.shell);
+    if (shell !== "desktop") throw new Error("Reels switched away from desktop shell.");
+    if (await desktopPage.locator(".nr-reels-desktop-stage").isVisible().catch(()=>false) !== true) throw new Error("Desktop Reels stage disappeared at " + viewport.width + "px.");
+  }
+  if (desktopFailures.length) throw new Error("Desktop browser page errors: " + desktopFailures.join(" | "));
+  await desktopContext.close();
+
+  // A real touch/mobile context at tablet width must keep the mobile shell.
+  const tabletContext = await browser.newContext({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+  await tabletContext.addInitScript(({ savedSession }) => {
+    localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
+    localStorage.setItem("nodemia.shell", "mobile");
+  }, { savedSession: session });
+  const tabletPage = await tabletContext.newPage();
+  await tabletPage.goto(baseURL + "/", { waitUntil: "domcontentloaded" });
+  await tabletPage.waitForSelector(".nd-app-shell", { timeout: 10000 });
+  if (await tabletPage.evaluate(() => document.documentElement.dataset.shell) !== "mobile") throw new Error("768px touch context did not keep the mobile shell.");
+  await tabletPage.locator(".nd-unified-nav-wrap").waitFor({ state: "visible", timeout: 8000 });
+  if (await tabletPage.locator(".nd-desktop-sidebar").isVisible()) throw new Error("Desktop sidebar appeared in 768px touch/mobile context.");
+  await tabletPage.setViewportSize({ width: 1024, height: 768 });
+  await tabletPage.waitForTimeout(200);
+  const wideTouch = await tabletPage.evaluate(() => ({
+    shell: document.documentElement.dataset.shell,
+    width: innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    sidebarDisplay: getComputedStyle(document.querySelector(".nd-desktop-sidebar")).display,
+    navDisplay: getComputedStyle(document.querySelector(".nd-unified-nav-wrap")).display,
+    notificationsDisplay: getComputedStyle(document.querySelector(".nr-home-notifications")).display,
+    viewportLeft: document.querySelector(".nd-app-viewport")?.getBoundingClientRect().left
+  }));
+  if (wideTouch.shell !== "mobile" || wideTouch.sidebarDisplay !== "none" || wideTouch.navDisplay === "none" || wideTouch.notificationsDisplay !== "none" || wideTouch.documentWidth > wideTouch.width + 1 || wideTouch.viewportLeft !== 0) {
+    throw new Error("1024px touch tablet did not retain the mobile shell: " + JSON.stringify(wideTouch));
+  }
+  await tabletContext.close();
+
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
-  process.stdout.write("Viewport smoke checks passed: 320x568, 390x844, 768x900, 1440x1000; Home follow toggle; Share sheet; story open/close; Reels/nav geometry.\n");
+  process.stdout.write("Viewport smoke checks passed: mobile 320x568, 390x844 and 768x1024 touch; desktop 640x800, 768x1024, 800x900, 1024x768, 1280x720, 1366x768, 1440x900 and 1920x1080; feed centering, sidebar overlay, notifications WIDE-only, story overlay and Reels shell.\\n");
 } finally {
   await browser.close();
 }

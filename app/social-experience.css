@@ -6,6 +6,7 @@
   --nd-paper:#F7FAF8; --nd-white:#FFFFFF; --nd-ink:#0B1F17;
   --nd-muted:#6B7B74; --nd-border:#E2ECE6; --nd-peach:#FFF1E3;
   --nd-warning:#FFF6D6; --nd-danger:#D64545; --nd-bluegreen:#176B68;
+  --feed-w:470px; --sb-open:232px; --sb-rail:72px; --panel-w:clamp(320px,26vw,380px);
 }
 html,body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--nd-white); }
 body { color:var(--nd-ink); font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:15px; -webkit-font-smoothing:antialiased; }
@@ -2566,6 +2567,8 @@ body { font-size: 14px; }
 }
 
 
+html[data-shell="desktop"] { --nav-h: 0px; }
+
 /* The Publish route uses its own bottom action panel, not the shared navigation. */
 .nd-app-shell[data-route="publish"] {
   --nav-h: 0px;
@@ -2578,7 +2581,8 @@ body { font-size: 14px; }
 .nd-app-shell[data-route="publish"] .nd-unified-nav-wrap,
 .nd-app-shell[data-route="publish"] .nd-floating-controls,
 .nd-app-shell[data-route="publish"] .nd-ai-fab,
-.nd-app-shell[data-route="publish"] .nd-sidebar-ai {
+.nd-app-shell[data-route="publish"] .nd-sidebar-ai,
+html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assistant {
   display: none !important;
 }
 
