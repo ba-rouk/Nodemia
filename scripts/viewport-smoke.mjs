@@ -303,13 +303,19 @@ try {
       const button = document.querySelector('button[aria-label="More post options"]');
       const feed = document.querySelector(".nr-home-page .nr-feed-grid");
       const panel = document.querySelector(".nr-home-notifications");
+      const viewport = document.querySelector(".nd-app-viewport");
+      const shell = document.querySelector(".nd-app-shell");
+      const workspace = document.querySelector(".nr-home-workspace");
+      const homePage = document.querySelector(".nr-home-page");
       const rect = node => {
         if (!node) return null;
         const r = node.getBoundingClientRect();
         const s = getComputedStyle(node);
-        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, position:s.position, zIndex:s.zIndex, display:s.display, pointerEvents:s.pointerEvents };
+        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, position:s.position, zIndex:s.zIndex, display:s.display, pointerEvents:s.pointerEvents, marginLeft:s.marginLeft, paddingLeft:s.paddingLeft, transform:s.transform, leftStyle:s.left };
       };
-      return { viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel) };
+      const b = button?.getBoundingClientRect();
+      const hit = b ? document.elementFromPoint(b.left+b.width/2,b.top+b.height/2) : null;
+      return { viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, shell:rect(shell), viewport:rect(viewport), workspace:rect(workspace), homePage:rect(homePage), post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel), hit:hit?{tag:hit.tagName,cls:hit.className,aria:hit.getAttribute("aria-label")}:null };
     });
     throw new Error("Desktop post control was blocked: " + JSON.stringify(interactionGeometry) + " | " + error.message);
   }
