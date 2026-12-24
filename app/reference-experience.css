@@ -2429,7 +2429,8 @@ html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
   html[data-shell="desktop"] .nr-home-notification-text small { font-size: 13px !important; }
 }
 @media (max-width: 1279px) {
-  html[data-shell="desktop"] .nr-home-notifications { display: none !important; }
+  html[data-shell="desktop"] .nd-home-desktop-layout { grid-template-columns: minmax(0, 1.55fr) minmax(260px, .9fr); gap: 18px; padding-inline: 16px; }
+  html[data-shell="desktop"] .nd-home-notifications { display: block !important; padding-left: 16px; }
 }
 
 /* Desktop post card variant extends the common card and shared store actions. */
@@ -2701,3 +2702,95 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-resu
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-results>button small { color:var(--nd-muted); }
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-avatar { display:grid; width:38px; height:38px; flex:0 0 38px; place-items:center; border-radius:50%; background:var(--nd-mint); color:var(--nd-green); font-size:12px; font-weight:750; }
 html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-new-message-no-results { padding:16px 8px; color:var(--nd-muted); }
+
+
+/* Section 14: unified post media stage and compact desktop feed proportions. */
+html[data-shell="desktop"] .nd-home-desktop-layout {
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: clamp(18px, 2vw, 30px);
+  padding-inline: clamp(16px, 2vw, 28px);
+}
+html[data-shell="desktop"] .nd-home-feed-column .nd-post-card {
+  width: min(100%, 530px);
+  max-width: 530px;
+  align-self: center;
+  margin: 12px auto 20px;
+}
+html[data-shell="desktop"] .nd-home-notifications { min-width: 0; padding-left: clamp(14px, 1.8vw, 26px); }
+.nd-post-media-stage { position: relative; isolation: isolate; width: 100%; overflow: hidden; background: var(--nd-paper); }
+.nd-post-media-stage > .nd-media { width: 100%; }
+.nd-post-head-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  min-height: 70px;
+  padding: 12px 14px;
+  color: var(--nd-white);
+  background: linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0));
+}
+.nd-post-head-overlay .nd-post-who strong,
+.nd-post-head-overlay .nd-post-who small { color: var(--nd-white); text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+.nd-post-head-overlay .nd-icon-quiet { color: var(--nd-white); }
+.nd-post-head-overlay .nd-icon-quiet:hover { background: rgba(0,0,0,.22); }
+.nd-post-media-detail {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 42px 16px 16px;
+  color: var(--nd-white);
+  background: linear-gradient(0deg, rgba(0,0,0,.78), rgba(0,0,0,0));
+  pointer-events: none;
+}
+.nd-post-media-detail small { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.nd-post-media-detail strong { font-size: clamp(20px, 2vw, 22px); font-weight: 800; line-height: 1.12; }
+.nd-post-media-detail span { max-width: 42ch; font-size: 14px; line-height: 1.35; }
+.nd-post-media-detail b { font-size: 21px; font-weight: 800; }
+.nd-post-media-detail em { font-size: 12px; font-style: normal; }
+.nd-post-card .nd-post-actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 2px;
+}
+.nd-post-card .nd-post-social-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.nd-post-card .nd-post-social-actions button { display: inline-flex; min-width: 34px; height: 36px; align-items: center; justify-content: center; gap: 4px; padding: 0 3px; }
+.nd-post-card .nd-post-social-actions button span { display: inline !important; font-size: 13px; }
+.nd-post-card .nd-transaction-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 62%;
+  flex: 0 1 auto !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nd-post-card .nd-transaction-actions::-webkit-scrollbar { display: none; }
+.nd-post-card .nd-post-bookmark-desktop { flex: 0 0 34px; width: 34px; height: 36px; margin-left: 0; }
+.nd-post-card .nd-post-caption { padding: 6px 14px 0; font-size: 15px; line-height: 1.45; }
+.nd-post-card .nd-post-relative-time { padding: 3px 14px 0; font-size: 12px; }
+.nd-profile-gender-field { display: grid; gap: 7px; padding: 8px 0; color: var(--nd-ink); font-size: 13px; font-weight: 650; }
+.nd-profile-gender-field select { min-height: 42px; padding: 0 12px; border: 1px solid var(--nd-border); border-radius: 10px; background: var(--nd-white); color: var(--nd-ink); font: inherit; }
+.nd-setting-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--nd-green); }
+@media (max-width: 900px) {
+  html[data-shell="desktop"] .nd-home-desktop-layout { grid-template-columns: minmax(0, 1fr) minmax(230px, .72fr); gap: 12px; padding-inline: 12px; }
+  html[data-shell="desktop"] .nd-home-feed-column .nd-post-card { width: min(100%, 530px); }
+  html[data-shell="desktop"] .nd-post-card .nd-post-social-actions { gap: 2px; }
+  html[data-shell="desktop"] .nd-post-card .nd-transaction-actions { max-width: 54%; }
+}
+@media (max-width: 620px) {
+  .nd-post-card .nd-post-actions { gap: 4px; padding-inline: 8px; }
+  .nd-post-card .nd-post-social-actions button { min-width: 30px; gap: 2px; }
+  .nd-post-card .nd-post-social-actions button span { font-size: 12px; }
+  .nd-post-card .nd-transaction-actions { max-width: 58%; }
+}
