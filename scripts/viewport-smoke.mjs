@@ -204,6 +204,13 @@ try {
   if(!(await productCard.locator(".nd-post-head-overlay").isVisible()))throw new Error("Creator identity is not positioned over the post media.");
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
+  const storyTile=page.locator(".nr-story-tile-open").nth(1);
+  await storyTile.click();
+  await page.waitForSelector(".nd-story-overlay .nd-story-stage",{timeout:8000});
+  const storyOverlayAudit=await page.evaluate(()=>{const stage=document.querySelector(".nd-story-stage"),head=stage?.querySelector(".nd-story-viewer-header"),footer=stage?.querySelector(".nd-story-viewer-footer"),progress=stage?.querySelector(".nd-story-progress");return {headPosition:head?getComputedStyle(head).position:"",footerPosition:footer?getComputedStyle(footer).position:"",hasProgress:!!progress,headerInsideStage:!!head&&stage.contains(head),footerInsideStage:!!footer&&stage.contains(footer)};});
+  if(storyOverlayAudit.headPosition!=="absolute"||storyOverlayAudit.footerPosition!=="absolute"||!storyOverlayAudit.hasProgress||!storyOverlayAudit.headerInsideStage||!storyOverlayAudit.footerInsideStage)throw new Error("Story controls are not floating over the story media: "+JSON.stringify(storyOverlayAudit));
+  await page.locator(".nd-story-stage .nd-story-viewer-header button[aria-label='Close story']").click();
+  await page.waitForSelector(".nd-story-overlay",{state:"detached",timeout:5000});
   const categories=page.locator(".nr-home-page .nr-chip-row.nr-sticky-chips");
   if(!(await categories.isVisible()))throw new Error("Desktop feed category row is missing.");
   await page.getByRole("button",{name:"Football",exact:true}).click();
@@ -541,8 +548,7 @@ try {
   await desktopPage.waitForSelector(".nd-settings-two-column",{timeout:8000});
   if(await desktopPage.locator(".nd-settings-detail").getByText("Bio",{exact:true}).count())throw new Error("Bio field is still present in Edit profile settings.");
   const communityToggle=desktopPage.getByRole("switch",{name:"Show Threads / Community badge"});
-  if(!(await communityToggle.isChecked().catch(async()=>await communityToggle.getAttribute("aria-checked")==="true")))throw new Error("Community badge preference is not enabled by default.");
-  await desktopPage.getByRole("heading",{name:"Notifications"}).waitFor({state:"visible"}).catch(()=>{});
+  if(await communityToggle.getAttribute("aria-checked")!=="true")throw new Error("Community badge preference is not enabled by default.");
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
