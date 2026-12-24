@@ -55,48 +55,6 @@ function StatusBar({ profile = false }) {
     : <div className="nr-status"><span>9:41</span><span className="nr-status-right"><Icon name="wifi" size={16}/><Icon name="signal" size={16}/><Icon name="battery" size={18}/></span><i className="nr-punch"/></div>;
 }
 
-function LampArtwork({ post, onMore }) {
-  return <div className="nr-photo nr-lamp-photo" data-slot="home-product-lamp">
-    <header className="nr-post-head nr-post-head-overlay"><div className="nr-avatar nr-avatar-orange">{post.initials}</div><div className="nr-post-author"><strong>{post.account}{post.verified?<span className="nr-verified">✓</span>:null}</strong><small>{post.category} · {post.location}</small></div><button className="nr-more" aria-label="More post options" onClick={onMore}>···</button></header>
-    <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85" alt="Desk lamp product photograph" loading="lazy"/>
-    {/* Vector fallback remains behind the photo. */}
-    <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="nrLampWall" x2="0" y2="1"><stop stopColor="#b9b3a9"/><stop offset=".74" stopColor="#ded3bd"/><stop offset="1" stopColor="#b48c64"/></linearGradient>
-        <radialGradient id="nrLampGlow"><stop stopColor="#fff5c3" stopOpacity=".95"/><stop offset=".28" stopColor="#ffdda0" stopOpacity=".5"/><stop offset="1" stopColor="#ffd69a" stopOpacity="0"/></radialGradient>
-        <linearGradient id="nrWood" x2="0" y2="1"><stop stopColor="#b4875f"/><stop offset="1" stopColor="#805b3b"/></linearGradient>
-        <linearGradient id="nrMetal" x2="1" y2="1"><stop stopColor="#0c4038"/><stop offset=".5" stopColor="#176052"/><stop offset="1" stopColor="#082d29"/></linearGradient>
-      </defs>
-      <rect width="780" height="385" fill="url(#nrLampWall)"/><ellipse cx="560" cy="247" rx="180" ry="155" fill="url(#nrLampGlow)"/><rect y="299" width="780" height="86" fill="url(#nrWood)"/>
-      <path d="M0 316Q180 307 350 322T780 315" stroke="#e1bb8f" strokeWidth="3" fill="none" opacity=".55"/>
-      <path d="M580 294V140q0-12-10-19l-59-43" stroke="#123f37" strokeWidth="12" strokeLinecap="round" fill="none"/><path d="M580 294V140q0-12-10-19l-59-43" stroke="#367365" strokeWidth="3" strokeLinecap="round" fill="none"/>
-      <path d="M510 80 548 93 568 40Q571 34 563 32l-25-8q-8-2-10 6Z" fill="url(#nrMetal)"/><path d="M511 82 568 102 583 137q3 10-7 8l-75-26q-8-3-4-11Z" fill="url(#nrMetal)"/>
-      <ellipse cx="580" cy="295" rx="51" ry="9" fill="#0c433b"/><path d="M529 295q51 20 102 0l-8 9q-43 12-86 0Z" fill="#0b332d"/><ellipse cx="580" cy="294" rx="51" ry="7" fill="#28675a"/>
-      <circle cx="560" cy="119" r="56" fill="url(#nrLampGlow)"/>
-    </svg>
-    <div className="nr-photo-overlay"><div className="nr-eyebrow">{post.category}</div><div className="nr-photo-title">{post.title}</div><div className="nr-photo-subtitle">{post.description}</div><div className="nr-price-line">{post.priceLabel} <span>{post.stock} in stock</span></div></div>
-  </div>;
-}
-
-function LakeArtwork({ post, onMore }) {
-  return <div className="nr-photo nr-lake-photo" data-slot="home-lake-kivu">
-    <header className="nr-post-head nr-post-head-overlay"><div className="nr-avatar nr-avatar-green">{post.initials}</div><div className="nr-post-author"><strong>{post.account}{post.verified?<span className="nr-verified">✓</span>:null}</strong><small>{post.category} · {post.location}</small></div><button className="nr-more" aria-label="More post options" onClick={onMore}>···</button></header>
-    <img className="nr-photo-real" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85" alt="Beach and water travel photograph" loading="lazy"/>
-    {/* Vector fallback remains behind the photo. */}
-    <svg viewBox="0 0 780 385" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs><linearGradient id="nrSky" y2="1"><stop stopColor="#8ec4e7"/><stop offset="1" stopColor="#dceaf0"/></linearGradient><linearGradient id="nrLake" y2="1"><stop stopColor="#4d91ae"/><stop offset="1" stopColor="#164f69"/></linearGradient><linearGradient id="nrHill" y2="1"><stop stopColor="#5a8061"/><stop offset="1" stopColor="#254f3d"/></linearGradient></defs>
-      <rect width="780" height="210" fill="url(#nrSky)"/><g fill="#fff" opacity=".65"><ellipse cx="170" cy="58" rx="68" ry="13"/><ellipse cx="207" cy="50" rx="42" ry="16"/><ellipse cx="615" cy="80" rx="75" ry="12"/></g>
-      <path d="M0 180Q90 120 175 155T350 150Q490 82 610 160T780 135V280H0Z" fill="#71927a"/><path d="M0 208Q110 135 205 189T390 165Q535 115 640 178T780 154V300H0Z" fill="url(#nrHill)"/>
-      <path d="M0 234Q120 186 215 210T425 190Q560 151 780 200V385H0Z" fill="#254b3b"/><path d="M0 235Q160 220 310 242T780 217V385H0Z" fill="url(#nrLake)"/>
-      <path d="M0 263Q120 248 230 265T490 252T780 253" stroke="#8ab5c2" strokeWidth="3" fill="none" opacity=".4"/><path d="M0 314Q160 296 310 321T780 299" stroke="#9bc0c6" strokeWidth="2" fill="none" opacity=".3"/>
-      <path d="M60 187 101 164 149 190Z" fill="#a94f32"/><rect x="75" y="187" width="65" height="27" fill="#e2d7bd"/><path d="M78 187 110 169 143 187" fill="#9f4b31"/>
-      <path d="M182 210 218 188 261 209Z" fill="#a84e33"/><rect x="194" y="209" width="57" height="25" fill="#ded3ba"/><path d="M192 210 221 190 255 210" fill="#8e402b"/>
-      <g fill="#244d36"><circle cx="51" cy="174" r="25"/><circle cx="159" cy="186" r="30"/><circle cx="284" cy="196" r="26"/><circle cx="700" cy="191" r="32"/></g>
-    </svg>
-    <div className="nr-photo-overlay"><div className="nr-eyebrow">{post.category}</div><div className="nr-photo-title">{post.title}</div><div className="nr-photo-subtitle">{post.description}</div><div className="nr-price-line">{post.priceLabel}</div></div>
-  </div>;
-}
-
 function ProductCard({ title, price, slot, kind, onAsk, onShare }) {
   return <article className="nr-product-card">
     <div className={"nr-product-art nr-product-art-" + kind} data-slot={slot}>
@@ -478,8 +436,8 @@ function ScaledPhonePreview({ children }) {
 }
 
 export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
-  const productPost={id:"product",type:"product",account:"Mossgrove Studio",initials:"MS",verified:true,category:"Product",location:"Kigali, Rwanda",title:"Minimal Desk Lamp",description:"Warm emerald anodized finish",price:75000,priceLabel:"75,000 RWF",stock:8,likes:486,caption:"A considered light for focused work.",timeLabel:"2h",comments:18,shares:7,mediaUrl:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85"};
-  const hotelPost={id:"hotel",type:"hotel",account:"Kivu View Lodge",initials:"KV",verified:true,category:"Hotel",location:"Rubavu, Rwanda",title:"Escape to the water",description:"A quiet stay on the shores of Lake Kivu.",price:185000,priceLabel:"185,000 RWF / night",rating:"4.8",suiteTitle:"Lake Kivu Garden Suite",amenities:["Wi-Fi","Breakfast","Lake view"],likes:1204,caption:"A quiet stay on the shores of Lake Kivu.",timeLabel:"5h",comments:26,shares:19,mediaUrl:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85"};
+  const productPost=posts.find(post=>post.type==="product")||null;
+  const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
   const category = activeFeed || localCategory;
   const setCategory = value => { if (typeof onFeedChange === "function") onFeedChange(value); else setLocalCategory(value); };
@@ -497,13 +455,14 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const closeOverlay = () => onCloseSheet?.();
   const openPostOptions = (key,event) => {
     const post=key==="product"?productPost:hotelPost;
-    onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
+    if(post)onOpenPostMenu(post,event?.currentTarget?.closest(".nr-post"));
   };
   const openProductDetails = kind => {
     const post=kind==="product"?productPost:hotelPost;
+    if(!post)return;
     return onOpenSheet?.({
       title:post.title,
-      render:()=> <><p>{post.priceLabel}{post.stock!==undefined?" · "+post.stock+" in stock":""}{kind==="hotel"?" · Wi-Fi · Breakfast · Lake view":""}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind);}}>Ask seller</button></div></>
+      render:()=> <><p>{post.priceLabel||new Intl.NumberFormat("en-RW").format(Number(post.price)||0)+" RWF"}{post.stock!==undefined?" · "+post.stock+" in stock":""}{kind==="hotel"?(post.amenities?.length?" · "+post.amenities.join(" · "):""):""}</p><div className="nr-dialog-actions"><button type="button" onClick={closeOverlay}>Close</button><button type="button" className="is-primary" onClick={()=>{closeOverlay();onChat?.(kind);}}>Ask seller</button></div></>
     });
   };
   const openPublishConfirm = () => onOpenDialog?.({
