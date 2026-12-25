@@ -110,6 +110,8 @@ try{
   await page.locator(".nd-story-owner-menu-trigger").click();
   await page.getByRole("menuitem",{name:"Copy link",exact:true}).waitFor();
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  if(await page.locator(".nd-story-overlay").count())await page.keyboard.press("Escape");
   await page.waitForFunction(()=>!document.querySelector(".nd-story-overlay"),{timeout:5000});
 
   await page.goto(baseURL+"/settings/appearance",{waitUntil:"domcontentloaded"});
