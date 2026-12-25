@@ -4080,3 +4080,12 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-story-ambient { display:none!important; }
 }
 .nd-story-desktop-brand,.nd-story-desktop-close,.nd-story-desktop-account-controls,.nd-story-desktop-neighbors,.nd-story-desktop-nav { z-index:2; }
+
+/* Reply action controls must remain visually unfilled; 44px targets are touch area only. */
+.nd-story-full .nd-story-reply-form input{height:44px!important;min-height:44px!important;padding:0 16px!important;border:1px solid rgba(255,255,255,.4)!important;border-radius:999px!important;background:transparent!important;color:#fff!important;box-shadow:none!important}
+.nd-story-full .nd-story-reply-form input::placeholder{color:rgba(255,255,255,.66)!important}
+.nd-story-full .nd-story-reply-form button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#fff!important;box-shadow:none!important}
+.nd-story-full .nd-story-reply-form .nd-story-send-button{background:#fff!important;color:var(--nd-green)!important}
+.nd-post-actions .nd-transaction-chip:has(svg),.nd-post-actions .nd-transaction-cart,.nd-post-actions .nd-ask-round{background:transparent!important;border:0!important;box-shadow:none!important}
+.nd-settings-row .nd-settings-icon{display:grid;width:36px;height:36px;min-width:36px;place-items:center;border:0;background:transparent;color:var(--nd-text-secondary)}
+:root[data-theme="dark"] .nd-settings-row .nd-settings-icon{color:var(--nd-text-primary)}
