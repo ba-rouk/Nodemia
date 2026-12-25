@@ -554,6 +554,25 @@ try {
   if(await desktopPage.locator(".nd-settings-detail").getByText("Bio",{exact:true}).count())throw new Error("Bio field is still present in Edit profile settings.");
   const communityToggle=desktopPage.getByRole("switch",{name:"Show Threads / Community badge"});
   if(await communityToggle.getAttribute("aria-checked")!=="true")throw new Error("Community badge preference is not enabled by default.");
+  await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
+  await desktopPage.getByRole("radio", { name: /Dark/ }).click();
+  const darkSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance"), background: getComputedStyle(document.querySelector(".nd-app-shell")).backgroundColor }));
+  if (darkSelection.theme !== "dark" || darkSelection.stored !== "dark" || darkSelection.background === "rgb(247, 250, 248)" || darkSelection.background === "rgb(255, 255, 255)") throw new Error("Dark appearance did not apply and persist: " + JSON.stringify(darkSelection));
+  await desktopPage.reload({ waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
+  await desktopPage.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  for (const path of ["/", "/messages", "/profile", "/notifications", "/reels"]) {
+    await desktopPage.goto(baseURL + path, { waitUntil: "domcontentloaded" });
+    await desktopPage.waitForSelector(".nd-app-shell", { timeout: 8000 });
+    const theme = await desktopPage.evaluate(() => document.documentElement.dataset.theme);
+    if (theme !== "dark") throw new Error("Dark theme was lost while navigating to " + path + ".");
+  }
+  await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
+  await desktopPage.getByRole("radio", { name: /Light/ }).click();
+  const lightSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance") }));
+  if (lightSelection.theme !== "light" || lightSelection.stored !== "light") throw new Error("Light appearance did not restore and persist: " + JSON.stringify(lightSelection));
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
