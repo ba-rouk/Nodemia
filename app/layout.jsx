@@ -36,10 +36,10 @@ export default function RootLayout({ children }) {
           }
           root.dataset.shell = desktop ? "desktop" : "mobile";
           try {
-            var appearance = window.localStorage.getItem("nodemia.appearance");
-            root.dataset.theme = appearance === "dark" ? "dark" : "light";
+            var appearance = window.localStorage.getItem("nodemia.theme") || window.localStorage.getItem("nodemia.appearance") || "system";
+            root.dataset.theme = appearance === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : appearance;
           } catch (error) {
-            root.dataset.theme = "light";
+            root.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           }
           root.style.colorScheme = root.dataset.theme;
         })();`}} />
