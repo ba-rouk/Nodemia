@@ -766,6 +766,123 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const followingRef=useRef(following);
   const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.story.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
+  const [storyPalette,setStoryPalette]=useState({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
+  const [storyPaletteLayers,setStoryPaletteLayers]=useState({a:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"},b:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"}});
+  const [storyPaletteActive,setStoryPaletteActive]=useState("a");
+  useEffect(()=>{
+    const onStoryPop=()=>{
+      if(storyHistoryRef.current){
+        storyHistoryRef.current=false;
+        closeStoryViewer("",true);
+      }
+    };
+    window.addEventListener("popstate",onStoryPop);
+    return()=>window.removeEventListener("popstate",onStoryPop);
+  },[]);
+  useEffect(()=>{
+    if(!story)return;
+    let cancelled=false,videoFrame=0,videoTimer=0,videoSampledAt=0,video=null;
+    const fallback={top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true};
+    const currentId=String(story.id||story.mediaItemId||story.name);
+    const media=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb||""}:mediaItems.find(row=>row.id===story.mediaItemId);
+    const sourceUrl=String(media?.url||media?.thumb||story.mediaThumb||"");
+    const previousSource=storyPaletteSourceRef.current.get(currentId);
+    if(previousSource&&previousSource!==sourceUrl){
+      storyPaletteCache.delete(currentId);
+      setStory(current=>current?.id===story.id?{...current,palette:undefined}:current);
+    }
+    const cached=story.palette&&story.palette.sourceUrl===sourceUrl?story.palette:storyPaletteCache.get(currentId);
+    const rgb=value=>{
+      try{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const ctx=canvas.getContext("2d");ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);}catch{return [0,0,0];}
+    };
+    const noticeablyChanged=(a,b)=>{
+      if(!a||!b)return true;
+      return ["top","bottom","frame"].some(key=>{
+        const x=rgb(a[key]),y=rgb(b[key]);
+        return Math.sqrt((x[0]-y[0])**2+(x[1]-y[1])**2+(x[2]-y[2])**2)>=12;
+      });
+    };
+    const commit=raw=>{
+      if(cancelled)return;
+      const palette=raw?.neutral?fallback:{top:raw.top,bottom:raw.bottom,frame:raw.frame,neutral:false};
+      if(!noticeablyChanged(storyPaletteRef.current,palette))return;
+      storyPaletteRef.current=palette;
+      setStoryPalette(palette);
+      setStoryPaletteLayers(previous=>{
+        const inactive=storyPaletteActive==="a"?"b":"a";
+        return {...previous,[inactive]:{top:palette.top,bottom:palette.bottom}};
+      });
+      setStoryPaletteActive(previous=>previous==="a"?"b":"a");
+      const saved={...palette,sourceUrl};
+      storyPaletteSourceRef.current.set(currentId,sourceUrl);
+      storyPaletteCache.set(currentId,saved);
+      setStory(current=>current?.id===story.id?{...current,palette:saved}:current);
+      setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===currentId?{...item,palette:saved}:item));
+    };
+    if(cached&&cached.sourceUrl===sourceUrl)commit(cached);
+    const sample=element=>{try{commit(getStoryPalette(story,element,fallback));}catch{commit(fallback);}};
+    const samplePoster=()=>{
+      if(!media?.thumb&&!story.mediaThumb)return;
+      const image=new Image();
+      image.onload=()=>sample(image);
+      image.src=media?.thumb||story.mediaThumb;
+    };
+    const image=document.querySelector(".nd-story-media img");
+    video=storyVideoRef.current;
+    if(story.textStory||story.kind==="text")sample(null);
+    else if(video){
+      if(video.readyState>=2)sample(video);else samplePoster();
+      const onReady=()=>{if(video.readyState>=2)sample(video);};
+      video.addEventListener("loadeddata",onReady,{once:true});
+      const nextVideoFrame=now=>{
+        if(cancelled)return;
+        if(!document.hidden&&!video.paused&&video.readyState>=2&&now-videoSampledAt>=1500){
+          videoSampledAt=now;sample(video);
+        }
+        if(typeof video.requestVideoFrameCallback==="function")videoFrame=video.requestVideoFrameCallback(nextVideoFrame);
+      };
+      if(typeof video.requestVideoFrameCallback==="function"&&!storyMenuOpen&&!storyHeld&&!storyManualPaused&&!storyInputFocused&&storyWindowActive){
+        videoFrame=video.requestVideoFrameCallback(nextVideoFrame);
+      }else if(!storyMenuOpen&&!storyHeld&&!storyManualPaused&&!storyInputFocused&&storyWindowActive){
+        videoTimer=window.setInterval(()=>{if(!document.hidden&&!video.paused&&video.readyState>=2){videoSampledAt=Date.now();sample(video);}},1500);
+      }
+      return()=>{
+        cancelled=true;video.removeEventListener("loadeddata",onReady);
+        if(videoFrame&&typeof video.cancelVideoFrameCallback==="function")video.cancelVideoFrameCallback(videoFrame);
+        if(videoTimer)window.clearInterval(videoTimer);
+      };
+    }else if(image){
+      const onImage=()=>sample(image);
+      if(image.complete&&image.naturalWidth)onImage();
+      else image.addEventListener("load",onImage,{once:true});
+      return()=>{cancelled=true;image.removeEventListener("load",onImage);};
+    }else if(sourceUrl){
+      const preload=new Image();
+      preload.onload=()=>sample(preload);
+      preload.onerror=()=>commit(fallback);
+      preload.src=sourceUrl;
+    }else commit(getStoryPalette(story,null,fallback));
+    const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
+    if(nextItem){
+      const nextId=String(nextItem.id||nextItem.mediaItemId||nextItem.name);
+      const nextMedia=nextItem.mediaUrl?{url:nextItem.mediaUrl,type:nextItem.mediaType}:mediaItems.find(row=>row.id===nextItem.mediaItemId);
+      const nextUrl=String(nextMedia?.url||nextMedia?.thumb||nextItem.mediaThumb||"");
+      if(nextItem.palette?.sourceUrl===nextUrl||storyPaletteCache.get(nextId)?.sourceUrl===nextUrl)return;
+      if(nextItem.textStory||nextItem.kind==="text"){
+        const p=getStoryPalette(nextItem,null,fallback),saved={...p,sourceUrl:nextUrl};
+        storyPaletteCache.set(nextId,saved);storyPaletteSourceRef.current.set(nextId,nextUrl);
+        setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===nextId?{...item,palette:saved}:item));
+      }else if(nextUrl&&!String(nextMedia?.type||"").startsWith("video")){
+        const preload=new Image();preload.onload=()=>{
+          if(cancelled)return;
+          const p=getStoryPalette(nextItem,preload,fallback),saved={...p,sourceUrl:nextUrl};
+          storyPaletteCache.set(nextId,saved);storyPaletteSourceRef.current.set(nextId,nextUrl);
+          setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===nextId?{...item,palette:saved}:item));
+        };preload.src=nextUrl;
+      }
+    }
+    return()=>{cancelled=true;};
+  },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyGroup,storyIndex,storyAccountIndex,mediaItems,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -806,7 +923,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelReturnScrollTop,setReelReturnScrollTop]=useState(0),[reelStartPost,setReelStartPost]=useState(null);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const exploreSentinelRef=useRef(null);
-  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null);
+  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(user?.user_metadata?.website||"barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
