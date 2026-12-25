@@ -657,7 +657,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like story, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{formatCount(likeCount)}</span>}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like story, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name={liked?"heartFill":"heart"} size={22}/>{post.postOptions?.hideLikes?null:<span>{formatCount(likeCount)}</span>}</button>
         {post.postOptions?.commentsOn===false?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={22}/><span>{formatCount(commentCount)}</span></button>}
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
@@ -883,6 +883,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     return()=>{cancelled=true;};
   },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyGroup,storyIndex,storyAccountIndex,mediaItems,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
+  useEffect(()=>{
+    if(!story)return;
+    const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
+    if(!nextItem)return;
+    const nextId=String(nextItem.id||nextItem.mediaItemId||nextItem.name);
+    const media=nextItem.mediaUrl?{url:nextItem.mediaUrl,type:nextItem.mediaType,thumb:nextItem.mediaThumb}:mediaItems.find(row=>row.id===nextItem.mediaItemId);
+    const sourceUrl=String(media?.url||media?.thumb||nextItem.mediaThumb||"");
+    const cached=storyPaletteCache.get(nextId);
+    if((nextItem.palette?.sourceUrl===sourceUrl||cached?.sourceUrl===sourceUrl)||!sourceUrl||String(media?.type||"").startsWith("video"))return;
+    let cancelled=false;
+    const image=new Image();
+    image.onload=()=>{
+      if(cancelled)return;
+      const fallback={top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true};
+      const value=getStoryPalette(nextItem,image,fallback);
+      const saved={...value,sourceUrl};
+      storyPaletteCache.set(nextId,saved);
+      storyPaletteSourceRef.current.set(nextId,sourceUrl);
+      setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===nextId?{...item,palette:saved}:item));
+    };
+    image.src=sourceUrl;
+    return()=>{cancelled=true;image.onload=null;};
+  },[story?.id,storyIndex,storyAccountIndex,storyGroup,storyAccounts,mediaItems]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -2020,12 +2043,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const storyPost={id:"story-"+String(storyId),type:"ordinary",category:"Story",account:story.name||storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",title:"Story by "+(story.name||storyHandle),caption:story.caption||story.text||"",mediaUrl:storyMedia?.url||"",mediaType:storyMedia?.type||"image",mediaThumb:storyMedia?.thumb||"",likes:0,comments:0,own:false};
     const shareDisabled=story.audience==="Close friends"||story.closeFriends===true||story.isCloseFriends===true;
     const storyText=story.text||"A moment shared with the Nodemia community.";
-    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} style={{"--story-bg-top":storyPalette.top,"--story-bg-bottom":storyPalette.bottom,"--story-frame-bg":storyPalette.frame}}>
+    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()} style={{"--story-bg-top":storyPalette.top,"--story-bg-bottom":storyPalette.bottom,"--story-frame-bg":storyPalette.frame}}>
       <div className="nd-story-ambient" aria-hidden="true">
         <div className={"nd-story-ambient-layer"+(storyPaletteActive==="a"?" is-active":"")} style={{"--story-bg-top":storyPaletteLayers.a.top,"--story-bg-bottom":storyPaletteLayers.a.bottom}}/>
         <div className={"nd-story-ambient-layer"+(storyPaletteActive==="b"?" is-active":"")} style={{"--story-bg-top":storyPaletteLayers.b.top,"--story-bg-bottom":storyPaletteLayers.b.bottom}}/>
       </div>
-      <button type="button" className="nd-story-sr-close" onClick={()=>closeStoryViewer()} aria-label="Close story">Close story</button>
+      <button type="button" className="nd-story-sr-close" onClick={event=>{event.stopPropagation();closeStoryViewer();}} aria-label="Close story">Close story</button>
       <div className="nd-story-desktop-brand" aria-hidden="true">{APP_WORDMARK}</div>
       <button type="button" className="nd-story-desktop-close" aria-label="Close story viewer" onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}><Icon name="close" size={20}/></button>
       <div className="nd-story-desktop-account-controls">
@@ -2050,7 +2073,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           </div>
           <header className="nd-story-viewer-header">
             <Avatar initials={story.initials} tone={story.tone} size="xs" photo={story.avatarUrl||story.profilePhoto}/>
-            <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):"now"}</time>
+            <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):(story.relativeTime||story.time||"3h")}</time>
             <span className="nd-story-header-spacer"/>
             {isVideo?<button type="button" className="nd-story-control nd-story-mute-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
             <button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>
