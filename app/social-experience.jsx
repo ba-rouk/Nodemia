@@ -601,8 +601,8 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const slide=slides[activeIndex]||null;
   const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl||"";
   const isVideo=String(slide?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
-  const width=Number(slide?.width||slide?.mediaWidth||post.mediaWidth||0);
-  const height=Number(slide?.height||slide?.mediaHeight||post.mediaHeight||0);
+  const width=Number(slide?.width||slide?.mediaWidth||post.mediaWidth||post.width||0);
+  const height=Number(slide?.height||slide?.mediaHeight||post.mediaHeight||post.height||0);
   const ratio=width>0&&height>0?width+" / "+height:undefined;
   const numericRatio=width>0&&height>0?width/height:0;
   const frameRatio=numericRatio?Math.min(2,Math.max(9/16,numericRatio)):0;
@@ -657,7 +657,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const relativeTime=formatPostRelativeTime(post.createdAt,relativeNow)||post.relativeTime||"2h";
   const isOwn=!!post.own||!!checkOwnPost?.(post)||String(post.accountId||post.creatorId||post.ownerId||"")===String(viewerId);
   const isFollowing=!!following[resolveFollowId(post.account)];
-  const rawRatio=Number(post.mediaWidth||firstMedia?.width||firstMedia?.mediaWidth)/Number(post.mediaHeight||firstMedia?.height||firstMedia?.mediaHeight);
+  const rawRatio=Number(post.mediaWidth||post.width||firstMedia?.width||firstMedia?.mediaWidth)/Number(post.mediaHeight||post.height||firstMedia?.height||firstMedia?.mediaHeight);
   const mediaRatio=Number.isFinite(rawRatio)&&rawRatio>0?Math.min(2,Math.max(9/16,rawRatio)):(post.type==="product"&&!hasMediaSurface?1:4/5);
   const formatCount=value=>{const n=Math.max(0,Number(value)||0);return n>=1000000?(n/1000000).toFixed(n>=10000000?0:1).replace(/\.0$/,"")+"M":n>=10000?(n/1000).toFixed(n>=100000?0:1).replace(/\.0$/,"")+"K":n.toLocaleString("en-US");};
   const actionRows={
@@ -2189,18 +2189,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
           <StoryReplyInput own={ownStory} recipientName={story.name||storyHandle} liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
             onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
-            onMessage={()=>{closeStoryViewer("",true);askPost(storyPost);}}
+            onMessage={()=>{closeStoryViewer();window.setTimeout(()=>askPost(storyPost),0);}}
             onShare={()=>openShareSheet({type:"story",id:storyId})}
             shareDisabled={shareDisabled}
             onSubmit={text=>{
               if(ownStory){closeStoryViewer("Story reply saved locally.");return;}
               let contact=chatItems.find(row=>String(row.name||"").toLowerCase()===String(story.name||storyHandle).toLowerCase());
               if(!contact){contact={id:"story-"+storyHandle,name:story.name||storyHandle,handle:storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",kind:"person",preview:"",time:"Now",unread:0,messages:[]};setChatItems(rows=>[contact,...rows]);}
-              if(storyHistoryRef.current){try{window.history.replaceState({...window.history.state,nodemiaStoryViewer:false},"",window.location.href);}catch(error){}storyHistoryRef.current=false;}
-              closeStoryViewer("",true);
-              openChat(contact,storyPost);
-              sendCustomerMessage(contact,text,storyPost);
-              announceStory("Message sent");
+              closeStoryViewer();
+              window.setTimeout(()=>{
+                openChat(contact,storyPost);
+                sendCustomerMessage(contact,text,storyPost);
+                announceStory("Message sent");
+              },0);
             }}/>
         </div>
         <button type="button" className="nd-story-desktop-nav is-previous" aria-label="Previous story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();previousStory();}}><Icon name="back" size={26}/></button>
@@ -2515,7 +2516,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
           <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
         </div>:null}
-        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendCustomerMessage(activeChat,text,contextPost)}/>
+        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendCustomerMessage(activeChat,text,contextPost)}/>
       </div>
       <input id="nd-chat-attachment" type="file" hidden multiple accept="image/*,video/*,.pdf,.doc,.docx,.txt" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value="";if(files.length)notify("Selected for attachment: "+files.map(file=>file.name).join(", ")+". Sending files is not connected yet.");}}/>
     </div>;
