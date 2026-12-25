@@ -2999,11 +2999,13 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
 :root[data-theme="dark"] {
   color-scheme:dark;
   --nd-page-bg:color-mix(in srgb,var(--nd-forest) 90%,var(--nd-ink));
-  --nd-ink:var(--nd-paper); --nd-white:var(--nd-surface); --nd-muted:var(--nd-metadata); --nd-border:var(--nd-divider); --nd-mint:var(--nd-nav-active-bg); --nd-peach:var(--nd-surface-secondary); --nd-warning:color-mix(in srgb,var(--nd-gold) 16%,var(--nd-surface));
+  --nd-paper:var(--nd-page-bg); --nd-white:var(--nd-surface); --nd-ink:var(--nd-text-primary);
+  --nd-muted:var(--nd-metadata); --nd-border:var(--nd-divider); --nd-mint:var(--nd-nav-active-bg);
+  --nd-peach:var(--nd-surface-secondary); --nd-warning:color-mix(in srgb,var(--nd-gold) 16%,var(--nd-surface));
   --nd-surface:color-mix(in srgb,var(--nd-forest) 78%,var(--nd-mid));
   --nd-surface-secondary:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-mid));
   --nd-post-bg:var(--nd-page-bg); --nd-details-bg:var(--nd-page-bg);
-  --nd-text-primary:var(--nd-paper);
+  --nd-text-primary:color-mix(in srgb,var(--nd-paper-original) 96%,var(--nd-green));
   --nd-text-secondary:color-mix(in srgb,var(--nd-paper) 72%,var(--nd-muted));
   --nd-metadata:color-mix(in srgb,var(--nd-paper) 58%,var(--nd-muted));
   --nd-divider:color-mix(in srgb,var(--nd-mid) 48%,transparent);
