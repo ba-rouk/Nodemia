@@ -3551,3 +3551,101 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 
 .nr-reel-action-rail button.nr-reel-more{transform:translateY(6px)}
 @media (max-width:1023px){html[data-shell="mobile"] .nd-story-full{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}}
+
+/* Section 16 — live Home shell, suggestions, notifications and accessible action spacing. */
+.nr-home-workspace,.nr-home-page{background:var(--bg);color:var(--text)}
+.nr-site-header{background:var(--surface);border-bottom:1px solid var(--border)}
+.nr-site-wordmark{color:var(--text)}
+.nr-site-wordmark span{color:var(--accent-bright)}
+.nr-site-tools button,.nr-home-create{color:var(--text)}
+.nr-chip-row,.nr-sticky-chips{background:var(--surface)}
+.nr-chip{background:transparent;color:var(--text-muted);border-color:var(--border)}
+.nr-chip.is-active{background:var(--primary)!important;color:var(--on-primary)!important;border-color:var(--primary)!important}
+.nr-stories-row{background:var(--surface)}
+.nr-story-tile-open small{color:var(--text)}
+.nr-suggestions-block{background:var(--surface);color:var(--text)}
+.nr-suggestions-heading h2{color:var(--text)}
+.nr-suggestions-heading button{color:var(--accent-bright)}
+.nr-suggestion-card{background:var(--surface-2);border:1px solid var(--border);color:var(--text)}
+.nr-suggestion-name{color:var(--text)}
+.nr-suggestion-reason{color:var(--text-muted)}
+.nr-suggestion-dismiss{color:var(--text-muted)}
+.nr-suggestion-follow{background:var(--primary)!important;color:var(--on-primary)!important;border:1px solid var(--primary)!important}
+.nr-suggestion-follow.is-following{background:transparent!important;color:var(--text)!important;border-color:var(--border)!important}
+.nr-home-notifications{background:var(--surface);border-left:1px solid var(--border);color:var(--text)}
+.nr-home-notifications header h2{color:var(--text)}
+.nr-home-notifications header button{color:var(--accent-bright)}
+.nr-home-notification{background:transparent;color:var(--text);border-color:var(--border)}
+.nr-home-notification strong{color:var(--text)}
+.nr-home-notification small{color:var(--text-muted)}
+.nr-post-caption,.nr-post-description,.nr-section-heading,.nr-profile-name{color:var(--text)}
+.nr-post-meta,.nr-post-time,.nr-muted{color:var(--text-muted)}
+.nd-section-title button,.nd-screen-header .nd-header-action,.nd-home-notifications header button,.nd-home-notification-row .nd-link{color:var(--accent-bright)}
+.nd-btn-outline{background:transparent!important;border:1px solid var(--border)!important;color:var(--text)!important}
+.nd-btn-primary{background:var(--primary);color:var(--on-primary)}
+.nd-btn:disabled,.nd-app-shell button:disabled,.nd-app-shell [aria-disabled="true"]{opacity:.4}
+.nd-btn-publish,.nd-btn-orange,.nd-publish-cta,.nd-book-cta{background:var(--nd-orange)!important;color:var(--nd-ink)!important;border-color:var(--nd-orange)!important}
+.nd-btn-danger,.nd-destructive-action{background:var(--nd-danger)!important;color:var(--nd-ink)!important;border-color:var(--nd-danger)!important}
+.nd-chat-message:not(.is-outgoing){background:var(--surface-2)!important;color:var(--text)!important}
+.nd-chat-message.is-outgoing{background:color-mix(in srgb,var(--accent) 28%,var(--surface))!important;color:var(--text)!important}
+.nd-toast,.nd-global-toast,.nd-toast-stack>div{background:var(--surface-2)!important;color:var(--text)!important;border:1px solid var(--border)!important}
+.nd-bottom-sheet,.nd-anchored-menu-spotlight,.nd-dialog,.nd-modal,.nd-post-options-menu,.nd-share-sheet{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+@media (pointer:coarse){
+  .nd-action-icon{margin:0!important}
+  .nd-post-category-actions,.nd-post-link-actions,.nr-reel-category-actions{gap:20px!important}
+  .nd-post-social-actions{gap:20px!important}
+  .nr-reel-action-rail button{min-width:44px;min-height:44px}
+}
+@media (pointer:fine){
+  .nd-action-icon{margin:0}
+  .nd-post-category-actions,.nd-post-link-actions,.nr-reel-category-actions{gap:14px}
+}
+.nd-post-social-actions button svg{width:24px;height:24px}
+
+:root[data-theme="dark"] .nr-home-workspace,
+:root[data-theme="dark"] .nr-home-page,
+:root[data-theme="dark"] .nr-site-header,
+:root[data-theme="dark"] .nr-chip-row,
+:root[data-theme="dark"] .nr-stories-row,
+:root[data-theme="dark"] .nr-home-notifications,
+:root[data-theme="dark"] .nd-home-desktop-layout,
+:root[data-theme="dark"] .nd-home-feed-column,
+:root[data-theme="dark"] .nd-home-top,
+:root[data-theme="dark"] .nd-bottom-nav,
+:root[data-theme="dark"] .nd-desktop-sidebar{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
+:root[data-theme="dark"] .nr-suggestions-block,
+:root[data-theme="dark"] .nr-suggestion-card,
+:root[data-theme="dark"] .nd-card,
+:root[data-theme="dark"] .nd-settings-group,
+:root[data-theme="dark"] .nd-chat-list,
+:root[data-theme="dark"] .nd-chat-desktop-thread,
+:root[data-theme="dark"] .nd-thread-list,
+:root[data-theme="dark"] .nd-search-line{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+:root[data-theme="dark"] .nr-site-wordmark,
+:root[data-theme="dark"] .nr-site-header h1,
+:root[data-theme="dark"] .nr-suggestions-heading h2,
+:root[data-theme="dark"] .nr-suggestion-name,
+:root[data-theme="dark"] .nr-home-notifications h2,
+:root[data-theme="dark"] .nr-home-notification strong{color:var(--text)!important}
+:root[data-theme="dark"] .nr-site-wordmark span,
+:root[data-theme="dark"] .nr-suggestions-heading button,
+:root[data-theme="dark"] .nr-home-notifications header button,
+:root[data-theme="dark"] .nd-section-title button{color:var(--accent-bright)!important}
+:root[data-theme="dark"] .nr-suggestion-follow:not(.is-following){background:var(--primary)!important;color:var(--on-primary)!important}
+:root[data-theme="dark"] .nr-suggestion-follow.is-following{background:transparent!important;color:var(--text)!important;border-color:var(--border)!important}
+:root[data-theme="dark"] .nd-desktop-sidebar button{color:var(--text-muted)}
+:root[data-theme="dark"] .nd-desktop-sidebar button.is-active{color:var(--text)!important;background:var(--surface-3)!important}
+:root[data-theme="dark"] .nd-bottom-nav button{color:var(--text-muted)}
+:root[data-theme="dark"] .nd-bottom-nav button[aria-current="page"]{color:var(--text)!important}
+:root[data-theme="dark"] .nd-app-shell .nd-settings-page,
+:root[data-theme="dark"] .nd-app-shell .nd-screen-header,
+:root[data-theme="dark"] .nd-app-shell .nd-settings-two-column,
+:root[data-theme="dark"] .nd-app-shell .nd-profile-page,
+:root[data-theme="dark"] .nd-app-shell .nd-notifications-page{background:var(--surface)!important;color:var(--text)!important}
+:root[data-theme="dark"] .nd-app-shell .nd-setting-row,
+:root[data-theme="dark"] .nd-app-shell .nd-settings-row{background:var(--surface)!important;color:var(--text)!important}
+:root[data-theme="dark"] .nd-app-shell .nd-surface-secondary,
+:root[data-theme="dark"] #overlay-root .nd-bottom-sheet,
+:root[data-theme="dark"] #overlay-root .nd-anchored-menu-spotlight,
+:root[data-theme="dark"] #overlay-root .nd-dialog,
+:root[data-theme="dark"] #overlay-root .nd-modal{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
