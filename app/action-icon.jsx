@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
 const ACTIONS = {
   chat:["message-circle","green"], details:["info","slate"], cart:["shopping-cart","violet"], buy:["shopping-bag","blue"],
   check:["calendar-search","teal"], book:["calendar-check","orange"], appointment:["calendar-check","orange"],
@@ -33,7 +36,47 @@ const PATHS = {
 };
 export default function ActionIcon({type,label,onClick,href,disabled=false,className=""}){
   const [icon,tone]=ACTIONS[type]||ACTIONS.link;
+  const [tooltip,setTooltip]=useState(null);
+  const controlRef=useRef(null);
+  const timerRef=useRef(null);
+  const longPressRef=useRef(false);
+  useEffect(()=>()=>window.clearTimeout(timerRef.current),[]);
+  function showTooltip(){
+    const rect=controlRef.current?.getBoundingClientRect();
+    if(!rect)return;
+    setTooltip({left:rect.left+rect.width/2,top:rect.top});
+  }
+  function hideTooltip(){window.clearTimeout(timerRef.current);setTooltip(null);}
+  function pointerDown(event){
+    if(event.pointerType==="touch"){
+      longPressRef.current=false;
+      window.clearTimeout(timerRef.current);
+      timerRef.current=window.setTimeout(()=>{longPressRef.current=true;showTooltip();},520);
+    }
+  }
+  function pointerUp(){window.clearTimeout(timerRef.current);}
+  function activate(event){
+    event.stopPropagation();
+    if(longPressRef.current){longPressRef.current=false;event.preventDefault();hideTooltip();return;}
+    hideTooltip();
+    onClick?.(event);
+  }
   const contents=<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[icon]}</svg>;
-  if(href&&!disabled)return <a className={"nd-action-icon "+className} data-tone={tone} data-tooltip={label} aria-label={label} title={label} href={href} target="_blank" rel="noopener noreferrer" onClick={event=>event.stopPropagation()}>{contents}</a>;
-  return <button type="button" className={"nd-action-icon "+className} data-tone={tone} data-tooltip={label} aria-label={label} title={label} disabled={disabled} onClick={event=>{event.stopPropagation();onClick?.(event);}}>{contents}</button>;
+  const tooltipNode=tooltip&&typeof document!=="undefined"&&document.getElementById("overlay-root")?createPortal(<div className="nd-action-tooltip" role="tooltip" style={{left:tooltip.left,top:tooltip.top,transform:"translate(-50%,calc(-100% - 9px))"}}>{label}</div>,document.getElementById("overlay-root")):null;
+  const common={
+    ref:controlRef,
+    className:"nd-action-icon "+className,
+    "data-tone":tone,
+    "aria-label":label,
+    title:label,
+    onMouseEnter:showTooltip,
+    onMouseLeave:hideTooltip,
+    onFocus:showTooltip,
+    onBlur:hideTooltip,
+    onPointerDown:pointerDown,
+    onPointerUp:pointerUp,
+    onPointerCancel:pointerUp
+  };
+  if(href&&!disabled)return <>{<a {...common} href={href} target="_blank" rel="noopener noreferrer" onClick={activate}>{contents}</a>}{tooltipNode}</>;
+  return <>{<button type="button" {...common} disabled={disabled} onClick={activate}>{contents}</button>}{tooltipNode}</>;
 }
