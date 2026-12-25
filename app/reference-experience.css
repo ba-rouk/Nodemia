@@ -3919,3 +3919,229 @@ body, body * {font-family:var(--font-ui)!important}
   .nr-reel-category-actions {gap:9px!important;flex-wrap:wrap!important}
   .nr-reel-category-actions .nd-action-icon.has-label {height:32px!important;min-height:32px!important}
 }
+
+
+/* Compact social action rail: Like/Comment/Share plus at most four business/link icons. */
+.nd-post-actions.nd-post-action-rows {
+  display:flex!important;
+  width:100%!important;
+  min-width:0!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:4px!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+}
+.nd-post-social-actions {
+  display:flex!important;
+  flex:0 0 auto!important;
+  min-width:0!important;
+  align-items:center!important;
+  gap:4px!important;
+  white-space:nowrap!important;
+}
+.nd-post-social-actions button {
+  display:inline-flex!important;
+  width:auto!important;
+  min-width:0!important;
+  min-height:40px!important;
+  height:40px!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:3px!important;
+  margin:0!important;
+  padding:0 1px!important;
+  white-space:nowrap!important;
+}
+.nd-post-social-actions button svg {
+  display:block!important;
+  width:27px!important;
+  height:27px!important;
+  flex:0 0 27px!important;
+}
+.nd-post-social-actions button span {
+  font-size:12px!important;
+  line-height:1!important;
+}
+.nd-post-category-actions {
+  display:flex!important;
+  flex:1 1 auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  gap:4px!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+}
+.nd-post-category-actions>.nd-action-icon {
+  display:inline-grid!important;
+  width:29px!important;
+  min-width:29px!important;
+  max-width:29px!important;
+  height:40px!important;
+  min-height:40px!important;
+  flex:0 0 29px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+.nd-post-category-actions>.nd-action-icon svg {
+  width:27px!important;
+  height:27px!important;
+}
+.nd-post-bookmark-mobile,.nd-post-bookmark-desktop {display:none!important}
+.nd-post-link-actions {display:none!important}
+@media(max-width:420px) {
+  .nd-post-actions.nd-post-action-rows {gap:3px!important;padding-left:9px!important;padding-right:9px!important}
+  .nd-post-social-actions {gap:2px!important}
+  .nd-post-category-actions {gap:2px!important}
+  .nd-post-category-actions>.nd-action-icon {
+    width:28px!important;min-width:28px!important;max-width:28px!important;flex-basis:28px!important
+  }
+}
+
+/* Reels use the same icon scale and outline treatment as post actions. */
+.nr-reel-category-actions {
+  display:flex!important;
+  min-width:0!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  gap:7px!important;
+  overflow:hidden!important;
+}
+.nr-reel-category-actions>.nd-action-icon {
+  display:inline-grid!important;
+  width:34px!important;min-width:34px!important;max-width:34px!important;
+  height:40px!important;min-height:40px!important;flex:0 0 34px!important;
+  place-items:center!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+}
+.nr-reel-category-actions>.nd-action-icon svg {width:27px!important;height:27px!important}
+.nr-reel-category-menu {
+  display:inline-grid!important;
+  width:38px!important;min-width:38px!important;max-width:38px!important;
+  height:40px!important;min-height:40px!important;flex:0 0 38px!important;
+  place-items:center!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  color:#fff!important;cursor:pointer!important;
+}
+.nr-reel-category-menu svg {width:27px!important;height:27px!important}
+.nr-reel-action-rail {
+  gap:12px!important;
+}
+.nr-reel-action-rail button {
+  display:flex!important;
+  width:48px!important;min-width:48px!important;max-width:48px!important;
+  min-height:48px!important;height:auto!important;
+  flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:2px!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;color:#fff!important;
+}
+.nr-reel-action-rail button svg {
+  width:27px!important;height:27px!important;
+}
+.nr-reel-action-rail button b {font-size:12px!important;font-weight:650!important;line-height:1.05!important}
+.nr-reel-action-rail button.nr-reel-more {display:none!important}
+@media(max-width:620px) {
+  .nr-reel-category-actions {gap:5px!important}
+  .nr-reel-category-actions>.nd-action-icon {width:32px!important;min-width:32px!important;max-width:32px!important;flex-basis:32px!important}
+  .nr-reel-category-menu {width:36px!important;min-width:36px!important;max-width:36px!important;flex-basis:36px!important}
+}
+
+/* Keep the Reels media/frame flush with the actual mobile viewport edges. */
+html[data-shell="mobile"] .nd-app-shell.nd-reels-shell .nr-reels-page,
+html[data-shell="mobile"] .nd-app-shell.nd-reels-shell .nr-reels-feed {
+  position:fixed!important;
+  top:0!important;right:0!important;bottom:var(--nav-h,0px)!important;left:0!important;
+  width:auto!important;min-width:0!important;max-width:none!important;
+  margin:0!important;padding:0!important;
+  transform:none!important;box-sizing:border-box!important;
+}
+html[data-shell="mobile"] .nd-app-shell.nd-reels-shell .nr-reel-item {
+  display:flex!important;width:100%!important;min-width:0!important;max-width:100%!important;
+  height:100%!important;min-height:100%!important;max-height:100%!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+  justify-content:center!important;align-items:stretch!important;
+}
+html[data-shell="mobile"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
+  position:relative!important;width:100%!important;min-width:0!important;max-width:100%!important;
+  height:100%!important;min-height:100%!important;max-height:100%!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  box-sizing:border-box!important;overflow:hidden!important;
+}
+html[data-shell="mobile"] .nd-app-shell.nd-reels-shell .nr-reel-visual {border-radius:0!important}
+html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reels-desktop-stage {
+  min-width:0!important;width:100%!important;max-width:100%!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:1000px) {
+  html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reels-desktop-stage {
+    padding-left:8px!important;padding-right:56px!important;
+  }
+  html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reels-feed {
+    width:min(360px,calc(100% - 64px))!important;max-width:100%!important;min-width:0!important;
+  }
+  html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
+    width:100%!important;max-width:100%!important;min-width:0!important;
+  }
+}
+
+/* Profile content inherits the active application theme; the green cover keeps white text. */
+.nr-profile-page {background:var(--surface)!important;color:var(--text)!important}
+.nr-profile-sheet-wide {
+  --nd-ink:var(--text);
+  --nd-muted:var(--text-muted);
+  --nd-paper:var(--surface-2);
+  --nd-white:var(--surface);
+  --nd-border:var(--border);
+  color:var(--text)!important;
+  background:color-mix(in srgb,var(--surface) 94%,transparent)!important;
+  border-color:var(--border)!important;
+}
+.nr-profile-sheet-wide .nr-profile-url {
+  background:var(--surface-2)!important;border-color:var(--border)!important;color:var(--text)!important;
+}
+.nr-profile-sheet-wide .nr-profile-url>span {color:var(--text)!important}
+.nr-profile-sheet-wide .nr-profile-url>button {color:var(--accent-bright)!important}
+.nr-profile-sheet-wide .nr-profile-section h2,
+.nr-profile-sheet-wide .nr-section-heading h2 {color:var(--text)!important}
+.nr-profile-sheet-wide .nr-section-heading>button {color:var(--accent-bright)!important}
+.nr-profile-sheet-wide .nr-highlights button,
+.nr-profile-sheet-wide .nr-highlights small {color:var(--text-muted)!important}
+.nr-profile-sheet-wide .nr-highlights button>span {border-color:var(--border)!important;color:var(--text)!important}
+.nr-profile-sheet-wide .nr-highlights button>span.is-filled {
+  background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))!important;
+  border-color:var(--border)!important;color:var(--accent-bright)!important;
+}
+.nr-profile-sheet-wide .nr-mood-type {
+  background:var(--surface-2)!important;border-color:var(--border)!important;color:var(--text)!important;
+}
+.nr-profile-sheet-wide .nr-profile-tabs {border-bottom-color:var(--border)!important}
+.nr-profile-sheet-wide .nr-profile-tabs button {color:var(--text-muted)!important}
+.nr-profile-sheet-wide .nr-profile-tabs button.is-active {color:var(--text)!important}
+.nr-profile-sheet-wide .nr-profile-tabs button.is-active:after {background:var(--text)!important}
+.nr-profile-sheet-wide .nr-saved-privacy,
+.nr-profile-sheet-wide .nr-profile-empty,
+.nr-profile-sheet-wide .nr-saved-empty p {color:var(--text-muted)!important}
+.nr-profile-sheet-wide .nr-saved-filters button {
+  background:var(--surface-2)!important;border-color:var(--border)!important;color:var(--text)!important;
+}
+.nr-profile-sheet-wide .nr-saved-filters button.is-active {
+  background:var(--primary)!important;border-color:var(--primary)!important;color:var(--on-primary)!important;
+}
+.nr-profile-sheet-wide .nr-saved-empty,
+.nr-profile-sheet-wide .nr-profile-empty,
+.nr-profile-sheet-wide .nr-mood-type {
+  background:var(--surface-2)!important;border-color:var(--border)!important;color:var(--text)!important;
+}
+.nr-profile-sheet-wide .nr-saved-cover-fallback {color:var(--text)!important}
+:root[data-theme="dark"] .nr-profile-sheet-wide .nr-profile-grid,
+:root[data-theme="dark"] .nr-profile-sheet-wide .nr-tagged-profile-section {color:var(--text)!important}
