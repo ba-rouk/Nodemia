@@ -202,6 +202,22 @@ try {
   const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
   await productCard.waitFor({state:"visible",timeout:8000});
   if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
+  const productActions=productCard.locator(".nd-post-category-actions .nd-action-icon.has-label");
+  if(await productActions.count()<2)throw new Error("Post business actions are missing their one-word labels.");
+  const postActionAudit=await productActions.first().evaluate(node=>{
+    const label=node.querySelector(".nd-action-icon-label"),icon=node.querySelector("svg");
+    const socialIcon=node.closest(".nd-post-card")?.querySelector(".nd-post-social-actions svg");
+    return {
+      label:label?.textContent?.trim()||"",
+      words:(label?.textContent?.trim()||"").split(/\s+/).length,
+      labelColor:label?getComputedStyle(label).color:"",
+      iconColor:icon?getComputedStyle(icon).color:"",
+      actionIconSize:icon?.getBoundingClientRect().width||0,
+      socialIconSize:socialIcon?.getBoundingClientRect().width||0
+    };
+  });
+  if(postActionAudit.words!==1||postActionAudit.labelColor!==postActionAudit.iconColor||postActionAudit.actionIconSize<26||postActionAudit.socialIconSize<27)
+    throw new Error("Post actions need one-word icon-colored labels and larger engagement/business icons: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));

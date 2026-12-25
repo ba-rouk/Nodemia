@@ -3800,3 +3800,122 @@ body, body * {font-family:var(--font-ui)!important}
   html[data-shell="mobile"] .nd-story-reply-form button {flex:0 0 auto}
 }
 @media (prefers-reduced-motion:reduce) {.nd-post-card .nd-post-actions,.nr-reel-category-actions .nd-action-icon {transition:none!important}}
+
+
+/* Compact one-word action labels and larger, easier-to-hit post icons. */
+.nd-post-actions.nd-post-action-rows {
+  column-gap:8px!important;
+  row-gap:6px!important;
+}
+.nd-post-social-actions {
+  gap:8px!important;
+}
+.nd-post-social-actions button {
+  min-width:44px!important;
+  min-height:42px!important;
+  gap:5px!important;
+}
+.nd-post-social-actions button svg,
+.nd-post-actions>.nd-post-bookmark-desktop svg {
+  width:28px!important;
+  height:28px!important;
+}
+.nd-post-category-actions {
+  min-width:0!important;
+  gap:8px!important;
+}
+.nd-post-category-actions .nd-action-icon.has-label,
+.nd-post-link-actions .nd-action-icon.has-label {
+  display:inline-flex!important;
+  width:auto!important;
+  min-width:0!important;
+  height:36px!important;
+  min-height:36px!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  margin:0!important;
+  padding:0 1px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  white-space:nowrap!important;
+  text-decoration:none!important;
+}
+.nd-post-category-actions .nd-action-icon.has-label svg,
+.nd-post-link-actions .nd-action-icon.has-label svg {
+  width:27px!important;
+  height:27px!important;
+  min-width:27px!important;
+  flex:0 0 27px!important;
+}
+.nd-post-category-actions .nd-action-icon-label,
+.nd-post-link-actions .nd-action-icon-label {
+  color:currentColor!important;
+  font-size:11px!important;
+  font-weight:650!important;
+  line-height:1!important;
+  letter-spacing:-.01em!important;
+}
+.nd-post-link-actions {gap:12px!important}
+.nd-post-bookmark-mobile svg {width:28px!important;height:28px!important}
+.nd-post-bookmark-desktop svg {width:28px!important;height:28px!important}
+.nd-post-social-actions button span {font-size:12px!important;font-weight:600!important}
+.nr-reel-category-actions {gap:11px!important}
+.nr-reel-category-actions .nd-action-icon.has-label {
+  display:inline-flex!important;
+  width:auto!important;
+  min-width:0!important;
+  height:34px!important;
+  min-height:34px!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:4px!important;
+  padding:0!important;
+}
+.nr-reel-category-actions .nd-action-icon.has-label svg {
+  width:26px!important;
+  height:26px!important;
+  min-width:26px!important;
+  flex:0 0 26px!important;
+}
+.nr-reel-category-actions .nd-action-icon-label {
+  color:currentColor!important;
+  font-size:11px!important;
+  font-weight:650!important;
+  line-height:1!important;
+  letter-spacing:-.01em!important;
+}
+@media (max-width:620px) {
+  .nd-post-actions.nd-post-action-rows {
+    flex-wrap:wrap!important;
+    column-gap:6px!important;
+    row-gap:4px!important;
+    padding-inline:10px!important;
+  }
+  .nd-post-social-actions {
+    gap:4px!important;
+  }
+  .nd-post-social-actions button {
+    min-width:40px!important;
+    min-height:42px!important;
+  }
+  .nd-post-social-actions button svg,
+  .nd-post-actions>.nd-post-bookmark-desktop svg,
+  .nd-post-bookmark-mobile svg {width:26px!important;height:26px!important}
+  .nd-post-category-actions {
+    flex:1 1 100%!important;
+    justify-content:flex-start!important;
+    gap:10px!important;
+    padding-left:2px!important;
+  }
+  .nd-post-category-actions .nd-action-icon.has-label,
+  .nd-post-link-actions .nd-action-icon.has-label {height:34px!important;min-height:34px!important}
+  .nd-post-category-actions .nd-action-icon.has-label svg,
+  .nd-post-link-actions .nd-action-icon.has-label svg,
+  .nr-reel-category-actions .nd-action-icon.has-label svg {width:25px!important;height:25px!important;min-width:25px!important;flex-basis:25px!important}
+  .nr-reel-category-actions {gap:9px!important;flex-wrap:wrap!important}
+  .nr-reel-category-actions .nd-action-icon.has-label {height:32px!important;min-height:32px!important}
+}
