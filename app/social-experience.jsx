@@ -381,7 +381,7 @@ function syncHomeVideoPlayback() {
   winner.play();
 }
 
-function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=>{} }) {
+function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
   const videoRef = useRef(null);
   const wrapRef = useRef(null);
   const recordRef = useRef(null);
@@ -573,7 +573,7 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
     onBlurCapture={()=>window.setTimeout(()=>{const focused=!!wrapRef.current?.contains(document.activeElement);setHasFocus(focused);if(!focused)scheduleHide();},0)}>
     <video ref={videoRef} className="nd-home-video" src={url} poster={poster||undefined} muted={muted} loop playsInline preload="metadata"
       onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-      onLoadedMetadata={e=>setDuration(e.currentTarget.duration||0)}
+      onLoadedMetadata={e=>{setDuration(e.currentTarget.duration||0);onMediaDimensions(e.currentTarget.videoWidth,e.currentTarget.videoHeight);}}
       onTimeUpdate={e=>{setCurrentTime(e.currentTarget.currentTime||0);setDuration(e.currentTarget.duration||0);}}
       onError={()=>{setPlayBlocked(true);setControlsVisible(true);}}/>
     <div className={"nd-home-video-controls"+(controlsVisible||!autoplayAllowed||playBlocked?" is-visible":"")} onClick={e=>e.stopPropagation()}>
@@ -594,14 +594,14 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
   </div>;
 }
 
-function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{} }) {
+function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, onMediaDimensions=()=>{} }) {
   const url=post.mediaUrl||(post.videoUrl||post.imageUrl||"");
   const isVideo=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl;
   if(url){
     const ratio=post.mediaWidth&&post.mediaHeight?post.mediaWidth+" / "+post.mediaHeight:undefined;
     const style=(ratio||isVideo)?{"--nd-media-aspect":ratio||"4 / 5"}:undefined;
     return <div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy"/>}
+      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={onMediaDimensions}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight)}/>}
     </div>;
   }
   const m=post.media;
@@ -622,7 +622,7 @@ function CaptionText({value=""}){
     return <span key={index}>{part}</span>;
   })}</>;
 }
-function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost }) {
+function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
   const hasMediaSurface=!!(post.mediaUrl||post.videoUrl||post.imageUrl||post.media);
   const productOnMedia=post.type==="product"&&(post.productDisplayPlacement||"media-overlay")!=="details-below";
   const [captionExpanded,setCaptionExpanded]=useState(false);
@@ -672,7 +672,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
     </header>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")+(fitCover?" is-media-cover":"")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
-      <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels}/>
+      <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height)=>onMediaDimensions(post,width,height)}/>
       {post.type!=="ordinary"&&(post.type!=="product"||productOnMedia)?<div className="nd-post-media-detail" aria-label="Post details">
         <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>
         <strong>{post.title||post.headline||post.account}</strong>
@@ -941,12 +941,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
-  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[addStoryToMood,setAddStoryToMood]=useState(true);
+  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
 
   useEffect(()=>{saveSharedPosts(storageAccountId,postsAdded);},[postsAdded,storageAccountId]);
+  useEffect(()=>{writeSocialBucket(storageAccountId,"media-dimensions",mediaDimensions);},[mediaDimensions,storageAccountId]);
   useEffect(()=>{saveSavedPostIds(storageAccountId,Object.keys(saved).filter(id=>saved[id]));},[saved,storageAccountId]);
   useEffect(()=>{savePostDrafts(storageAccountId,postDrafts);},[postDrafts,storageAccountId]);
   useEffect(()=>{saveScheduledPosts(storageAccountId,scheduledPosts);},[scheduledPosts,storageAccountId]);
@@ -1450,7 +1451,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
-  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore]);
+  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,...(mediaDimensions[post.id]||{}),postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore,mediaDimensions]);
   const feedPosts=useMemo(()=>{
     const visible=allPosts.filter(post=>{
       if(!canSeePost(post))return false;
@@ -1657,6 +1658,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return [...pinned,...ranked.filter(item=>!pinnedIds.has(item.id))].slice(0,12);
   },[suggestionUser,following,dismissedSuggestions,allEligibleSuggestions,pinnedSuggestionIds]);
   const followCount=Object.values(following||{}).filter(Boolean).length;
+  function storePostMediaDimensions(post,width,height){
+    const measuredWidth=Math.round(Number(width)||0),measuredHeight=Math.round(Number(height)||0);
+    if(!post?.id||measuredWidth<=0||measuredHeight<=0)return;
+    const id=String(post.id);
+    setMediaDimensions(current=>{
+      const previous=current[id]||{};
+      if(previous.width===measuredWidth&&previous.height===measuredHeight)return current;
+      return {...current,[id]:{width:measuredWidth,height:measuredHeight}};
+    });
+  }
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
   function savePost(post){if(saved[post.id]){setSaved(v=>({...v,[post.id]:false}));notify("Removed from Saved.");}else openSheet("save",{post});}
   function updatePostOption(post,key,value){
@@ -2250,7 +2261,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
           </div>)}</div>
           <div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>
-          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} saved={!!saved[p.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
+          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} saved={!!saved[p.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
         </div>
       </section>
       <aside className="nd-home-notifications" aria-label="Recent notifications">
@@ -3182,7 +3193,7 @@ function PublicSite({handle:publicHandle,onChat}){
     const path=routePath;
     const segment=decodeURIComponent(path.split("/").slice(2).join("/")||"");
     const goBack=()=>go("/settings");
-    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost}/>);
+    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>);
     const personList=PEOPLE.filter(person=>!search||normalizeSearch((person.handle||"")+" "+(person.name||"")).includes(normalizeSearch(search)));
     if(path==="/followers"||path==="/following"){
       const list=path==="/followers"?PEOPLE.filter(person=>followerHandles.includes(person.handle)):PEOPLE.filter(person=>!!following[resolveFollowId(person.handle)]);
