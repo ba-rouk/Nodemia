@@ -3,7 +3,7 @@
 .nr-device-stage{min-height:100svh;width:100%;display:flex;align-items:center;justify-content:center;padding:24px;background:#f1f2ef;color:#111827}
 .nr-device-frame{position:relative;width:390px;height:844px;max-height:calc(100svh - 48px);min-height:620px;overflow:hidden;border:10px solid #17191b;border-radius:48px;background:#fff;box-shadow:0 18px 55px #1017122b,0 0 0 2px #969a9a;isolation:isolate}
 .nr-device-frame:before{content:"";position:absolute;inset:0;border:1px solid #ffffff72;border-radius:39px;pointer-events:none;z-index:20}
-.nr-device-screen{height:100%;width:100%;position:relative;overflow:hidden;background:#fff;display:flex;flex-direction:column;color:#111827;font-family:Inter,system-ui,sans-serif}
+.nr-device-screen{height:100%;width:100%;position:relative;overflow:hidden;background:#fff;display:flex;flex-direction:column;color:#111827;font-family:var(--font-ui)}
 .nr-status{height:39px;min-height:39px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:650;letter-spacing:-.2px;background:#fff;position:relative;z-index:4;color:#101418}
 .nr-status-right{display:flex;align-items:center;gap:6px;color:#101418}
 .nr-punch{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:18px;height:18px;background:#07090c;border-radius:50%;box-shadow:inset 0 0 0 2px #161b23}
@@ -126,7 +126,7 @@
 .nr-home-indicator{position:absolute;z-index:9;bottom:5px;left:50%;width:106px;height:4px;transform:translateX(-50%);border-radius:10px;background:#161616}
 
 /* Publish check */
-.nr-publish-screen{width:100%;min-height:100svh;background:#F7F5F0;color:#111827;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;position:relative;padding-bottom:145px}
+.nr-publish-screen{width:100%;min-height:100svh;background:#F7F5F0;color:#111827;font-family:var(--font-ui);display:flex;flex-direction:column;position:relative;padding-bottom:145px}
 .nr-notice-strip{min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 20px;background:#f2f1ed;border-bottom:1px solid #e9e7e1;color:#59625d;font-size:10px}
 .nr-notice-strip>span:first-child{display:flex;align-items:center;gap:7px;min-width:0}
 .nr-notice-strip b{color:#29332d}
@@ -151,7 +151,7 @@
 .nr-preview-island{position:absolute;z-index:3;top:11px;left:50%;transform:translateX(-50%);width:116px;height:25px;border-radius:20px;background:#050609}
 .nr-preview-scroll{height:100%;overflow:auto;border-radius:28px 28px 23px 23px;background:#fff;scrollbar-width:none}
 .nr-preview-scroll::-webkit-scrollbar{display:none}
-.nr-public-site{background:#fff;color:#111827;min-height:100%;padding:22px 18px 35px;font-family:Inter,system-ui,sans-serif}
+.nr-public-site{background:#fff;color:#111827;min-height:100%;padding:22px 18px 35px;font-family:var(--font-ui)}
 .nr-public-top{display:flex;align-items:center;justify-content:space-between;margin:9px 0 15px}
 .nr-public-wordmark{font-size:18px;font-weight:750;letter-spacing:-.8px;color:#111}
 .nr-public-wordmark span{color:#2E9E78}
@@ -2125,7 +2125,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
 
 
 /* Device-selected application shell and centered desktop feed. */
-html[data-shell="desktop"] body { background: var(--nd-white); font-family: 'Figtree','Albert Sans',system-ui,Roboto,sans-serif !important; font-size: 14px !important; letter-spacing: 0 !important; }
+html[data-shell="desktop"] body { background: var(--nd-white); font-family:var(--font-ui) !important; font-size: 14px !important; letter-spacing: 0 !important; }
 html[data-shell="desktop"] .nd-story-desktop-brand { display: block; }
 html[data-shell="desktop"] .nd-story-desktop-close { display: grid; }
 html[data-shell="desktop"] .nd-story-desktop-account-controls { display: flex; }
@@ -2983,3 +2983,265 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
   }
   html[data-shell="desktop"] .nd-story-desktop-close { display: none !important; }
 }
+
+
+/* Section 15 — semantic light/dark surfaces. The document attribute also themes portals. */
+:root[data-theme="light"] {
+  color-scheme:light;
+  --nd-page-bg:var(--nd-paper); --nd-surface:var(--nd-white); --nd-surface-secondary:var(--nd-mint);
+  --nd-post-bg:var(--nd-paper); --nd-details-bg:var(--nd-paper); --nd-text-primary:var(--nd-ink);
+  --nd-text-secondary:var(--nd-muted); --nd-metadata:var(--nd-muted); --nd-divider:var(--nd-border);
+  --nd-icon:var(--nd-ink); --nd-nav-active-bg:var(--nd-mint); --nd-input-bg:var(--nd-white);
+  --nd-input-border:var(--nd-border); --nd-overlay-surface:var(--nd-white); --nd-modal-bg:var(--nd-white);
+  --nd-story-control-bg:rgba(0,0,0,.24); --nd-chat-bubble:var(--nd-mint); --nd-media-matte:var(--nd-paper);
+  --bg:var(--nd-page-bg); --text:var(--nd-text-primary); --muted:var(--nd-metadata); --line:var(--nd-divider);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --nd-page-bg:color-mix(in srgb,var(--nd-forest) 90%,var(--nd-ink));
+  --nd-paper:var(--nd-page-bg); --nd-white:var(--nd-surface); --nd-ink:var(--nd-text-primary);
+  --nd-muted:var(--nd-metadata); --nd-border:var(--nd-divider); --nd-mint:var(--nd-nav-active-bg);
+  --nd-peach:var(--nd-surface-secondary); --nd-warning:color-mix(in srgb,var(--nd-gold) 16%,var(--nd-surface));
+  --nd-surface:color-mix(in srgb,var(--nd-forest) 78%,var(--nd-mid));
+  --nd-surface-secondary:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-mid));
+  --nd-post-bg:var(--nd-page-bg); --nd-details-bg:var(--nd-page-bg);
+  --nd-text-primary:color-mix(in srgb,var(--nd-paper-original) 96%,var(--nd-green));
+  --nd-text-secondary:color-mix(in srgb,var(--nd-paper-original) 72%,var(--nd-muted-original));
+  --nd-metadata:color-mix(in srgb,var(--nd-paper-original) 58%,var(--nd-muted-original));
+  --nd-divider:color-mix(in srgb,var(--nd-mid) 48%,transparent);
+  --nd-icon:var(--nd-paper);
+  --nd-nav-active-bg:color-mix(in srgb,var(--nd-green) 28%,var(--nd-surface));
+  --nd-input-bg:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-surface));
+  --nd-input-border:color-mix(in srgb,var(--nd-mid) 58%,transparent);
+  --nd-overlay-surface:var(--nd-surface); --nd-modal-bg:var(--nd-surface);
+  --nd-story-control-bg:rgba(0,0,0,.42); --nd-chat-bubble:var(--nd-surface-secondary);
+  --nd-media-matte:var(--nd-page-bg);
+  --bg:var(--nd-page-bg); --text:var(--nd-text-primary); --muted:var(--nd-metadata); --line:var(--nd-divider);
+}
+.nd-app-shell { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
+.nd-app-viewport,.nd-page,.nd-main-page { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
+.nd-screen-header,.nd-settings-group,.nd-settings-row,.nd-setting-row,.nd-post-card,
+.nd-bottom-sheet,.nd-modal,.nd-dialog,.nd-anchored-menu-spotlight,.nd-chat-list,
+.nd-thread-list,.nd-message-panel,.nd-notification-panel,.nd-create-preview-card {
+  background:var(--nd-surface) !important; color:var(--nd-text-primary);
+  border-color:var(--nd-divider) !important;
+}
+.nd-post-card,.nd-post-media-stage.is-text-only,.nd-post-actions,.nd-post-likes-line,
+.nd-post-caption,.nd-post-comments-link,.nd-post-relative-time,.nd-product-details-below {
+  background:var(--nd-details-bg) !important; color:var(--nd-text-primary);
+}
+.nd-post-media-stage,.nd-media.nd-media-uploaded { background:var(--nd-media-matte) !important; }
+.nd-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-app-shell textarea,.nd-app-shell select {
+  background:var(--nd-input-bg) !important; color:var(--nd-text-primary) !important;
+  border-color:var(--nd-input-border) !important;
+}
+.nd-app-shell input::placeholder,.nd-app-shell textarea::placeholder { color:var(--nd-metadata) !important; opacity:1; }
+.nd-app-shell .nd-post-who strong,.nd-app-shell .nd-post-head-inline .nd-post-who strong,
+.nd-app-shell .nd-settings-row b,.nd-app-shell .nd-setting-row b,.nd-app-shell .nd-screen-header h1 {
+  color:var(--nd-text-primary);
+}
+.nd-app-shell .nd-post-who small,.nd-app-shell .nd-post-relative-time,.nd-app-shell .nd-post-comments-link,
+.nd-app-shell .nd-muted,.nd-app-shell .nd-settings-row small,.nd-app-shell .nd-setting-row small {
+  color:var(--nd-metadata);
+}
+.nd-app-shell .nd-icon-quiet,.nd-app-shell .nd-post-bookmark-desktop,.nd-app-shell .nd-post-social-actions button {
+  color:var(--nd-icon);
+}
+.nd-app-shell .nd-settings-row:hover,.nd-app-shell .nd-setting-row:hover { background:var(--nd-surface-secondary) !important; }
+.nd-app-shell .nd-follow-pill,.nd-app-shell .nd-settings-secondary-nav>button.is-active,
+.nd-app-shell .nd-chip.is-active,.nd-app-shell .nd-tabs button.is-active {
+  background:var(--nd-nav-active-bg); color:var(--nd-green);
+}
+.nd-app-shell .nd-post-caption,.nd-app-shell .nd-product-details-below span { color:var(--nd-text-secondary); }
+.nd-app-shell .nd-post-caption strong,.nd-app-shell .nd-product-details-below strong,
+.nd-app-shell .nd-product-details-below b { color:var(--nd-text-primary); }
+.nd-app-shell .nd-bottom-sheet,.nd-app-shell .nd-modal,.nd-app-shell .nd-dialog,
+.nd-app-shell .nd-anchored-menu-spotlight { background:var(--nd-overlay-surface) !important; color:var(--nd-text-primary); }
+.nd-app-shell .nd-story-viewer-footer { background:var(--nd-story-control-bg); }
+.nd-app-shell .nd-chat-bubble { background:var(--nd-chat-bubble); color:var(--nd-text-primary); }
+.nd-app-shell .nd-post-media-detail,.nd-app-shell .nd-post-head-overlay { color:#fff; }
+html[data-theme="dark"] .nd-app-shell .nd-settings-row,
+html[data-theme="dark"] .nd-app-shell .nd-post-card { box-shadow:none !important; }
+html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-post-who strong,
+html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-post-who small,
+html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-icon-quiet { color:var(--nd-text-primary); }
+html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-caption a,
+html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-song-link { color:var(--nd-orange); }
+
+/* Portalled form controls live outside .nd-app-shell but share document theme tokens. */
+.nd-bottom-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-bottom-sheet textarea,.nd-bottom-sheet select,
+.nd-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-dialog textarea,.nd-dialog select,
+.nd-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-modal textarea,.nd-modal select {
+  background:var(--nd-input-bg) !important; color:var(--nd-text-primary) !important;
+  border-color:var(--nd-input-border) !important;
+}
+.nd-bottom-sheet input::placeholder,.nd-bottom-sheet textarea::placeholder,
+.nd-dialog input::placeholder,.nd-dialog textarea::placeholder,
+.nd-modal input::placeholder,.nd-modal textarea::placeholder { color:var(--nd-metadata) !important; opacity:1; }
+
+
+/* Section 15 follow-up — portal content lives beside .nd-app-shell, not inside it. */
+#overlay-root .nd-bottom-sheet,
+#overlay-root .nd-business-sheet,
+#overlay-root .nd-assistant-card,
+#overlay-root .nd-story-dialog,
+#overlay-root .nd-anchored-menu-spotlight,
+#overlay-root .nd-error-card {
+  background:var(--nd-overlay-surface) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-sheet-head,
+#overlay-root .nd-business-sheet>header,
+#overlay-root .nd-anchored-menu-spotlight>header {
+  background:var(--nd-overlay-surface) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-sheet-head h2,
+#overlay-root .nd-business-sheet>header strong,
+#overlay-root .nd-anchored-menu-spotlight>header strong,
+#overlay-root .nd-assistant-card>header strong,
+#overlay-root .nd-story-dialog>strong {
+  color:var(--nd-text-primary) !important;
+}
+#overlay-root .nd-sheet-body,
+#overlay-root .nd-business-sheet-body,
+#overlay-root .nd-assistant-conversation,
+#overlay-root .nd-story-dialog>p {
+  color:var(--nd-text-secondary);
+}
+#overlay-root .nd-bottom-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#overlay-root .nd-bottom-sheet textarea,
+#overlay-root .nd-bottom-sheet select,
+#overlay-root .nd-business-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#overlay-root .nd-business-sheet textarea,
+#overlay-root .nd-business-sheet select,
+#overlay-root .nd-assistant-card input,
+#overlay-root .nd-assistant-card textarea {
+  background:var(--nd-input-bg) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-input-border) !important;
+}
+#overlay-root .nd-bottom-sheet input::placeholder,
+#overlay-root .nd-bottom-sheet textarea::placeholder,
+#overlay-root .nd-business-sheet input::placeholder,
+#overlay-root .nd-business-sheet textarea::placeholder,
+#overlay-root .nd-assistant-card input::placeholder,
+#overlay-root .nd-assistant-card textarea::placeholder {
+  color:var(--nd-metadata) !important;
+  opacity:1;
+}
+#overlay-root .nd-story-dialog>button,
+#overlay-root .nd-story-dialog>div button {
+  background:var(--nd-surface-secondary) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-anchored-menu-spotlight>header button,
+#overlay-root .nd-business-sheet>header button,
+#overlay-root .nd-sheet-head button {
+  color:var(--nd-icon) !important;
+}
+#overlay-root .nd-error-card p,
+#overlay-root .nd-error-card pre { color:var(--nd-text-secondary) !important; }
+
+
+/* A mobile shell remains mobile while the viewport is resized on a desktop-class pointer. */
+html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
+  display:none !important;
+  pointer-events:none !important;
+}
+
+
+/* Section 15 — semantic surfaces for the reference Home/Profile shell. */
+:root[data-theme="light"] {
+  --nr-page-bg:#F0F0EE;
+  --nr-surface:#FFFFFF;
+  --nr-surface-secondary:#F7FAF8;
+  --nr-text:#0B1F17;
+  --nr-muted:#6B7B74;
+  --nr-border:#E2ECE6;
+}
+:root[data-theme="dark"] {
+  --nr-page-bg:var(--nd-page-bg);
+  --nr-surface:var(--nd-surface);
+  --nr-surface-secondary:var(--nd-surface-secondary);
+  --nr-text:var(--nd-text-primary);
+  --nr-muted:var(--nd-metadata);
+  --nr-border:var(--nd-divider);
+}
+.nr-home-workspace,.nr-home-page,.nr-profile-page,.nr-profile-screen,
+.nr-profile-sheet,.nr-profile-sheet-wide {
+  background:var(--nr-page-bg) !important;
+  color:var(--nr-text);
+}
+.nr-site-header,.nr-chip-row.nr-sticky-chips,.nr-stories-row,
+.nr-home-notifications,.nr-home-nav {
+  background:var(--nr-surface) !important;
+  color:var(--nr-text);
+  border-color:var(--nr-border) !important;
+}
+.nr-site-header,.nr-chip-row.nr-sticky-chips,.nr-home-notifications,
+.nr-home-nav,.nr-profile-tabs { border-color:var(--nr-border) !important; }
+.nr-site-tools button,.nr-home-create { color:var(--nr-text) !important; }
+.nr-chip {
+  background:var(--nr-surface-secondary) !important;
+  color:var(--nr-text) !important;
+  border-color:var(--nr-border) !important;
+  box-shadow:none !important;
+}
+.nr-chip.is-active {
+  background:var(--nd-green) !important;
+  border-color:var(--nd-green) !important;
+  color:#fff !important;
+}
+.nr-stories-row>button,.nr-story-tile-open>small { color:var(--nr-muted) !important; }
+.nr-suggestions-heading h2,.nr-home-notifications>header h2,
+.nr-home-notification-text strong,.nr-profile-url>span,
+.nr-profile-section h2,.nr-profile-tabs button.is-active {
+  color:var(--nr-text) !important;
+}
+.nr-suggestion-card {
+  background:var(--nr-surface) !important;
+  border-color:var(--nr-border) !important;
+  color:var(--nr-text) !important;
+}
+.nr-suggestion-name,.nr-suggestion-all-meta strong { color:var(--nr-text) !important; }
+.nr-suggestion-reason,.nr-suggestion-all-meta small,
+.nr-home-notification-text small,.nr-profile-location,
+.nr-profile-stats small,.nr-profile-section small { color:var(--nr-muted); }
+.nr-suggestion-follow.is-following,.nr-suggestions-arrows button {
+  background:var(--nr-surface-secondary) !important;
+  border-color:var(--nr-border) !important;
+  color:var(--nd-green) !important;
+}
+.nr-home-notification { background:transparent !important; border-color:var(--nr-border) !important; }
+.nr-profile-url {
+  background:var(--nr-surface) !important;
+  border-color:var(--nr-border) !important;
+}
+.nr-profile-tabs { border-bottom-color:var(--nr-border) !important; }
+.nr-profile-tabs button { color:var(--nr-muted) !important; }
+.nr-profile-tabs button.is-active { color:var(--nr-text) !important; }
+.nr-profile-tabs button.is-active:after { background:var(--nd-green) !important; }
+.nr-mood-type,.nr-saved-filters button,.nr-saved-empty,.nr-profile-empty {
+  background:var(--nr-surface-secondary);
+  border-color:var(--nr-border);
+  color:var(--nr-text);
+}
+.nr-saved-privacy,.nr-profile-empty p,.nr-saved-empty p { color:var(--nr-muted); }
+.nd-unified-nav-wrap,.nd-unified-bottom-nav {
+  background:var(--nd-surface) !important;
+  border-color:var(--nd-divider) !important;
+  color:var(--nd-text-primary);
+}
+.nd-unified-bottom-nav button { color:var(--nd-icon); }
+.nd-unified-bottom-nav button.is-active { color:var(--nd-green); }
+:root[data-theme="dark"] .nr-home-notifications,
+:root[data-theme="dark"] .nr-suggestion-card,
+:root[data-theme="dark"] .nr-profile-sheet-wide { box-shadow:none; }

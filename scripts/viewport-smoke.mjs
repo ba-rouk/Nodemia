@@ -3,15 +3,14 @@ import { chromium } from "playwright";
 const baseURL = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
 const widths = [
   { width: 320, height: 568 },
+  { width: 360, height: 800 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
   { width: 768, height: 900 },
+  { width: 900, height: 700 },
   { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-  { width: 640, height: 800 },
-  { width: 800, height: 900 }
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 }
 ];
 
 const now = Math.floor(Date.now() / 1000);
@@ -114,6 +113,8 @@ try {
   }
 
   await page.setViewportSize(widths[0]);
+  const mobileShellAfterResize = await page.evaluate(() => ({ shell: document.documentElement.dataset.shell, sidebar: (() => { const node = document.querySelector(".nd-desktop-sidebar"); return node ? { display: getComputedStyle(node).display, pointerEvents: getComputedStyle(node).pointerEvents } : null; })() }));
+  if (mobileShellAfterResize.shell !== "mobile" || mobileShellAfterResize.sidebar?.display !== "none") throw new Error("Mobile shell changed or desktop navigation became visible after viewport resizing: " + JSON.stringify(mobileShellAfterResize));
   const followButton = page.locator(".nr-suggestion-card .nr-suggestion-follow").first();
   await followButton.click();
   if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
@@ -169,7 +170,7 @@ try {
   await page.evaluate(() => { localStorage.setItem("nodemia.shell", "desktop"); });
   // Desktop-only workspace checks. These assertions run after the mobile flows
   // and explicitly verify that the screenshot layout is not applied to mobile.
-  await page.setViewportSize(widths[4]);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
   await page.waitForSelector(".nr-home-notifications", { state: "visible", timeout: 8000 });
@@ -553,6 +554,25 @@ try {
   if(await desktopPage.locator(".nd-settings-detail").getByText("Bio",{exact:true}).count())throw new Error("Bio field is still present in Edit profile settings.");
   const communityToggle=desktopPage.getByRole("switch",{name:"Show Threads / Community badge"});
   if(await communityToggle.getAttribute("aria-checked")!=="true")throw new Error("Community badge preference is not enabled by default.");
+  await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
+  await desktopPage.getByRole("radio", { name: /Dark/ }).click();
+  const darkSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance"), background: getComputedStyle(document.querySelector(".nd-app-shell")).backgroundColor }));
+  if (darkSelection.theme !== "dark" || darkSelection.stored !== "dark" || darkSelection.background === "rgb(247, 250, 248)" || darkSelection.background === "rgb(255, 255, 255)") throw new Error("Dark appearance did not apply and persist: " + JSON.stringify(darkSelection));
+  await desktopPage.reload({ waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
+  await desktopPage.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  for (const path of ["/", "/messages", "/profile", "/notifications", "/reels"]) {
+    await desktopPage.goto(baseURL + path, { waitUntil: "domcontentloaded" });
+    await desktopPage.waitForSelector(".nd-app-shell", { timeout: 8000 });
+    const theme = await desktopPage.evaluate(() => document.documentElement.dataset.theme);
+    if (theme !== "dark") throw new Error("Dark theme was lost while navigating to " + path + ".");
+  }
+  await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
+  await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
+  await desktopPage.getByRole("radio", { name: /Light/ }).click();
+  const lightSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance") }));
+  if (lightSelection.theme !== "light" || lightSelection.stored !== "light") throw new Error("Light appearance did not restore and persist: " + JSON.stringify(lightSelection));
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
@@ -593,7 +613,7 @@ try {
   await tabletContext.close();
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
-  process.stdout.write("Viewport smoke checks passed: mobile 320x568, 390x844 and 768x1024 touch; desktop 640x800, 768x1024, 800x900, 1024x768, 1280x720, 1366x768, 1440x900 and 1920x1080; feed centering, sidebar overlay, notifications WIDE-only, story overlay and Reels shell.\\n");
+  process.stdout.write("Viewport smoke checks passed: 320x568, 360x800, 390x844, 430x932, 768x900, 900x700, 1024x768, 1280x800 and 1440x900; mobile/desktop shell lock, feed, notifications, story overlay and Reels.\\n");
 } finally {
   await browser.close();
 }
