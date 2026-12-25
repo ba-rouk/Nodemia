@@ -14,7 +14,7 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#FFFFFF",
+  themeColor: "#000000",
   colorScheme: "light dark",
 };
 
@@ -36,10 +36,13 @@ export default function RootLayout({ children }) {
           }
           root.dataset.shell = desktop ? "desktop" : "mobile";
           try {
-            var appearance = window.localStorage.getItem("nodemia.appearance");
-            root.dataset.theme = appearance === "dark" ? "dark" : "light";
+            var preference = window.localStorage.getItem("nodemia.theme") || (window.localStorage.getItem("nodemia.appearance") === "dark" ? "dark" : "system");
+            var systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            root.dataset.themePreference = preference;
+            root.dataset.theme = preference === "dark" || (preference === "system" && systemDark) ? "dark" : "light";
           } catch (error) {
-            root.dataset.theme = "light";
+            root.dataset.themePreference = "system";
+            root.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           }
           root.style.colorScheme = root.dataset.theme;
         })();`}} />
