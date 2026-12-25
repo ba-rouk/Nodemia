@@ -205,7 +205,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
     {draft.trim()?<button type="submit" className="nd-story-send-reply" aria-label="Send message"><Icon name="send" size={21}/></button>:<>
       <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={24}/></button>
       <button type="button" className="nd-story-reply-icon" aria-label={"Message "+name} title={"Message "+name} onClick={e=>{stop(e);onMessage();}}><Icon name="chat" size={24}/></button>
-      <button type="button" className="nd-story-reply-icon" aria-label="Share story" title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);onShare();}}><Icon name="send" size={24}/></button>
+      <button type="button" className="nd-story-reply-icon" aria-label={shareDisabled?"Share story, disabled for Close friends":"Share story"} title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);onShare();}}><Icon name="send" size={24}/></button>
     </>}
   </form>;
 }
@@ -1024,6 +1024,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStoryLikes(rows=>({...rows,[id]:nextLiked}));
     if(nextLiked)showStoryHeartBurst(id);
   }
+  function likeStory(){
+    if(!story)return;
+    const id=story.id||story.mediaItemId||story.name;
+    setStoryLikes(rows=>({...rows,[id]:true}));
+    showStoryHeartBurst(id);
+  }
   function announceStory(message){setStoryAnnouncement("");window.requestAnimationFrame(()=>setStoryAnnouncement(message));}
   function markStorySeen(item){
     if(!item)return;
@@ -1471,10 +1477,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
     const cache=storyPaletteCacheRef.current,cached=cache.get(storyId);
     if(cached&&cached.mediaUrl===mediaUrl)applyPalette(cached.palette);
+    else if(story.palette?.top&&story.palette?.bottom&&story.palette?.frame){
+      applyPalette({...story.palette,neutral:false});
+    }
     else{
       cache.delete(storyId);
       const initialSource=isVideo?null:document.querySelector(".nd-story-media img");
-      getStoryPalette({...story,mediaUrl,mediaType:story.mediaType||mediaRecord?.type},initialSource).then(palette=>{
+      getStoryPalette({...story,mediaUrl,mediaType:story.mediaType||mediaRecord?.type,mediaThumb:story.mediaThumb||mediaRecord?.thumb},initialSource).then(palette=>{
         if(cancelled)return;cache.set(storyId,{mediaUrl,palette});applyPalette(palette);
       });
     }
@@ -1482,7 +1491,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(nextItem){
       const nextId=nextItem.id||nextItem.mediaItemId||nextItem.name,nextRecord=mediaItems.find(row=>row.id===nextItem.mediaItemId);
       const nextUrl=nextItem.mediaUrl||nextRecord?.url||nextItem.mediaThumb||nextRecord?.thumb||"",nextCached=cache.get(nextId);
-      if(!nextCached||nextCached.mediaUrl!==nextUrl)getStoryPalette({...nextItem,mediaUrl:nextUrl,mediaType:nextItem.mediaType||nextRecord?.type},null).then(palette=>{if(!cancelled)cache.set(nextId,{mediaUrl:nextUrl,palette});});
+      if(!nextCached||nextCached.mediaUrl!==nextUrl)getStoryPalette({...nextItem,mediaUrl:nextUrl,mediaType:nextItem.mediaType||nextRecord?.type,mediaThumb:nextItem.mediaThumb||nextRecord?.thumb},null).then(palette=>{if(!cancelled)cache.set(nextId,{mediaUrl:nextUrl,palette});});
     }
     if(isVideo){
       const sampleVideo=async()=>{
@@ -1973,7 +1982,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
+      const storyItem={id:"story-"+Date.now(),name:"My story",handle:username,creatorHandle:username,accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
       setUserStories(rows=>[...rows,storyItem]);
       if(addStoryToMood){
         setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
