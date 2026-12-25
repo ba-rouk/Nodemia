@@ -4172,3 +4172,9 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
  .nd-story-stage{width:min(100%,calc((100dvh - 76px)*9/16))!important;height:auto!important;aspect-ratio:9/16!important;max-height:calc(100dvh - 76px)!important;flex:none!important}
  .nd-story-stage-content{position:absolute!important;inset:0!important}
 }
+
+/* Radio targets sit at the trailing side of appearance rows so the collapsed
+   or expanded desktop navigation rail never masks the small input. */
+.nd-appearance-option{width:100%;min-width:0}
+.nd-appearance-option>span{order:1;min-width:0;flex:1}
+.nd-appearance-option>input{order:2;flex:0 0 20px;margin:0 2px 0 14px}
