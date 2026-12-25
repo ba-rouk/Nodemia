@@ -926,7 +926,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       preload.src=sourceUrl;
     }else commit(getStoryPalette(story,null,fallback));
     return()=>{cancelled=true;};
-  },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyIndex,storyAccountIndex,mediaItems,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
+  },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyIndex,storyAccountIndex,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
   useEffect(()=>{
     if(!story)return;
     const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
@@ -949,7 +949,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
     image.src=sourceUrl;
     return()=>{cancelled=true;image.onload=null;};
-  },[story?.id,storyIndex,storyAccountIndex,storyGroup,storyAccounts,mediaItems]);
+  },[story?.id,storyIndex,storyAccountIndex,storyGroup]);
   useEffect(()=>{
     if(!story)return;
     const viewport=window.visualViewport;
