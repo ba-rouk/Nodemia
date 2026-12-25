@@ -4064,3 +4064,19 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 @media (prefers-reduced-motion:reduce) {
   .nd-story-ambient,.nd-story-stage.is-transitioning,.nd-story-viewer-footer { transition:none!important; }
 }
+
+:root[data-theme="dark"] .nr-home-page,:root[data-theme="dark"] .nr-home-workspace,
+:root[data-theme="dark"] .nr-profile-sheet-wide,:root[data-theme="dark"] .nd-chat-desktop-thread,
+:root[data-theme="dark"] .nd-card,:root[data-theme="dark"] .nd-bottom-sheet,
+:root[data-theme="dark"] .nd-unified-nav-wrap,:root[data-theme="dark"] .nd-unified-bottom-nav {
+  background:var(--nd-dark-bg)!important;color:var(--nd-dark-text);
+  border-color:var(--nd-dark-border)!important;
+}
+:root[data-theme="dark"] .nd-bottom-sheet,:root[data-theme="dark"] .nd-card,
+:root[data-theme="dark"] .nd-chat-desktop-thread { background:var(--nd-dark-surface-2)!important; }
+.nd-story-progress i:after { background:var(--nd-story-ink); }
+@media(prefers-contrast:more),(forced-colors:active) {
+  .nd-story-overlay { --story-bg-top:var(--nd-forest)!important;--story-bg-bottom:var(--nd-forest)!important;--story-frame-bg:var(--nd-forest)!important; }
+  .nd-story-ambient { display:none!important; }
+}
+.nd-story-desktop-brand,.nd-story-desktop-close,.nd-story-desktop-account-controls,.nd-story-desktop-neighbors,.nd-story-desktop-nav { z-index:2; }
