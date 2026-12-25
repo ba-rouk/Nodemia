@@ -793,8 +793,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
   const [appearance,setAppearance]=useState("system"),[appearanceReady,setAppearanceReady]=useState(false);
   useEffect(()=>{
-    try{const saved=window.localStorage.getItem("nodemia.theme")||window.localStorage.getItem("nodemia.appearance")||"system";setAppearance(["system","light","dark"].includes(saved)?saved:"system");}catch(error){}
-    setAppearanceReady(true);
+    const root=document.documentElement,media=window.matchMedia("(prefers-color-scheme: dark)");
+    let saved="system";
+    try{saved=window.localStorage.getItem("nodemia.theme")||window.localStorage.getItem("nodemia.appearance")||"system";}catch(error){}
+    if(!["system","light","dark"].includes(saved))saved="system";
+    const resolved=saved==="system"?(media.matches?"dark":"light"):saved;
+    root.dataset.theme=resolved;root.style.colorScheme=resolved;
+    const meta=document.querySelector('meta[name="theme-color"]');
+    const bg=getComputedStyle(root).getPropertyValue("--bg").trim()||getComputedStyle(root).getPropertyValue("--nd-page-bg").trim();
+    if(meta&&bg)meta.setAttribute("content",bg);
+    setAppearance(saved);setAppearanceReady(true);
   },[]);
   useEffect(()=>{
     if(!appearanceReady)return;
