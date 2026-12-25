@@ -640,7 +640,7 @@ function CaptionText({value=""}){
 }
 function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
   const firstMedia=Array.isArray(post.mediaItems)?post.mediaItems[0]:Array.isArray(post.media)?post.media[0]:null;
-  const hasMediaSurface=!!(firstMedia?.url||firstMedia?.mediaUrl||post.mediaUrl||post.videoUrl||post.imageUrl);
+  const hasMediaSurface=!!(firstMedia?.url||firstMedia?.mediaUrl||firstMedia?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl);
   const productOnMedia=post.type==="product"&&(post.productDisplayPlacement||"media-overlay")!=="details-below";
   const [captionExpanded,setCaptionExpanded]=useState(false);
   const [relativeNow,setRelativeNow]=useState(0);
@@ -688,7 +688,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       </div>
       <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
     </header>
-    <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")+(fitCover?" is-media-cover":"")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
+    <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
       <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
       {post.type!=="ordinary"&&(post.type!=="product"||productOnMedia)?<div className="nd-post-media-detail" aria-label="Post details">
         <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>
