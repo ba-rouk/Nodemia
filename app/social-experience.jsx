@@ -595,14 +595,30 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
 }
 
 function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, onMediaDimensions=()=>{} }) {
-  const url=post.mediaUrl||(post.videoUrl||post.imageUrl||"");
-  const isVideo=String(post.mediaType||"").startsWith("video/")||!!post.videoUrl;
+  const slides=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:[];
+  const [activeIndex,setActiveIndex]=useState(0);
+  useEffect(()=>{setActiveIndex(0);},[post.id,slides.length]);
+  const slide=slides[activeIndex]||null;
+  const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl||"";
+  const isVideo=String(slide?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
+  const width=Number(slide?.width||slide?.mediaWidth||post.mediaWidth||0);
+  const height=Number(slide?.height||slide?.mediaHeight||post.mediaHeight||0);
+  const ratio=width>0&&height>0?width+" / "+height:undefined;
+  const numericRatio=width>0&&height>0?width/height:0;
+  const frameRatio=numericRatio?Math.min(2,Math.max(9/16,numericRatio)):0;
+  const isCover=!!numericRatio&&Math.abs(numericRatio-frameRatio)/Math.max(numericRatio,frameRatio)<=.01;
+  const style=ratio?{"--nd-media-aspect":ratio}:isVideo?{"--nd-media-aspect":"4 / 5"}:undefined;
   if(url){
-    const ratio=post.mediaWidth&&post.mediaHeight?post.mediaWidth+" / "+post.mediaHeight:undefined;
-    const style=(ratio||isVideo)?{"--nd-media-aspect":ratio||"4 / 5"}:undefined;
-    return <div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={onMediaDimensions}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={post.mediaWidth||undefined} height={post.mediaHeight||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight)}/>}
+    const uploaded=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")+(isCover?" is-media-cover":"")} style={style}>
+      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>}
     </div>;
+    return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
+      {uploaded}
+      <button type="button" className="nd-post-carousel-arrow is-previous" aria-label="Previous media" disabled={activeIndex===0} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.max(0,index-1));}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <button type="button" className="nd-post-carousel-arrow is-next" aria-label="Next media" disabled={activeIndex===slides.length-1} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.min(slides.length-1,index+1));}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <span className="nd-post-carousel-count" aria-live="polite">{activeIndex+1} / {slides.length}</span>
+      <div className="nd-post-carousel-dots" aria-label="Choose media">{slides.map((item,index)=><button type="button" key={item.id||index} aria-label={"Show media "+(index+1)} aria-current={activeIndex===index?"true":undefined} className={activeIndex===index?"is-active":""} onClick={event=>{event.stopPropagation();setActiveIndex(index);}}/>)}</div>
+    </div>:uploaded;
   }
   const m=post.media;
   if(m==="match") return <div className="nd-media nd-media-match"><span>LIVE MATCHDAY</span><strong>{post.headline}</strong></div>;
@@ -623,7 +639,8 @@ function CaptionText({value=""}){
   })}</>;
 }
 function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
-  const hasMediaSurface=!!(post.mediaUrl||post.videoUrl||post.imageUrl||post.media);
+  const firstMedia=Array.isArray(post.mediaItems)?post.mediaItems[0]:Array.isArray(post.media)?post.media[0]:null;
+  const hasMediaSurface=!!(firstMedia?.url||firstMedia?.mediaUrl||post.mediaUrl||post.videoUrl||post.imageUrl);
   const productOnMedia=post.type==="product"&&(post.productDisplayPlacement||"media-overlay")!=="details-below";
   const [captionExpanded,setCaptionExpanded]=useState(false);
   const [relativeNow,setRelativeNow]=useState(0);
@@ -633,7 +650,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const relativeTime=formatPostRelativeTime(post.createdAt,relativeNow)||post.relativeTime||"2h";
   const isOwn=!!post.own||!!checkOwnPost?.(post)||String(post.accountId||post.creatorId||post.ownerId||"")===String(viewerId);
   const isFollowing=!!following[resolveFollowId(post.account)];
-  const rawRatio=Number(post.mediaWidth||post.media?.[0]?.width)/Number(post.mediaHeight||post.media?.[0]?.height);
+  const rawRatio=Number(post.mediaWidth||firstMedia?.width||firstMedia?.mediaWidth)/Number(post.mediaHeight||firstMedia?.height||firstMedia?.mediaHeight);
   const mediaRatio=Number.isFinite(rawRatio)&&rawRatio>0?Math.min(2,Math.max(9/16,rawRatio)):(post.type==="product"&&!hasMediaSurface?1:4/5);
   const fitCover=Number.isFinite(rawRatio)&&Math.abs(rawRatio-mediaRatio)/Math.max(rawRatio,mediaRatio)<=.01;
   const formatCount=value=>{const n=Math.max(0,Number(value)||0);return n>=1000000?(n/1000000).toFixed(n>=10000000?0:1).replace(/\.0$/,"")+"M":n>=10000?(n/1000).toFixed(n>=100000?0:1).replace(/\.0$/,"")+"K":n.toLocaleString("en-US");};
@@ -672,7 +689,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
     </header>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")+(fitCover?" is-media-cover":"")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
-      <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height)=>onMediaDimensions(post,width,height)}/>
+      <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
       {post.type!=="ordinary"&&(post.type!=="product"||productOnMedia)?<div className="nd-post-media-detail" aria-label="Post details">
         <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>
         <strong>{post.title||post.headline||post.account}</strong>
@@ -1451,7 +1468,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
-  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,...(mediaDimensions[post.id]||{}),postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore,mediaDimensions]);
+  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,...(mediaDimensions[post.id]||{}),mediaItems:Array.isArray(post.mediaItems)?post.mediaItems.map((item,index)=>({...item,...((mediaDimensions[post.id]?.items||[])[index]||{})})):post.mediaItems,postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore,mediaDimensions]);
   const feedPosts=useMemo(()=>{
     const visible=allPosts.filter(post=>{
       if(!canSeePost(post))return false;
@@ -1658,14 +1675,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return [...pinned,...ranked.filter(item=>!pinnedIds.has(item.id))].slice(0,12);
   },[suggestionUser,following,dismissedSuggestions,allEligibleSuggestions,pinnedSuggestionIds]);
   const followCount=Object.values(following||{}).filter(Boolean).length;
-  function storePostMediaDimensions(post,width,height){
+  function storePostMediaDimensions(post,width,height,index=0){
     const measuredWidth=Math.round(Number(width)||0),measuredHeight=Math.round(Number(height)||0);
     if(!post?.id||measuredWidth<=0||measuredHeight<=0)return;
     const id=String(post.id);
     setMediaDimensions(current=>{
       const previous=current[id]||{};
-      if(previous.width===measuredWidth&&previous.height===measuredHeight)return current;
-      return {...current,[id]:{width:measuredWidth,height:measuredHeight}};
+      const items=Array.isArray(previous.items)?previous.items.slice():[];
+      const slideIndex=Math.max(0,Number(index)||0);
+      if(items[slideIndex]?.width===measuredWidth&&items[slideIndex]?.height===measuredHeight&&(!slideIndex||(previous.width&&previous.height)))return current;
+      items[slideIndex]={width:measuredWidth,height:measuredHeight};
+      return {...current,[id]:{...previous,...(!slideIndex?{width:measuredWidth,height:measuredHeight}:{}),items}};
     });
   }
   function toggleLike(id){setLiked(v=>({...v,[id]:!v[id]}));}
@@ -3186,7 +3206,7 @@ function PublicSite({handle:publicHandle,onChat}){
     const rows=allPosts.filter(post=>canSeePost(post)&&!!saved[post.id]&&(filter==="All"||(filter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))));
     return <div className="nd-page nd-saved-page"><Header title="Saved" subtitle="Only you can see what you’ve saved." onBack={()=>go("/profile")}/>
       <div className="nd-scroll-chips">{["All","Posts","Reels"].map(value=><Chip key={value} active={filter===value} onClick={()=>setFilter(value)}>{value}</Chip>)}</div>
-      {rows.length?rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
+      {rows.length?rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
     </div>;
   }
 
