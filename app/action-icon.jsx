@@ -54,7 +54,7 @@ export default function ActionIcon({type,label,onClick,href,disabled=false,class
       timerRef.current=window.setTimeout(()=>{longPressRef.current=true;showTooltip();},520);
     }
   }
-  function pointerUp(){window.clearTimeout(timerRef.current);}
+  function pointerUp(){window.clearTimeout(timerRef.current);if(longPressRef.current)timerRef.current=window.setTimeout(hideTooltip,1400);}
   function activate(event){
     event.stopPropagation();
     if(longPressRef.current){longPressRef.current=false;event.preventDefault();hideTooltip();return;}
