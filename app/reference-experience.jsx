@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import ActionIcon from "./action-icon";
 import { resolveFollowId } from "../lib/follow-suggestions";
 
 const paths = {
@@ -366,12 +367,12 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
               <p>{item.caption}</p>
               <small>{item.category} · {item.title}</small>
               <div className="nr-reel-category-actions">
-                {item.type==="product" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button className="nr-cart-pill" onClick={()=>selectAction("Cart",item)}>Cart</button><button className="nr-buy-pill" onClick={()=>selectAction("Buy",item)}>Buy</button><button type="button" className="nr-reel-chat" aria-label="Chat with Mossgrove Studio" onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
-                {item.type==="hotel" ? <><button onClick={()=>selectAction("Check",item)}>Check</button><button className="nr-reel-book" onClick={()=>selectAction("Book",item)}>Book</button><button type="button" className="nr-reel-chat" aria-label="Chat with Kivu View Lodge" onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
-                {item.type==="service" ? <><button onClick={()=>selectAction("Quote",item)}>Quote</button><button onClick={()=>selectAction("Book",item)}>Book</button><button type="button" className="nr-reel-chat" aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
-                {item.type==="event" ? <><button onClick={()=>selectAction("Register",item)}>Register</button><button onClick={()=>selectAction("Ticket",item)}>Ticket</button><button type="button" className="nr-reel-chat" aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
-                {item.type==="education" ? <><button onClick={()=>selectAction("Course",item)}>Course</button><button onClick={()=>selectAction("Enrol",item)}>Enrol</button><button type="button" className="nr-reel-chat" aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
-                {item.type==="business" ? <><button onClick={()=>selectAction("Details",item)}>Details</button><button type="button" className="nr-reel-chat" aria-label={"Chat with "+item.account} onClick={()=>chat(item)}><Icon name="chat" size={21}/></button></> : null}
+                {item.type==="product" ? <><ActionIcon type="details" label="View details" onClick={()=>selectAction("Details",item)}/><ActionIcon type="cart" label="Add to cart" onClick={()=>selectAction("Cart",item)}/><ActionIcon type="buy" label="Buy now" onClick={()=>selectAction("Buy",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="hotel" ? <><ActionIcon type="check" label="Check availability" onClick={()=>selectAction("Check",item)}/><ActionIcon type="book" label="Book" onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="service" ? <><ActionIcon type="quote" label="Request a quote" onClick={()=>selectAction("Quote",item)}/><ActionIcon type="appointment" label="Book appointment" onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="event" ? <><ActionIcon type="register" label="Register" onClick={()=>selectAction("Register",item)}/><ActionIcon type="tickets" label="Buy tickets" onClick={()=>selectAction("Ticket",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="education" ? <><ActionIcon type="explore" label="Explore course" onClick={()=>selectAction("Course",item)}/><ActionIcon type="enrol" label="Enrol" onClick={()=>selectAction("Enrol",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="business" ? <><ActionIcon type="details" label="View details" onClick={()=>selectAction("Details",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
               </div>
             </div>
             <aside className="nr-reel-action-rail" aria-label="Reel actions">
