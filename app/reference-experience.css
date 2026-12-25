@@ -2988,35 +2988,36 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
 /* Section 15 — semantic light/dark surfaces. The document attribute also themes portals. */
 :root[data-theme="light"] {
   color-scheme:light;
-  --nd-page-bg:var(--nd-paper); --nd-surface:var(--nd-white); --nd-surface-secondary:var(--nd-mint);
-  --nd-post-bg:var(--nd-paper); --nd-details-bg:var(--nd-paper); --nd-text-primary:var(--nd-ink);
-  --nd-text-secondary:var(--nd-muted); --nd-metadata:var(--nd-muted); --nd-divider:var(--nd-border);
-  --nd-icon:var(--nd-ink); --nd-nav-active-bg:var(--nd-mint); --nd-input-bg:var(--nd-white);
-  --nd-input-border:var(--nd-border); --nd-overlay-surface:var(--nd-white); --nd-modal-bg:var(--nd-white);
-  --nd-story-control-bg:rgba(0,0,0,.24); --nd-chat-bubble:var(--nd-mint); --nd-media-matte:var(--nd-paper);
-  --bg:var(--nd-page-bg); --text:var(--nd-text-primary); --muted:var(--nd-metadata); --line:var(--nd-divider);
+  --bg:var(--nd-paper); --surface:var(--nd-white); --surface-2:var(--nd-mint); --surface-3:#E8EFEB; --border:var(--nd-border);
+  --text:var(--nd-ink); --text-muted:var(--nd-muted); --primary:var(--nd-forest); --on-primary:#FFFFFF;
+  --accent:var(--nd-green); --accent-bright:var(--nd-green); --scrim:rgba(0,0,0,.65); --focus:var(--nd-green);
+  --nd-page-bg:var(--bg); --nd-surface:var(--surface); --nd-surface-secondary:var(--surface-2);
+  --nd-post-bg:var(--bg); --nd-details-bg:var(--bg); --nd-text-primary:var(--text);
+  --nd-text-secondary:var(--text-muted); --nd-metadata:var(--text-muted); --nd-divider:var(--border);
+  --nd-icon:var(--text); --nd-nav-active-bg:var(--surface-2); --nd-input-bg:var(--surface);
+  --nd-input-border:var(--border); --nd-overlay-surface:var(--surface); --nd-modal-bg:var(--surface);
+  --nd-story-control-bg:rgba(0,0,0,.24); --nd-chat-bubble:var(--surface-2); --nd-media-matte:var(--bg);
+  --muted:var(--text-muted); --line:var(--border);
 }
 :root[data-theme="dark"] {
   color-scheme:dark;
-  --nd-page-bg:color-mix(in srgb,var(--nd-forest) 90%,var(--nd-ink));
-  --nd-paper:var(--nd-page-bg); --nd-white:var(--nd-surface); --nd-ink:var(--nd-text-primary);
-  --nd-muted:var(--nd-metadata); --nd-border:var(--nd-divider); --nd-mint:var(--nd-nav-active-bg);
-  --nd-peach:var(--nd-surface-secondary); --nd-warning:color-mix(in srgb,var(--nd-gold) 16%,var(--nd-surface));
-  --nd-surface:color-mix(in srgb,var(--nd-forest) 78%,var(--nd-mid));
-  --nd-surface-secondary:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-mid));
-  --nd-post-bg:var(--nd-page-bg); --nd-details-bg:var(--nd-page-bg);
-  --nd-text-primary:color-mix(in srgb,var(--nd-paper-original) 96%,var(--nd-green));
-  --nd-text-secondary:color-mix(in srgb,var(--nd-paper-original) 72%,var(--nd-muted-original));
-  --nd-metadata:color-mix(in srgb,var(--nd-paper-original) 58%,var(--nd-muted-original));
-  --nd-divider:color-mix(in srgb,var(--nd-mid) 48%,transparent);
-  --nd-icon:var(--nd-paper);
-  --nd-nav-active-bg:color-mix(in srgb,var(--nd-green) 28%,var(--nd-surface));
-  --nd-input-bg:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-surface));
-  --nd-input-border:color-mix(in srgb,var(--nd-mid) 58%,transparent);
-  --nd-overlay-surface:var(--nd-surface); --nd-modal-bg:var(--nd-surface);
-  --nd-story-control-bg:rgba(0,0,0,.42); --nd-chat-bubble:var(--nd-surface-secondary);
-  --nd-media-matte:var(--nd-page-bg);
-  --bg:var(--nd-page-bg); --text:var(--nd-text-primary); --muted:var(--nd-metadata); --line:var(--nd-divider);
+  --bg:#000000; --surface:#000000; --surface-2:#121212; --surface-3:#1E1E1E; --border:#262626;
+  --text:#F5F5F5; --text-muted:#A8A8A8; --primary:#F5F5F5; --on-primary:#000000;
+  --accent:var(--nd-green); --accent-bright:color-mix(in srgb,var(--nd-green) 35%,#FFFFFF); --scrim:rgba(0,0,0,0.65); --focus:#F5F5F5;
+  --act-green:#65D6A3; --act-teal:#59D6D0; --act-cyan:#65CFE9; --act-blue:#82AFFF; --act-indigo:#A6A1FF; --act-violet:#C5A2FF;
+  --act-magenta:#F0A6D8; --act-red:#FF8B94; --act-orange:#FFAE73; --act-amber:#FFD26F; --act-lime:#B6E47C; --act-slate:#B8C2CC;
+  --nd-page-bg:var(--bg); --nd-surface:var(--surface); --nd-surface-secondary:var(--surface-2);
+  --nd-paper:var(--bg); --nd-white:var(--surface); --nd-ink:var(--text); --nd-muted:var(--text-muted);
+  --nd-border:var(--border); --nd-mint:var(--surface-3); --nd-peach:var(--surface-2);
+  --nd-warning:color-mix(in srgb,var(--nd-gold) 16%,var(--surface-2));
+  --nd-post-bg:var(--bg); --nd-details-bg:var(--bg); --nd-text-primary:var(--text);
+  --nd-text-secondary:var(--text-muted); --nd-metadata:var(--text-muted); --nd-divider:var(--border);
+  --nd-icon:var(--text-muted); --nd-nav-active-bg:var(--surface-3);
+  --nd-input-bg:var(--surface-2); --nd-input-border:var(--border);
+  --nd-overlay-surface:var(--surface-2); --nd-modal-bg:var(--surface-2);
+  --nd-story-control-bg:rgba(0,0,0,.42); --nd-chat-bubble:color-mix(in srgb,var(--nd-green) 28%,var(--surface));
+  --nd-media-matte:var(--surface-3);
+  --muted:var(--text-muted); --line:var(--border);
 }
 .nd-app-shell { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
 .nd-app-viewport,.nd-page,.nd-main-page { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
@@ -3288,3 +3289,26 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   color:var(--nd-text-primary) !important;
   border-color:var(--nd-divider) !important;
 }
+
+/* Section 16 — semantic action controls and System/Light/Dark appearance. */
+.nd-appearance-options{display:grid;gap:0;margin-top:18px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface)}
+.nd-appearance-option{display:flex;min-height:64px;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+.nd-appearance-option:last-child{border-bottom:0}
+.nd-appearance-option input[type="radio"]{width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent)}
+.nd-appearance-option>span{display:flex;min-width:0;flex-direction:column;gap:3px}
+.nd-appearance-option b{color:var(--text);font-size:14px;font-weight:650}
+.nd-appearance-option small{color:var(--text-muted);font-size:12px}
+.nd-appearance-option.is-selected{background:var(--surface-2)}
+.nd-action-icon{position:relative;display:inline-grid;width:24px;height:24px;min-width:24px;min-height:24px;place-items:center;padding:0;border:0;border-radius:4px;background:transparent;color:currentColor;cursor:pointer;transition:opacity 120ms ease,transform 120ms ease}
+.nd-action-icon[data-tone="green"]{color:var(--act-green)} .nd-action-icon[data-tone="teal"]{color:var(--act-teal)}
+.nd-action-icon[data-tone="cyan"]{color:var(--act-cyan)} .nd-action-icon[data-tone="blue"]{color:var(--act-blue)}
+.nd-action-icon[data-tone="indigo"]{color:var(--act-indigo)} .nd-action-icon[data-tone="violet"]{color:var(--act-violet)}
+.nd-action-icon[data-tone="magenta"]{color:var(--act-magenta)} .nd-action-icon[data-tone="red"]{color:var(--act-red)}
+.nd-action-icon[data-tone="orange"]{color:var(--act-orange)} .nd-action-icon[data-tone="amber"]{color:var(--act-amber)}
+.nd-action-icon[data-tone="lime"]{color:var(--act-lime)} .nd-action-icon[data-tone="slate"]{color:var(--act-slate)}
+.nd-action-icon:hover,.nd-action-icon:active{opacity:.8;transform:scale(.94)}
+.nd-action-icon:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+.nd-action-icon:disabled{opacity:.4}
+@media (hover:hover) and (pointer:fine){.nd-action-icon:hover:before{content:attr(data-tooltip);position:absolute;z-index:var(--z-tooltip,250);left:50%;bottom:calc(100% + 10px);width:max-content;max-width:220px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:11px;font-weight:500;white-space:nowrap;transform:translateX(-50%);pointer-events:none}}
+@media (pointer:coarse){.nd-action-icon{margin:0 10px}.nd-action-icon:after{position:absolute;inset:-10px;content:""}}
+@media (prefers-reduced-motion:reduce){.nd-action-icon{transition:none}}
