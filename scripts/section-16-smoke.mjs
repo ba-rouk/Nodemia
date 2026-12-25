@@ -146,9 +146,12 @@ try{
 
   await page.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nr-reels-page",{timeout:10000});
-  const reelActions=page.locator(".nr-reel-category-actions>.nd-action-icon");
-  if(await reelActions.count()>3)throw new Error("Reels category actions must be limited to three icons plus the overflow menu.");
-  if(await reelActions.locator(".nd-action-icon-label").count())throw new Error("Reels category action icons must not have text labels.");
+  const firstReelItem=page.locator(".nr-reel-item").first();
+  const reelActions=firstReelItem.locator(".nr-reel-category-actions>.nd-action-icon");
+  if(await reelActions.count()>3)throw new Error("A Reels category strip must be limited to three icons plus the overflow menu.");
+  if(await firstReelItem.locator(".nd-action-icon-label").count())throw new Error("Reels category action icons must not have text labels.");
+  const allReelItems=page.locator(".nr-reel-item");
+  if(await page.locator(".nr-reel-category-menu").count()!==await allReelItems.count())throw new Error("Every Reel must have its inline three-dot menu.");
   const reelActionStyle=await reelActions.first().evaluate(node=>({
     iconSize:node.querySelector("svg")?.getBoundingClientRect().width||0,
     background:getComputedStyle(node).backgroundColor,
@@ -156,9 +159,9 @@ try{
   }));
   if(reelActionStyle.iconSize<27||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none")
     throw new Error("Reels category icons must match post icon sizing and stay unboxed: "+JSON.stringify(reelActionStyle));
-  const reelMore=page.locator(".nr-reel-category-menu");
+  const reelMore=firstReelItem.locator(".nr-reel-category-menu");
   if(await reelMore.count()!==1)throw new Error("Reels must restore the three-dot menu beside category actions.");
-  const railIconSizes=await page.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
+  const railIconSizes=await firstReelItem.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   if(!railIconSizes.length||railIconSizes.some(size=>size<27))throw new Error("Reels right-rail icons are not using the post icon size: "+JSON.stringify(railIconSizes));
   const reelFit=await page.evaluate(()=>{
     const feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");

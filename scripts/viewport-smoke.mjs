@@ -625,10 +625,11 @@ try {
   await assertProfileThemeContrast(desktopPage,"light");
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
-  const reelOverflowMenu=desktopPage.locator(".nr-reel-category-menu").first();
+  const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
+  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-menu");
   if(await reelOverflowMenu.count()!==1)throw new Error("Reels category row is missing the restored three-dot menu.");
-  const reelInlineActions=desktopPage.locator(".nr-reel-category-actions>.nd-action-icon");
-  if(await reelInlineActions.count()>3)throw new Error("Reels must keep no more than three category icons beside its overflow menu.");
+  const reelInlineActions=firstDesktopReel.locator(".nr-reel-category-actions>.nd-action-icon");
+  if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category icons beside its overflow menu.");
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   if(!reelRailSizes.length||reelRailSizes.some(size=>size<27))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
