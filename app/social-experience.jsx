@@ -728,8 +728,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
-  const [appearance,setAppearance]=useState(()=>{try{return window.localStorage.getItem("nodemia.appearance")==="dark"?"dark":"light";}catch(error){return "light";}});
-  useEffect(()=>{document.documentElement.dataset.theme=appearance;document.documentElement.style.colorScheme=appearance;try{window.localStorage.setItem("nodemia.appearance",appearance);}catch(error){}},[appearance]);
+  const [appearance,setAppearance]=useState("light"),[appearanceReady,setAppearanceReady]=useState(false);
+  useEffect(()=>{let saved="light";try{saved=window.localStorage.getItem("nodemia.appearance")==="dark"?"dark":"light";}catch(error){}setAppearance(saved);setAppearanceReady(true);},[]);
+  useEffect(()=>{if(!appearanceReady)return;document.documentElement.dataset.theme=appearance;document.documentElement.style.colorScheme=appearance;try{window.localStorage.setItem("nodemia.appearance",appearance);}catch(error){}},[appearance,appearanceReady]);
   const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
