@@ -292,14 +292,30 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     onNotify?.("Comment added.");
   };
   const chat = (item) => onChat?.(item.chatTarget);
-  const selectAction = (action, item) => {
+  const selectAction = (action, item, allLinks=[]) => {
     if (action === "Cart") { onNotify?.(item.title + " added to cart."); return; }
     setActionSheet({action,item});
     onOpenSheet?.({
-      title:action==="More"?"Reel options":action+" · "+item.title,
-      render:()=> <><p>{action==="More"?"Save, share or report this reel.":item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];onToggleSaved(item.id,next);setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
+      title:action==="More"?"All post buttons":action+" · "+item.title,
+      render:()=> action==="More" ? <><p>Actions and links available for this post.</p><div className="nr-reel-sheet-actions">
+        {allLinks.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link"),href=String(link.url||link.href||"");return <button type="button" key={link.id||index} disabled={!/^https:\/\//i.test(href)} onClick={()=>{setActionSheet(null);onCloseSheet?.();if(/^https:\/\//i.test(href))window.open(href,"_blank","noopener,noreferrer");}}>{label}</button>;})}
+        <button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></> :
+        <><p>{item.title+" · "+(item.price||"Ask the creator for details.")}</p><div className="nr-reel-sheet-actions"><button type="button" onClick={()=>{const next=!saved[item.id];onToggleSaved(item.id,next);setActionSheet(null);onCloseSheet?.();onNotify?.(next?"Reel saved.":"Reel removed from Saved.");}}>{saved[item.id]?"Remove from Saved":"Save reel"}</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();chat(item);}}>Chat with creator</button><button type="button" onClick={()=>{setActionSheet(null);onCloseSheet?.();}}>Close</button></div></>,
       onClose:()=>setActionSheet(null)
     });
+  };
+  const reelLinkType=link=>{
+    const value=String(link.type||link.label||link.title||"link").toLowerCase();
+    if(value.includes("spotify"))return "spotify";
+    if(value.includes("youtube music"))return "youtubeMusic";
+    if(value.includes("apple music"))return "appleMusic";
+    if(value.includes("soundcloud"))return "soundcloud";
+    if(value.includes("youtube"))return "youtube";
+    if(value.includes("whatsapp"))return "whatsapp";
+    if(value.includes("call")||value.includes("phone"))return "call";
+    if(value.includes("direction"))return "directions";
+    if(value.includes("website"))return "website";
+    return "link";
   };
   const openComments = item => {
     setCommentReel(item.id);
@@ -373,6 +389,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
                 {item.type==="event" ? <><ActionIcon type="register" label="Register" onClick={()=>selectAction("Register",item)}/><ActionIcon type="tickets" label="Buy tickets" onClick={()=>selectAction("Ticket",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="education" ? <><ActionIcon type="explore" label="Explore course" onClick={()=>selectAction("Course",item)}/><ActionIcon type="enrol" label="Enrol" onClick={()=>selectAction("Enrol",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="business" ? <><ActionIcon type="details" label="View details" onClick={()=>selectAction("Details",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).slice(0,3).map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link"),href=String(link.url||link.href||"");const safe=/^https:\/\//i.test(href);return <ActionIcon key={link.id||index} type={reelLinkType(link)} label={label} href={safe?href:undefined} disabled={!safe}/>;})}
+                {(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).length>3?<button type="button" className="nr-reel-more-links" aria-label={"Show all post buttons, "+((item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).length-3)+" more"} onClick={()=>selectAction("More",item,(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]))}>+{(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).length-3}</button>:null}
               </div>
             </div>
             <aside className="nr-reel-action-rail" aria-label="Reel actions">
@@ -380,7 +398,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
               <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
               <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
               <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>onToggleSaved(item.id,!saved[item.id])}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><span aria-hidden="true">···</span></button>
+              <button type="button" className="nr-reel-more" aria-label="More" title="More" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><Icon name="more" size={22}/></button>
             </aside>
           </div>
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
