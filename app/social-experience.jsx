@@ -237,11 +237,12 @@ function StoryReplyInput({ onSubmit, onComment=()=>{}, onShare=()=>{}, ownStory=
   function act(e,fn){e.preventDefault();e.stopPropagation();fn();}
   function toggleLike(e){act(e,onLike);setPop(true);window.setTimeout(()=>setPop(false),220);}
   return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
-    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Send message" autoComplete="off"/>
+    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder={ownStory?"Reply to story…":"Send message"} autoComplete="off"/>
     {ownStory?<><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button><button type="submit" aria-label="Send story reply"><Icon name="send"/></button></>:draft.trim()?<button type="submit" className="nd-story-send-button" aria-label="Send message"><Icon name="send" size={20}/></button>:<>
       <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
-      <button type="button" aria-label="Message story creator" onClick={e=>act(e,onComment)}><Icon name="comment" size={22}/></button>
-      <button type="button" aria-label="Share story" title={shareDisabled?shareReason:"Share story"} disabled={shareDisabled} onClick={e=>act(e,onShare)}><Icon name="send" size={21}/></button>
+      <button type="button" className="nd-story-mobile-action" aria-label="Message story creator" onClick={e=>act(e,onComment)}><Icon name="comment" size={22}/></button>
+      <button type="button" className="nd-story-mobile-action" aria-label="Share story" title={shareDisabled?shareReason:"Share story"} disabled={shareDisabled} onClick={e=>act(e,onShare)}><Icon name="send" size={21}/></button>
+      <button type="submit" className="nd-story-desktop-send" aria-label="Send story reply"><Icon name="send"/></button>
     </>}
   </form>;
 }
@@ -967,7 +968,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const onPop=()=>{if(story)closeStoryViewer();};
     window.addEventListener("popstate",onPop);
     return()=>window.removeEventListener("popstate",onPop);
-  },[story?.id]);
+  },[!!story]);
   function firstUnseenIndex(group){
     const items=Array.isArray(group?.items)?group.items:[];
     const index=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
@@ -1412,9 +1413,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{
     if(!story)return;
     const onKey=event=>{
+      if(event.key==="Escape"&&!sheet&&!storyMenuOpen&&!storyDialog&&!storyAddMode){event.preventDefault();closeStoryViewer();return;}
       if(event.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
       if(sheet||storyMenuOpen||storyDialog||storyAddMode)return;
-      if(event.key==="Escape"){event.preventDefault();closeStoryViewer();return;}else if(event.key==="ArrowRight"){event.preventDefault();advanceStory(story.id,storyGenerationRef.current);}
+      if(event.key==="ArrowRight"){event.preventDefault();advanceStory(story.id,storyGenerationRef.current);}
       else if(event.key==="ArrowLeft"){event.preventDefault();previousStory();}
       else if(event.code==="Space"){event.preventDefault();toggleStoryPlayback();}
       else if(event.key.toLowerCase()==="m"&&String(story?.mediaType||mediaItems.find(item=>item.id===story?.mediaItemId)?.type||"").startsWith("video")){event.preventDefault();toggleStoryMute();}
@@ -1950,7 +1952,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
     const storyPost={id:storyId,type:"ordinary",account:story.name||"Account",title:"Story",mediaUrl:storyMedia?.url||"",mediaThumb:storyMedia?.thumb||"",mediaType:storyMedia?.type||"image",creatorHandle:story.creatorHandle||story.handle||story.accountId||story.name||"account"};
     const openStoryThread=()=>{closeStoryViewer();askPost(storyPost);};
-    const sendStoryReply=text=>{const targetName=String(story.name||"Creator");let conversation=chatItems.find(item=>String(item.name||"").toLowerCase()===targetName.toLowerCase());if(!conversation){conversation={id:"story-"+String(story.accountId||targetName).toLowerCase().replace(/[^a-z0-9-]+/g,"-"),name:targetName,handle:story.creatorHandle||story.handle||"",initials:story.initials||"ND",tone:story.tone||"forest",preview:"Replied to your story",time:"Now",unread:0,kind:"person",messages:[]};setChatItems(rows=>[conversation,...rows]);}sendCustomerMessage(conversation,text,storyPost,"storyReply");setStoryAnnouncement("Message sent");};
+    const sendStoryReply=text=>{const targetName=String(story.name||"Creator");let conversation=chatItems.find(item=>String(item.name||"").toLowerCase()===targetName.toLowerCase());if(!conversation){conversation={id:"story-"+String(story.accountId||targetName).toLowerCase().replace(/[^a-z0-9-]+/g,"-"),name:targetName,handle:story.creatorHandle||story.handle||"",initials:story.initials||"ND",tone:story.tone||"forest",preview:"Replied to your story",time:"Now",unread:0,kind:"person",messages:[]};setChatItems(rows=>[conversation,...rows]);}sendCustomerMessage(conversation,text,storyPost,"storyReply");setStoryAnnouncement("");window.requestAnimationFrame(()=>setStoryAnnouncement("Message sent"));};
     return <div role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()} className={"nd-story-overlay"+(storyPaletteTransition?" is-palette-transition":"")} style={{"--story-bg-top":storyPalette?.top||"var(--nd-forest)","--story-bg-bottom":storyPalette?.bottom||"var(--nd-forest)","--story-frame-bg":storyPalette?.frame||"var(--nd-forest)","--story-prev-top":storyPreviousPalette?.top||storyPalette?.top||"var(--nd-forest)","--story-prev-bottom":storyPreviousPalette?.bottom||storyPalette?.bottom||"var(--nd-forest)"}}>
       <div className="nd-story-ambient nd-story-ambient-a" aria-hidden="true"/>
       <div className="nd-story-ambient nd-story-ambient-b" aria-hidden="true"/>
@@ -1981,6 +1983,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <Avatar initials={story.initials} tone={story.tone} size="xs" photo={story.avatarUrl||story.profilePhoto}/>
             <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):"now"}</time>
             <span className="nd-story-header-spacer"/>
+            <button type="button" className="nd-story-control nd-story-play-toggle nd-story-desktop-pause" aria-label={storyManualPaused?"Play story":"Pause story"} aria-pressed={storyManualPaused} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();setStoryManualPaused(value=>!value);}}><Icon name={storyManualPaused?"play":"pause"} size={20}/></button>
             {isVideo?<button type="button" className="nd-story-control nd-story-mute" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
             <button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>
             {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1} onPointerDown={e=>e.stopPropagation()}>
