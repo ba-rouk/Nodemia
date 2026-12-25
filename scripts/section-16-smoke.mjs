@@ -124,7 +124,7 @@ try{
   const preferenceBeforeReload=await page.evaluate(()=>localStorage.getItem("nodemia.theme"));
   if(preferenceBeforeReload!=="dark")throw new Error("Theme selection was applied but not persisted before reload: "+String(preferenceBeforeReload));
   await page.reload({waitUntil:"domcontentloaded"});
-  await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark");
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark",null,{timeout:5000}).catch(async error=>{const debug=await page.evaluate(()=>({theme:document.documentElement.dataset.theme,preference:localStorage.getItem("nodemia.theme"),legacyPreference:localStorage.getItem("nodemia.appearance"),url:location.href,body:document.body.innerText.slice(0,240)}));throw new Error("Theme was not restored after reload: "+JSON.stringify(debug)+"; "+error.message);});
   const themePersisted=await page.evaluate(()=>({
     preference:localStorage.getItem("nodemia.theme"),
     colorScheme:getComputedStyle(document.documentElement).colorScheme
