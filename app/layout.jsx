@@ -15,7 +15,7 @@ export const viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: "#FFFFFF",
-  colorScheme: "light",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }) {
@@ -35,6 +35,9 @@ export default function RootLayout({ children }) {
             root.dataset.sidebar = "rail";
           }
           root.dataset.shell = desktop ? "desktop" : "mobile";
+          var appearance = window.localStorage.getItem("nodemia.appearance");
+          root.dataset.theme = appearance === "dark" ? "dark" : "light";
+          root.style.colorScheme = root.dataset.theme;
         })();`}} />
       </head>
       <body>{children}<div id="overlay-root" /></body>
