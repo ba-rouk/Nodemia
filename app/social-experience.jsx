@@ -345,6 +345,7 @@ function Icon({ name, size = 21, filled = false }) {
     accessibility:<><circle cx="12" cy="4.5" r="2"/><path d="M4 8h16M12 8v6m0 0-4 7m4-7 4 7"/></>,
     shield:<><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></>,
     download:<><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v4h16v-4"/></>,
+    refresh:<><path d="M20 7v5h-5"/><path d="M4.7 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.3 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
     settings:<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1Z"/></>,
     globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
     smartphone:<><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></>,
@@ -358,6 +359,9 @@ function Icon({ name, size = 21, filled = false }) {
     fullscreen:<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>,
   };
   return <svg {...p}>{path[name] || <circle cx="12" cy="12" r="8"/>}</svg>;
+}
+function renderActionIcon(name,action,size=22,label="") {
+  return <span className={"nd-action-icon nd-action-icon--"+action} title={label} aria-hidden="true"><Icon name={name} size={size}/></span>;
 }
 function Avatar({ initials="ND", tone="forest", size="md", photo="" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{photo?<img src={photo} alt="" loading="lazy"/>:initials}</span>; }
 function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
@@ -698,16 +702,16 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{likeCount.toLocaleString("en-US")}</span>}</button>
-        <button onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}><Icon name="comment" size={22}/><span>{commentCount.toLocaleString("en-US")}</span></button>
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined?<span>{post.shares}</span>:null}</button>
+        <button className={liked?"is-liked":""} type="button" title="Like post" onClick={()=>onLike(post.id)} aria-label={"Like, "+likeCount.toLocaleString("en-US")+" likes"} aria-pressed={!!liked}>{renderActionIcon("heart","like",22,"Like post")}{post.postOptions?.hideLikes?null:<span>{likeCount.toLocaleString("en-US")}</span>}</button>
+        <button type="button" title="View comments" onClick={()=>onComments(post)} aria-label={"Comments, "+commentCount.toLocaleString("en-US")} disabled={post.postOptions?.commentsOn===false}>{renderActionIcon("comment","comment",22,"Comments")}<span>{commentCount.toLocaleString("en-US")}</span></button>
+        <button type="button" title="Share post" onClick={()=>onShare(post)} aria-label="Share post">{renderActionIcon("send","share",22,"Share post")}{post.shares!==undefined?<span>{post.shares}</span>:null}</button>
       </div>
       {commerce?<div className="nd-transaction-actions">
-        {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} aria-label={action} title={action} onClick={()=>onAction(post,action)}>{/book/i.test(label)?<Icon name="calendar" size={21}/>:label}</button>)}
-        {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart"><Icon name="cart"/></button>:null}
-        <button className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post"><Icon name="chat"/></button>
+        {actionItems.map(([label,action],index)=><button type="button" key={action} className={"nd-transaction-chip nd-transaction-chip--"+index} aria-label={action} title={action} onClick={()=>onAction(post,action)}>{/book/i.test(label)?renderActionIcon("calendar","book",22,action):label}</button>)}
+        {post.type==="product"?<button type="button" className="nd-transaction-cart" onClick={()=>onAction(post,"Add to cart")} aria-label="Add to cart" title="Add to cart">{renderActionIcon("cart","cart",22,"Add to cart")}</button>:null}
+        <button type="button" className="nd-ask-round" onClick={()=>onAsk(post)} aria-label="Chat about this post" title="Chat about this post">{renderActionIcon("chat","chat",22,"Chat about this post")}</button>
       </div>:null}
-      <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={22}/></button>
+      <button type="button" className="nd-post-bookmark-desktop" title={saved?"Unsave post":"Save post"} aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}>{renderActionIcon("bookmark","save",22,saved?"Unsave post":"Save post")}</button>
     </div>
     {!post.postOptions?.hideLikes?<div className="nd-post-likes-line">{likeCount.toLocaleString("en-US")} {likeCount===1?"like":"likes"}</div>:null}
     <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
@@ -2234,9 +2238,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <h1>Reels</h1>
           <span>Discover · Create · Share</span>
         </div>
-        <button type="button" onClick={()=>go("/create/media")} aria-label="Create a reel"><Icon name="plus"/></button>
+        <button type="button" title="Create a reel" onClick={()=>go("/create/media")} aria-label="Create a reel"><Icon name="plus"/></button>
       </header>
-      <section className="nd-reels-layout">
+      <section className="nd-reels-layout" aria-label="Reel preview">
         <div className="nd-reel-stage">
           <div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
             <span>n.</span>
@@ -2247,23 +2251,23 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             </div>
             <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
           </div>
-          <div className="nd-reel-rail">
-            <button type="button" onClick={()=>notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>223K</b></button>
-            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>531</b></button>
-            <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
-            <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
-            <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+          <div className="nd-reel-rail" role="group" aria-label="Reel actions">
+            <button type="button" title="Like reel" onClick={()=>notify("Reel liked in this preview.")} aria-label="Like reel">{renderActionIcon("heart","like",25,"Like reel")}<b>223K</b></button>
+            <button type="button" title="Open comments" onClick={()=>openSheet("comments")} aria-label="Comments">{renderActionIcon("comment","comment",24,"Comments")}<b>531</b></button>
+            <button type="button" title="Repost reel" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">{renderActionIcon("refresh","repost",23,"Repost reel")}<b>8</b></button>
+            <button type="button" title="Share reel" onClick={()=>openSheet("share")} aria-label="Share reel">{renderActionIcon("send","share",24,"Share reel")}<b>99</b></button>
+            <button type="button" title="Save reel" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel">{renderActionIcon("bookmark","save",24,"Save reel")}<b>Save</b></button>
           </div>
         </div>
-        <div className="nd-reel-footer">
+        <div className="nd-reel-footer nd-reel-details-compact">
           <div className="nd-reel-author">
             <Avatar initials="TJ" tone="sunset"/>
             <strong>tristanj22 <Verified/></strong>
-            <button type="button" aria-pressed={!!following[resolveFollowId("tristanj22")]} onClick={()=>toggleFollow("tristanj22")}>{following[resolveFollowId("tristanj22")]?"Following":"Follow"}</button>
+            <button type="button" title="Follow tristanj22" aria-pressed={!!following[resolveFollowId("tristanj22")]} onClick={()=>toggleFollow("tristanj22")}>{following[resolveFollowId("tristanj22")]?"Following":"Follow"}</button>
           </div>
-          <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
-          <small>♫ Original audio · tristanj22</small>
-          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])}><Icon name="cart" size={15}/> Shop featured item</button>
+          <p className="nd-reel-caption">Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
+          <small><Icon name="play" size={12}/> Original audio · tristanj22</small>
+          <button type="button" className="nd-reel-shop" title="Shop featured item" onClick={()=>askPost(POSTS[1])}>{renderActionIcon("cart","cart",18,"Shop featured item")}<span>Shop featured item</span></button>
         </div>
       </section>
     </div>;
