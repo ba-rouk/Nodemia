@@ -3308,11 +3308,17 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   --act-orange:#B65300;
   --act-red:#B3261E;
   --act-green:#0F5C42;
+  --on-act-orange:#FFFFFF;
+  --on-act-red:#FFFFFF;
+  --on-act-green:#FFFFFF;
+  --control-border:#8C9992;
   --story-media-white:#FFFFFF;
   --story-media-red:#ED5966;
   --story-fallback-top:var(--nd-forest);
   --story-fallback-bottom:var(--nd-forest);
   --story-fallback-frame:var(--nd-forest);
+  --nd-forest:var(--bg);
+  --nd-mid:var(--surface-3);
   --nd-page-bg:var(--bg);
   --nd-surface:var(--surface);
   --nd-surface-secondary:var(--surface-3);
@@ -3361,6 +3367,10 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   --act-orange:#F28C28;
   --act-red:#FF6B6B;
   --act-green:color-mix(in srgb,var(--nd-mid) 42%,#F5F5F5);
+  --on-act-orange:#000000;
+  --on-act-red:#000000;
+  --on-act-green:#000000;
+  --control-border:#626262;
   --story-media-white:#FFFFFF;
   --story-media-red:#ED5966;
   --story-fallback-top:var(--nd-forest);
@@ -4257,4 +4267,29 @@ html[data-theme-switching] .nd-app-shell *::before,
 html[data-theme-switching] .nd-app-shell *::after { transition-duration:0ms !important; }
 @media (max-width:1023px) {
   .nd-story-full { padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px + var(--kb-inset,0px)) !important; }
+}
+
+/* Semantic actions retain their hue with contrast-safe labels. */
+.nd-btn--orange,.nd-publish-cta,.nd-book-cta { background:var(--act-orange) !important; color:var(--on-act-orange) !important; }
+.nd-btn--danger,.nd-destructive-action,.nd-delete-action { background:var(--act-red); color:var(--on-act-red); }
+.nd-post-actions .nd-ask-round { color:var(--act-green) !important; }
+.nd-post-social-actions>button.is-liked,.nd-story-reply-form .nd-story-like-button.is-liked { color:var(--act-red) !important; }
+.nd-story-reply-form .nd-story-like-button.is-liked svg { fill:currentColor; stroke:currentColor; }
+.nd-search-line,.nd-appearance-option,.nd-transaction-chip,
+.nd-input, input:not([type="radio"]):not([type="checkbox"]),textarea,select {
+  border-color:var(--control-border);
+}
+.nd-story-overlay { --story-fallback-top:var(--nd-forest); --story-fallback-bottom:var(--nd-forest); }
+@media (max-width:1023px) {
+  .nd-story-full {
+    width:min(calc(100vw - 24px),49.5dvh) !important;
+    max-width:min(calc(100vw - 24px),49.5dvh) !important;
+  }
+  .nd-story-reply-icon { display:grid; }
+}
+@media (min-width:1024px) {
+  .nd-story-reply-icon { display:none !important; }
+}
+@media (prefers-contrast:more),(forced-colors:active) {
+  .nd-story-overlay { --story-bg-top:var(--story-fallback-top) !important; --story-bg-bottom:var(--story-fallback-bottom) !important; --story-frame-bg:var(--story-fallback-frame) !important; }
 }
