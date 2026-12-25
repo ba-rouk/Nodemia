@@ -2100,12 +2100,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <div className="nd-story-neighbor-column">{accountNeighbor(1)}{accountNeighbor(2)}</div>
       </div>
       <div className={"nd-story-full"+(storyHeld?" is-held":"")} onClick={event=>event.stopPropagation()}>
-        <div className={"nd-story-stage"+transitionClass}>
-        <div className="nd-story-frame" style={stageStyle}
+        <div className={"nd-story-stage"+transitionClass} style={stageStyle}
           onPointerDown={beginStoryPointer}
           onPointerMove={moveStoryPointer}
           onPointerUp={endStoryPointer}
           onPointerCancel={cancelStoryPointer}>
+        <div className="nd-story-frame">
           <div className={"nd-story-progress"+(paused?" is-paused":"")} aria-label={itemCount+" stories"}>
             {storyGroup.map((item,index)=><i key={item.id||index}
               className={(index<storyIndex?"is-done":index===storyIndex?"is-current":"is-upcoming")+(paused?" is-paused":"")+(index===storyIndex&&isVideo?" is-video":"")}
@@ -2144,6 +2144,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
           {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
         </div>
+
         <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
           <StoryReplyInput own={ownStory} recipientName={story.name||storyHandle} liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
             onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
