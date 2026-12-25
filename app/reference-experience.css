@@ -2983,3 +2983,83 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
   }
   html[data-shell="desktop"] .nd-story-desktop-close { display: none !important; }
 }
+
+
+/* Section 15 — semantic light/dark surfaces. The document attribute also themes portals. */
+:root[data-theme="light"] {
+  color-scheme:light;
+  --nd-page-bg:var(--nd-paper); --nd-surface:var(--nd-white); --nd-surface-secondary:var(--nd-mint);
+  --nd-post-bg:var(--nd-paper); --nd-details-bg:var(--nd-paper); --nd-text-primary:var(--nd-ink);
+  --nd-text-secondary:var(--nd-muted); --nd-metadata:var(--nd-muted); --nd-divider:var(--nd-border);
+  --nd-icon:var(--nd-ink); --nd-nav-active-bg:var(--nd-mint); --nd-input-bg:var(--nd-white);
+  --nd-input-border:var(--nd-border); --nd-overlay-surface:var(--nd-white); --nd-modal-bg:var(--nd-white);
+  --nd-story-control-bg:rgba(0,0,0,.24); --nd-chat-bubble:var(--nd-mint); --nd-media-matte:var(--nd-paper);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --nd-page-bg:color-mix(in srgb,var(--nd-forest) 90%,var(--nd-ink));
+  --nd-surface:color-mix(in srgb,var(--nd-forest) 78%,var(--nd-mid));
+  --nd-surface-secondary:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-mid));
+  --nd-post-bg:var(--nd-page-bg); --nd-details-bg:var(--nd-page-bg);
+  --nd-text-primary:var(--nd-paper);
+  --nd-text-secondary:color-mix(in srgb,var(--nd-paper) 72%,var(--nd-muted));
+  --nd-metadata:color-mix(in srgb,var(--nd-paper) 58%,var(--nd-muted));
+  --nd-divider:color-mix(in srgb,var(--nd-mid) 48%,transparent);
+  --nd-icon:var(--nd-paper);
+  --nd-nav-active-bg:color-mix(in srgb,var(--nd-green) 28%,var(--nd-surface));
+  --nd-input-bg:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-surface));
+  --nd-input-border:color-mix(in srgb,var(--nd-mid) 58%,transparent);
+  --nd-overlay-surface:var(--nd-surface); --nd-modal-bg:var(--nd-surface);
+  --nd-story-control-bg:rgba(0,0,0,.42); --nd-chat-bubble:var(--nd-surface-secondary);
+  --nd-media-matte:var(--nd-page-bg);
+}
+.nd-app-shell { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
+.nd-app-viewport,.nd-page,.nd-main-page { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
+.nd-screen-header,.nd-settings-group,.nd-settings-row,.nd-setting-row,.nd-post-card,
+.nd-bottom-sheet,.nd-modal,.nd-dialog,.nd-anchored-menu-spotlight,.nd-chat-list,
+.nd-thread-list,.nd-message-panel,.nd-notification-panel,.nd-create-preview-card {
+  background:var(--nd-surface) !important; color:var(--nd-text-primary);
+  border-color:var(--nd-divider) !important;
+}
+.nd-post-card,.nd-post-media-stage.is-text-only,.nd-post-actions,.nd-post-likes-line,
+.nd-post-caption,.nd-post-comments-link,.nd-post-relative-time,.nd-product-details-below {
+  background:var(--nd-details-bg) !important; color:var(--nd-text-primary);
+}
+.nd-post-media-stage,.nd-media.nd-media-uploaded { background:var(--nd-media-matte) !important; }
+.nd-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-app-shell textarea,.nd-app-shell select {
+  background:var(--nd-input-bg) !important; color:var(--nd-text-primary) !important;
+  border-color:var(--nd-input-border) !important;
+}
+.nd-app-shell input::placeholder,.nd-app-shell textarea::placeholder { color:var(--nd-metadata) !important; opacity:1; }
+.nd-app-shell .nd-post-who strong,.nd-app-shell .nd-post-head-inline .nd-post-who strong,
+.nd-app-shell .nd-settings-row b,.nd-app-shell .nd-setting-row b,.nd-app-shell .nd-screen-header h1 {
+  color:var(--nd-text-primary);
+}
+.nd-app-shell .nd-post-who small,.nd-app-shell .nd-post-relative-time,.nd-app-shell .nd-post-comments-link,
+.nd-app-shell .nd-muted,.nd-app-shell .nd-settings-row small,.nd-app-shell .nd-setting-row small {
+  color:var(--nd-metadata);
+}
+.nd-app-shell .nd-icon-quiet,.nd-app-shell .nd-post-bookmark-desktop,.nd-app-shell .nd-post-social-actions button {
+  color:var(--nd-icon);
+}
+.nd-app-shell .nd-settings-row:hover,.nd-app-shell .nd-setting-row:hover { background:var(--nd-surface-secondary) !important; }
+.nd-app-shell .nd-follow-pill,.nd-app-shell .nd-settings-secondary-nav>button.is-active,
+.nd-app-shell .nd-chip.is-active,.nd-app-shell .nd-tabs button.is-active {
+  background:var(--nd-nav-active-bg); color:var(--nd-green);
+}
+.nd-app-shell .nd-post-caption,.nd-app-shell .nd-product-details-below span { color:var(--nd-text-secondary); }
+.nd-app-shell .nd-post-caption strong,.nd-app-shell .nd-product-details-below strong,
+.nd-app-shell .nd-product-details-below b { color:var(--nd-text-primary); }
+.nd-app-shell .nd-bottom-sheet,.nd-app-shell .nd-modal,.nd-app-shell .nd-dialog,
+.nd-app-shell .nd-anchored-menu-spotlight { background:var(--nd-overlay-surface) !important; color:var(--nd-text-primary); }
+.nd-app-shell .nd-story-viewer-footer { background:var(--nd-story-control-bg); }
+.nd-app-shell .nd-chat-bubble { background:var(--nd-chat-bubble); color:var(--nd-text-primary); }
+.nd-app-shell .nd-post-media-detail,.nd-app-shell .nd-post-head-overlay { color:#fff; }
+html[data-theme="dark"] .nd-app-shell .nd-settings-row,
+html[data-theme="dark"] .nd-app-shell .nd-post-card { box-shadow:none !important; }
+html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-post-who strong,
+html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-post-who small,
+html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-icon-quiet { color:var(--nd-text-primary); }
+html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-caption a,
+html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-song-link { color:var(--nd-orange); }
