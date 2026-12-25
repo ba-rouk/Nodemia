@@ -189,12 +189,17 @@ function CommentInput({ initials, onSubmit, onNotify }) {
     <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
   </div>;
 }
-function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{}, own=false, name="creator", onMessage=()=>{}, onShare=()=>{}, shareDisabled=false }) {
+function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{}, own=false, mobile=true, name="creator", onMessage=()=>{}, onShare=()=>{}, shareDisabled=false }) {
   const [draft,setDraft]=useState("");
   const [pop,setPop]=useState(false);
   function stop(event){event.preventDefault?.();event.stopPropagation?.();}
   function submit(e){stop(e);const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
   function toggleLike(e){stop(e);onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
+  if(!mobile)return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
+    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Reply to story…" autoComplete="off"/>
+    <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
+    <button type="submit" aria-label="Send story reply"><Icon name="send"/></button>
+  </form>;
   if(own)return <form className="nd-story-reply-form is-owner" onSubmit={submit} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
     <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Reply to story…" autoComplete="off"/>
     <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
@@ -841,7 +846,7 @@ function checkThemeContrast(){
     return .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
   };
   const ratio=(a,b)=>{const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (values[0]+.05)/(values[1]+.05);};
-  const pairs=[["--text","--bg",4.5],["--text-muted","--bg",4.5],["--text","--surface-2",4.5],["--text-muted","--surface-2",4.5],["--accent-bright","--bg",4.5],["--on-primary","--primary",4.5],["--act-orange","--surface",4.5],["--act-red","--surface",4.5],["--act-green","--surface",4.5]];
+  const pairs=[["--text","--bg",4.5],["--text-muted","--bg",4.5],["--text","--surface-2",4.5],["--text-muted","--surface-2",4.5],["--accent-bright","--bg",4.5],["--on-primary","--primary",4.5],["--act-orange","--surface",4.5],["--act-red","--surface",4.5],["--act-green","--surface",4.5],["--control-border","--bg",3],["--control-border","--surface-2",3]];
   const failures=[];
   for(const [foreground,background,minimum] of pairs){
     const fg=read(foreground),bg=read(background);
@@ -2190,7 +2195,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {storyMedia?.url&&!isVideo?<span className="nd-story-watermark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M1 8h2l2-4 3 8 2-6 2 4h3"/></svg><span>nodemia • @{handle}</span></span>:null}
         </div>
         <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
-          <StoryReplyInput own={ownStory} name={story.name||"creator"} liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
+          <StoryReplyInput mobile={!DESKTOP_MODE} own={ownStory} name={story.name||"creator"} liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
             onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
             onMessage={()=>openStoryMessage(story)}
             onShare={()=>openShareSheet({type:"story",id:storyId})}
