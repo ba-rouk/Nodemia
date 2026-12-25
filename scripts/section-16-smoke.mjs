@@ -127,13 +127,20 @@ try{
   await page.waitForSelector(".nr-reels-page",{timeout:10000});
   const reelActions=page.locator(".nr-reel-category-actions .nd-action-icon.has-label");
   if(await reelActions.count()<2)throw new Error("Reels action strip is missing icon+text actions.");
-  const reelActionStyle=await reelActions.first().evaluate(node=>({
-    label:node.querySelector(".nd-action-icon-label")?.textContent?.trim()||"",
-    background:getComputedStyle(node).backgroundColor,
-    border:getComputedStyle(node).borderStyle
-  }));
-  if(!reelActionStyle.label||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none")
-    throw new Error("Reels action labels must be colored icon+text with no button container: "+JSON.stringify(reelActionStyle));
+  const reelActionStyle=await reelActions.first().evaluate(node=>{
+    const label=node.querySelector(".nd-action-icon-label"),icon=node.querySelector("svg");
+    return {
+      label:label?.textContent?.trim()||"",
+      words:(label?.textContent?.trim()||"").split(/\\s+/).length,
+      labelColor:label?getComputedStyle(label).color:"",
+      iconColor:icon?getComputedStyle(icon).color:"",
+      iconSize:icon?.getBoundingClientRect().width||0,
+      background:getComputedStyle(node).backgroundColor,
+      border:getComputedStyle(node).borderStyle
+    };
+  });
+  if(!reelActionStyle.label||reelActionStyle.words!==1||reelActionStyle.labelColor!==reelActionStyle.iconColor||reelActionStyle.iconSize<25||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none")
+    throw new Error("Reels actions require one-word, icon-colored labels and larger unboxed icons: "+JSON.stringify(reelActionStyle));
 
   await page.goto(baseURL+"/settings/appearance",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nd-appearance-options");

@@ -227,7 +227,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
     {own?<><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button><button type="submit" aria-label="Send story reply"><Icon name="send"/></button></>:hasDraft?
       <button type="submit" className="nd-story-send-message" aria-label="Send message"><Icon name="send" size={20}/></button>:
       <><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
-        <button type="button" className="nd-story-reply-action" aria-label={"Message "+recipientName} onClick={e=>{stop(e);onMessage();}}><Icon name="comment" size={22}/></button>
+        <button type="button" className="nd-story-reply-action" aria-label={"Message "+recipientName} onClick={e=>{stop(e);onMessage();}}><Icon name="comment" size={27}/></button>
         <button type="button" className="nd-story-reply-action" aria-label="Share story" title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);if(!shareDisabled)onShare();}}><Icon name="send" size={21}/></button></>}
   </form>;
 }
@@ -708,16 +708,16 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={27} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
         {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={22}/><span>{formatCount(commentCount)}</span></button>}
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button><button type="button" className="nd-post-bookmark-mobile" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={22}/></button>
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button><button type="button" className="nd-post-bookmark-mobile" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={27}/></button>
       </div>
       <div className="nd-post-category-actions">
-        {(actionRows[post.type]||[]).map(([type,label])=><ActionIcon key={type} type={type} label={label} onClick={()=>actionClick(type,label)}/>)}
+        {(actionRows[post.type]||[]).map(([type,label])=><ActionIcon key={type} type={type} label={label} onClick={()=>actionClick(type,label)} showLabel/>)}
       </div>
       <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={22}/></button>
     </div>
-    {links.length?<div className="nd-post-link-actions">{links.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link");const href=String(link.url||link.href||"");return <ActionIcon key={link.id||index} type={linkType(link)} label={label} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")} onClick={()=>{if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");}}/>;})}</div>:null}
+    {links.length?<div className="nd-post-link-actions">{links.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link");const href=String(link.url||link.href||"");return <ActionIcon key={link.id||index} type={linkType(link)} label={label} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")} onClick={()=>{if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");}} showLabel/>;})}</div>:null}
     <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
     {post.type==="product"&&!productOnMedia?<div className="nd-product-details-below" aria-label="Product details">{post.title?<strong>{post.title}</strong>:null}{post.description?<span>{post.description}</span>:null}{post.price!==undefined&&post.price!==null&&Number(post.price)>0?<b><Money value={post.price}/></b>:null}{post.stock!==undefined&&post.stock!==null?<em>{post.stock} in stock</em>:null}</div>:null}
     {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
