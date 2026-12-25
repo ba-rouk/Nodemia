@@ -1640,7 +1640,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   const ui={openSheet,openDialog,openAnchored,toast:notify};
   function openShareSheet({type="post",id,post}={}){
-    const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
+    const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id))||(type==="story"&&story&&String(story.id||story.mediaItemId)===String(id)?getStoryAttachment(story):null);
     openSheet("share",{post:found||{id,type,title:"Shared on Nodemia",account:"Nodemia"},shareType:type,shareId:id||found?.id});
   }
   function sendSharedPost(contact,message,post){
@@ -2187,7 +2187,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 <strong>{story.text|| (story.name==="mancity"?"A moment worth remembering.":"A moment shared with the Nodemia community.")}</strong>
                 <small>Tap to continue</small>
               </div>}
-            {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
+            {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true"><Icon name="heart" size={76} filled/></span>:null}
           </div>
           {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
           {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
