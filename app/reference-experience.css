@@ -3156,3 +3156,92 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   display:none !important;
   pointer-events:none !important;
 }
+
+
+/* Section 15 — semantic surfaces for the reference Home/Profile shell. */
+:root[data-theme="light"] {
+  --nr-page-bg:#F0F0EE;
+  --nr-surface:#FFFFFF;
+  --nr-surface-secondary:#F7FAF8;
+  --nr-text:#0B1F17;
+  --nr-muted:#6B7B74;
+  --nr-border:#E2ECE6;
+}
+:root[data-theme="dark"] {
+  --nr-page-bg:var(--nd-page-bg);
+  --nr-surface:var(--nd-surface);
+  --nr-surface-secondary:var(--nd-surface-secondary);
+  --nr-text:var(--nd-text-primary);
+  --nr-muted:var(--nd-metadata);
+  --nr-border:var(--nd-divider);
+}
+.nr-home-workspace,.nr-home-page,.nr-profile-page,.nr-profile-screen,
+.nr-profile-sheet,.nr-profile-sheet-wide {
+  background:var(--nr-page-bg) !important;
+  color:var(--nr-text);
+}
+.nr-site-header,.nr-chip-row.nr-sticky-chips,.nr-stories-row,
+.nr-home-notifications,.nr-home-nav {
+  background:var(--nr-surface) !important;
+  color:var(--nr-text);
+  border-color:var(--nr-border) !important;
+}
+.nr-site-header,.nr-chip-row.nr-sticky-chips,.nr-home-notifications,
+.nr-home-nav,.nr-profile-tabs { border-color:var(--nr-border) !important; }
+.nr-site-tools button,.nr-home-create { color:var(--nr-text) !important; }
+.nr-chip {
+  background:var(--nr-surface-secondary) !important;
+  color:var(--nr-text) !important;
+  border-color:var(--nr-border) !important;
+  box-shadow:none !important;
+}
+.nr-chip.is-active {
+  background:var(--nd-green) !important;
+  border-color:var(--nd-green) !important;
+  color:#fff !important;
+}
+.nr-stories-row>button,.nr-story-tile-open>small { color:var(--nr-muted) !important; }
+.nr-suggestions-heading h2,.nr-home-notifications>header h2,
+.nr-home-notification-text strong,.nr-profile-url>span,
+.nr-profile-section h2,.nr-profile-tabs button.is-active {
+  color:var(--nr-text) !important;
+}
+.nr-suggestion-card {
+  background:var(--nr-surface) !important;
+  border-color:var(--nr-border) !important;
+  color:var(--nr-text) !important;
+}
+.nr-suggestion-name,.nr-suggestion-all-meta strong { color:var(--nr-text) !important; }
+.nr-suggestion-reason,.nr-suggestion-all-meta small,
+.nr-home-notification-text small,.nr-profile-location,
+.nr-profile-stats small,.nr-profile-section small { color:var(--nr-muted); }
+.nr-suggestion-follow.is-following,.nr-suggestions-arrows button {
+  background:var(--nr-surface-secondary) !important;
+  border-color:var(--nr-border) !important;
+  color:var(--nd-green) !important;
+}
+.nr-home-notification { background:transparent !important; border-color:var(--nr-border) !important; }
+.nr-profile-url {
+  background:var(--nr-surface) !important;
+  border-color:var(--nr-border) !important;
+}
+.nr-profile-tabs { border-bottom-color:var(--nr-border) !important; }
+.nr-profile-tabs button { color:var(--nr-muted) !important; }
+.nr-profile-tabs button.is-active { color:var(--nr-text) !important; }
+.nr-profile-tabs button.is-active:after { background:var(--nd-green) !important; }
+.nr-mood-type,.nr-saved-filters button,.nr-saved-empty,.nr-profile-empty {
+  background:var(--nr-surface-secondary);
+  border-color:var(--nr-border);
+  color:var(--nr-text);
+}
+.nr-saved-privacy,.nr-profile-empty p,.nr-saved-empty p { color:var(--nr-muted); }
+.nd-unified-nav-wrap,.nd-unified-bottom-nav {
+  background:var(--nd-surface) !important;
+  border-color:var(--nd-divider) !important;
+  color:var(--nd-text-primary);
+}
+.nd-unified-bottom-nav button { color:var(--nd-icon); }
+.nd-unified-bottom-nav button.is-active { color:var(--nd-green); }
+:root[data-theme="dark"] .nr-home-notifications,
+:root[data-theme="dark"] .nr-suggestion-card,
+:root[data-theme="dark"] .nr-profile-sheet-wide { box-shadow:none; }
