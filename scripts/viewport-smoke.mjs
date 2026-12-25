@@ -202,8 +202,8 @@ try {
   const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
   await productCard.waitFor({state:"visible",timeout:8000});
   if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
-  const creatorHeaderFlow=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&header.parentElement===card&&!!(header.compareDocumentPosition(media)&Node.DOCUMENT_POSITION_FOLLOWING)&&getComputedStyle(header).position!=="absolute";});
-  if(!creatorHeaderFlow)throw new Error("Creator identity must be a normal-flow row above the post media.");
+  const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
+  if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
