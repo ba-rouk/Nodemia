@@ -645,8 +645,15 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const [captionExpanded,setCaptionExpanded]=useState(false);
   const [relativeNow,setRelativeNow]=useState(0);
   useEffect(()=>{const refresh=()=>setRelativeNow(Date.now());refresh();const timer=window.setInterval(refresh,60000);return()=>window.clearInterval(timer);},[]);
-  const likeCount=(Number(String(post.likes||0).replace(/,/g,""))||0)+(liked?1:0);
-  const commentCount=Number(String(post.comments||0).replace(/,/g,""))||0;
+  const parseCount=value=>{
+    if(typeof value==="number")return value;
+    const match=String(value||"0").replace(/,/g,"").trim().match(/^([\d.]+)\s*([KMB])?$/i);
+    if(!match)return 0;
+    const multiplier=({K:1e3,M:1e6,B:1e9})[String(match[2]||"").toUpperCase()]||1;
+    return Number(match[1])*multiplier;
+  };
+  const likeCount=parseCount(post.likes)+(liked?1:0);
+  const commentCount=parseCount(post.comments);
   const relativeTime=formatPostRelativeTime(post.createdAt,relativeNow)||post.relativeTime||"2h";
   const isOwn=!!post.own||!!checkOwnPost?.(post)||String(post.accountId||post.creatorId||post.ownerId||"")===String(viewerId);
   const isFollowing=!!following[resolveFollowId(post.account)];
@@ -851,21 +858,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const commit=raw=>{
       if(cancelled)return;
       const palette=raw?.neutral?fallback:{top:raw.top,bottom:raw.bottom,frame:raw.frame,neutral:false};
-      if(!noticeablyChanged(storyPaletteRef.current,palette))return;
-      storyPaletteRef.current=palette;
-      setStoryPalette(palette);
-      setStoryPaletteLayers(previous=>{
-        const inactive=storyPaletteActive==="a"?"b":"a";
-        return {...previous,[inactive]:{top:palette.top,bottom:palette.bottom}};
-      });
-      setStoryPaletteActive(previous=>previous==="a"?"b":"a");
       const saved={...palette,sourceUrl};
       storyPaletteSourceRef.current.set(currentId,sourceUrl);
       storyPaletteCache.set(currentId,saved);
-      setStory(current=>current?.id===story.id?{...current,palette:saved}:current);
-      setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===currentId?{...item,palette:saved}:item));
+      if(noticeablyChanged(storyPaletteRef.current,palette)){
+        storyPaletteRef.current=palette;
+        setStoryPalette(palette);
+        const nextActive=storyPaletteActiveRef.current==="a"?"b":"a";
+        storyPaletteActiveRef.current=nextActive;
+        setStoryPaletteLayers(previous=>({...previous,[nextActive]:{top:palette.top,bottom:palette.bottom}}));
+        setStoryPaletteActive(nextActive);
+      }
+      setStory(current=>{
+        if(current?.id!==story.id)return current;
+        if(current.palette?.sourceUrl===sourceUrl&&current.palette?.top===saved.top&&current.palette?.bottom===saved.bottom&&current.palette?.frame===saved.frame)return current;
+        return {...current,palette:saved};
+      });
+      setStoryGroup(items=>{
+        let changed=false;
+        const next=items.map(item=>{
+          if(String(item.id||item.mediaItemId||item.name)!==currentId)return item;
+          if(item.palette?.sourceUrl===sourceUrl&&item.palette?.top===saved.top&&item.palette?.bottom===saved.bottom&&item.palette?.frame===saved.frame)return item;
+          changed=true;return {...item,palette:saved};
+        });
+        return changed?next:items;
+      });
     };
-    if(cached&&cached.sourceUrl===sourceUrl)commit(cached);
     const sample=element=>{try{commit(getStoryPalette(story,element,fallback));}catch{commit(fallback);}};
     const samplePoster=()=>{
       if(!media?.thumb&&!story.mediaThumb)return;
@@ -908,25 +926,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       preload.onerror=()=>commit(fallback);
       preload.src=sourceUrl;
     }else commit(getStoryPalette(story,null,fallback));
-    const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
-    if(nextItem){
-      const nextId=String(nextItem.id||nextItem.mediaItemId||nextItem.name);
-      const nextMedia=nextItem.mediaUrl?{url:nextItem.mediaUrl,type:nextItem.mediaType}:mediaItems.find(row=>row.id===nextItem.mediaItemId);
-      const nextUrl=String(nextMedia?.url||nextMedia?.thumb||nextItem.mediaThumb||"");
-      if(nextItem.palette?.sourceUrl===nextUrl||storyPaletteCache.get(nextId)?.sourceUrl===nextUrl)return;
-      if(nextItem.textStory||nextItem.kind==="text"){
-        const p=getStoryPalette(nextItem,null,fallback),saved={...p,sourceUrl:nextUrl};
-        storyPaletteCache.set(nextId,saved);storyPaletteSourceRef.current.set(nextId,nextUrl);
-        setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===nextId?{...item,palette:saved}:item));
-      }else if(nextUrl&&!String(nextMedia?.type||"").startsWith("video")){
-        const preload=new Image();preload.onload=()=>{
-          if(cancelled)return;
-          const p=getStoryPalette(nextItem,preload,fallback),saved={...p,sourceUrl:nextUrl};
-          storyPaletteCache.set(nextId,saved);storyPaletteSourceRef.current.set(nextId,nextUrl);
-          setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===nextId?{...item,palette:saved}:item));
-        };preload.src=nextUrl;
-      }
-    }
     return()=>{cancelled=true;};
   },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyGroup,storyIndex,storyAccountIndex,mediaItems,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
   useEffect(()=>{
@@ -952,6 +951,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     image.src=sourceUrl;
     return()=>{cancelled=true;image.onload=null;};
   },[story?.id,storyIndex,storyAccountIndex,storyGroup,storyAccounts,mediaItems]);
+  useEffect(()=>{
+    if(!story)return;
+    const viewport=window.visualViewport;
+    const overlay=document.querySelector(".nd-story-overlay");
+    if(!overlay)return;
+    const update=()=>{
+      const height=Math.max(1,viewport?.height||window.innerHeight||1);
+      const offset=Math.max(0,viewport?.offsetTop||0);
+      overlay.style.setProperty("--story-visual-height",height+"px");
+      overlay.style.setProperty("--story-visual-offset",offset+"px");
+    };
+    update();
+    viewport?.addEventListener("resize",update);
+    viewport?.addEventListener("scroll",update);
+    window.addEventListener("resize",update);
+    return()=>{
+      viewport?.removeEventListener("resize",update);
+      viewport?.removeEventListener("scroll",update);
+      window.removeEventListener("resize",update);
+      overlay.style.removeProperty("--story-visual-height");
+      overlay.style.removeProperty("--story-visual-offset");
+    };
+  },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -993,7 +1015,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelReturnScrollTop,setReelReturnScrollTop]=useState(0),[reelStartPost,setReelStartPost]=useState(null);
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const exploreSentinelRef=useRef(null);
-  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
+  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteActiveRef=useRef("a"),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(user?.user_metadata?.website||"barouk.nodemia.com"),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
