@@ -204,7 +204,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
     <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Send message" autoComplete="off" aria-label="Send message"/>
     {draft.trim()?<button type="submit" className="nd-story-send-reply" aria-label="Send message"><Icon name="send" size={21}/></button>:<>
       <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={24}/></button>
-      <button type="button" className="nd-story-reply-icon" aria-label={"Message "+name} title={"Message "+name} onClick={e=>{stop(e);onMessage();}}><Icon name="message" size={24}/></button>
+      <button type="button" className="nd-story-reply-icon" aria-label={"Message "+name} title={"Message "+name} onClick={e=>{stop(e);onMessage();}}><Icon name="chat" size={24}/></button>
       <button type="button" className="nd-story-reply-icon" aria-label="Share story" title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);onShare();}}><Icon name="send" size={24}/></button>
     </>}
   </form>;
@@ -665,7 +665,6 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
     {post.type==="product"&&!productOnMedia?<div className="nd-product-details-below" aria-label="Product details">{post.title?<strong>{post.title}</strong>:null}{post.description?<span>{post.description}</span>:null}{post.price!==undefined&&post.price!==null&&Number(post.price)>0?<b><Money value={post.price}/></b>:null}{post.stock!==undefined&&post.stock!==null?<em>{post.stock} in stock</em>:null}</div>:null}
     {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
-    {relativeTime?<time className="nd-post-relative-time" dateTime={new Date(post.createdAt).toISOString()} title={fullPostDate}>{relativeTime}</time>:null}
     {post.song&&isSafeUrl(post.song.url,"https:")?<a className="nd-post-song-link" href={post.song.url} target="_blank" rel="noopener noreferrer"><Icon name="play" size={14}/> Listen · {post.song.title||post.song.service}</a>:null}
     {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a href={"#/u/"+encodeURIComponent(tag.handle||tag)} key={tag.handle||tag}>@{tag.handle||tag}</a>)}</div>:null}
     {post.location?<a className="nd-post-location" href={"#/place/"+encodeURIComponent(post.location)}><Icon name="info" size={14}/>{post.location}</a>:null}
@@ -838,6 +837,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const resolved=appearance==="system"?(media.matches?"dark":"light"):appearance;
       root.dataset.theme=resolved;
       root.dataset.themePreference=appearance;
+      root.dataset.themeSwitching="true";
+      window.requestAnimationFrame(()=>delete root.dataset.themeSwitching);
       root.style.colorScheme=resolved;
       const color=getComputedStyle(root).getPropertyValue("--bg").trim();
       const meta=document.querySelector('meta[name="theme-color"]');
