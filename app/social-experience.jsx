@@ -684,7 +684,8 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     return onAction?.(post,action);
   };
   return <article className="nd-post-card" data-post-id={post.id}>
-    <header className="nd-post-head">
+    <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
+      <header className="nd-post-head nd-post-head-overlay">
       <Avatar initials={post.initials} tone={post.tone} photo={post.creatorAvatar||post.avatar||post.profilePhoto}/>
       <div className="nd-post-who">
         <strong><span>{post.account}</span> {post.verified?<Verified/>:null}{relativeTime?<time> · {relativeTime}</time>:null}
@@ -694,7 +695,6 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       </div>
       <button className="nd-icon-quiet" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more"/></button>
     </header>
-    <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
       <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
       {post.type!=="ordinary"&&(post.type!=="product"||productOnMedia)?<div className="nd-post-media-detail" aria-label="Post details">
         <small>{post.category||POST_TYPES[post.type]?.label||post.type}</small>

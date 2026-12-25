@@ -47,11 +47,11 @@ try{
   await page.setViewportSize({width:360,height:640});
   const firstPost=page.locator(".nd-post-card").first();
   await firstPost.waitFor({state:"visible",timeout:10000});
-  const headerBeforeMedia=await firstPost.evaluate(card=>{
+  const headerOnMedia=await firstPost.evaluate(card=>{
     const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");
-    return !!header&&!!media&&!!(header.compareDocumentPosition(media)&Node.DOCUMENT_POSITION_FOLLOWING);
+    return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";
   });
-  if(!headerBeforeMedia)throw new Error("Post creator header is not in normal flow before media.");
+  if(!headerOnMedia)throw new Error("Post creator avatar/name/options are not overlaid on the media.");
   if(await firstPost.getByText("See more comments",{exact:true}).count())throw new Error("Legacy inline comments link remains.");
   if(await firstPost.locator(".nd-post-likes-line").count())throw new Error("Legacy separate likes line remains.");
   const actionIcon=page.locator(".nd-post-card .nd-action-icon").first();
@@ -87,6 +87,15 @@ try{
     };
   });
   if(Math.abs(warm.ratio-9/16)>.025)throw new Error("Story frame is not 9:16: "+JSON.stringify(warm));
+  const storyDock=await page.evaluate(()=>{
+    const stage=document.querySelector(".nd-story-stage"),frame=document.querySelector(".nd-story-frame");
+    const header=document.querySelector(".nd-story-viewer-header"),footer=document.querySelector(".nd-story-viewer-footer");
+    if(!stage||!frame||!header||!footer)return null;
+    const s=stage.getBoundingClientRect(),f=frame.getBoundingClientRect(),h=header.getBoundingClientRect(),b=footer.getBoundingClientRect();
+    return {stageBottom:s.bottom,frameBottom:f.bottom,headerTop:h.top,frameTop:f.top,footerTop:b.top,footerBottom:b.bottom};
+  });
+  if(!storyDock||storyDock.headerTop-storyDock.frameTop>90||storyDock.footerBottom<storyDock.stageBottom-14||storyDock.footerTop<storyDock.frameBottom-1)
+    throw new Error("Story header/reply controls are not docked at the top/bottom of the story interface: "+JSON.stringify(storyDock));
   if(!warm.palette||warm.palette==="var(--nd-forest)")throw new Error("Warm story palette was not extracted: "+JSON.stringify(warm));
   if(warm.imageFit!=="contain")throw new Error("4:3 story should be letterboxed with contain.");
   if(!warm.handle.includes("nodemia")||!warm.handle.includes("@mugambi"))throw new Error("Story watermark handle is wrong: "+warm.handle);
@@ -113,6 +122,18 @@ try{
   await page.waitForTimeout(100);
   if(await page.locator(".nd-story-overlay").count())await page.keyboard.press("Escape");
   await page.waitForFunction(()=>!document.querySelector(".nd-story-overlay"),{timeout:5000});
+
+  await page.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector(".nr-reels-page",{timeout:10000});
+  const reelActions=page.locator(".nr-reel-category-actions .nd-action-icon.has-label");
+  if(await reelActions.count()<2)throw new Error("Reels action strip is missing icon+text actions.");
+  const reelActionStyle=await reelActions.first().evaluate(node=>({
+    label:node.querySelector(".nd-action-icon-label")?.textContent?.trim()||"",
+    background:getComputedStyle(node).backgroundColor,
+    border:getComputedStyle(node).borderStyle
+  }));
+  if(!reelActionStyle.label||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none")
+    throw new Error("Reels action labels must be colored icon+text with no button container: "+JSON.stringify(reelActionStyle));
 
   await page.goto(baseURL+"/settings/appearance",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nd-appearance-options");
