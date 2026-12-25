@@ -2009,7 +2009,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const latest=group.items?.[group.items.length-1];
       const media=resolveMedia(latest);
       const name=group.name||group.handle||"Account";
-      return <button type="button" key={group.id||index} className={"nd-story-neighbor-card nd-story-neighbor-"+(offset<0?"left":"right")} aria-label={"Open "+name+"'s story"} onClick={()=>setCurrentStoryItem(group,firstUnseenIndex(group),index)}>
+      return <button type="button" key={group.id||index} className={"nd-story-neighbor-card nd-story-neighbor-"+(offset<0?"left":"right")} aria-label={"Open "+name+"'s story"} onClick={event=>{event.stopPropagation();setCurrentStoryItem(group,firstUnseenIndex(group),index);}}>
         <span className="nd-story-neighbor-media">{media?.url?<img src={media.thumb||media.url} alt=""/>:<span className="nd-story-neighbor-text"/>}</span>
         <Avatar initials={group.initials||"ND"} tone={group.tone||"mint"} size="md"/>
         <strong>{name}</strong>
@@ -2107,13 +2107,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
           <StoryReplyInput own={ownStory} recipientName={story.name||storyHandle} liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
             onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
-            onMessage={()=>askPost(storyPost)}
+            onMessage={()=>{closeStoryViewer("",true);askPost(storyPost);}}
             onShare={()=>openShareSheet({type:"story",id:storyId})}
             shareDisabled={shareDisabled}
             onSubmit={text=>{
               if(ownStory){closeStoryViewer("Story reply saved locally.");return;}
               let contact=chatItems.find(row=>String(row.name||"").toLowerCase()===String(story.name||storyHandle).toLowerCase());
               if(!contact){contact={id:"story-"+storyHandle,name:story.name||storyHandle,handle:storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",kind:"person",preview:"",time:"Now",unread:0,messages:[]};setChatItems(rows=>[contact,...rows]);}
+              if(storyHistoryRef.current){try{window.history.replaceState({...window.history.state,nodemiaStoryViewer:false},"",window.location.href);}catch(error){}storyHistoryRef.current=false;}
+              closeStoryViewer("",true);
               openChat(contact,storyPost);
               sendCustomerMessage(contact,text,storyPost);
               announceStory("Message sent");
