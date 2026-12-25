@@ -715,7 +715,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       <div className="nd-post-category-actions">
         {(actionRows[post.type]||[]).map(([type,label])=><ActionIcon key={type} type={type} label={label} onClick={()=>actionClick(type,label)} showLabel/>)}
       </div>
-      <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={22}/></button>
+      <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={27}/></button>
     </div>
     {links.length?<div className="nd-post-link-actions">{links.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link");const href=String(link.url||link.href||"");return <ActionIcon key={link.id||index} type={linkType(link)} label={label} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")} onClick={()=>{if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");}} showLabel/>;})}</div>:null}
     <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>

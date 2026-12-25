@@ -131,7 +131,7 @@ try{
     const label=node.querySelector(".nd-action-icon-label"),icon=node.querySelector("svg");
     return {
       label:label?.textContent?.trim()||"",
-      words:(label?.textContent?.trim()||"").split(/\\s+/).length,
+      words:(label?.textContent?.trim()||"").split(/\s+/).length,
       labelColor:label?getComputedStyle(label).color:"",
       iconColor:icon?getComputedStyle(icon).color:"",
       iconSize:icon?.getBoundingClientRect().width||0,

@@ -209,7 +209,7 @@ try {
     const socialIcon=node.closest(".nd-post-card")?.querySelector(".nd-post-social-actions svg");
     return {
       label:label?.textContent?.trim()||"",
-      words:(label?.textContent?.trim()||"").split(/\\s+/).length,
+      words:(label?.textContent?.trim()||"").split(/\s+/).length,
       labelColor:label?getComputedStyle(label).color:"",
       iconColor:icon?getComputedStyle(icon).color:"",
       actionIconSize:icon?.getBoundingClientRect().width||0,
