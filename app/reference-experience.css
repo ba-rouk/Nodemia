@@ -3245,3 +3245,46 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 :root[data-theme="dark"] .nr-home-notifications,
 :root[data-theme="dark"] .nr-suggestion-card,
 :root[data-theme="dark"] .nr-profile-sheet-wide { box-shadow:none; }
+
+
+/* Section 15 follow-up — close remaining legacy white surfaces across app screens and portalled sheets. */
+.nd-app-shell .nd-card,
+.nd-app-shell .nd-chat-desktop-thread,
+.nd-app-shell .nd-chats-head,
+.nd-app-shell .nd-thread-head,
+.nd-app-shell .nd-chat-composer,
+.nd-app-shell .nd-desktop-sidebar,
+.nd-app-shell .nd-bottom-nav,
+.nd-app-shell .nd-home-top {
+  background:var(--nd-surface) !important;
+  color:var(--nd-text-primary);
+  border-color:var(--nd-divider) !important;
+}
+.nd-app-shell .nd-card p,
+.nd-app-shell .nd-card small,
+.nd-app-shell .nd-chat-empty-state p { color:var(--nd-text-secondary); }
+#overlay-root .nd-sheet-option,
+#overlay-root .nd-sheet-option-list button,
+#overlay-root .nd-collection-row,
+#overlay-root .nd-setting-link {
+  background:var(--nd-overlay-surface) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-approval-block {
+  background:var(--nd-surface-secondary) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-approval-block p { color:var(--nd-text-secondary) !important; }
+:root[data-theme="dark"] .nd-app-shell .nd-btn-outline,
+:root[data-theme="dark"] .nd-app-shell .nd-btn-white {
+  background:var(--nd-surface-secondary) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+:root[data-theme="dark"] .nd-app-shell .nd-btn-soft {
+  background:var(--nd-nav-active-bg) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
