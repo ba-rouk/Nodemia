@@ -4165,3 +4165,10 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-reels-page .nd-reel-footer{right:58px;bottom:10px;left:10px}
   .nd-reels-page .nd-reel-details-compact .nd-reel-caption{-webkit-line-clamp:2;font-size:10px}
 }
+
+/* Keep a real 9:16 stage on desktop too; the media and its overlay chrome are absolute. */
+@media(min-width:1024px){
+ .nd-story-full{width:min(100%,520px);height:100dvh;max-height:100dvh;min-height:0;justify-content:center}
+ .nd-story-stage{width:min(100%,calc((100dvh - 76px)*9/16))!important;height:auto!important;aspect-ratio:9/16!important;max-height:calc(100dvh - 76px)!important;flex:none!important}
+ .nd-story-stage-content{position:absolute!important;inset:0!important}
+}
