@@ -3,15 +3,14 @@ import { chromium } from "playwright";
 const baseURL = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
 const widths = [
   { width: 320, height: 568 },
+  { width: 360, height: 800 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
   { width: 768, height: 900 },
+  { width: 900, height: 700 },
   { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-  { width: 640, height: 800 },
-  { width: 800, height: 900 }
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 }
 ];
 
 const now = Math.floor(Date.now() / 1000);
