@@ -477,6 +477,24 @@ try {
   if(await page.locator(".nd-assistant-page").count())throw new Error("Mobile assistant opened desktop page instead of its sheet.");
   await page.locator(".nd-sheet-head button[aria-label='Close']").click();
 
+  // Mobile Reels must be full-bleed and keep the category overflow menu visible.
+  await page.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-reels-page .nr-reels-feed", { timeout: 8000 });
+  const mobileReel=page.locator(".nr-reel-item").first();
+  await mobileReel.waitFor({state:"visible",timeout:8000});
+  const mobileReelMenu=mobileReel.locator(".nr-reel-category-menu");
+  if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible()))
+    throw new Error("Mobile Reels category row must show its three-dot menu beside the action icons.");
+  const mobileReelAudit=await page.evaluate(()=>{
+    const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
+    const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
+    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!row?.querySelector(".nr-reel-category-menu")};
+  });
+  if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
+    throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
+  if(mobileReelAudit.categoryCount>4||!mobileReelAudit.menuVisible)
+    throw new Error("Mobile Reels actions must stay capped and retain the overflow menu: "+JSON.stringify(mobileReelAudit));
+
   // A desktop device remains desktop when the browser is narrowed or resized.
   const desktopContext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   await desktopContext.addInitScript(({ savedSession }) => {
