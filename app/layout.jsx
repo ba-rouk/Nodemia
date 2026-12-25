@@ -35,8 +35,12 @@ export default function RootLayout({ children }) {
             root.dataset.sidebar = "rail";
           }
           root.dataset.shell = desktop ? "desktop" : "mobile";
-          var appearance = window.localStorage.getItem("nodemia.appearance");
-          root.dataset.theme = appearance === "dark" ? "dark" : "light";
+          try {
+            var appearance = window.localStorage.getItem("nodemia.appearance");
+            root.dataset.theme = appearance === "dark" ? "dark" : "light";
+          } catch (error) {
+            root.dataset.theme = "light";
+          }
           root.style.colorScheme = root.dataset.theme;
         })();`}} />
       </head>
