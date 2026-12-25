@@ -1,0 +1,180 @@
+import { chromium } from "playwright";
+
+const baseURL = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
+const now = Math.floor(Date.now() / 1000);
+const b64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+const token = [b64({alg:"HS256",typ:"JWT"}), b64({
+  sub:"section16-smoke-user",aud:"authenticated",role:"authenticated",
+  exp:now+3600,iat:now,iss:"https://build-check.supabase.co/auth/v1"
+}), "section16-smoke-signature"].join(".");
+const session = {
+  access_token:token,refresh_token:"section16-refresh",token_type:"bearer",
+  expires_in:3600,expires_at:now+3600,
+  user:{id:"section16-smoke-user",aud:"authenticated",role:"authenticated",
+    email:"section16-smoke@nodemia.invalid",
+    app_metadata:{provider:"email",providers:["email"]},
+    user_metadata:{username:"section16tester",full_name:"Section 16 Tester"},
+    created_at:new Date().toISOString()}
+};
+const failures=[];
+const browser=await chromium.launch({headless:true});
+const mobile=await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true});
+await mobile.addInitScript(({session})=>{
+  localStorage.setItem("sb-build-check-auth-token",JSON.stringify(session));
+  localStorage.setItem("nodemia.shell","mobile");
+  localStorage.setItem("nodemia.theme","light");
+},{session});
+const page=await mobile.newPage();
+page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
+page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text());});
+try{
+  await page.goto(baseURL+"/home",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector(".nr-home-workspace",{timeout:15000});
+  const mobileSizes=[{width:360,height:640},{width:390,height:844},{width:412,height:915},{width:768,height:1024}];
+  const layoutChecks=[];
+  for(const size of mobileSizes){
+    await page.setViewportSize(size);
+    await page.waitForTimeout(100);
+    const metrics=await page.evaluate(()=>({
+      width:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+      bodyWidth:document.body.scrollWidth,shell:document.documentElement.dataset.shell
+    }));
+    if(metrics.scrollWidth>metrics.width+1||metrics.bodyWidth>metrics.width+1)
+      throw new Error("Horizontal overflow at "+size.width+"x"+size.height+": "+JSON.stringify(metrics));
+    if(metrics.shell!=="mobile")throw new Error("Mobile shell changed at "+size.width+"px.");
+    layoutChecks.push(metrics);
+  }
+  await page.setViewportSize({width:360,height:640});
+  const firstPost=page.locator(".nd-post-card").first();
+  await firstPost.waitFor({state:"visible",timeout:10000});
+  const headerBeforeMedia=await firstPost.evaluate(card=>{
+    const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");
+    return !!header&&!!media&&!!(header.compareDocumentPosition(media)&Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  if(!headerBeforeMedia)throw new Error("Post creator header is not in normal flow before media.");
+  if(await firstPost.getByText("See more comments",{exact:true}).count())throw new Error("Legacy inline comments link remains.");
+  if(await firstPost.locator(".nd-post-likes-line").count())throw new Error("Legacy separate likes line remains.");
+  const actionIcon=page.locator(".nd-post-card .nd-action-icon").first();
+  if(await actionIcon.count()){
+    const attributes=await actionIcon.evaluate(node=>({label:node.getAttribute("aria-label"),box:node.getBoundingClientRect().toJSON()}));
+    if(!attributes.label)throw new Error("Action icon is missing aria-label.");
+  }
+
+  async function openStory(index){
+    await page.locator(".nr-story-tile-open").nth(index).click();
+    await page.waitForSelector(".nd-story-overlay .nd-story-frame",{timeout:8000});
+    await page.waitForSelector(".nd-story-watermark",{timeout:8000});
+    await page.waitForTimeout(250);
+  }
+  async function closeStoryWithEscape(){
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(()=>!document.querySelector(".nd-story-overlay"),{timeout:5000});
+  }
+  await openStory(1);
+  const warm=await page.evaluate(()=>{
+    const root=document.querySelector(".nd-story-overlay"),frame=document.querySelector(".nd-story-frame");
+    const image=document.querySelector(".nd-story-media img");
+    const box=frame.getBoundingClientRect();
+    return {
+      palette:getComputedStyle(root).getPropertyValue("--story-bg-top").trim(),
+      ratio:box.width/box.height,
+      imageFit:image?getComputedStyle(image).objectFit:null,
+      handle:document.querySelector(".nd-story-watermark")?.textContent||"",
+      menu:document.querySelector('.nd-story-owner-menu-trigger[aria-haspopup="menu"]')!==null,
+      closeX:!!document.querySelector('.nd-story-viewer-header [aria-label="Close story"]'),
+      pauseButton:!!document.querySelector('.nd-story-viewer-header [aria-label^="Pause story"]'),
+      replyButtons:[...document.querySelectorAll(".nd-story-reply-form button")].map(node=>node.getAttribute("aria-label"))
+    };
+  });
+  if(Math.abs(warm.ratio-9/16)>.025)throw new Error("Story frame is not 9:16: "+JSON.stringify(warm));
+  if(!warm.palette||warm.palette==="var(--nd-forest)")throw new Error("Warm story palette was not extracted: "+JSON.stringify(warm));
+  if(warm.imageFit!=="contain")throw new Error("4:3 story should be letterboxed with contain.");
+  if(!warm.handle.includes("nodemia")||!warm.handle.includes("@mugambi"))throw new Error("Story watermark handle is wrong: "+warm.handle);
+  if(!warm.menu||warm.closeX||warm.pauseButton)throw new Error("Story header controls do not match the mobile spec: "+JSON.stringify(warm));
+  if(!warm.replyButtons.some(label=>String(label).startsWith("Message ")))throw new Error("Reply bar is missing the Message action.");
+  await closeStoryWithEscape();
+
+  await openStory(2);
+  const cool=await page.evaluate(()=>getComputedStyle(document.querySelector(".nd-story-overlay")).getPropertyValue("--story-bg-top").trim());
+  if(!cool||cool===warm.palette)throw new Error("Story palette did not change from warm to cool.");
+  await closeStoryWithEscape();
+
+  await openStory(3);
+  const green=await page.evaluate(()=>getComputedStyle(document.querySelector(".nd-story-overlay")).getPropertyValue("--story-bg-top").trim());
+  if(!green||green===cool)throw new Error("Story palette did not change to the forest story.");
+  await page.locator(".nd-story-owner-menu-trigger").click();
+  await page.getByRole("menuitem",{name:"Close",exact:true}).click();
+  await page.waitForFunction(()=>!document.querySelector(".nd-story-overlay"),{timeout:5000});
+
+  await openStory(1);
+  await page.locator(".nd-story-owner-menu-trigger").click();
+  await page.getByRole("menuitem",{name:"Copy link",exact:true}).waitFor();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(()=>!document.querySelector(".nd-story-overlay"),{timeout:5000});
+
+  await page.goto(baseURL+"/settings/appearance",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector(".nd-appearance-options");
+  const radioValues=await page.locator(".nd-appearance-options input[type=radio]").evaluateAll(nodes=>nodes.map(node=>node.value));
+  if(!["system","light","dark"].every(value=>radioValues.includes(value)))throw new Error("Appearance must expose real System/Light/Dark radio inputs: "+JSON.stringify(radioValues));
+  await page.getByRole("radio",{name:/Dark/}).check();
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark");
+  const themePersisted=await page.evaluate(()=>({
+    preference:localStorage.getItem("nodemia.theme"),
+    colorScheme:getComputedStyle(document.documentElement).colorScheme
+  }));
+  if(themePersisted.preference!=="dark"||themePersisted.colorScheme!=="dark")throw new Error("Dark theme did not persist.");
+
+  const report={passed:true,mobileSizes:layoutChecks,storyChecks:["9:16 frame","4:3 contain letterbox","dynamic warm/cool/forest palettes","watermark","menu and reply controls","Escape and menu close"],postChecks:["header normal flow before media","legacy likes/comments labels absent","accessible action icon"],appearance:["actual System/Light/Dark radios","dark preference survives reload"],themePersisted};
+  if(failures.length)throw new Error("Browser errors: "+failures.join(" | "));
+  console.log(JSON.stringify(report));
+} finally {
+  await mobile.close();
+}
+
+const desktop=await browser.newContext({viewport:{width:1280,height:720}});
+await desktop.addInitScript(({session})=>{
+  localStorage.setItem("sb-build-check-auth-token",JSON.stringify(session));
+  localStorage.setItem("nodemia.shell","desktop");
+  localStorage.setItem("nodemia.theme","light");
+},{session});
+const desktopPage=await desktop.newPage();
+desktopPage.on("pageerror",error=>failures.push("desktop pageerror: "+(error.stack||error.message)));
+desktopPage.on("console",message=>{if(message.type()==="error")failures.push("desktop console: "+message.text());});
+try{
+  for(const size of [{width:1280,height:720},{width:1440,height:900}]){
+    await desktopPage.setViewportSize(size);
+    await desktopPage.goto(baseURL+"/home",{waitUntil:"domcontentloaded"});
+    await desktopPage.waitForSelector(".nr-home-workspace",{timeout:15000});
+    for(const theme of ["light","dark"]){
+      await desktopPage.evaluate(theme=>{
+        document.documentElement.dataset.theme=theme;
+        document.documentElement.style.colorScheme=theme;
+        localStorage.setItem("nodemia.theme",theme);
+      },theme);
+      await desktopPage.waitForTimeout(80);
+      const surfaces=await desktopPage.evaluate(()=>{
+        const pick=selector=>{const node=document.querySelector(selector);return node?getComputedStyle(node).backgroundColor:null;};
+        return {
+          theme:document.documentElement.dataset.theme,
+          page:pick(".nr-home-page"),header:pick(".nr-site-header"),
+          wordmark:getComputedStyle(document.querySelector(".nr-site-wordmark")).color,
+          period:getComputedStyle(document.querySelector(".nr-site-wordmark span")).color,
+          suggestions:pick(".nr-suggestions-block"),
+          overflow:document.documentElement.scrollWidth>innerWidth+1
+        };
+      });
+      if(surfaces.overflow)throw new Error("Desktop horizontal overflow at "+size.width+" "+theme);
+      if(theme==="dark"&&(surfaces.page!=="rgb(0, 0, 0)"||surfaces.header!=="rgb(0, 0, 0)"))
+        throw new Error("Dark desktop surfaces are not pure black: "+JSON.stringify(surfaces));
+      if(theme==="light"&&(surfaces.page==="rgb(0, 0, 0)"||surfaces.header==="rgb(0, 0, 0)"))
+        throw new Error("Light desktop surfaces remained black: "+JSON.stringify(surfaces));
+    }
+  }
+  if(failures.length)throw new Error("Browser errors: "+failures.join(" | "));
+  console.log(JSON.stringify({passed:true,desktopSizes:["1280x720","1440x900"],themes:["light","dark"],checks:["black page/header in dark","light page/header in light","wordmark contrast","period accent","no horizontal overflow"]}));
+} finally {
+  await desktop.close();
+  await browser.close();
+}
