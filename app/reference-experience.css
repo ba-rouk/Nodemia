@@ -3321,7 +3321,7 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 .nd-post-who>strong{display:flex;min-width:0;align-items:center;gap:4px;color:var(--text)!important;font-size:14px;font-weight:700;white-space:nowrap}
 .nd-post-who>strong>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .nd-post-who>strong time{flex:none;color:var(--text-muted);font-size:13px;font-weight:400}
-.nd-post-follow-text{position:relative;display:inline-flex;min-height:24px;align-items:center;margin-left:4px;padding:0;border:0;background:transparent;color:var(--accent-bright);font-size:14px;font-weight:700}
+.nd-post-follow-text{position:relative;display:inline-flex;min-height:24px;align-items:center;margin-left:8px;padding:0;border:0;background:transparent;color:var(--accent-bright);font-size:14px;font-weight:700}
 .nd-post-follow-text:after{position:absolute;inset:-10px -8px;content:""}
 .nd-post-song-link{display:flex;min-width:0;max-width:100%;align-items:center;gap:4px;overflow:hidden;padding:0;border:0;background:transparent;color:var(--text-muted);font-size:12px;white-space:nowrap;text-overflow:ellipsis}
 .nd-post-head>.nd-icon-quiet{width:44px;height:44px;min-width:44px;flex:0 0 44px;color:var(--text)}
