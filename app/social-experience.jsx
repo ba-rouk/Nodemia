@@ -26,6 +26,30 @@ import {
 const APP_WORDMARK = "nodemia.";
 const SIDEBAR_SHOW_WORDMARK = false;
 
+function checkThemeContrast(){
+  if(typeof window==="undefined"||!document.body)return [];
+  const styles=getComputedStyle(document.documentElement);
+  const parse=value=>{
+    try{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const ctx=canvas.getContext("2d");ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2);});}catch{return null;}
+  };
+  const luminance=value=>{const rgb=parse(value);return rgb?.[0]*.2126+rgb?.[1]*.7152+rgb?.[2]*.0722;};
+  const ratio=(foreground,background)=>{const a=luminance(foreground),b=luminance(background);if(a==null||b==null)return 0;const high=Math.max(a,b),low=Math.min(a,b);return (high+.05)/(low+.05);};
+  const get=key=>styles.getPropertyValue(key).trim();
+  const checks=[
+    ["--text on --bg",get("--text"),get("--bg"),4.5],
+    ["--text on --surface-2",get("--text"),get("--surface-2"),4.5],
+    ["--text-muted on --bg",get("--text-muted"),get("--bg"),4.5],
+    ["--text-muted on --surface-2",get("--text-muted"),get("--surface-2"),4.5],
+    ["--accent-bright on --bg",get("--accent-bright"),get("--bg"),4.5],
+    ["--on-primary on --primary",get("--on-primary"),get("--primary"),4.5],
+    ...["green","teal","cyan","blue","indigo","violet","magenta","red","orange","amber","lime","slate"].map(tone=>["--act-"+tone+" on --surface",get("--act-"+tone),get("--surface"),3])
+  ];
+  const failures=checks.map(([name,foreground,background,minimum])=>({name,ratio:ratio(foreground,background),minimum})).filter(row=>row.ratio<row.minimum);
+  if(failures.length)console.warn("[Nodemia] Theme contrast failures",failures);
+  return failures;
+}
+
+
 function formatPostRelativeTime(createdAt, now) {
   const timestamp = new Date(createdAt).getTime();
   if (!createdAt || !Number.isFinite(timestamp) || !now) return "";
@@ -661,7 +685,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like story, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{formatCount(likeCount)}</span>}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{post.postOptions?.hideLikes?null:<span>{formatCount(likeCount)}</span>}</button>
         {post.postOptions?.commentsOn===false?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={22}/><span>{formatCount(commentCount)}</span></button>}
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button><button type="button" className="nd-post-bookmark-mobile" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={22}/></button>
       </div>
@@ -754,6 +778,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const meta=document.querySelector('meta[name="theme-color"]');
       const bg=getComputedStyle(root).getPropertyValue("--bg").trim()||getComputedStyle(root).getPropertyValue("--nd-page-bg").trim();
       if(meta&&bg)meta.setAttribute("content",bg);
+      if(process.env.NODE_ENV!=="production")checkThemeContrast();
     };
     const onStorage=event=>{if(event.key!=="nodemia.theme"||!event.newValue)return;if(["system","light","dark"].includes(event.newValue)&&event.newValue!==appearance)setAppearance(event.newValue);};
     apply();
@@ -768,7 +793,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState(()=>Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true]))),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
   const followingRef=useRef(following);
-  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.story.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[followAnnouncement,setFollowAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.story.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [storyPalette,setStoryPalette]=useState({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [storyPaletteLayers,setStoryPaletteLayers]=useState({a:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"},b:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"}});
@@ -1599,14 +1624,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     sendCustomerMessage(conversation,message||"",post,"sharedPost");
   }
-  function toggleFollow(value){
+  function toggleFollow(value,successMessage="Following updated."){
     const id=resolveFollowId(value);
     const next={...followingRef.current};
     if(next[id])delete next[id];else next[id]=true;
     followingRef.current=next;
     saveFollowingState(next);
     setFollowing(next);
-    notify(next[id]?"Following updated.":"Unfollowed.");
+    notify(next[id]?successMessage:"Unfollowed.");
     return !!next[id];
   }
   const suggestionUser=useMemo(()=>({id:user?.id,handle:username,username,name:profileName,interests:interestList,city:String(createLocation||"Kigali, Rwanda").split(",")[0].trim()}),[user?.id,username,profileName,interestList,createLocation]);
@@ -1884,7 +1909,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setPostsAdded(rows=>rows.map(item=>item.id!==post.id?item:{...item,poll:{...item.poll,votes:{...(item.poll.votes||{}),[storageAccountId]:index}}}));
   }
   function postAction(p,a){
-    if(a==="Follow"){toggleFollow(p.account||p.ownerId||p.id);}
+    if(a==="Follow"){const becameFollowing=toggleFollow(p.account||p.ownerId||p.id,"Following "+p.account);if(becameFollowing){setFollowAnnouncement("Following "+p.account);window.setTimeout(()=>setFollowAnnouncement(""),1600);}}
     else if(a==="Add to cart"){setCart(v=>[...v,p]);notify(p.title+" added to cart.");}
     else if(["Buy","Book","Enrol","Buy ticket","Register"].includes(a))openSheet("checkout",{post:p});
     else if(a==="Check availability")openSheet("booking",{post:p});
@@ -3467,6 +3492,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
       {DESKTOP_MODE&&assistantMinimized&&routePath!=="/assistant"&&routePath!=="/publish"?<FloatingAssistantLauncher onOpen={reopenAssistant}/>:null}
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
+      <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{followAnnouncement}</span>
     </>,overlayRoot):null}
   </main>;
 }
