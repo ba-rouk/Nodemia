@@ -3080,3 +3080,70 @@ html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-song-link { color:v
 .nd-bottom-sheet input::placeholder,.nd-bottom-sheet textarea::placeholder,
 .nd-dialog input::placeholder,.nd-dialog textarea::placeholder,
 .nd-modal input::placeholder,.nd-modal textarea::placeholder { color:var(--nd-metadata) !important; opacity:1; }
+
+
+/* Section 15 follow-up — portal content lives beside .nd-app-shell, not inside it. */
+#overlay-root .nd-bottom-sheet,
+#overlay-root .nd-business-sheet,
+#overlay-root .nd-assistant-card,
+#overlay-root .nd-story-dialog,
+#overlay-root .nd-anchored-menu-spotlight,
+#overlay-root .nd-error-card {
+  background:var(--nd-overlay-surface) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-sheet-head,
+#overlay-root .nd-business-sheet>header,
+#overlay-root .nd-anchored-menu-spotlight>header {
+  background:var(--nd-overlay-surface) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-sheet-head h2,
+#overlay-root .nd-business-sheet>header strong,
+#overlay-root .nd-anchored-menu-spotlight>header strong,
+#overlay-root .nd-assistant-card>header strong,
+#overlay-root .nd-story-dialog>strong {
+  color:var(--nd-text-primary) !important;
+}
+#overlay-root .nd-sheet-body,
+#overlay-root .nd-business-sheet-body,
+#overlay-root .nd-assistant-conversation,
+#overlay-root .nd-story-dialog>p {
+  color:var(--nd-text-secondary);
+}
+#overlay-root .nd-bottom-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#overlay-root .nd-bottom-sheet textarea,
+#overlay-root .nd-bottom-sheet select,
+#overlay-root .nd-business-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#overlay-root .nd-business-sheet textarea,
+#overlay-root .nd-business-sheet select,
+#overlay-root .nd-assistant-card input,
+#overlay-root .nd-assistant-card textarea {
+  background:var(--nd-input-bg) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-input-border) !important;
+}
+#overlay-root .nd-bottom-sheet input::placeholder,
+#overlay-root .nd-bottom-sheet textarea::placeholder,
+#overlay-root .nd-business-sheet input::placeholder,
+#overlay-root .nd-business-sheet textarea::placeholder,
+#overlay-root .nd-assistant-card input::placeholder,
+#overlay-root .nd-assistant-card textarea::placeholder {
+  color:var(--nd-metadata) !important;
+  opacity:1;
+}
+#overlay-root .nd-story-dialog>button,
+#overlay-root .nd-story-dialog>div button {
+  background:var(--nd-surface-secondary) !important;
+  color:var(--nd-text-primary) !important;
+  border-color:var(--nd-divider) !important;
+}
+#overlay-root .nd-anchored-menu-spotlight>header button,
+#overlay-root .nd-business-sheet>header button,
+#overlay-root .nd-sheet-head button {
+  color:var(--nd-icon) !important;
+}
+#overlay-root .nd-error-card p,
+#overlay-root .nd-error-card pre { color:var(--nd-text-secondary) !important; }
