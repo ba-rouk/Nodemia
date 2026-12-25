@@ -3368,14 +3368,14 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   --on-act-orange:#000000;
   --on-act-red:#000000;
   --on-act-green:#000000;
-  --control-border:#626262;
+  --control-border:#777777;
   --nd-forest:var(--bg);
   --nd-mid:var(--surface-3);
   --story-media-white:#FFFFFF;
   --story-media-red:#ED5966;
   --story-fallback-top:var(--nd-forest);
   --story-fallback-bottom:var(--nd-forest);
-  --story-fallback-frame:#050D0A;
+  --story-fallback-frame:var(--nd-forest);
   --nd-page-bg:var(--bg);
   --nd-surface:var(--surface);
   --nd-surface-secondary:var(--surface-3);
