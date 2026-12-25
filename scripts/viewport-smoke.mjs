@@ -113,6 +113,8 @@ try {
   }
 
   await page.setViewportSize(widths[0]);
+  const mobileShellAfterResize = await page.evaluate(() => ({ shell: document.documentElement.dataset.shell, sidebar: (() => { const node = document.querySelector(".nd-desktop-sidebar"); return node ? { display: getComputedStyle(node).display, pointerEvents: getComputedStyle(node).pointerEvents } : null; })() }));
+  if (mobileShellAfterResize.shell !== "mobile" || mobileShellAfterResize.sidebar?.display !== "none") throw new Error("Mobile shell changed or desktop navigation became visible after viewport resizing: " + JSON.stringify(mobileShellAfterResize));
   const followButton = page.locator(".nr-suggestion-card .nr-suggestion-follow").first();
   await followButton.click();
   if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
@@ -168,7 +170,7 @@ try {
   await page.evaluate(() => { localStorage.setItem("nodemia.shell", "desktop"); });
   // Desktop-only workspace checks. These assertions run after the mobile flows
   // and explicitly verify that the screenshot layout is not applied to mobile.
-  await page.setViewportSize(widths[4]);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
   await page.waitForSelector(".nr-home-notifications", { state: "visible", timeout: 8000 });
