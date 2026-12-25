@@ -2207,6 +2207,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <button type="button" className="nd-story-desktop-nav is-previous" aria-label="Previous story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();previousStory();}}><Icon name="back" size={26}/></button>
         <button type="button" className="nd-story-desktop-nav is-next" aria-label="Next story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();advanceStory(storyId,storyGenerationRef.current);}}><Icon name="arrowRight" size={26}/></button>
       </div>
+    </div>
     </div>;
   }
 
