@@ -594,7 +594,7 @@ try {
   await tabletContext.close();
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
-  process.stdout.write("Viewport smoke checks passed: mobile 320x568, 390x844 and 768x1024 touch; desktop 640x800, 768x1024, 800x900, 1024x768, 1280x720, 1366x768, 1440x900 and 1920x1080; feed centering, sidebar overlay, notifications WIDE-only, story overlay and Reels shell.\\n");
+  process.stdout.write("Viewport smoke checks passed: 320x568, 360x800, 390x844, 430x932, 768x900, 900x700, 1024x768, 1280x800 and 1440x900; mobile/desktop shell lock, feed, notifications, story overlay and Reels.\\n");
 } finally {
   await browser.close();
 }
