@@ -3147,3 +3147,10 @@ html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-song-link { color:v
 }
 #overlay-root .nd-error-card p,
 #overlay-root .nd-error-card pre { color:var(--nd-text-secondary) !important; }
+
+
+/* A mobile shell remains mobile while the viewport is resized on a desktop-class pointer. */
+html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar {
+  display:none !important;
+  pointer-events:none !important;
+}
