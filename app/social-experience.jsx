@@ -189,6 +189,48 @@ function CommentInput({ initials, onSubmit, onNotify }) {
     <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
   </div>;
 }
+
+function getStoryPalette(item, media) {
+  const fallback={top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:"var(--nd-forest)"};
+  try {
+    if(item?.text && item.backgroundTop && item.backgroundBottom) {
+      const resolve=value=>String(value).startsWith("var(")?getComputedStyle(document.documentElement).getPropertyValue(String(value).slice(4,-1).trim()).trim()||fallback.top:value;
+      return {top:resolve(item.backgroundTop),bottom:resolve(item.backgroundBottom),frame:item.backgroundFrame||fallback.frame,neutral:fallback.neutral};
+    }
+    if(!media)return fallback;
+    if(media.tagName==="VIDEO" && media.readyState<2) return fallback;
+    const canvas=document.createElement("canvas");canvas.width=32;canvas.height=32;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)return fallback;
+    ctx.drawImage(media,0,0,32,32);
+    const pixels=ctx.getImageData(0,0,32,32).data,buckets=new Map();
+    for(let i=0;i<pixels.length;i+=4){
+      const alpha=pixels[i+3];if(alpha<128)continue;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const max=Math.max(r,g,b)/255,min=Math.min(r,g,b)/255,delta=max-min;
+      const light=(max+min)/2;
+      if(light<.08||light>.92)continue;
+      const saturation=delta===0?0:delta/(1-Math.abs(2*light-1));
+      let hue=0;
+      if(delta){if(max===r/255)hue=60*(((g-b)/255/delta)%6);else if(max===g/255)hue=60*((b-r)/255/delta+2);else hue=60*((r-g)/255/delta+4);}
+      if(hue<0)hue+=360;
+      const qr=Math.round(r/17),qg=Math.round(g/17),qb=Math.round(b/17),key=qr+","+qg+","+qb;
+      const row=buckets.get(key)||{r:qr*17,g:qg*17,b:qb*17,count:0,weight:0,hue,saturation};
+      row.count++;row.weight+=.3+saturation;buckets.set(key,row);
+    }
+    const ranked=[...buckets.values()].sort((a,b)=>b.weight-a.weight);
+    if(!ranked.length||ranked[0].saturation<.08)return fallback;
+    const primary=ranked[0];
+    const secondary=ranked.find(row=>{const d=Math.abs(row.hue-primary.hue);return Math.min(d,360-d)>=40;});
+    const secondHue=secondary?secondary.hue:(primary.hue+20)%360;
+    const toHsl=(h,s,l)=>"hsl("+Math.round(h)+" "+Math.round(Math.min(.55,s)*100)+"% "+Math.round(l*100)+"%)";
+    const toRgb=(h,s,l)=>{const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1));};return [f(0),f(8),f(4)];};
+    const luminance=rgb=>{const c=rgb.map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+    let topLight=.17,topRgb=toRgb(primary.hue,Math.min(.55,primary.saturation),topLight);
+    while((1.05/(luminance(topRgb)+.05))<4.5&&topLight>.04){topLight-=.005;topRgb=toRgb(primary.hue,Math.min(.55,primary.saturation),topLight);}
+    return {top:toHsl(primary.hue,primary.saturation,topLight),bottom:toHsl(secondHue,secondary?.saturation??primary.saturation,.08),frame:toHsl(primary.hue,primary.saturation,.06),neutral:fallback.neutral};
+  } catch(error) { return fallback; }
+}
+
 function StoryReplyInput({ onSubmit, onComment=()=>{}, onShare=()=>{}, shareDisabled=false, shareReason="", liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{} }) {
   const [draft,setDraft]=useState("");const [pop,setPop]=useState(false);
   function submit(e){e.preventDefault();e.stopPropagation();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
@@ -738,7 +780,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState(()=>Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true]))),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
   const followingRef=useRef(following);
-  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.story.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const storyPaletteCacheRef=useRef(new Map());
+  const storyPaletteSampleRef=useRef(0);
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.story.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[storyPalette,setStoryPalette]=useState(null),[storyPreviousPalette,setStoryPreviousPalette]=useState(null),[storyPaletteTransition,setStoryPaletteTransition]=useState(false),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
@@ -908,8 +952,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStoryIndex(0);
     setStoryVideoProgress(0);
     if(message)announceStory(message);
+    if(window.history.state?.nodemiaStoryViewer)window.history.back();
     go("/home");
   }
+  useEffect(()=>{
+    if(!story)return;
+    window.history.pushState({...window.history.state,nodemiaStoryViewer:true},"",window.location.href);
+    const onPop=()=>{if(story)closeStoryViewer();};
+    window.addEventListener("popstate",onPop);
+    return()=>window.removeEventListener("popstate",onPop);
+  },[story?.id]);
   function firstUnseenIndex(group){
     const items=Array.isArray(group?.items)?group.items:[];
     const index=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
@@ -1356,7 +1408,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const onKey=event=>{
       if(event.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
       if(sheet||storyMenuOpen||storyDialog||storyAddMode)return;
-      if(event.key==="ArrowRight"){event.preventDefault();advanceStory(story.id,storyGenerationRef.current);}
+      if(event.key==="Escape"){event.preventDefault();closeStoryViewer();return;}else if(event.key==="ArrowRight"){event.preventDefault();advanceStory(story.id,storyGenerationRef.current);}
       else if(event.key==="ArrowLeft"){event.preventDefault();previousStory();}
       else if(event.code==="Space"){event.preventDefault();toggleStoryPlayback();}
       else if(event.key.toLowerCase()==="m"&&String(story?.mediaType||mediaItems.find(item=>item.id===story?.mediaItemId)?.type||"").startsWith("video")){event.preventDefault();toggleStoryMute();}
@@ -1826,6 +1878,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return null;
     };
     const storyMedia=resolveMedia(story);
+    const cachedStoryPalette=storyPaletteCacheRef.current.get(String(storyId))||story.palette;
+    if(cachedStoryPalette&&!storyPalette)setStoryPalette(cachedStoryPalette);
+    const applyStoryPalette=(item,media,activate=true)=>{
+      const key=String(item?.id||storyId);
+      const cached=storyPaletteCacheRef.current.get(key)||item?.palette;
+      if(cached){if(activate)setStoryPalette(cached);return cached;}
+      const palette=getStoryPalette(item,media);
+      if(!palette)return null;
+      storyPaletteCacheRef.current.set(key,palette);
+      if(item&&typeof item==="object")item.palette=palette;
+      if(activate){
+        setStoryPreviousPalette(storyPalette||palette);
+        setStoryPalette(palette);
+        setStoryPaletteTransition(true);
+        window.setTimeout(()=>{setStoryPreviousPalette(palette);setStoryPaletteTransition(false);},420);
+      }
+      return palette;
+    };
     const isVideo=String(storyMedia?.type||"").startsWith("video");
     const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
     const nextMedia=resolveMedia(nextItem);
@@ -1865,11 +1935,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const duration=Math.min(60,Math.max(1,Number(e.currentTarget.duration)||60));
       const current=Math.min(60,Math.max(0,Number(e.currentTarget.currentTime)||0));
       setStoryVideoProgress(Math.min(1,current/duration));
+      if(!document.hidden&&Date.now()-storyPaletteSampleRef.current>=1500){storyPaletteSampleRef.current=Date.now();applyStoryPalette(story,e.currentTarget,true);}
     };
     const storyPost={id:storyId,type:"ordinary",account:story.name||"Account",title:"Story",mediaUrl:storyMedia?.url||"",mediaThumb:storyMedia?.thumb||"",mediaType:storyMedia?.type||"image",creatorHandle:story.creatorHandle||story.handle||story.accountId||story.name||"account"};
     const openStoryThread=()=>askPost(storyPost);
     const sendStoryReply=text=>{const targetName=String(story.name||"Creator");let conversation=chatItems.find(item=>String(item.name||"").toLowerCase()===targetName.toLowerCase());if(!conversation){conversation={id:"story-"+String(story.accountId||targetName).toLowerCase().replace(/[^a-z0-9-]+/g,"-"),name:targetName,handle:story.creatorHandle||story.handle||"",initials:story.initials||"ND",tone:story.tone||"forest",preview:"Replied to your story",time:"Now",unread:0,kind:"person",messages:[]};setChatItems(rows=>[conversation,...rows]);}sendCustomerMessage(conversation,text,storyPost,"storyReply");setStoryAnnouncement("Message sent");};
-    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()} style={{"--story-bg-top":"var(--nd-forest)","--story-bg-bottom":"var(--nd-forest)","--story-frame-bg":"var(--nd-forest)"}}>
+    return <div role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()} className={"nd-story-overlay"+(storyPaletteTransition?" is-palette-transition":"")} style={{"--story-bg-top":storyPalette?.top||"var(--nd-forest)","--story-bg-bottom":storyPalette?.bottom||"var(--nd-forest)","--story-frame-bg":storyPalette?.frame||"var(--nd-forest)","--story-prev-top":storyPreviousPalette?.top||storyPalette?.top||"var(--nd-forest)","--story-prev-bottom":storyPreviousPalette?.bottom||storyPalette?.bottom||"var(--nd-forest)"}}>
       <div className="nd-story-ambient nd-story-ambient-a" aria-hidden="true"/>
       <div className="nd-story-ambient nd-story-ambient-b" aria-hidden="true"/>
       <button type="button" className="nd-sr-only nd-story-focus-close" onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}>Close story</button>
@@ -1914,19 +1985,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 {isVideo?
                   <video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
                     playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
-                    onLoadedData={e=>{const v=e.currentTarget,ratio=v.videoWidth/(v.videoHeight||1);v.closest(".nd-story-media")?.classList.toggle("is-cover",Math.abs(ratio/(9/16)-1)<=.08);}}
+                    onLoadedData={e=>{const v=e.currentTarget,ratio=v.videoWidth/(v.videoHeight||1);v.closest(".nd-story-media")?.classList.toggle("is-cover",Math.abs(ratio/(9/16)-1)<=.08);applyStoryPalette(story,v,true);}}
                     onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/>
-                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={e=>{const img=e.currentTarget,ratio=img.naturalWidth/(img.naturalHeight||1);img.closest(".nd-story-media")?.classList.toggle("is-cover",Math.abs(ratio/(9/16)-1)<=.08);}}/>}
+                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={e=>{const img=e.currentTarget,ratio=img.naturalWidth/(img.naturalHeight||1);img.closest(".nd-story-media")?.classList.toggle("is-cover",Math.abs(ratio/(9/16)-1)<=.08);applyStoryPalette(story,img,true);}}/>}
               </div>:
               <div className={"nd-story-content nd-story-"+(story.tone||"forest")}>
-                <strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong>
+                <strong>{story.text||"A moment shared with the Nodemia community."}</strong>
                 <small>Tap to continue</small>
               </div>}
             {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
             {storyMedia?.url?<div className="nd-story-watermark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M1 8h2l2-4 3 8 2-6 2 3h3"/></svg><span>nodemia • @{story.creatorHandle||story.handle||story.accountId||String(story.name||"account").replace(/^@/,"")}</span></div>:null}
           </div>
           {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
-          {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
+          {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted onLoadedData={e=>applyStoryPalette(nextItem,e.currentTarget,false)}/>:<img className="nd-story-preload" src={nextMedia.url} alt="" onLoad={e=>applyStoryPalette(nextItem,e.currentTarget,false)}/>):null}
         <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
           <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
             onComment={openStoryThread} onShare={()=>openShareSheet({type:"story",id:storyId,post:storyPost})}
