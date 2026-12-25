@@ -780,6 +780,7 @@ async function getStoryPalette(item, source=null){
       const poster=item?.mediaThumb||item?.poster||"";
       if(poster)sourceNode=await storyLoadImage(poster);
     }
+    if(sourceNode&&sourceNode.tagName==="IMG"&&(!sourceNode.complete||!sourceNode.naturalWidth))sourceNode=await storyLoadImage(item?.mediaUrl||item?.mediaThumb);
     if(!sourceNode&&item?.mediaUrl&&!isVideo)sourceNode=await storyLoadImage(item.mediaUrl);
     if(!sourceNode&&item?.mediaThumb)sourceNode=await storyLoadImage(item.mediaThumb);
     if(!sourceNode&&item?.textTop&&item?.textBottom){
@@ -823,6 +824,36 @@ function storyPaletteDistance(a,b){
   return Math.sqrt(a.primaryRGB.reduce((sum,value,index)=>sum+Math.pow(value-(b.primaryRGB[index]||0),2),0));
 }
 
+function checkThemeContrast(){
+  const probe=document.createElement("span");
+  probe.style.position="absolute";probe.style.visibility="hidden";
+  document.body.appendChild(probe);
+  const read=name=>{
+    probe.style.color="var("+name+")";
+    const value=getComputedStyle(probe).color;
+    const rgb=value.match(/rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    if(rgb)return [Number(rgb[1]),Number(rgb[2]),Number(rgb[3])];
+    const srgb=value.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
+    return srgb?srgb.slice(1).map(v=>Number(v)*255):null;
+  };
+  const luminance=rgb=>{
+    const linear=rgb.map(v=>{const c=v/255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);});
+    return .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+  };
+  const ratio=(a,b)=>{const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (values[0]+.05)/(values[1]+.05);};
+  const pairs=[["--text","--bg",4.5],["--text-muted","--bg",4.5],["--text","--surface-2",4.5],["--text-muted","--surface-2",4.5],["--accent-bright","--bg",4.5],["--on-primary","--primary",4.5],["--act-orange","--surface",4.5],["--act-red","--surface",4.5],["--act-green","--surface",4.5]];
+  const failures=[];
+  for(const [foreground,background,minimum] of pairs){
+    const fg=read(foreground),bg=read(background);
+    if(!fg||!bg){failures.push({foreground,background,reason:"Could not resolve computed colour"});continue;}
+    const value=ratio(fg,bg);
+    if(value<minimum)failures.push({foreground,background,contrast:Number(value.toFixed(2)),required:minimum});
+  }
+  probe.remove();
+  if(failures.length)console.warn("[Nodemia] Theme contrast check failures",failures);
+  return failures;
+}
+
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
@@ -841,15 +872,21 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       window.requestAnimationFrame(()=>delete root.dataset.themeSwitching);
       root.style.colorScheme=resolved;
       const color=getComputedStyle(root).getPropertyValue("--bg").trim();
-      const meta=document.querySelector('meta[name="theme-color"]');
-      if(meta&&color)meta.setAttribute("content",color);
+      let meta=document.querySelector('meta[name="theme-color"]');
+      if(!meta){meta=document.createElement("meta");meta.name="theme-color";document.head.appendChild(meta);}
+      if(color)meta.setAttribute("content",color);
     };
     const onStorage=event=>{if(event.key!=="nodemia.theme")return;const next=event.newValue;if(next==="system"||next==="light"||next==="dark")setAppearance(next);};
     apply();
+    if(process.env.NODE_ENV!=="production")window.requestAnimationFrame(checkThemeContrast);
     try{window.localStorage.setItem("nodemia.theme",appearance);}catch(error){}
+    const channel=typeof BroadcastChannel!=="undefined"?new BroadcastChannel("nodemia.social-store.v1"):null;
+    channel?.postMessage({type:"theme",value:appearance});
+    const onChannel=event=>{const next=event.data?.value;if(event.data?.type==="theme"&&(next==="system"||next==="light"||next==="dark"))setAppearance(next);};
+    channel?.addEventListener("message",onChannel);
     media.addEventListener?.("change",apply);
     window.addEventListener("storage",onStorage);
-    return()=>{media.removeEventListener?.("change",apply);window.removeEventListener("storage",onStorage);};
+    return()=>{media.removeEventListener?.("change",apply);window.removeEventListener("storage",onStorage);channel?.removeEventListener("message",onChannel);channel?.close();};
   },[appearance]);
   const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
@@ -1450,7 +1487,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(isVideo){
       const sampleVideo=async()=>{
         if(cancelled||document.hidden)return;
-        const node=storyVideoRef.current;if(!node||node.readyState<2)return;
+        const node=storyVideoRef.current;if(!node||node.readyState<2||node.paused)return;
         const now=Date.now();if(now-lastVideoSample<1500)return;lastVideoSample=now;
         const palette=await getStoryPalette(story,node);if(cancelled)return;
         const current=cache.get(storyId)?.palette;
