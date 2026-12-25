@@ -211,7 +211,7 @@ try {
   await page.waitForSelector(".nd-story-overlay .nd-story-stage",{timeout:8000});
   const storyOverlayAudit=await page.evaluate(()=>{const stage=document.querySelector(".nd-story-stage"),head=stage?.querySelector(".nd-story-viewer-header"),footer=stage?.querySelector(".nd-story-viewer-footer"),progress=stage?.querySelector(".nd-story-progress");return {headPosition:head?getComputedStyle(head).position:"",footerPosition:footer?getComputedStyle(footer).position:"",hasProgress:!!progress,headerInsideStage:!!head&&stage.contains(head),footerInsideStage:!!footer&&stage.contains(footer)};});
   if(storyOverlayAudit.headPosition!=="absolute"||storyOverlayAudit.footerPosition!=="absolute"||!storyOverlayAudit.hasProgress||!storyOverlayAudit.headerInsideStage||!storyOverlayAudit.footerInsideStage)throw new Error("Story controls are not floating over the story media: "+JSON.stringify(storyOverlayAudit));
-  await page.locator(".nd-story-stage .nd-story-viewer-header button[aria-label='Close story']").click();
+  await page.locator(".nd-story-desktop-close[aria-label='Close story']").click();
   await page.waitForSelector(".nd-story-overlay",{state:"detached",timeout:5000});
   const categories=page.locator(".nr-home-page .nr-chip-row.nr-sticky-chips");
   if(!(await categories.isVisible()))throw new Error("Desktop feed category row is missing.");
