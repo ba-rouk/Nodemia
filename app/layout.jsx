@@ -14,7 +14,6 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#FFFFFF",
   colorScheme: "light dark",
 };
 
@@ -22,7 +21,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
-        <meta name="theme-color" content="#FFFFFF" />
+        <meta name="theme-color" content="transparent" />
         <script dangerouslySetInnerHTML={{__html:`(function () {
           var root = document.documentElement;
           var desktop = false;
