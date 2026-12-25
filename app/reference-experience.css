@@ -3649,3 +3649,10 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 :root[data-theme="dark"] #overlay-root .nd-anchored-menu-spotlight,
 :root[data-theme="dark"] #overlay-root .nd-dialog,
 :root[data-theme="dark"] #overlay-root .nd-modal{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+
+@media (max-width:1023px){
+  html[data-shell="mobile"] .nd-story-frame .nd-story-viewer-header:before{z-index:0}
+  html[data-shell="mobile"] .nd-story-frame .nd-story-viewer-header>*{position:relative;z-index:1}
+  html[data-shell="mobile"] .nd-story-frame .nd-story-progress i.is-done{background:#FFFFFF}
+  html[data-shell="mobile"] .nd-story-frame .nd-story-progress i.is-done:after{width:100%;background:#FFFFFF}
+}
