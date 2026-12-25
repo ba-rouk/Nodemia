@@ -791,8 +791,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
-  const [appearance,setAppearance]=useState(()=>{try{const saved=window.localStorage.getItem("nodemia.theme")||window.localStorage.getItem("nodemia.appearance")||"system";return ["system","light","dark"].includes(saved)?saved:"system";}catch(error){return "system";}});
+  const [appearance,setAppearance]=useState("system"),[appearanceReady,setAppearanceReady]=useState(false);
   useEffect(()=>{
+    try{const saved=window.localStorage.getItem("nodemia.theme")||window.localStorage.getItem("nodemia.appearance")||"system";setAppearance(["system","light","dark"].includes(saved)?saved:"system");}catch(error){}
+    setAppearanceReady(true);
+  },[]);
+  useEffect(()=>{
+    if(!appearanceReady)return;
     const root=document.documentElement;
     const media=window.matchMedia("(prefers-color-scheme: dark)");
     const apply=()=>{
@@ -809,7 +814,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(appearance==="system")media.addEventListener?.("change",apply);
     window.addEventListener("storage",onStorage);
     return()=>{media.removeEventListener?.("change",apply);window.removeEventListener("storage",onStorage);};
-  },[appearance]);
+  },[appearance,appearanceReady]);
   const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
