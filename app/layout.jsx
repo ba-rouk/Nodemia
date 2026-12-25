@@ -14,7 +14,6 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#000000",
   colorScheme: "light dark",
 };
 
