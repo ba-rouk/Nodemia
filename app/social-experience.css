@@ -4104,3 +4104,64 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
  .nd-story-viewer-header{top:16px}
  .nd-story-viewer-footer{bottom:12px}
 }
+
+
+/* Shared action icon system: clear hue semantics, transparent hit areas and accessible targets. */
+:root{
+  --nd-action-like:#F04464;
+  --nd-action-comment:#4B9BDE;
+  --nd-action-share:#A477E8;
+  --nd-action-save:#A477E8;
+  --nd-action-book:#D89442;
+  --nd-action-chat:#25A77A;
+  --nd-action-cart:#D89442;
+  --nd-action-repost:#63B89A;
+}
+:root[data-theme="dark"]{
+  --nd-action-like:#FF6680;
+  --nd-action-comment:#77B9F0;
+  --nd-action-share:#BE9AF4;
+  --nd-action-save:#BE9AF4;
+  --nd-action-book:#E9B36F;
+  --nd-action-chat:#51C99B;
+  --nd-action-cart:#E9B36F;
+  --nd-action-repost:#76D0AD;
+}
+.nd-action-icon{display:inline-grid;flex:0 0 auto;place-items:center;color:inherit;line-height:0}
+.nd-action-icon--like{color:var(--nd-action-like)}
+.nd-action-icon--comment{color:var(--nd-action-comment)}
+.nd-action-icon--share,.nd-action-icon--save{color:var(--nd-action-share)}
+.nd-action-icon--book,.nd-action-icon--cart{color:var(--nd-action-book)}
+.nd-action-icon--chat{color:var(--nd-action-chat)}
+.nd-action-icon--repost{color:var(--nd-action-repost)}
+.nd-post-social-actions>button,.nd-post-bookmark-desktop,.nd-transaction-actions>button,
+.nd-reel-rail>button,.nd-reel-shop{background:transparent!important;box-shadow:none!important}
+.nd-post-social-actions>button{display:inline-flex;min-width:44px;min-height:44px;align-items:center;justify-content:center;gap:5px;border:0;padding:0;color:var(--nd-text-primary);font-size:12px}
+.nd-post-social-actions>button .nd-action-icon{width:24px;height:24px}
+.nd-post-social-actions>button.is-liked .nd-action-icon{color:var(--nd-action-like)}
+.nd-post-bookmark-desktop{display:grid;width:44px;height:44px;min-width:44px;min-height:44px;place-items:center;border:0;padding:0;color:var(--nd-action-save)}
+.nd-transaction-chip:has(.nd-action-icon){width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important}
+.nd-transaction-chip .nd-action-icon,.nd-transaction-cart .nd-action-icon,.nd-ask-round .nd-action-icon{width:24px;height:24px}
+.nd-transaction-cart,.nd-ask-round{display:grid;place-items:center;border:0;padding:0;background:transparent!important;color:var(--nd-text-primary)}
+.nd-transaction-cart .nd-action-icon{color:var(--nd-action-cart)}
+.nd-ask-round .nd-action-icon{color:var(--nd-action-chat)}
+.nd-post-actions button:focus-visible,.nd-reel-rail button:focus-visible{outline:2px solid var(--nd-orange);outline-offset:2px}
+.nd-reels-page .nd-reel-rail{right:8px;bottom:12px;gap:10px;align-items:center}
+.nd-reels-page .nd-reel-rail>button{width:44px;min-width:44px;min-height:48px;align-items:center;justify-content:center;gap:3px;padding:2px 0;border:0;border-radius:0;background:transparent!important;color:#fff;text-shadow:0 1px 5px #0008;backdrop-filter:none}
+.nd-reels-page .nd-reel-rail>button .nd-action-icon{width:26px;height:26px}
+.nd-reels-page .nd-reel-rail>button b{font-size:10px;line-height:1.15;font-weight:650}
+.nd-reels-page .nd-reel-footer{right:62px;bottom:14px;left:14px}
+.nd-reels-page .nd-reel-details-compact .nd-reel-author{min-height:34px;gap:7px}
+.nd-reels-page .nd-reel-details-compact .nd-reel-author .nd-avatar{width:30px;height:30px;min-width:30px}
+.nd-reels-page .nd-reel-details-compact .nd-reel-author strong{font-size:12px;line-height:1.2}
+.nd-reels-page .nd-reel-details-compact .nd-reel-author button{min-height:28px;padding:4px 10px;border:1px solid rgba(255,255,255,.72);border-radius:999px;background:transparent;color:#fff;font-size:10px}
+.nd-reels-page .nd-reel-caption{display:-webkit-box;max-height:2.8em;overflow:hidden;margin:6px 0 4px;font-size:11px;line-height:1.4;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.nd-reels-page .nd-reel-details-compact>small{display:flex;align-items:center;gap:4px;font-size:9px;line-height:1.2}
+.nd-reels-page .nd-reel-shop{display:inline-flex;min-height:32px;align-items:center;gap:5px;margin-top:5px;padding:0;border:0;background:transparent!important;color:#fff;font-size:10px;font-weight:650}
+.nd-reels-page .nd-reel-shop .nd-action-icon{color:var(--nd-action-cart)}
+:root[data-theme="dark"] .nd-post-social-actions>button{color:var(--nd-text-primary)}
+@media(max-width:390px){
+  .nd-reels-page .nd-reel-rail{right:5px;gap:7px}
+  .nd-reels-page .nd-reel-footer{right:58px;bottom:10px;left:10px}
+  .nd-reels-page .nd-reel-details-compact .nd-reel-caption{-webkit-line-clamp:2;font-size:10px}
+}
