@@ -1036,7 +1036,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     markStorySeen(next);
     announceStory("Story by "+(next.own?"you":next.name||"account")+", "+(nextIndex+1)+" of "+items.length+".");
   }
-  function closeStoryViewer(message=""){
+  function closeStoryViewer(message="",fromPop=false){
+    if(storyHistoryRef.current&&!fromPop){
+      try{window.history.back();return;}catch(error){}
+    }
+    storyHistoryRef.current=false;
     window.clearTimeout(storyHoldTimerRef.current);
     window.clearTimeout(storySwipeTimerRef.current);
     window.clearTimeout(storyTapRef.current.timer);
@@ -1102,6 +1106,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStoryDialog("");
     setStoryInputFocused(false);
     setStoryWindowActive(!document.hidden);
+    if(!storyHistoryRef.current){
+      try{window.history.pushState({...window.history.state,nodemiaStoryViewer:true},"",window.location.href);storyHistoryRef.current=true;}catch(error){}
+    }
     setCurrentStoryItem({...group,items},firstUnseen>=0?firstUnseen:0,accountIndex);
   }
   function advanceStory(expectedId=story?.id,expectedGeneration=storyGenerationRef.current){
@@ -2009,7 +2016,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const current=Math.min(60,Math.max(0,Number(e.currentTarget.currentTime)||0));
       setStoryVideoProgress(Math.min(1,current/duration));
     };
-    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()}>
+    const storyHandle=String(story.handle||story.accountId||story.id||story.name||"creator").replace(/^@/,"").toLowerCase();
+    const storyPost={id:"story-"+String(storyId),type:"ordinary",category:"Story",account:story.name||storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",title:"Story by "+(story.name||storyHandle),caption:story.caption||story.text||"",mediaUrl:storyMedia?.url||"",mediaType:storyMedia?.type||"image",mediaThumb:storyMedia?.thumb||"",likes:0,comments:0,own:false};
+    const shareDisabled=story.audience==="Close friends"||story.closeFriends===true||story.isCloseFriends===true;
+    const storyText=story.text||"A moment shared with the Nodemia community.";
+    return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} style={{"--story-bg-top":storyPalette.top,"--story-bg-bottom":storyPalette.bottom,"--story-frame-bg":storyPalette.frame}}>
+      <div className="nd-story-ambient" aria-hidden="true">
+        <div className={"nd-story-ambient-layer"+(storyPaletteActive==="a"?" is-active":"")} style={{"--story-bg-top":storyPaletteLayers.a.top,"--story-bg-bottom":storyPaletteLayers.a.bottom}}/>
+        <div className={"nd-story-ambient-layer"+(storyPaletteActive==="b"?" is-active":"")} style={{"--story-bg-top":storyPaletteLayers.b.top,"--story-bg-bottom":storyPaletteLayers.b.bottom}}/>
+      </div>
+      <button type="button" className="nd-story-sr-close" onClick={()=>closeStoryViewer()} aria-label="Close story">Close story</button>
       <div className="nd-story-desktop-brand" aria-hidden="true">{APP_WORDMARK}</div>
       <button type="button" className="nd-story-desktop-close" aria-label="Close story viewer" onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}><Icon name="close" size={20}/></button>
       <div className="nd-story-desktop-account-controls">
@@ -2021,7 +2037,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <div className="nd-story-neighbor-column">{accountNeighbor(1)}{accountNeighbor(2)}</div>
       </div>
       <div className={"nd-story-full"+(storyHeld?" is-held":"")} onClick={event=>event.stopPropagation()}>
-        <div className={"nd-story-stage"+transitionClass} style={stageStyle}
+        <div className={"nd-story-stage"+transitionClass}>
+        <div className="nd-story-frame" style={stageStyle}
           onPointerDown={beginStoryPointer}
           onPointerMove={moveStoryPointer}
           onPointerUp={endStoryPointer}
@@ -2035,14 +2052,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <Avatar initials={story.initials} tone={story.tone} size="xs" photo={story.avatarUrl||story.profilePhoto}/>
             <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):"now"}</time>
             <span className="nd-story-header-spacer"/>
-            <button type="button" className="nd-story-control nd-story-play-toggle" aria-label={storyManualPaused?"Play story":"Pause story"} aria-pressed={storyManualPaused} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();setStoryManualPaused(value=>!value);}}><Icon name={storyManualPaused?"play":"pause"} size={20}/></button>
-            {isVideo?<button type="button" className="nd-story-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
+            {isVideo?<button type="button" className="nd-story-control nd-story-mute-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
             <button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>
-            <button type="button" className="nd-story-control" aria-label="Close story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();closeStoryViewer();}}><Icon name="close"/></button>
             {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1} onPointerDown={e=>e.stopPropagation()}>
               {ownStory?<><button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
               <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()),actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button></>:<><button type="button" role="menuitem" onClick={copyStoryLink}>Copy link</button><button type="button" role="menuitem" onClick={openStoryReport}>Report</button></>}
+              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()),actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button></>:<><button type="button" role="menuitem" onClick={copyStoryLink}>Copy link</button><button type="button" role="menuitem" onClick={openStoryReport}>Report</button>{isVideo?<button type="button" role="menuitem" onClick={()=>{toggleStoryMute();closeStoryMenu(false);}}>{storyMuted?"Unmute":"Mute"}</button>:null}</>}
+              <button type="button" role="menuitem" onClick={()=>closeStoryViewer()}>Close</button>
             </div>:null}
           </header>
           <div className="nd-story-stage-content">
@@ -2051,22 +2067,34 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 {isVideo?
                   <video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
                     playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
+                    onLoadedMetadata={event=>{const el=event.currentTarget;const ratio=el.videoWidth/el.videoHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}
                     onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/>
-                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false"/>}
+                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={event=>{const el=event.currentTarget;const ratio=el.naturalWidth/el.naturalHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}/>}
               </div>:
-              <div className={"nd-story-content nd-story-"+(story.tone||"forest")}>
-                <strong>{story.name==="mancity"?"What a finish in the 88th minute ⚽":"A moment shared with the Nodemia community."}</strong>
+              <div className={"nd-story-content nd-story-"+(story.tone||"forest")} style={{background:"linear-gradient(145deg,var(--story-bg-top),var(--story-bg-bottom))"}}>
+                <strong>{storyText}</strong>
                 <small>Tap to continue</small>
               </div>}
+            {storyMedia?.url?<div className="nd-story-watermark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h3l2-7 4 14 3-10 2 6 2-3h4"/></svg><span>nodemia • @{storyHandle}</span></div>:null}
             {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
           </div>
           {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
           {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
-        <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
-          <StoryReplyInput liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
-            onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
-            onSubmit={()=>closeStoryViewer("Story reply saved locally.")}/>
         </div>
+        <div className={"nd-story-viewer-footer"+(storyHeld?" is-hidden":"")}>
+          <StoryReplyInput own={ownStory} recipientName={story.name||storyHandle} liked={!!storyLikes[storyId]} onLike={toggleStoryLike}
+            onFocus={()=>setStoryInputFocused(true)} onBlur={()=>setStoryInputFocused(false)}
+            onMessage={()=>askPost(storyPost)}
+            onShare={()=>openShareSheet({type:"story",id:storyId})}
+            shareDisabled={shareDisabled}
+            onSubmit={text=>{
+              if(ownStory){closeStoryViewer("Story reply saved locally.");return;}
+              let contact=chatItems.find(row=>String(row.name||"").toLowerCase()===String(story.name||storyHandle).toLowerCase());
+              if(!contact){contact={id:"story-"+storyHandle,name:story.name||storyHandle,handle:storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",kind:"person",preview:"",time:"Now",unread:0,messages:[]};setChatItems(rows=>[contact,...rows]);}
+              openChat(contact,storyPost);
+              sendCustomerMessage(contact,text,storyPost);
+              announceStory("Message sent");
+            }}/>
         </div>
         <button type="button" className="nd-story-desktop-nav is-previous" aria-label="Previous story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();previousStory();}}><Icon name="back" size={26}/></button>
         <button type="button" className="nd-story-desktop-nav is-next" aria-label="Next story" onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();advanceStory(storyId,storyGenerationRef.current);}}><Icon name="arrowRight" size={26}/></button>
