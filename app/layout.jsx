@@ -22,6 +22,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        <meta name="theme-color" content="#FFFFFF" />
         <script dangerouslySetInnerHTML={{__html:`(function () {
           var root = document.documentElement;
           var desktop = false;
@@ -36,8 +37,9 @@ export default function RootLayout({ children }) {
           }
           root.dataset.shell = desktop ? "desktop" : "mobile";
           try {
-            var appearance = window.localStorage.getItem("nodemia.appearance");
-            root.dataset.theme = appearance === "dark" ? "dark" : "light";
+            var theme = window.localStorage.getItem("nodemia.theme") || window.localStorage.getItem("nodemia.appearance") || "system";
+            var systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            root.dataset.theme = theme === "dark" || (theme === "system" && systemDark) ? "dark" : "light";
           } catch (error) {
             root.dataset.theme = "light";
           }
