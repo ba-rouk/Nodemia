@@ -1953,7 +1953,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div className="nd-create-dialog-footer"><span>{selectedMedia.length} selected</span><Button disabled={!selectedMedia.length||(createType==="reel"&&(selectedMedia.length!==1||!String(mediaItems.find(item=>item.id===selectedMedia[0])?.type||"").startsWith("video/")))} onClick={()=>{setSheet({kind:"create-details",title:"Post details"});}}>Next</Button></div>
         </div>;
       }else{
-        body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span>{["▧","▶","◫","●","▦","✦","▣","▤","◉","↗"][i]}</span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
+        body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
       }
     }
     else if(sheet.kind==="create-details"){title="Create new post";body=Create();}
