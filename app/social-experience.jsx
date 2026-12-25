@@ -191,15 +191,20 @@ function CommentInput({ initials, onSubmit, onNotify }) {
     <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
   </div>;
 }
-function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{} }) {
+function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{}, own=false, recipientName="creator", onMessage=()=>{}, onShare=()=>{}, shareDisabled=false }) {
   const [draft,setDraft]=useState("");
   const [pop,setPop]=useState(false);
+  const hasDraft=!!draft.trim();
   function submit(e){e.preventDefault();e.stopPropagation();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
-  function toggleLike(e){e.preventDefault();e.stopPropagation();onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
-  return <form className="nd-story-reply-form" onSubmit={submit} onClick={e=>e.stopPropagation()}>
-    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder="Reply to story…" autoComplete="off"/>
-    <button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
-    <button type="submit" aria-label="Send story reply"><Icon name="send"/></button>
+  function stop(e){e.preventDefault();e.stopPropagation();}
+  function toggleLike(e){stop(e);onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
+  return <form className={"nd-story-reply-form"+(own?" is-own-story":"")} onSubmit={submit} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder={own?"Reply to your story…":"Send message"} autoComplete="off" aria-label="Send message"/>
+    {own?<><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button><button type="submit" aria-label="Send story reply"><Icon name="send"/></button></>:hasDraft?
+      <button type="submit" className="nd-story-send-message" aria-label="Send message"><Icon name="send" size={20}/></button>:
+      <><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
+        <button type="button" className="nd-story-reply-action" aria-label={"Message "+recipientName} onClick={e=>{stop(e);onMessage();}}><Icon name="comment" size={22}/></button>
+        <button type="button" className="nd-story-reply-action" aria-label="Share story" title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);if(!shareDisabled)onShare();}}><Icon name="send" size={21}/></button></>}
   </form>;
 }
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
