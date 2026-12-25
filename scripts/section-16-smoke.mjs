@@ -120,6 +120,7 @@ try{
   if(!["system","light","dark"].every(value=>radioValues.includes(value)))throw new Error("Appearance must expose real System/Light/Dark radio inputs: "+JSON.stringify(radioValues));
   await page.getByRole("radio",{name:/Dark/}).check();
   await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark");
+  // Verify persistence synchronously before reload, then verify the head bootstrap restores it.
   const preferenceBeforeReload=await page.evaluate(()=>localStorage.getItem("nodemia.theme"));
   if(preferenceBeforeReload!=="dark")throw new Error("Theme selection was applied but not persisted before reload: "+String(preferenceBeforeReload));
   await page.reload({waitUntil:"domcontentloaded"});
