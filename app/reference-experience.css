@@ -2994,10 +2994,12 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
   --nd-icon:var(--nd-ink); --nd-nav-active-bg:var(--nd-mint); --nd-input-bg:var(--nd-white);
   --nd-input-border:var(--nd-border); --nd-overlay-surface:var(--nd-white); --nd-modal-bg:var(--nd-white);
   --nd-story-control-bg:rgba(0,0,0,.24); --nd-chat-bubble:var(--nd-mint); --nd-media-matte:var(--nd-paper);
+  --bg:var(--nd-page-bg); --text:var(--nd-text-primary); --muted:var(--nd-metadata); --line:var(--nd-divider);
 }
 :root[data-theme="dark"] {
   color-scheme:dark;
   --nd-page-bg:color-mix(in srgb,var(--nd-forest) 90%,var(--nd-ink));
+  --nd-ink:var(--nd-paper); --nd-white:var(--nd-surface); --nd-muted:var(--nd-metadata); --nd-border:var(--nd-divider); --nd-mint:var(--nd-nav-active-bg); --nd-peach:var(--nd-surface-secondary); --nd-warning:color-mix(in srgb,var(--nd-gold) 16%,var(--nd-surface));
   --nd-surface:color-mix(in srgb,var(--nd-forest) 78%,var(--nd-mid));
   --nd-surface-secondary:color-mix(in srgb,var(--nd-forest) 58%,var(--nd-mid));
   --nd-post-bg:var(--nd-page-bg); --nd-details-bg:var(--nd-page-bg);
@@ -3012,6 +3014,7 @@ html[data-shell="desktop"] .nr-home-notification>i { align-self: start; margin-t
   --nd-overlay-surface:var(--nd-surface); --nd-modal-bg:var(--nd-surface);
   --nd-story-control-bg:rgba(0,0,0,.42); --nd-chat-bubble:var(--nd-surface-secondary);
   --nd-media-matte:var(--nd-page-bg);
+  --bg:var(--nd-page-bg); --text:var(--nd-text-primary); --muted:var(--nd-metadata); --line:var(--nd-divider);
 }
 .nd-app-shell { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
 .nd-app-viewport,.nd-page,.nd-main-page { background:var(--nd-page-bg) !important; color:var(--nd-text-primary); }
@@ -3063,3 +3066,17 @@ html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-post-who small,
 html[data-theme="dark"] .nd-app-shell .nd-post-head-inline .nd-icon-quiet { color:var(--nd-text-primary); }
 html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-caption a,
 html[data-theme="dark"] .nd-app-shell .nd-post-card .nd-post-song-link { color:var(--nd-orange); }
+
+/* Portalled form controls live outside .nd-app-shell but share document theme tokens. */
+.nd-bottom-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-bottom-sheet textarea,.nd-bottom-sheet select,
+.nd-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-dialog textarea,.nd-dialog select,
+.nd-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.nd-modal textarea,.nd-modal select {
+  background:var(--nd-input-bg) !important; color:var(--nd-text-primary) !important;
+  border-color:var(--nd-input-border) !important;
+}
+.nd-bottom-sheet input::placeholder,.nd-bottom-sheet textarea::placeholder,
+.nd-dialog input::placeholder,.nd-dialog textarea::placeholder,
+.nd-modal input::placeholder,.nd-modal textarea::placeholder { color:var(--nd-metadata) !important; opacity:1; }
