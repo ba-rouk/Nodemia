@@ -31,9 +31,9 @@ const PATHS = {
   "message-circle-more":<><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.3a8.4 8.4 0 1 1 16.1-4.2Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></>,
   navigation:<><path d="m3 11 18-8-8 18-2-8-8-2Z"/></>
 };
-export default function ActionIcon({type,label,onClick,disabled=false,className=""}){
+export default function ActionIcon({type,label,onClick,href,disabled=false,className=""}){
   const [icon,tone]=ACTIONS[type]||ACTIONS.link;
-  return <button type="button" className={"nd-action-icon "+className} data-tone={tone} data-tooltip={label} aria-label={label} title={label} disabled={disabled} onClick={event=>{event.stopPropagation();onClick?.(event);}}>
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[icon]}</svg>
-  </button>;
+  const contents=<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[icon]}</svg>;
+  if(href&&!disabled)return <a className={"nd-action-icon "+className} data-tone={tone} data-tooltip={label} aria-label={label} title={label} href={href} target="_blank" rel="noopener noreferrer" onClick={event=>event.stopPropagation()}>{contents}</a>;
+  return <button type="button" className={"nd-action-icon "+className} data-tone={tone} data-tooltip={label} aria-label={label} title={label} disabled={disabled} onClick={event=>{event.stopPropagation();onClick?.(event);}}>{contents}</button>;
 }
