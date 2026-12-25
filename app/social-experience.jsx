@@ -659,7 +659,6 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const isFollowing=!!following[resolveFollowId(post.account)];
   const rawRatio=Number(post.mediaWidth||firstMedia?.width||firstMedia?.mediaWidth)/Number(post.mediaHeight||firstMedia?.height||firstMedia?.mediaHeight);
   const mediaRatio=Number.isFinite(rawRatio)&&rawRatio>0?Math.min(2,Math.max(9/16,rawRatio)):(post.type==="product"&&!hasMediaSurface?1:4/5);
-  const fitCover=Number.isFinite(rawRatio)&&Math.abs(rawRatio-mediaRatio)/Math.max(rawRatio,mediaRatio)<=.01;
   const formatCount=value=>{const n=Math.max(0,Number(value)||0);return n>=1000000?(n/1000000).toFixed(n>=10000000?0:1).replace(/\.0$/,"")+"M":n>=10000?(n/1000).toFixed(n>=100000?0:1).replace(/\.0$/,"")+"K":n.toLocaleString("en-US");};
   const actionRows={
     product:[["details","View details"],["cart","Add to cart"],["buy","Buy now"],["chat","Chat with "+post.account]],
@@ -927,7 +926,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       preload.src=sourceUrl;
     }else commit(getStoryPalette(story,null,fallback));
     return()=>{cancelled=true;};
-  },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyGroup,storyIndex,storyAccountIndex,mediaItems,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
+  },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyIndex,storyAccountIndex,mediaItems,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
   useEffect(()=>{
     if(!story)return;
     const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
@@ -3475,7 +3474,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenTaggedPost={post=>openSheet("details",{post})}
       profilePostCount={allPosts.filter(post=>isOwnPost(post)).length}
       onOpenSavedPost={(post,anchor)=>post.openMenu?openPostMenu(post,anchor):openSheet("details",{post})}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId}/>}
+      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
