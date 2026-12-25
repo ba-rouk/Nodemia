@@ -54,6 +54,27 @@ try{
   if(!headerOnMedia)throw new Error("Post creator avatar/name/options are not overlaid on the media.");
   if(await firstPost.getByText("See more comments",{exact:true}).count())throw new Error("Legacy inline comments link remains.");
   if(await firstPost.locator(".nd-post-likes-line").count())throw new Error("Legacy separate likes line remains.");
+  const postActionsAudit=await firstPost.evaluate(card=>{
+    const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
+    return {
+      wrap:row?getComputedStyle(row).flexWrap:"",
+      rowWidth:row?.clientWidth||0,
+      rowScrollWidth:row?.scrollWidth||0,
+      businessCount:icons.length,
+      labelled:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
+      bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length,
+      standaloneLinkRow:!!card.querySelector(".nd-post-link-actions")
+    };
+  });
+  if(postActionsAudit.wrap!=="nowrap"||postActionsAudit.rowScrollWidth>postActionsAudit.rowWidth+2||postActionsAudit.businessCount>4||postActionsAudit.labelled||postActionsAudit.bookmarks||postActionsAudit.standaloneLinkRow)
+    throw new Error("Post controls must be one row with at most four icon-only business actions and no Save button: "+JSON.stringify(postActionsAudit));
+  const postMenu=firstPost.locator('button[aria-label="More post options"]').first();
+  await postMenu.click();
+  await page.getByRole("button",{name:"Save",exact:true}).waitFor({state:"visible",timeout:5000});
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await postMenu.click();
+  await page.getByRole("button",{name:"Unsave",exact:true}).waitFor({state:"visible",timeout:5000});
+  await page.keyboard.press("Escape");
   const actionIcon=page.locator(".nd-post-card .nd-action-icon").first();
   if(await actionIcon.count()){
     const attributes=await actionIcon.evaluate(node=>({label:node.getAttribute("aria-label"),box:node.getBoundingClientRect().toJSON()}));
@@ -125,22 +146,33 @@ try{
 
   await page.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nr-reels-page",{timeout:10000});
-  const reelActions=page.locator(".nr-reel-category-actions .nd-action-icon.has-label");
-  if(await reelActions.count()<2)throw new Error("Reels action strip is missing icon+text actions.");
-  const reelActionStyle=await reelActions.first().evaluate(node=>{
-    const label=node.querySelector(".nd-action-icon-label"),icon=node.querySelector("svg");
-    return {
-      label:label?.textContent?.trim()||"",
-      words:(label?.textContent?.trim()||"").split(/\s+/).length,
-      labelColor:label?getComputedStyle(label).color:"",
-      iconColor:icon?getComputedStyle(icon).color:"",
-      iconSize:icon?.getBoundingClientRect().width||0,
-      background:getComputedStyle(node).backgroundColor,
-      border:getComputedStyle(node).borderStyle
-    };
+  const firstReelItem=page.locator(".nr-reel-item").first();
+  const reelActions=firstReelItem.locator(".nr-reel-category-actions>.nd-action-icon");
+  if(await reelActions.count()>3)throw new Error("A Reels category strip must be limited to three icons plus the overflow menu.");
+  if(await firstReelItem.locator(".nd-action-icon-label").count())throw new Error("Reels category action icons must not have text labels.");
+  const allReelItems=page.locator(".nr-reel-item");
+  if(await page.locator(".nr-reel-category-menu").count()!==await allReelItems.count())throw new Error("Every Reel must have its inline three-dot menu.");
+  const reelActionStyle=await reelActions.first().evaluate(node=>({
+    iconSize:node.querySelector("svg")?.getBoundingClientRect().width||0,
+    background:getComputedStyle(node).backgroundColor,
+    border:getComputedStyle(node).borderStyle
+  }));
+  if(reelActionStyle.iconSize<27||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none")
+    throw new Error("Reels category icons must match post icon sizing and stay unboxed: "+JSON.stringify(reelActionStyle));
+  const reelMore=firstReelItem.locator(".nr-reel-category-menu");
+  if(await reelMore.count()!==1)throw new Error("Reels must restore the three-dot menu beside category actions.");
+  const railIconSizes=await firstReelItem.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
+  if(!railIconSizes.length||railIconSizes.some(size=>size<27))throw new Error("Reels right-rail icons are not using the post icon size: "+JSON.stringify(railIconSizes));
+  const reelFit=await page.evaluate(()=>{
+    const feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
+    const f=feed?.getBoundingClientRect(),r=frame?.getBoundingClientRect();
+    return {viewport:innerWidth,feedLeft:f?.left,feedRight:f?.right,feedWidth:f?.width,frameLeft:r?.left,frameRight:r?.right,frameWidth:r?.width};
   });
-  if(!reelActionStyle.label||reelActionStyle.words!==1||reelActionStyle.labelColor!==reelActionStyle.iconColor||reelActionStyle.iconSize<25||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none")
-    throw new Error("Reels actions require one-word, icon-colored labels and larger unboxed icons: "+JSON.stringify(reelActionStyle));
+  if(!reelFit.feedWidth||Math.abs(reelFit.feedLeft)>1||Math.abs(reelFit.feedRight-reelFit.viewport)>1||Math.abs(reelFit.frameLeft)>1||Math.abs(reelFit.frameRight-reelFit.viewport)>1)
+    throw new Error("Mobile Reels must fit flush to the viewport without a clipped left edge: "+JSON.stringify(reelFit));
+  await reelMore.click();
+  await page.getByRole("button",{name:"Save",exact:true}).waitFor({state:"visible",timeout:5000});
+  await page.keyboard.press("Escape");
 
   await page.goto(baseURL+"/settings/appearance",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nd-appearance-options");

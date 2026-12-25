@@ -669,6 +669,8 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     music:[["listen","Listen: "+(post.song?.title||post.title||"song")]]
   };
   const links=(Array.isArray(post.links)?post.links:Array.isArray(post.linkButtons)?post.linkButtons:[]).slice(0,5);
+  const postCategoryActions=(actionRows[post.type]||[]).slice(0,4);
+  const postVisibleLinks=links.slice(0,Math.max(0,4-postCategoryActions.length));
   const linkType=value=>{const label=String(value.type||value.label||value.title||"link").toLowerCase();if(label.includes("spotify"))return "spotify";if(label.includes("youtube music"))return "youtubeMusic";if(label.includes("apple music"))return "appleMusic";if(label.includes("soundcloud"))return "soundcloud";if(label.includes("youtube"))return "youtube";if(label.includes("whatsapp"))return "whatsapp";if(label.includes("call")||label.includes("phone"))return "call";if(label.includes("direction"))return "directions";if(label.includes("website"))return "website";return "link";};
   const [pollVote,setPollVote]=useState(()=>post.poll?.votes?.[viewerId]??null);
   const [pollClock,setPollClock]=useState(0);
@@ -709,15 +711,14 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
         <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={27} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
-        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={22}/><span>{formatCount(commentCount)}</span></button>}
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button><button type="button" className="nd-post-bookmark-mobile" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={27}/></button>
+        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={27}/><span>{formatCount(commentCount)}</span></button>}
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
       <div className="nd-post-category-actions">
-        {(actionRows[post.type]||[]).map(([type,label])=><ActionIcon key={type} type={type} label={label} onClick={()=>actionClick(type,label)} showLabel/>)}
+        {postCategoryActions.map(([type,label])=><ActionIcon key={type} type={type} label={label} onClick={()=>actionClick(type,label)}/>)}
+        {postVisibleLinks.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link");const href=String(link.url||link.href||"");return <ActionIcon key={link.id||"link-"+index} type={linkType(link)} label={label} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")} onClick={()=>{if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");}}/>;})}
       </div>
-      <button type="button" className="nd-post-bookmark-desktop" aria-label={saved?"Unsave post":"Save post"} aria-pressed={!!saved} onClick={()=>onToggleSaved(post.id,!saved)}><Icon name={saved?"bookmarkFill":"bookmark"} size={27}/></button>
     </div>
-    {links.length?<div className="nd-post-link-actions">{links.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link");const href=String(link.url||link.href||"");return <ActionIcon key={link.id||index} type={linkType(link)} label={label} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")} onClick={()=>{if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");}} showLabel/>;})}</div>:null}
     <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
     {post.type==="product"&&!productOnMedia?<div className="nd-product-details-below" aria-label="Product details">{post.title?<strong>{post.title}</strong>:null}{post.description?<span>{post.description}</span>:null}{post.price!==undefined&&post.price!==null&&Number(post.price)>0?<b><Money value={post.price}/></b>:null}{post.stock!==undefined&&post.stock!==null?<em>{post.stock} in stock</em>:null}</div>:null}
     {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
@@ -731,6 +732,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
 
 function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downloadDisabled=false,downloadReason="",onSelect=()=>{}}) {
   const isVideo=String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
+  const customLinks=Array.isArray(post?.links)?post.links:Array.isArray(post?.linkButtons)?post.linkButtons:[];
   const items=[
     {label:"Why am I seeing this?",value:"why"},
     {label:"Show more like this",value:"more"},
@@ -741,6 +743,7 @@ function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downl
     {label:"Share to…",value:"share"},
     {label:"Copy link",value:"copy"},
     {label:following?"Unfollow":"Follow",value:"follow"},
+    ...customLinks.map((link,index)=>({label:"Open "+String(link.label||link.title||link.type||"link"),value:"open-link:"+index})),
     ...(isVideo?[{label:"Open in Reels",value:"reels"}]:[]),
     {label:"Report",value:"report",danger:true}
   ];
@@ -1763,7 +1766,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(action==="why"){setAnchoredMenu(null);openSheet("why",{post});return;}
     if(action==="more"){setMutedTopics(rows=>rows.filter(value=>value!==(post.category||"")));notify("Your feed will show more posts like this.");closeAnchored();return;}
     if(action==="less"||action==="mute"){setMutedTopics(rows=>[...new Set([...rows,post.category||post.account])]);notify(action==="mute"?"Topic muted.":"Your feed will show fewer posts like this.");closeAnchored();return;}
-    if(action==="save"){setAnchoredMenu(null);if(saved[post.id])setSaved(rows=>({...rows,[post.id]:false}));else setSaved(rows=>({...rows,[post.id]:true}));notify(saved[post.id]?"Removed from Saved.":"Added to Saved.");return;}
+    if(action==="save"){setAnchoredMenu(null);setSheet(null);if(saved[post.id])setSaved(rows=>({...rows,[post.id]:false}));else setSaved(rows=>({...rows,[post.id]:true}));notify(saved[post.id]?"Removed from Saved.":"Added to Saved.");return;}
+    const linkMatch=String(action).match(/^open-link:([0-9]+)$/);
+    if(linkMatch){
+      const links=Array.isArray(post.links)?post.links:Array.isArray(post.linkButtons)?post.linkButtons:[];
+      const link=links[Number(linkMatch[1])];
+      const href=String(link?.url||link?.href||"");
+      closeAnchored();setSheet(null);
+      if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");
+      else notify("This link is unavailable.");
+      return;
+    }
     if(action==="download"){closeAnchored();downloadFromPost(post);return;}
     if(action==="share"){closeAnchored();openShareSheet({type:post.type==="reel"?"reel":post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post});return;}
     if(action==="copy"){const url=buildShareLink(post.type==="reel"?"reel":post.type==="product"||post.type==="hotel"?"product":"post",post.id);closeAnchored();navigator.clipboard?.writeText(url).then(()=>notify("Link copied.")).catch(()=>notify(url));return;}

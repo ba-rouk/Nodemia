@@ -44,6 +44,36 @@ const session = {
   }
 };
 
+async function assertProfileThemeContrast(page, expectedTheme) {
+  await page.goto(baseURL + "/profile", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-profile-sheet-wide .nr-profile-section h2", { timeout: 8000 });
+  const audit=await page.evaluate(()=>{
+    const panel=document.querySelector(".nr-profile-sheet-wide");
+    const pick=selector=>panel?.querySelector(selector);
+    const parse=value=>{
+      const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;
+      const ctx=canvas.getContext("2d");ctx.fillStyle=value;ctx.fillRect(0,0,1,1);
+      return [...ctx.getImageData(0,0,1,1).data].slice(0,3).map(v=>v/255);
+    };
+    const lum=color=>{
+      const rgb=parse(color).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2));
+      return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+    };
+    const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+    const background=getComputedStyle(panel).backgroundColor;
+    const heading=pick(".nr-profile-section h2"),website=pick(".nr-profile-url>span"),active=pick(".nr-profile-tabs button.is-active");
+    return {
+      theme:document.documentElement.dataset.theme,
+      background,
+      headingContrast:heading?contrast(getComputedStyle(heading).color,background):0,
+      websiteContrast:website?contrast(getComputedStyle(website).color,background):0,
+      activeTabContrast:active?contrast(getComputedStyle(active).color,background):0
+    };
+  });
+  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5)
+    throw new Error("Profile text contrast does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
+}
+
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: widths[0] });
 await context.addInitScript(({ savedSession }) => {
@@ -202,22 +232,23 @@ try {
   const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
   await productCard.waitFor({state:"visible",timeout:8000});
   if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
-  const productActions=productCard.locator(".nd-post-category-actions .nd-action-icon.has-label");
-  if(await productActions.count()<2)throw new Error("Post business actions are missing their one-word labels.");
-  const postActionAudit=await productActions.first().evaluate(node=>{
-    const label=node.querySelector(".nd-action-icon-label"),icon=node.querySelector("svg");
-    const socialIcon=node.closest(".nd-post-card")?.querySelector(".nd-post-social-actions svg");
+  const productActions=productCard.locator(".nd-post-category-actions>.nd-action-icon");
+  const postActionAudit=await productCard.evaluate(card=>{
+    const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
+    const socialIcon=card.querySelector(".nd-post-social-actions svg");
     return {
-      label:label?.textContent?.trim()||"",
-      words:(label?.textContent?.trim()||"").split(/\s+/).length,
-      labelColor:label?getComputedStyle(label).color:"",
-      iconColor:icon?getComputedStyle(icon).color:"",
-      actionIconSize:icon?.getBoundingClientRect().width||0,
-      socialIconSize:socialIcon?.getBoundingClientRect().width||0
+      wrap:row?getComputedStyle(row).flexWrap:"",
+      rowWidth:row?.clientWidth||0,
+      rowScrollWidth:row?.scrollWidth||0,
+      actionCount:icons.length,
+      anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
+      actionIconSize:icons[0]?.querySelector("svg")?.getBoundingClientRect().width||0,
+      socialIconSize:socialIcon?.getBoundingClientRect().width||0,
+      bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(postActionAudit.words!==1||postActionAudit.labelColor!==postActionAudit.iconColor||postActionAudit.actionIconSize<26||postActionAudit.socialIconSize<27)
-    throw new Error("Post actions need one-word icon-colored labels and larger engagement/business icons: "+JSON.stringify(postActionAudit));
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27)
+    throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
@@ -585,13 +616,32 @@ try {
     const theme = await desktopPage.evaluate(() => document.documentElement.dataset.theme);
     if (theme !== "dark") throw new Error("Dark theme was lost while navigating to " + path + ".");
   }
+  await assertProfileThemeContrast(desktopPage,"dark");
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
   await desktopPage.getByRole("radio", { name: /Light/ }).click();
   const lightSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance") }));
   if (lightSelection.theme !== "light" || lightSelection.stored !== "light") throw new Error("Light appearance did not restore and persist: " + JSON.stringify(lightSelection));
+  await assertProfileThemeContrast(desktopPage,"light");
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
+  const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
+  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-menu");
+  if(await reelOverflowMenu.count()!==1)throw new Error("Reels category row is missing the restored three-dot menu.");
+  const reelInlineActions=firstDesktopReel.locator(".nr-reel-category-actions>.nd-action-icon");
+  if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category icons beside its overflow menu.");
+  const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
+  if(!reelRailSizes.length||reelRailSizes.some(size=>size<27))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
+  const reelFrameAudit=await desktopPage.evaluate(()=>{
+    const stage=document.querySelector(".nr-reels-desktop-stage"),feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
+    const a=stage?.getBoundingClientRect(),b=feed?.getBoundingClientRect(),c=frame?.getBoundingClientRect();
+    return {viewport:innerWidth,stageLeft:a?.left,stageRight:a?.right,feedLeft:b?.left,feedRight:b?.right,frameLeft:c?.left,frameRight:c?.right};
+  });
+  if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
+    throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
+  await reelOverflowMenu.click();
+  await desktopPage.getByRole("button",{name:"Save",exact:true}).waitFor({state:"visible",timeout:5000});
+  await desktopPage.keyboard.press("Escape");
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
     await desktopPage.setViewportSize(viewport);
     const shell = await desktopPage.evaluate(() => document.documentElement.dataset.shell);
