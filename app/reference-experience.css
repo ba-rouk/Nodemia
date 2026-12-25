@@ -3292,11 +3292,11 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 
 /* Consolidated theme roles and corrected mobile story/feed composition. */
 :root[data-theme="light"] {
-  --bg:#F7FAF8;
+  --bg:#F0F0EE;
   --surface:#FFFFFF;
   --surface-2:#FFFFFF;
-  --surface-3:#E8F0EC;
-  --border:#8C9992;
+  --surface-3:#F7FAF8;
+  --border:#E2ECE6;
   --text:#0B1F17;
   --text-muted:#6B7B74;
   --primary:#0A2A1E;
@@ -3317,8 +3317,6 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   --story-fallback-top:var(--nd-forest);
   --story-fallback-bottom:var(--nd-forest);
   --story-fallback-frame:var(--nd-forest);
-  --nd-forest:var(--bg);
-  --nd-mid:var(--surface-3);
   --nd-page-bg:var(--bg);
   --nd-surface:var(--surface);
   --nd-surface-secondary:var(--surface-3);
@@ -3371,6 +3369,8 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   --on-act-red:#000000;
   --on-act-green:#000000;
   --control-border:#626262;
+  --nd-forest:var(--bg);
+  --nd-mid:var(--surface-3);
   --story-media-white:#FFFFFF;
   --story-media-red:#ED5966;
   --story-fallback-top:var(--nd-forest);
@@ -3408,7 +3408,7 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
   --nr-muted:var(--text-muted);
   --nr-border:var(--border);
 }
-html[data-theme="light"],html[data-theme="dark"] { color-scheme:light dark; }
+or-scheme:light dark; }
 html[data-theme="light"] { color-scheme:light; }
 html[data-theme="dark"] { color-scheme:dark; }
 html[data-theme-switching] *,html[data-theme-switching] *::before,html[data-theme-switching] *::after { transition-duration:0ms !important; }
@@ -4292,4 +4292,12 @@ html[data-theme-switching] .nd-app-shell *::after { transition-duration:0ms !imp
 }
 @media (prefers-contrast:more),(forced-colors:active) {
   .nd-story-overlay { --story-bg-top:var(--story-fallback-top) !important; --story-bg-bottom:var(--story-fallback-bottom) !important; --story-frame-bg:var(--story-fallback-frame) !important; }
+}
+
+/* Mobile Story frame width tracks the available portrait height before the frame cap applies. */
+@media (max-width:1023px) {
+  .nd-story-full {
+    width:min(calc(100vw - 24px),calc(56.25dvh - 43px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))) !important;
+    max-width:min(calc(100vw - 24px),calc(56.25dvh - 43px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))) !important;
+  }
 }
