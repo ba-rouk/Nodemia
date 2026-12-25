@@ -22,7 +22,7 @@ const mobile=await browser.newContext({viewport:{width:360,height:640},isMobile:
 await mobile.addInitScript(({session})=>{
   localStorage.setItem("sb-build-check-auth-token",JSON.stringify(session));
   localStorage.setItem("nodemia.shell","mobile");
-  localStorage.setItem("nodemia.theme","light");
+  if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 const page=await mobile.newPage();
 page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
@@ -142,7 +142,7 @@ const desktop=await browser.newContext({viewport:{width:1280,height:720}});
 await desktop.addInitScript(({session})=>{
   localStorage.setItem("sb-build-check-auth-token",JSON.stringify(session));
   localStorage.setItem("nodemia.shell","desktop");
-  localStorage.setItem("nodemia.theme","light");
+  if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 const desktopPage=await desktop.newPage();
 desktopPage.on("pageerror",error=>failures.push("desktop pageerror: "+(error.stack||error.message)));
