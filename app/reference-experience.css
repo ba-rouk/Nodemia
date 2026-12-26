@@ -4325,3 +4325,45 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nd-profile-page .nd-profile-mood-grid .nd-mood{border:1px solid var(--border)!important;color:var(--text)!important;background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))!important}
 .nd-profile-page .nd-profile-mood-grid .mood-two{background:color-mix(in srgb,#F28C28 18%,var(--surface-2))!important}
 .nd-profile-page .nd-profile-mood-grid .mood-four{background:var(--surface-2)!important;color:var(--text)!important}
+
+/* Mobile refinement: image-derived profile cover, compact chips and larger stories. */
+.nr-profile-header{isolation:isolate;background:linear-gradient(135deg,#3A8568 0%,#2A7658 48%,#1F5E45 100%)!important}
+.nr-profile-image-backdrop{position:absolute;z-index:0;inset:-28px;background-image:var(--nr-profile-image);background-position:center 38%;background-size:cover;background-repeat:no-repeat;filter:blur(24px) saturate(1.15);transform:scale(1.12);opacity:.95;pointer-events:none}
+.nr-profile-header:before{z-index:0;background:linear-gradient(135deg,#0b5b40a8,#125d45a8 50%,#083d2fa8),radial-gradient(ellipse at 82% 17%,#ffffff22 0 1%,transparent 35%)}
+.nr-profile-avatar{overflow:hidden}
+.nr-profile-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:inherit}
+.nr-profile-stats>button.nr-profile-stat{display:flex!important;min-width:65px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:inherit!important;appearance:none!important}
+.nr-profile-stats>button.nr-profile-stat strong{color:#fff!important}
+.nr-profile-stats>button.nr-profile-stat small{color:#d7e8df!important}
+.nr-chip-row.nr-sticky-chips{min-height:44px!important;height:44px!important;padding-top:4px!important;padding-bottom:4px!important;gap:8px!important}
+.nr-chip-row.nr-sticky-chips .nr-chip{height:34px!important;min-height:34px!important;padding:0 12px!important;font-size:12px!important;line-height:1!important}
+.nr-stories-row{min-height:112px!important;gap:14px!important;padding:10px 16px 13px!important}
+.nr-story-tile-open{display:flex!important;width:74px!important;min-width:74px!important;flex:0 0 74px!important;flex-direction:column!important;align-items:center!important;gap:6px!important}
+.nr-story-square{width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important}
+.nr-story-tile-open small{width:74px!important;font-size:11px!important;line-height:1.2!important}
+.nr-profile-page .nr-profile-section:has(.nr-mood-row){display:none!important}
+.nr-public-site .nr-public-moods,.nr-public-site .nr-public-heading:not(.nr-products-heading){display:none!important}
+.nr-reel-text-actions,.nr-reel-icon-actions{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important}
+.nr-reel-category-actions{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important}
+.nr-reel-text-actions{justify-content:flex-start!important;flex:1 1 auto!important;overflow-x:auto!important;scrollbar-width:none!important}
+.nr-reel-text-actions::-webkit-scrollbar{display:none!important}
+.nr-reel-icon-actions{justify-content:flex-end!important;flex:0 0 auto!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only,.nd-post-category-actions .nd-action-icon.is-text-only{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;min-width:0!important;max-width:none!important;height:32px!important;min-height:32px!important;flex:0 0 auto!important;padding:0 9px!important;border:1px solid color-mix(in srgb,currentColor 38%,transparent)!important;border-radius:9px!important;background:color-mix(in srgb,currentColor 14%,var(--surface))!important;color:currentColor!important;font-size:11px!important;font-weight:750!important;line-height:1!important;white-space:nowrap!important;text-decoration:none!important;box-shadow:none!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text-label,.nd-post-category-actions .nd-action-icon.is-text-only .nd-action-text-label{color:currentColor!important;font-size:11px!important;font-weight:750!important;line-height:1!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only svg,.nd-post-category-actions .nd-action-icon.is-text-only svg{display:none!important}
+.nr-reel-icon-actions .nd-action-icon:not(.is-text-only){display:inline-grid!important;width:34px!important;min-width:34px!important;height:38px!important;min-height:38px!important;flex:0 0 34px!important;place-items:center!important;padding:0!important;margin:0!important}
+.nr-reel-icon-actions .nd-action-icon:not(.is-text-only) svg{width:25px!important;height:25px!important}
+.nr-reel-action-rail button.nr-reel-more{display:flex!important;visibility:visible!important;opacity:1!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;color:#fff!important}
+.nr-reel-action-rail button.nr-reel-more b{font-size:11px!important;font-weight:650!important}
+@media(max-width:620px){
+ .nr-chip-row.nr-sticky-chips{height:42px!important;min-height:42px!important}
+ .nr-chip-row.nr-sticky-chips .nr-chip{height:32px!important;min-height:32px!important;padding-inline:11px!important;font-size:11.5px!important}
+ .nr-stories-row{min-height:108px!important}
+ .nr-story-square{width:70px!important;height:70px!important;min-width:70px!important;min-height:70px!important}
+ .nr-story-tile-open{width:72px!important;min-width:72px!important;flex-basis:72px!important}
+ .nr-reel-action-rail{gap:8px!important}
+ .nr-reel-action-rail button.nr-reel-more{min-height:44px!important}
+ .nr-reel-category-actions{gap:5px!important}
+ .nr-reel-text-actions,.nr-reel-icon-actions{gap:5px!important}
+ .nr-reel-category-actions .nd-action-icon.is-text-only{height:30px!important;min-height:30px!important;padding-inline:8px!important}
+}
