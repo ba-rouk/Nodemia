@@ -4276,7 +4276,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 
 /* Chat story thumbnails match Home's 72px square story tiles exactly. */
 .nd-chat-story-tile {width:76px!important;flex:0 0 76px!important}
-.nd-chat-story-photo {width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex:0 0 72px!important;border-radius:15px!important}
+.nd-chat-story-photo {width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex:0 0 72px!important;border-radius:15px!important;overflow:visible!important}
 .nd-chat-story-tile small {width:76px!important;max-width:76px!important}
 .nd-chat-stories-row {min-height:6.9rem!important;padding-bottom:.5rem!important}
 @media(max-width:699px) {
