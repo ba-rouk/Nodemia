@@ -713,14 +713,14 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={27} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
-        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={27}/><span>{formatCount(commentCount)}</span></button>}
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={20} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
+        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={20}/><span>{formatCount(commentCount)}</span></button>}
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={20}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {postActionEntries.slice().sort((a,b)=>Number(iconActionTypes.includes(a.type))-Number(iconActionTypes.includes(b.type))).map(entry=>entry.kind==="action"
-          ? <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} onClick={()=>actionClick(entry.type,entry.label)}/>
-          : <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} href={isSafeUrl(entry.href,"https:")?entry.href:undefined} disabled={!isSafeUrl(entry.href,"https:")}/>
+          ? <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} showLabel={iconActionTypes.includes(entry.type)} showLabel={iconActionTypes.includes(entry.type)} onClick={()=>actionClick(entry.type,entry.label)}/>
+          : <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} showLabel={iconActionTypes.includes(entry.type)} showLabel={iconActionTypes.includes(entry.type)} href={isSafeUrl(entry.href,"https:")?entry.href:undefined} disabled={!isSafeUrl(entry.href,"https:")}/>
         )}
       </div>
     </div>
@@ -2457,6 +2457,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
             <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
             <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" onClick={event=>openPostMenu(reelStartPost||POSTS.find(post=>String(post.mediaType||"").startsWith("video/")||post.videoUrl)||POSTS[0],event.currentTarget)} aria-label="More reel options"><Icon name="more" size={20}/><b>More</b></button>
           </div>
         </div>
         <div className="nd-reel-footer">
