@@ -736,7 +736,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
 }
 
 function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downloadDisabled=false,downloadReason="",onSelect=()=>{}}) {
-  const isVideo=String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
+  const isVideo=!!post?.isReel||String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
   const customLinks=Array.isArray(post?.links)?post.links:Array.isArray(post?.linkButtons)?post.linkButtons:[];
   const items=[
     {label:"Why am I seeing this?",value:"why"},
