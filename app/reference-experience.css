@@ -4360,3 +4360,13 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nr-reel-action-rail button.nr-reel-more {display:grid!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;place-items:center!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:inherit!important}
 .nr-reel-action-rail button.nr-reel-more svg {width:27px!important;height:27px!important}
 .nr-reel-action-rail button.nr-reel-more:focus-visible {outline:2px solid currentColor!important;outline-offset:3px!important}
+
+
+/* Mobile story tiles keep the requested square dimensions despite the legacy 58px base rules. */
+@media(max-width:699px) {
+  .nr-home-page .nr-stories-row {height:auto!important;min-height:114px!important;max-height:none!important}
+  .nr-home-page .nr-story-tile {width:76px!important;min-width:76px!important;height:92px!important;flex:0 0 76px!important}
+  .nr-home-page .nr-story-tile-open {display:flex!important;width:76px!important;min-width:76px!important;height:92px!important;min-height:92px!important;flex:0 0 76px!important}
+  .nr-home-page .nr-story-square {display:grid!important;width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex:0 0 72px!important;aspect-ratio:1/1!important}
+  .nr-home-page .nr-story-tile-open>small {width:76px!important;height:auto!important;max-width:76px!important;line-height:13px!important}
+}
