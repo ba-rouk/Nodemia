@@ -165,6 +165,8 @@ try {
   await page.waitForSelector(".nd-chat-stories-area",{state:"attached",timeout:8000});
   const compactChatAudit=await page.locator(".nd-chat-row").first().evaluate(node=>({height:node.getBoundingClientRect().height,avatar:node.querySelector(".nd-avatar")?.getBoundingClientRect().width||0}));
   if(compactChatAudit.height<65||compactChatAudit.height>70||compactChatAudit.avatar<42||compactChatAudit.avatar>45)throw new Error("Chat rows should be slightly larger but stay compact: "+JSON.stringify(compactChatAudit));
+  await page.evaluate(()=>{const viewport=document.querySelector(".nd-app-viewport");if(viewport)viewport.scrollTop=0;});
+  await page.waitForTimeout(120);
   const storyCluster=page.locator(".nd-chats-head .nd-chat-cluster");
   await storyCluster.waitFor({state:"visible",timeout:8000});
   await storyCluster.click();
