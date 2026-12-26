@@ -240,23 +240,32 @@ try {
   const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
   await productCard.waitFor({state:"visible",timeout:8000});
   if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
-  const productActions=productCard.locator(".nd-post-category-actions>.nd-action-icon");
+  const productActions=productCard.locator(".nd-post-category-actions .nd-action-icon");
   const postActionAudit=await productCard.evaluate(card=>{
-    const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
+    const row=card.querySelector(".nd-post-actions");
+    const actions=[...card.querySelectorAll(".nd-post-category-actions .nd-action-icon")];
+    const iconActions=actions.filter(node=>!node.classList.contains("is-text-only"));
+    const textActions=[...card.querySelectorAll(".nd-post-category-text-actions .nd-action-icon.is-text-only")];
+    const textGroup=card.querySelector(".nd-post-category-text-actions");
+    const iconGroup=card.querySelector(".nd-post-category-icon-actions");
     const socialIcon=card.querySelector(".nd-post-social-actions svg");
     return {
       wrap:row?getComputedStyle(row).flexWrap:"",
       rowWidth:row?.clientWidth||0,
       rowScrollWidth:row?.scrollWidth||0,
-      actionCount:icons.length,
-      anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
-      actionIconSize:icons[0]?.querySelector("svg")?.getBoundingClientRect().width||0,
+      actionCount:actions.length,
+      iconActionCount:iconActions.length,
+      textActionCount:textActions.length,
+      textLabels:textActions.map(node=>node.textContent.trim()),
+      groupsOrdered:!!textGroup&&!!iconGroup&&!!(textGroup.compareDocumentPosition(iconGroup)&Node.DOCUMENT_POSITION_FOLLOWING),
+      anyLabels:actions.some(node=>!!node.querySelector(".nd-action-icon-label")),
+      actionIconSize:iconActions[0]?.querySelector("svg")?.getBoundingClientRect().width||0,
       socialIconSize:socialIcon?.getBoundingClientRect().width||0,
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27)
-    throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.iconActionCount>4||!postActionAudit.textActionCount||!postActionAudit.groupsOrdered||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27)
+    throw new Error("Post actions must fit one row with text actions left and icon actions right, no Save icon, and no more than four business actions: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));

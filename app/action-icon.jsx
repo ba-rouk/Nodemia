@@ -35,7 +35,7 @@ const PATHS = {
   navigation:<><path d="m3 11 18-8-8 18-2-8-8-2Z"/></>
 };
 const SHORT_ACTION_LABELS = {
-  chat:"Chat", details:"Info", cart:"Cart", buy:"Buy", check:"Check", book:"Book", appointment:"Book",
+  chat:"Chat", details:"Details", cart:"Cart", buy:"Buy", check:"Check", book:"Book", appointment:"Book",
   register:"Join", tickets:"Ticket", quote:"Quote", enrol:"Enrol", explore:"Course", listen:"Listen",
   spotify:"Listen", youtubeMusic:"Listen", appleMusic:"Listen", soundcloud:"Listen", youtube:"Watch",
   website:"Site", link:"Link", call:"Call", whatsapp:"Chat", directions:"Map"

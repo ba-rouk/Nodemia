@@ -4352,7 +4352,7 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text-label,.nd-post-category-actions .nd-action-icon.is-text-only .nd-action-text-label{color:currentColor!important;font-size:11px!important;font-weight:750!important;line-height:1!important}
 .nr-reel-category-actions .nd-action-icon.is-text-only svg,.nd-post-category-actions .nd-action-icon.is-text-only svg{display:none!important}
 .nr-reel-icon-actions .nd-action-icon:not(.is-text-only){display:inline-grid!important;width:34px!important;min-width:34px!important;height:38px!important;min-height:38px!important;flex:0 0 34px!important;place-items:center!important;padding:0!important;margin:0!important}
-.nr-reel-icon-actions .nd-action-icon:not(.is-text-only) svg{width:25px!important;height:25px!important}
+.nr-reel-icon-actions .nd-action-icon:not(.is-text-only) svg{width:27px!important;height:27px!important}
 .nr-reel-action-rail button.nr-reel-more{display:flex!important;visibility:visible!important;opacity:1!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;color:#fff!important}
 .nr-reel-action-rail button.nr-reel-more b{font-size:11px!important;font-weight:650!important}
 @media(max-width:620px){
