@@ -2457,6 +2457,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
             <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
             <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" onClick={event=>openPostMenu(reelStartPost||POSTS.find(post=>String(post.mediaType||"").startsWith("video/")||post.videoUrl)||POSTS[0],event.currentTarget)} aria-label="More reel options"><Icon name="more-horizontal" size={21}/><b>More</b></button>
           </div>
         </div>
         <div className="nd-reel-footer">
