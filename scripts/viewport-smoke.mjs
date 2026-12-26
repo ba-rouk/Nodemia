@@ -74,11 +74,11 @@ async function assertProfileThemeContrast(page, expectedTheme) {
       profileName:profileName?.textContent?.trim()||"",
       profileBio:profileBio?.textContent?.trim()||"",
       bioWhiteSpace:profileBio?getComputedStyle(profileBio).whiteSpace:"",
-      moodTextColor:mood?getComputedStyle(mood).color:"",
+      moodBoardsVisible:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),
       themeTextColor:getComputedStyle(panel).color
     };
   });
-  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||audit.moodTextColor!==audit.themeTextColor)
+  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||audit.moodBoardsVisible)
     throw new Error("Profile content/theme styling does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
 }
 
@@ -136,6 +136,14 @@ try {
   }
   await page.waitForSelector(".nr-stories-row", { timeout: 15000 });
   await page.waitForSelector(".nr-suggestions-block", { timeout: 15000 });
+  const mobileHomeHierarchy=await page.evaluate(()=>{
+    const categories=document.querySelector(".nr-home-page .nr-chip-row.nr-sticky-chips");
+    const chip=categories?.querySelector(".nr-chip");
+    const story=document.querySelector(".nr-home-page .nr-story-square");
+    return {categoryHeight:categories?.getBoundingClientRect().height||0,chipHeight:chip?.getBoundingClientRect().height||0,storyWidth:story?.getBoundingClientRect().width||0,storyHeight:story?.getBoundingClientRect().height||0};
+  });
+  if(mobileHomeHierarchy.categoryHeight>48||mobileHomeHierarchy.chipHeight>34||mobileHomeHierarchy.storyWidth<70||mobileHomeHierarchy.storyHeight<70)
+    throw new Error("Mobile Home hierarchy should keep categories compact and story tiles larger: "+JSON.stringify(mobileHomeHierarchy));
 
   for (const viewport of widths) {
     await page.setViewportSize(viewport);
@@ -250,12 +258,14 @@ try {
       rowScrollWidth:row?.scrollWidth||0,
       actionCount:icons.length,
       anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
-      actionIconSize:icons[0]?.querySelector("svg")?.getBoundingClientRect().width||0,
+      textOnlyCount:icons.filter(node=>node.classList.contains("is-text-only")).length,
+      textBeforeIcons:icons.filter(node=>node.classList.contains("is-text-only")).every((node,index)=>icons.findIndex(entry=>!entry.classList.contains("is-text-only"))<0||index<icons.findIndex(entry=>!entry.classList.contains("is-text-only"))),
+      actionIconSize:icons.find(node=>!node.classList.contains("is-text-only"))?.querySelector("svg")?.getBoundingClientRect().width||0,
       socialIconSize:socialIcon?.getBoundingClientRect().width||0,
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27)
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
     throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
@@ -490,17 +500,17 @@ try {
   await page.waitForSelector(".nr-reels-page .nr-reels-feed", { timeout: 8000 });
   const mobileReel=page.locator(".nr-reel-item").first();
   await mobileReel.waitFor({state:"visible",timeout:8000});
-  const mobileReelMenu=mobileReel.locator(".nr-reel-category-menu");
+  const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail .nr-reel-more");
   if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible()))
-    throw new Error("Mobile Reels category row must show its three-dot menu beside the action icons.");
+    throw new Error("Mobile Reels right rail must show its three-dot menu below Save.");
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
-    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!row?.querySelector(".nr-reel-category-menu")};
+    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!document.querySelector(".nr-reel-action-rail .nr-reel-more")};
   });
   if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>4||!mobileReelAudit.menuVisible)
+  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible)
     throw new Error("Mobile Reels actions must stay capped and retain the overflow menu: "+JSON.stringify(mobileReelAudit));
 
   // A desktop device remains desktop when the browser is narrowed or resized.
@@ -650,8 +660,20 @@ try {
   await desktopPage.waitForFunction(()=>localStorage.getItem("nodemia.profileName")==="Nodemia Preview Test"&&localStorage.getItem("nodemia.profileBio")==="Design and product builder"&&localStorage.getItem("nodemia.profileWebsite")==="nodemia.example"&&localStorage.getItem("nodemia.profileShadowIntensity")==="100"&&localStorage.getItem("nodemia.profileShadowBlur")==="60");
   await desktopPage.goto(baseURL+"/profile",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
-  const syncedProfile=await desktopPage.evaluate(()=>({name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!document.querySelector(".nr-profile-avatar img")}));
-  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo)throw new Error("Edit Profile values did not sync to the profile page: "+JSON.stringify(syncedProfile));
+  const syncedProfile=await desktopPage.evaluate(()=>{
+    const avatar=document.querySelector(".nr-profile-avatar img"),background=document.querySelector(".nr-profile-header-photo img"),stats=[...document.querySelectorAll(".nr-profile-stat")];
+    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row")};
+  });
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||!syncedProfile.backgroundFilter.includes("blur(23px)")||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||syncedProfile.moodBoards)
+    throw new Error("Profile avatar backdrop, transparent stats or hidden mood boards are incorrect: "+JSON.stringify(syncedProfile));
+  await desktopPage.goto(baseURL+"/site/viewporttester",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nd-live-creator-page",{timeout:8000});
+  if(await desktopPage.locator(".nd-creator-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
+    throw new Error("Mood boards must not appear on the public domain/creator website.");
+  await desktopPage.goto(baseURL+"/publish",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nr-publish-screen",{timeout:8000});
+  if(await desktopPage.locator(".nr-public-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
+    throw new Error("Mood boards must not appear in the publish-to-domain preview.");
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
   await desktopPage.getByRole("radio", { name: /Dark/ }).click();
@@ -671,9 +693,9 @@ try {
   await desktopPage.waitForSelector(".nd-chats-head",{timeout:8000});
   const darkChatAudit=await desktopPage.evaluate(()=>{
     const header=document.querySelector(".nd-chats-head"),row=document.querySelector(".nd-chat-row");
-    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:row?getComputedStyle(row).borderBottomWidth:""};
+    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:row?getComputedStyle(row).borderBottomWidth:"",rowHeight:row?.getBoundingClientRect().height||0,avatarSize:row?.querySelector(".nd-avatar")?.getBoundingClientRect().width||0,nameSize:row?getComputedStyle(row.querySelector("strong")).fontSize:""};
   });
-  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="0px")throw new Error("Dark chat header or chat separators are incorrect: "+JSON.stringify(darkChatAudit));
+  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="0px"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14)throw new Error("Dark chat text/dividers or compact row sizing are incorrect: "+JSON.stringify(darkChatAudit));
   await desktopPage.goto(baseURL+"/chat/mossgrove",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
   const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
@@ -691,10 +713,12 @@ try {
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
-  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-menu");
-  if(await reelOverflowMenu.count()!==1)throw new Error("Reels category row is missing the restored three-dot menu.");
+  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-action-rail .nr-reel-more");
+  if(await reelOverflowMenu.count()!==1)throw new Error("Reels right rail is missing the three-dot options button below Save.");
   const reelInlineActions=firstDesktopReel.locator(".nr-reel-category-actions>.nd-action-icon");
-  if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category icons beside its overflow menu.");
+  if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category actions beside its rail menu.");
+  if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
+  if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   if(!reelRailSizes.length||reelRailSizes.some(size=>size<27))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
@@ -705,7 +729,7 @@ try {
   if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
     throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
   await reelOverflowMenu.click();
-  await desktopPage.getByRole("button",{name:"Save",exact:true}).waitFor({state:"visible",timeout:5000});
+  await desktopPage.getByRole("button",{name:"Save reel",exact:true}).waitFor({state:"visible",timeout:5000});
   await desktopPage.keyboard.press("Escape");
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
     await desktopPage.setViewportSize(viewport);
