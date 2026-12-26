@@ -4429,3 +4429,16 @@ html[data-theme="dark"] .nd-profile-buttons>button:first-child { background:#fff
   .nd-chat-row { min-height:79px!important; gap:11px!important; padding:10px 0!important; }
   .nd-chat-row .nd-avatar-chat { width:52px!important; height:52px!important; flex-basis:52px!important; }
 }
+
+
+/* Mobile cascade guard: this stylesheet is loaded after the social component stylesheet. */
+html[data-shell="mobile"] .nd-post-card .nd-post-category-actions>.nd-action-icon svg,
+html[data-shell="mobile"] .nd-post-card .nd-post-category-actions>.nd-action-icon.is-text-only svg {
+  width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important;
+}
+html[data-shell="mobile"] .nd-post-card .nd-post-social-actions button svg {
+  width:20px!important;height:20px!important;max-width:20px!important;max-height:20px!important;
+}
+html[data-shell="mobile"] .nd-post-card .nd-post-category-actions>.nd-action-icon {
+  width:auto!important;min-width:0!important;max-width:none!important;flex:0 1 auto!important;
+}
