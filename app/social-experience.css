@@ -4217,3 +4217,28 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-messages-page .nd-chat-row small,.nd-messages-page .nd-chat-row time,.nd-chat-list .nd-chat-row small,.nd-chat-list .nd-chat-row time{color:var(--text-muted)!important}
 .nd-messages-page .nd-chats-head,.nd-messages-page .nd-thread-head{background:var(--surface)!important;color:var(--text)!important}
 .nd-messages-page .nd-chats-head :is(h1,button,svg),.nd-messages-page .nd-thread-head :is(strong,button,svg){color:var(--text)!important}
+
+
+/* Post action text is for unfamiliar actions; familiar Cart/Chat/Listen controls remain icons. */
+.nd-post-category-actions {display:flex!important;min-width:0!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:nowrap!important;gap:6px!important}
+.nd-post-category-actions .nd-action-icon.is-text-only {order:0!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) {order:1!important}
+.nd-post-category-actions .nd-action-icon.is-text-only {display:inline-flex!important;width:auto!important;min-width:max-content!important;height:34px!important;min-height:34px!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;padding:0 9px!important;border:1px solid currentColor!important;border-radius:999px!important;background:color-mix(in srgb,currentColor 14%,transparent)!important;font-size:11px!important;font-weight:700!important;line-height:1!important;white-space:nowrap!important}
+.nd-post-category-actions .nd-action-icon.is-text-only .nd-action-text {font-size:11px!important;font-weight:700!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) {display:inline-grid!important;width:32px!important;min-width:32px!important;height:36px!important;min-height:36px!important;flex:0 0 32px!important;place-items:center!important;padding:0!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) svg {width:27px!important;height:27px!important}
+
+/* Smaller, calmer conversation rows on mobile and desktop. */
+.nd-chat-row {min-height:64px!important;gap:10px!important;padding:6px 0!important}
+.nd-chat-row .nd-avatar-chat,.nd-chat-row .nd-avatar {width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;flex:0 0 44px!important;border-radius:11px!important}
+.nd-chat-row>span:nth-child(2) {gap:2px!important}
+.nd-chat-row strong {font-size:13px!important;line-height:1.25!important}
+.nd-chat-row small {font-size:11px!important;line-height:1.25!important}
+.nd-chat-row time {min-width:36px!important;font-size:9px!important;gap:5px!important}
+.nd-chat-row time i {width:17px!important;height:17px!important;font-size:9px!important}
+@media(max-width:699px) {
+  .nd-chat-row {min-height:60px!important;padding:5px 0!important;gap:8px!important}
+  .nd-chat-row .nd-avatar-chat,.nd-chat-row .nd-avatar {width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;flex-basis:42px!important}
+  .nd-chat-row strong {font-size:12px!important}
+  .nd-chat-row small {font-size:10px!important}
+}

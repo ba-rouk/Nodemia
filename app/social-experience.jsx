@@ -669,7 +669,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const links=(Array.isArray(post.links)?post.links:Array.isArray(post.linkButtons)?post.linkButtons:[]).slice(0,5);
   const postCategoryActions=(actionRows[post.type]||[]).slice(0,4);
   const postVisibleLinks=links.slice(0,Math.max(0,4-postCategoryActions.length));
-  const linkType=value=>{const label=String(value.type||value.label||value.title||"link").toLowerCase();if(label.includes("spotify"))return "spotify";if(label.includes("youtube music"))return "youtubeMusic";if(label.includes("apple music"))return "appleMusic";if(label.includes("soundcloud"))return "soundcloud";if(label.includes("youtube"))return "youtube";if(label.includes("whatsapp"))return "whatsapp";if(label.includes("call")||label.includes("phone"))return "call";if(label.includes("direction"))return "directions";if(label.includes("website"))return "website";return "link";};
+  const linkType=value=>{const label=String(value.type||value.label||value.title||"link").toLowerCase();if(label.includes("cart")||label.includes("shopping"))return "cart";if(label.includes("chat")||label.includes("message"))return "chat";if(label.includes("listen"))return "listen";if(label.includes("spotify"))return "spotify";if(label.includes("youtube music"))return "youtubeMusic";if(label.includes("apple music"))return "appleMusic";if(label.includes("soundcloud"))return "soundcloud";if(label.includes("youtube"))return "youtube";if(label.includes("whatsapp"))return "whatsapp";if(label.includes("call")||label.includes("phone"))return "call";if(label.includes("direction"))return "directions";if(label.includes("website"))return "website";if(label.includes("book"))return "book";if(label.includes("buy")||label.includes("purchase"))return "buy";if(label.includes("quote"))return "quote";if(label.includes("register"))return "register";if(label.includes("course"))return "explore";return "link";};
   const [pollVote,setPollVote]=useState(()=>post.poll?.votes?.[viewerId]??null);
   const [pollClock,setPollClock]=useState(0);
   const pollEnded=!!(post.poll?.endsAt&&Date.now()>=Number(post.poll.endsAt));
@@ -683,6 +683,11 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     const action=({details:"Details",cart:"Add to cart",buy:"Buy",check:"Check availability",book:"Book",register:"Register",tickets:"Buy ticket",quote:"Request a quote",appointment:"Book appointment",enrol:"Enrol",explore:"Explore course",listen:"Listen"})[type]||label;
     return onAction?.(post,action);
   };
+  const iconActionTypes=["cart","chat","listen"];
+  const postActionEntries=[
+    ...postCategoryActions.map(([type,label])=>({key:type,type,label,kind:"action"})),
+    ...postVisibleLinks.map((link,index)=>({key:link.id||"link-"+index,type:linkType(link),label:String(link.label||link.title||link.type||"Open link"),href:String(link.url||link.href||""),kind:"link"}))
+  ];
   return <article className="nd-post-card" data-post-id={post.id}>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
       <header className="nd-post-head nd-post-head-overlay">
@@ -712,9 +717,11 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={27}/><span>{formatCount(commentCount)}</span></button>}
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
-      <div className="nd-post-category-actions">
-        {postCategoryActions.map(([type,label])=><ActionIcon key={type} type={type} label={label} onClick={()=>actionClick(type,label)}/>)}
-        {postVisibleLinks.map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link");const href=String(link.url||link.href||"");return <ActionIcon key={link.id||"link-"+index} type={linkType(link)} label={label} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")} onClick={()=>{if(isSafeUrl(href,"https:"))window.open(href,"_blank","noopener,noreferrer");}}/>;})}
+      <div className="nd-post-category-actions" aria-label="Post actions">
+        {postActionEntries.slice().sort((a,b)=>Number(iconActionTypes.includes(a.type))-Number(iconActionTypes.includes(b.type))).map(entry=>entry.kind==="action"
+          ? <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} onClick={()=>actionClick(entry.type,entry.label)}/>
+          : <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} href={isSafeUrl(entry.href,"https:")?entry.href:undefined} disabled={!isSafeUrl(entry.href,"https:")}/>
+        )}
       </div>
     </div>
     <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
@@ -729,21 +736,21 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
 }
 
 function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downloadDisabled=false,downloadReason="",onSelect=()=>{}}) {
-  const isVideo=String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
+  const isVideo=!!post?.isReel||String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
   const customLinks=Array.isArray(post?.links)?post.links:Array.isArray(post?.linkButtons)?post.linkButtons:[];
   const items=[
     {label:"Why am I seeing this?",value:"why"},
     {label:"Show more like this",value:"more"},
     {label:"Show less",value:"less"},
     {label:"Mute topic",value:"mute"},
-    {label:isSaved?"Unsave":"Save",value:"save"},
+    {label:isVideo?(isSaved?"Unsave reel":"Save reel"):(isSaved?"Unsave":"Save"),value:"save"},
     {label:"Download",value:"download",disabled:downloadDisabled,reason:downloadReason},
-    {label:"Share to…",value:"share"},
-    {label:"Copy link",value:"copy"},
+    {label:isVideo?"Share reel":"Share to…",value:"share"},
+    {label:isVideo?"Copy reel link":"Copy link",value:"copy"},
     {label:following?"Unfollow":"Follow",value:"follow"},
     ...customLinks.map((link,index)=>({label:"Open "+String(link.label||link.title||link.type||"link"),value:"open-link:"+index})),
     ...(isVideo?[{label:"Open in Reels",value:"reels"}]:[]),
-    {label:"Report",value:"report",danger:true}
+    {label:isVideo?"Report reel":"Report",value:"report",danger:true}
   ];
   const ownerItems=isOwner?[
     {label:"Edit",value:"edit"},
@@ -2565,7 +2572,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
       <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":String(965+followCount)} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>go("/settings/profile")} onCustomize={()=>go("/customize")} isFollowing={!!following[resolveFollowId(profileHandle)]} onFollow={()=>toggleFollow(profileHandle)} onSayHi={()=>openChat(chatItems[0])}/>
       <div className="nd-profile-links"><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button>{own?<><button type="button" onClick={()=>go("/customize")}>Edit website</button><button onClick={()=>go("/studio")}>AI Business Studio</button><button onClick={()=>go("/publish")}>Publish ↗</button></>:null}</div>
-      <section className="nd-content-section"><Title title="Mood boards"/><div className="nd-mood-scroll nd-profile-mood-grid"><button className="nd-mood mood-one">UI | UX</button><button className="nd-mood mood-two">Forms</button><button className="nd-mood mood-three">Photography</button><button className="nd-mood mood-four">Type</button>{own?moodMediaIds.map(id=>{const item=mediaItems.find(media=>media.id===id);return item?<button type="button" key={id} className="nd-mood nd-mood-media"><img src={item.thumb||item.url} alt="Saved story from your media"/><span>Story</span></button>:null;}):null}</div></section>
+      
       {own?<section className="nd-content-section"><Title title="Highlights" action="New" onAction={()=>go("/create/media")}/><div className="nd-highlight-row"><button onClick={()=>openSheet("create")}>＋<small>New</small></button><button>✦<small>Work</small></button><button>♫<small>Music</small></button></div></section>:null}
       <div className="nd-tabs nd-profile-tabs">{["Posts","Reels","Tagged",...(own?["Saved"]:[]),...(accountType==="Business"||!own?["Storefront"]:[])].map(tab=><button key={tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/> Saved</>:tab}</button>)}</div>
       {profileTab==="Storefront"?<div className="nd-product-grid">{PRODUCTS.map(p=><Card key={p.id}><div className="nd-product-thumb">▧</div><b>{p.title}</b><span><Money value={p.price}/></span>{!own?<button type="button" className="nd-product-chat-button" aria-label={"Chat about "+p.title} onClick={()=>askPost({id:"profile-product-"+p.id,type:"product",category:"Local business",account:name,initials:profileInitials,tone:"forest",title:p.title,description:p.description,price:p.price,stock:p.stock,imageUrl:p.imageUrl||""})}><Icon name="chat" size={18}/></button>:null}</Card>)}</div>:<section className="nd-profile-collection">
@@ -3141,14 +3148,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <span><Icon name="globe" size={14}/> Custom Domain: {domainName}</span>
       <button type="button" onClick={()=>go("/publish/domain")}>Edit Custom Domain / DNS</button>
     </div>:null}
-    <section className="nd-creator-section">
-      <div className="nd-creator-section-title"><h2>Mood boards</h2></div>
-      <div className="nd-creator-moods">
-        <div className="mood-one"><span>▦</span><b>UI | UX</b></div>
-        <div className="mood-two"><span>▤</span><b>Forms</b></div>
-        <div className="mood-three"><span>▧</span><b>Photos</b></div>
-      </div>
-    </section>
+    
     <section className="nd-creator-section">
       <div className="nd-creator-section-title"><h2>Highlights</h2><button type="button" onClick={()=>notify("Highlight editor opened in the preview.")}>New</button></div>
       <div className="nd-creator-highlights">
