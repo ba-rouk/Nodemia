@@ -265,7 +265,7 @@ try {
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>22||postActionAudit.socialIconSize>22||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
     throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
