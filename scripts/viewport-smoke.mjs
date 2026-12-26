@@ -176,7 +176,7 @@ try {
     const tiles=[...document.querySelectorAll(".nd-chat-story-tile")],photos=[...document.querySelectorAll(".nd-chat-story-photo")];
     return {count:tiles.length,widths:photos.map(x=>Math.round(x.getBoundingClientRect().width)),heights:photos.map(x=>Math.round(x.getBoundingClientRect().height)),transforms:tiles.map(x=>getComputedStyle(x).transform),imageFit:photos.filter(x=>x.querySelector("img")).map(x=>getComputedStyle(x.querySelector("img")).objectFit)};
   });
-  if(chatStoryAudit.count<1||chatStoryAudit.widths.some(x=>x!==64)||chatStoryAudit.heights.some(x=>x!==64)||chatStoryAudit.transforms.some(x=>x!=="none")||chatStoryAudit.imageFit.some(x=>x!=="cover"))throw new Error("Expanded chat stories must remain uniform, bounded home-style tiles: "+JSON.stringify(chatStoryAudit));
+  if(chatStoryAudit.count<1||chatStoryAudit.widths.some(x=>x!==72)||chatStoryAudit.heights.some(x=>x!==72)||chatStoryAudit.transforms.some(x=>x!=="none")||chatStoryAudit.imageFit.some(x=>x!=="cover"))throw new Error("Expanded chat stories must remain uniform, bounded home-style tiles: "+JSON.stringify(chatStoryAudit));
   await storyCluster.click();
 
   const mobileShellAfterResize = await page.evaluate(() => ({ shell: document.documentElement.dataset.shell, sidebar: (() => { const node = document.querySelector(".nd-desktop-sidebar"); return node ? { display: getComputedStyle(node).display, pointerEvents: getComputedStyle(node).pointerEvents } : null; })() }));
