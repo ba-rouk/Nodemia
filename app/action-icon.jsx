@@ -71,7 +71,7 @@ export default function ActionIcon({type,label,onClick,href,disabled=false,class
   const visibleLabel=SHORT_ACTION_LABELS[type]||"Link";
   const contents=textOnly
     ? <span className="nd-action-text">{visibleLabel}</span>
-    : <><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[icon]}</svg>{showLabel?<span className="nd-action-icon-label">{visibleLabel}</span>:null}</>;
+    : <><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[icon]}</svg>{showLabel?<span className="nd-action-icon-label">{visibleLabel}</span>:null}</>;
   const tooltipNode=tooltip&&typeof document!=="undefined"&&document.getElementById("overlay-root")?createPortal(<div className="nd-action-tooltip" role="tooltip" style={{left:tooltip.left,top:tooltip.top,transform:"translate(-50%,calc(-100% - 9px))"}}>{label}</div>,document.getElementById("overlay-root")):null;
   const common={
     ref:controlRef,
