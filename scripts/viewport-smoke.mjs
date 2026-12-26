@@ -162,12 +162,14 @@ try {
   await page.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nd-chat-row",{timeout:8000});
   await page.waitForFunction(()=>window.matchMedia("(max-width: 699px)").matches,{timeout:8000});
-  await page.waitForSelector(".nd-chat-stories-area",{timeout:8000});
+  await page.waitForSelector(".nd-chat-stories-area",{state:"attached",timeout:8000});
   const compactChatAudit=await page.locator(".nd-chat-row").first().evaluate(node=>({height:node.getBoundingClientRect().height,avatar:node.querySelector(".nd-avatar")?.getBoundingClientRect().width||0}));
   if(compactChatAudit.height<65||compactChatAudit.height>70||compactChatAudit.avatar<42||compactChatAudit.avatar>45)throw new Error("Chat rows should be slightly larger but stay compact: "+JSON.stringify(compactChatAudit));
   const storyCluster=page.locator(".nd-chats-head .nd-chat-cluster");
+  await storyCluster.waitFor({state:"visible",timeout:8000});
   await storyCluster.click();
-  await page.waitForFunction(()=>{const area=document.querySelector(".nd-chat-stories-area");return !!area&&area.getBoundingClientRect().height>70;});
+  await page.waitForFunction(()=>document.querySelector(".nd-messages-page")?.classList.contains("is-expanded"),{timeout:8000});
+  await page.waitForFunction(()=>{const area=document.querySelector(".nd-chat-stories-area");return !!area&&area.getBoundingClientRect().height>70;},{timeout:8000});
   const chatStoryAudit=await page.evaluate(()=>{
     const tiles=[...document.querySelectorAll(".nd-chat-story-tile")],photos=[...document.querySelectorAll(".nd-chat-story-photo")];
     return {count:tiles.length,widths:photos.map(x=>Math.round(x.getBoundingClientRect().width)),heights:photos.map(x=>Math.round(x.getBoundingClientRect().height)),transforms:tiles.map(x=>getComputedStyle(x).transform),imageFit:photos.filter(x=>x.querySelector("img")).map(x=>getComputedStyle(x.querySelector("img")).objectFit)};
