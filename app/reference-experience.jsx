@@ -394,7 +394,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
                     music:[["listen","Listen: "+item.title]]
                   };
                   const actions=rows[item.type]||[], iconTypes=["cart","chat","listen"];
-                  const links=(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).slice(0,2);
+                  const links=(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).slice(0,Math.max(0,4-actions.length));
                   const renderAction=([type,label])=><ActionIcon key={type} type={type} label={label} textOnly={!iconTypes.includes(type)} className="nr-reel-action-control" onClick={()=>type==="chat"?chat(item):selectAction(({cart:"Cart",buy:"Buy",check:"Check",book:"Book",quote:"Quote",appointment:"Book",register:"Register",explore:"Course",enrol:"Enrol",details:"Details",listen:"Listen"})[type]||label,item)}/>;
                   return <>
                     <div className="nr-reel-text-actions">{actions.filter(([type])=>!iconTypes.includes(type)).map(renderAction)}
