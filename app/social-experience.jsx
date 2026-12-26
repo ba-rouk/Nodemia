@@ -718,7 +718,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
-        {postActionEntries.map(entry=>entry.kind==="action"
+        {postActionEntries.slice().sort((a,b)=>Number(iconActionTypes.includes(a.type))-Number(iconActionTypes.includes(b.type))).map(entry=>entry.kind==="action"
           ? <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} onClick={()=>actionClick(entry.type,entry.label)}/>
           : <ActionIcon key={entry.key} type={entry.type} label={entry.label} textOnly={!iconActionTypes.includes(entry.type)} href={isSafeUrl(entry.href,"https:")?entry.href:undefined} disabled={!isSafeUrl(entry.href,"https:")}/>
         )}
