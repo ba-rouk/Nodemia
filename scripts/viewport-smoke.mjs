@@ -721,7 +721,7 @@ try {
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
-  if(!reelRailSizes.length||reelRailSizes.some(size=>size<27))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
+  if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
     const stage=document.querySelector(".nr-reels-desktop-stage"),feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
     const a=stage?.getBoundingClientRect(),b=feed?.getBoundingClientRect(),c=frame?.getBoundingClientRect();
