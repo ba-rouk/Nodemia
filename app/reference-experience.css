@@ -4325,3 +4325,38 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nd-profile-page .nd-profile-mood-grid .nd-mood{border:1px solid var(--border)!important;color:var(--text)!important;background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))!important}
 .nd-profile-page .nd-profile-mood-grid .mood-two{background:color-mix(in srgb,#F28C28 18%,var(--surface-2))!important}
 .nd-profile-page .nd-profile-mood-grid .mood-four{background:var(--surface-2)!important;color:var(--text)!important}
+
+
+/* Mobile profile background: blurred uploaded avatar image behind the identity. */
+.nr-profile-header {isolation:isolate!important;background:#1f6248!important}
+.nr-profile-header-photo {position:absolute!important;inset:-22px!important;z-index:0!important;overflow:hidden!important;pointer-events:none!important}
+.nr-profile-header-photo img {display:block!important;width:100%!important;height:100%!important;max-width:none!important;object-fit:cover!important;object-position:center!important;filter:blur(23px) brightness(.64) saturate(1.12)!important;transform:scale(1.12)!important}
+.nr-profile-header-photo::after {content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(23,105,73,.50),rgba(7,48,35,.70))}
+.nr-profile-header:before,.nr-profile-header:after {z-index:1!important;pointer-events:none!important}
+.nr-profile-decoration,.nr-profile-menu,.nr-profile-avatar,.nr-profile-name,.nr-profile-bio,.nr-profile-location,.nr-profile-stats,.nr-profile-buttons {z-index:2!important}
+.nr-profile-stats>button.nr-profile-stat {appearance:none!important;display:flex!important;min-width:65px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;font:inherit!important}
+.nr-profile-stats>button.nr-profile-stat:focus-visible {outline:2px solid rgba(255,255,255,.9)!important;outline-offset:4px!important}
+.nr-profile-stats>button.nr-profile-stat strong {color:#fff!important;font-size:16px!important;font-weight:700!important}
+.nr-profile-stats>button.nr-profile-stat small {color:#d7e8df!important;font-size:11px!important}
+
+/* Mobile home: a slimmer category strip and larger story containers. */
+@media(max-width:699px) {
+  .nr-home-page .nr-chip-row.nr-sticky-chips {height:44px!important;min-height:44px!important;max-height:44px!important;padding:5px 12px!important;gap:7px!important;align-items:center!important;box-sizing:border-box!important}
+  .nr-home-page .nr-chip-row .nr-chip {height:32px!important;min-height:32px!important;max-height:32px!important;padding:0 12px!important;font-size:12px!important;line-height:1!important}
+  .nr-home-page .nr-stories-row {min-height:114px!important;padding:12px 12px 15px!important;gap:12px!important;align-items:flex-start!important}
+  .nr-home-page .nr-story-tile {width:76px!important;min-width:76px!important;flex:0 0 76px!important}
+  .nr-home-page .nr-story-square {width:72px!important;height:72px!important;min-width:72px!important;border-radius:15px!important}
+  .nr-home-page .nr-story-tile small {font-size:11px!important;line-height:1.2!important}
+}
+
+/* Reels: action labels lead on the left; Cart/Chat/Listen icons stay on the right. */
+.nr-reel-category-actions {display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:7px!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only {order:0!important}
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) {order:1!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only {display:inline-flex!important;width:auto!important;min-width:max-content!important;height:36px!important;min-height:36px!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;padding:0 11px!important;border:1px solid currentColor!important;border-radius:999px!important;background:color-mix(in srgb,currentColor 14%,transparent)!important;font-size:12px!important;font-weight:700!important;line-height:1!important;white-space:nowrap!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text {font-size:12px!important;font-weight:700!important}
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) {display:inline-grid!important;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;flex:0 0 36px!important;place-items:center!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important}
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg {display:block!important;width:27px!important;height:27px!important}
+.nr-reel-action-rail button.nr-reel-more {display:grid!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;place-items:center!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:inherit!important}
+.nr-reel-action-rail button.nr-reel-more svg {width:27px!important;height:27px!important}
+.nr-reel-action-rail button.nr-reel-more:focus-visible {outline:2px solid currentColor!important;outline-offset:3px!important}
