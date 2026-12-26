@@ -1021,7 +1021,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{const now=Date.now();setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));},[]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
-  const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return user?.user_metadata?.full_name||user?.user_metadata?.name||localStorage.getItem("nodemia.profileName")||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(DEMO_USER.bio),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
+  const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return user?.user_metadata?.full_name||user?.user_metadata?.name||localStorage.getItem("nodemia.profileName")||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return user?.user_metadata?.bio||localStorage.getItem("nodemia.profileBio")||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
   const [profilePhoto,setProfilePhoto]=useState(()=>{try{return localStorage.getItem("nodemia.profilePhoto")||user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}catch(e){return user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}}),[profileShadowIntensity,setProfileShadowIntensity]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowIntensity");return Math.max(0,Math.min(100,saved===null?Number(user?.user_metadata?.profile_shadow_intensity??45):Number(saved)||0));}catch(e){return Math.max(0,Math.min(100,Number(user?.user_metadata?.profile_shadow_intensity??45)));}}),[profileShadowBlur,setProfileShadowBlur]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowBlur");return Math.max(8,Math.min(60,saved===null?Number(user?.user_metadata?.profile_shadow_blur??26):Number(saved)||8));}catch(e){return Math.max(8,Math.min(60,Number(user?.user_metadata?.profile_shadow_blur??26)));}}),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
@@ -3111,7 +3111,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Studio(){const sub=route.split("/")[2];if(sub==="chat-buttons")return <StudioChatButtons/>;
-    if(!sub)return <div className="nd-page"><Header title="Business Studio" subtitle="Good morning, Mossgrove Studio."/><Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
+    if(!sub)return <div className="nd-page nd-business-studio-page"><Header title="Business Studio" subtitle="Good morning, Mossgrove Studio."/><Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row nd-business-attention-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
     if(sub==="products")return <div className="nd-page"><Header title="Products & catalogue" subtitle="Manage items, variants, stock and policies." action="+ Add" onAction={()=>openSheet("product-editor")}/>{productItems.map(p=><Card key={p.id}><div className="nd-row-between"><b>{p.title}</b><span className="nd-status">{p.status}</span></div><p>{p.category} · {p.stock} in stock</p><strong><Money value={p.price}/></strong><Button variant="soft" onClick={()=>openSheet("product-editor",{product:p})}>Edit</Button></Card>)}<Callout>Approved catalogue data is the source of truth for AI product answers.</Callout></div>;
     if(sub==="agent")return <div className="nd-page"><Header title="AI sales agent" subtitle="You control what the agent can say and do."/><div className="nd-setting-row"><div><b>AI sales agent</b><small>Answer catalogue and policy questions.</small></div><Toggle checked={agentOn} onChange={setAgentOn}/></div><Title title="Tone"/><div className="nd-choice-chips">{["Helpful","Professional","Friendly","Concise"].map(x=><Chip key={x} active={agentTone===x} onClick={()=>setAgentTone(x)}>{x}</Chip>)}</div><Title title="Knowledge sources"/>{["Catalogue","Returns and delivery policies","Availability","Published website"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x!=="Published website"} onChange={()=>notify("Knowledge source changed.")}/></div>)}<Callout warning>The business retains control of prices, availability and fulfilment.</Callout><Title title="Escalation rules"/>{["Customer asks for a human","Refund or complaint","Out-of-stock request","Custom product request"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked onChange={()=>notify("Escalation rule changed.")}/></div>)}<Button variant="soft" onClick={()=>{setChat(chatItems[1]);go("/chat/mossgrove");}}>Test chat</Button></div>;
     if(sub==="orders")return <div className="nd-page"><Header title="Orders & payments" subtitle="Sample order records."/><div className="nd-scroll-chips">{ORDER_STATUSES.map(x=><Chip key={x} active={studioStatus===x} onClick={()=>setStudioStatus(x)}>{x}</Chip>)}</div>{[{id:"ND-1042",name:"Nadine M.",item:"Minimal Desk Lamp",amount:75000,status:"Paid"},{id:"ND-1041",name:"Eric N.",item:"Arc Side Chair",amount:245000,status:"Packed"},{id:"ND-1040",name:"Aline K.",item:"Soko Desk Tray",amount:32000,status:"New"}].filter(x=>studioStatus==="All"||x.status===studioStatus).map(o=><Card key={o.id}><div className="nd-row-between"><b>{o.id}</b><span className="nd-status">{o.status}</span></div><p>{o.item} · {o.name}</p><b><Money value={o.amount}/></b><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Order marked fulfilled in demo.")}>Mark fulfilled</Button><Button variant="outline" onClick={()=>openSheet("approval",{title:"Refund "+o.id,risk:"Refunds are simulated. No payment is processed."})}>Refund</Button></div></Card>)}</div>;
@@ -3253,6 +3253,7 @@ function PublicSite({handle:publicHandle,onChat}){
     try{
       localStorage.setItem("nodemia.profileName",cleanName);
       localStorage.setItem("nodemia.profileWebsite",cleanWebsite);
+      localStorage.setItem("nodemia.profileBio",String(profileBio||"").trim().slice(0,60));
       localStorage.setItem("nodemia.profileShadowIntensity",String(profileShadowIntensity));
       localStorage.setItem("nodemia.profileShadowBlur",String(profileShadowBlur));
       localStorage.setItem("nodemia.profileGender",profileGender);
@@ -3267,6 +3268,7 @@ function PublicSite({handle:publicHandle,onChat}){
     try{
       const {error}=await supabase.auth.updateUser({data:{
         full_name:cleanName,
+        bio:String(profileBio||"").trim().slice(0,60),
         website:cleanWebsite,
         gender:profileGender,
         show_community_badge:showCommunityBadge,
@@ -3293,6 +3295,7 @@ function PublicSite({handle:publicHandle,onChat}){
           </div>
           <div className="nd-profile-edit-preview-info">
             <h2 className="nd-profile-edit-name-preview">{profileName.trim()||"Your Name"}</h2>
+            <p className="nd-profile-edit-bio-preview">{String(profileBio||"").trim()||"Add a short bio"}</p>
             <p className="nd-profile-edit-handle-preview">@{username}</p>
           </div>
         </section>
@@ -3309,6 +3312,11 @@ function PublicSite({handle:publicHandle,onChat}){
         <section className="nd-profile-edit-form-group">
           <label className="nd-profile-edit-label" htmlFor="nd-profile-name">Profile name</label>
           <input id="nd-profile-name" name="profileName" type="text" autoComplete="name" value={profileName} placeholder="Enter your name" onChange={event=>setProfileName(event.target.value)}/>
+        </section>
+
+        <section className="nd-profile-edit-form-group">
+          <label className="nd-profile-edit-label" htmlFor="nd-profile-bio">Bio</label>
+          <input id="nd-profile-bio" name="profileBio" type="text" maxLength={60} value={profileBio} placeholder="A few words about you" onChange={event=>setProfileBio(event.target.value)}/>
         </section>
 
         <section className="nd-profile-edit-form-group">
@@ -3336,27 +3344,7 @@ function PublicSite({handle:publicHandle,onChat}){
           </div>
         </section>
 
-        <section className="nd-profile-edit-preferences" aria-labelledby="nd-profile-preferences-heading">
-          <h2 id="nd-profile-preferences-heading">Profile preferences</h2>
-          <div className="nd-setting-row">
-            <b>Show Threads / Community badge</b>
-            <Toggle label="Show Threads / Community badge" checked={showCommunityBadge} onChange={value=>setShowCommunityBadge(value)}/>
-          </div>
-          <div className="nd-setting-row">
-            <span><b>AI-generated profile badge</b><button type="button" className="nd-learn-more-link" onClick={()=>notify("AI-generated profile badge labels content assisted by AI.")}>Learn more</button></span>
-            <Toggle label="AI-generated profile badge" checked={aiProfileBadge} onChange={value=>setAiProfileBadge(value)}/>
-          </div>
-          <label className="nd-profile-gender-field" htmlFor="nd-profile-gender">Gender
-            <select id="nd-profile-gender" value={profileGender} onChange={event=>setProfileGender(event.target.value)}>
-              <option>Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option>
-            </select>
-          </label>
-          <label className="nd-setting-row">
-            <b>Show account suggestions on profiles</b>
-            <input type="checkbox" checked={showAccountSuggestions} onChange={event=>setShowAccountSuggestions(event.target.checked)}/>
-          </label>
-        </section>
-
+        <Button variant="outline" className="nd-full nd-profile-edit-share" onClick={async()=>{const url=window.location.origin+"/#/u/"+encodeURIComponent(username);try{if(navigator.share){await navigator.share({title:profileName||username,url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);notify("Profile link copied.");}else notify("Sharing is unavailable on this device.");}catch(error){if(error?.name!=="AbortError")notify("Unable to share the profile link.");}}}>Share profile</Button>
         <Button className="nd-full nd-profile-edit-save" onClick={saveProfileSettings}>Save changes</Button>
       </main>
     </div>
@@ -3574,6 +3562,11 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenSheet={ui.openSheet}
       onOpenDialog={ui.openDialog}
       onOpenShare={openShareSheet}
+      profileName={profileName}
+      profileBio={profileBio}
+      profileHandle={username}
+      profilePhoto={profilePhoto}
+      profileWebsite={domainName}
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
@@ -3610,7 +3603,7 @@ function PublicSite({handle:publicHandle,onChat}){
       moodBoards={moodBoards}
       moodBoardMedia={moodBoardMedia}
       mediaItems={mediaItems}
-      studioLinkLabel={accountType==="Business"?"AI Business Studio":"Chat buttons"}
+      studioLinkLabel="Business Studio"
       posts={feedPosts}
       savedPostItems={allPosts.filter(post=>!!saved[post.id])}
       taggedPostItems={allPosts.filter(post=>(post.tags||[]).some(tag=>(tag.handle||tag)===username))}

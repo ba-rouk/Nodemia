@@ -62,16 +62,24 @@ async function assertProfileThemeContrast(page, expectedTheme) {
     const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
     const background=getComputedStyle(panel).backgroundColor;
     const heading=pick(".nr-profile-section h2"),website=pick(".nr-profile-url>span"),active=pick(".nr-profile-tabs button.is-active");
+    const profileName=document.querySelector(".nr-profile-header .nr-profile-name");
+    const profileBio=document.querySelector(".nr-profile-header .nr-profile-bio");
+    const mood=document.querySelector(".nr-profile-sheet-wide .nr-mood");
     return {
       theme:document.documentElement.dataset.theme,
       background,
       headingContrast:heading?contrast(getComputedStyle(heading).color,background):0,
       websiteContrast:website?contrast(getComputedStyle(website).color,background):0,
-      activeTabContrast:active?contrast(getComputedStyle(active).color,background):0
+      activeTabContrast:active?contrast(getComputedStyle(active).color,background):0,
+      profileName:profileName?.textContent?.trim()||"",
+      profileBio:profileBio?.textContent?.trim()||"",
+      bioWhiteSpace:profileBio?getComputedStyle(profileBio).whiteSpace:"",
+      moodTextColor:mood?getComputedStyle(mood).color:"",
+      themeTextColor:getComputedStyle(document.documentElement).getPropertyValue("--text").trim()
     };
   });
-  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5)
-    throw new Error("Profile text contrast does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
+  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||audit.moodTextColor!==audit.themeTextColor)
+    throw new Error("Profile content/theme styling does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
 }
 
 const browser = await chromium.launch({ headless: true });

@@ -4289,3 +4289,33 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nr-profile-sheet-wide .nr-profile-empty,
 .nr-profile-sheet-wide .nr-saved-empty p,
 .nr-profile-sheet-wide .nr-highlights small {color:var(--text-muted)!important}
+
+
+/* Edit Profile bio remains short, visible and single-line in the preview. */
+.nd-profile-edit-bio-preview {display:block!important;max-width:100%!important;overflow:hidden!important;margin:0!important;color:var(--text-muted)!important;font-size:12px!important;line-height:1.25!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.nd-profile-edit-preview-info {min-width:0!important}
+.nd-profile-edit-container #nd-profile-bio {max-width:100%!important}
+.nd-profile-edit-share {margin-top:8px!important}
+
+/* Profile uses the live account avatar and selected-theme profile surfaces. */
+.nr-profile-avatar {overflow:hidden!important}
+.nr-profile-avatar img {display:block!important;width:100%!important;height:100%!important;border-radius:inherit!important;object-fit:cover!important}
+.nr-profile-bio {display:block!important;max-width:min(88vw,520px)!important;overflow:hidden!important;margin:5px auto 0!important;color:#e2eee8!important;font-size:12px!important;line-height:1.25!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.nr-profile-sheet-wide {background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
+.nr-profile-sheet-wide .nr-profile-section h2,.nr-profile-sheet-wide .nr-section-heading h2 {color:var(--text)!important}
+.nr-profile-sheet-wide .nr-profile-url {background:var(--surface-2)!important;border-color:var(--border)!important}
+.nr-profile-sheet-wide .nr-profile-url>span {color:var(--text)!important}
+.nr-profile-sheet-wide .nr-profile-url>button {color:var(--accent-bright)!important}
+.nr-profile-sheet-wide .nr-profile-tabs {border-bottom-color:var(--border)!important}
+.nr-profile-sheet-wide .nr-profile-tabs button {color:var(--text-muted)!important}
+.nr-profile-sheet-wide .nr-profile-tabs button.is-active {color:var(--text)!important}
+.nr-profile-sheet-wide .nr-profile-tabs button.is-active:after {background:var(--text)!important}
+
+/* Mood boards use neutral theme surfaces with subtle accent tints, not fixed light-only fills. */
+.nr-profile-sheet-wide .nr-mood {background:color-mix(in srgb,var(--accent) 15%,var(--surface-2))!important;border:1px solid var(--border)!important;color:var(--text)!important}
+.nr-profile-sheet-wide .nr-mood-forms {background:color-mix(in srgb,var(--act-orange, #F28C1A) 17%,var(--surface-2))!important}
+.nr-profile-sheet-wide .nr-mood-photos {background:color-mix(in srgb,var(--act-green, var(--accent)) 17%,var(--surface-2))!important}
+.nr-profile-sheet-wide .nr-mood-type {background:var(--surface-2)!important;color:var(--text)!important}
+.nr-profile-sheet-wide .nr-highlights button,.nr-profile-sheet-wide .nr-highlights small {color:var(--text-muted)!important}
+.nr-profile-sheet-wide .nr-highlights button>span {background:var(--surface-2)!important;border-color:var(--border)!important;color:var(--text)!important}
+.nr-profile-sheet-wide .nr-profile-section {color:var(--text)!important}

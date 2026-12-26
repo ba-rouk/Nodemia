@@ -4170,3 +4170,32 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-profile-edit-preview-card {gap:14px!important;padding:17px!important}
   .nd-profile-edit-avatar-wrap {width:68px!important;height:68px!important;min-width:68px!important;min-height:68px!important;flex-basis:68px!important}
 }
+
+
+/* Chat surfaces and text follow the selected application theme. */
+.nd-messages-page,.nd-chat-list-pane,.nd-thread-page,.nd-chat-desktop-thread {
+  background:var(--bg)!important;color:var(--text)!important;
+}
+.nd-chats-head {background:var(--surface)!important;color:var(--text)!important}
+.nd-chats-head h1,.nd-chats-head .nd-icon-quiet {color:var(--text)!important}
+.nd-chats-head .nd-chat-cluster .nd-avatar {border-color:var(--surface)!important}
+.nd-chat-row {border-bottom:0!important;color:var(--text)!important}
+.nd-chat-row strong {color:var(--text)!important}
+.nd-chat-row small,.nd-chat-row time {color:var(--text-muted)!important}
+.nd-chat-row em {background:var(--surface-2)!important;color:var(--accent-bright)!important}
+.nd-chat-list-pane {border-right:0!important}
+.nd-thread-head {background:var(--surface)!important;color:var(--text)!important;border-bottom-color:var(--border)!important}
+.nd-thread-head>button,.nd-thread-head strong {color:var(--text)!important}
+.nd-thread-head small {color:var(--text-muted)!important}
+.nd-context-card {background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+.nd-context-card b {color:var(--text)!important}
+.nd-context-card span {color:var(--text-muted)!important}
+.nd-thread-messages {color:var(--text)!important}
+.nd-thread-messages :is(strong,small,time) {color:var(--text)!important}
+.nd-chat-composer {background:color-mix(in srgb,var(--surface) 94%,transparent)!important;border-top:1px solid var(--border)!important}
+.nd-chat-composer input {background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+.nd-chat-composer input::placeholder {color:var(--text-muted)!important}
+
+/* Business Studio attention rows use spacing, not horizontal divider lines. */
+.nd-business-studio-page>.nd-screen-header {border-bottom:0!important}
+.nd-business-studio-page .nd-business-attention-row {border-bottom:0!important;min-height:48px!important}
