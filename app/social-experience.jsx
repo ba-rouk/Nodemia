@@ -227,7 +227,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
     {own?<><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button><button type="submit" aria-label="Send story reply"><Icon name="send"/></button></>:hasDraft?
       <button type="submit" className="nd-story-send-message" aria-label="Send message"><Icon name="send" size={20}/></button>:
       <><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
-        <button type="button" className="nd-story-reply-action" aria-label={"Message "+recipientName} onClick={e=>{stop(e);onMessage();}}><Icon name="comment" size={27}/></button>
+        <button type="button" className="nd-story-reply-action" aria-label={"Message "+recipientName} onClick={e=>{stop(e);onMessage();}}><Icon name="comment" size={22}/></button>
         <button type="button" className="nd-story-reply-action" aria-label="Share story" title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);if(!shareDisabled)onShare();}}><Icon name="send" size={21}/></button></>}
   </form>;
 }
@@ -713,9 +713,9 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={27} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
-        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={27}/><span>{formatCount(commentCount)}</span></button>}
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
+        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={22}/><span>{formatCount(commentCount)}</span></button>}
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={22}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {postActionEntries.slice().sort((a,b)=>Number(iconActionTypes.includes(a.type))-Number(iconActionTypes.includes(b.type))).map(entry=>entry.kind==="action"
@@ -2213,7 +2213,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {storyMedia?.url?<div className="nd-story-watermark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h3l2-7 4 14 3-10 2 6 2-3h4"/></svg><span>nodemia • @{storyHandle}</span></div>:null}
             {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
           </div>
-          {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
+          {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={22}/></span>:null}
           {nextMedia?.url?(nextMedia.type?.startsWith("video")?<video className="nd-story-preload" src={nextMedia.url} poster={nextMedia.thumb||undefined} preload="auto" muted/>:<img className="nd-story-preload" src={nextMedia.url} alt="" />):null}
         </div>
 
@@ -2449,7 +2449,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               <strong>CREATE<br/>WITHOUT<br/>LIMITS</strong>
               <p>Ideas in motion.</p>
             </div>
-            <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
+            <i className="nd-reel-play"><Icon name="reels" size={22}/></i>
           </div>
           <div className="nd-reel-rail">
             <button type="button" onClick={()=>notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>223K</b></button>

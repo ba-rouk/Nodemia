@@ -4242,3 +4242,54 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-chat-row strong {font-size:12px!important}
   .nd-chat-row small {font-size:10px!important}
 }
+
+
+/* Post action icons use the same compact 22px visual scale as the rest of the interface. */
+.nd-post-social-actions button svg,.nd-post-actions .nd-post-bookmark-mobile svg,.nd-post-actions .nd-post-bookmark-desktop svg {width:22px!important;height:22px!important}
+.nd-post-social-actions button {min-width:28px!important;gap:3px!important}
+.nd-post-social-actions {gap:4px!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) {width:30px!important;min-width:30px!important;height:34px!important;min-height:34px!important;flex:0 0 30px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) svg {width:21px!important;height:21px!important}
+.nd-post-category-actions .nd-action-icon.is-text-only {height:32px!important;min-height:32px!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:11px!important}
+.nd-post-category-actions .nd-action-icon.is-text-only .nd-action-text {font-size:11px!important;line-height:1!important}
+
+/* Chat inbox rows are slightly larger than the previous compressed pass; story tiles remain uniform. */
+.nd-chat-row {min-height:68px!important;padding:7px 0!important;gap:9px!important}
+.nd-chat-row .nd-avatar-chat,.nd-chat-row .nd-avatar {width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;flex:0 0 44px!important}
+.nd-chat-row strong {font-size:13px!important}
+.nd-chat-row small {font-size:11px!important}
+.nd-chat-stories-area {height:calc(6.7rem * var(--p))!important}
+.nd-chat-stories-row {min-height:6.7rem!important;gap:.6rem!important;padding:.35rem .15rem .45rem!important;transform:none!important;align-items:flex-start!important}
+.nd-chat-story-tile {width:4.25rem!important;flex:0 0 4.25rem!important;opacity:1!important;transform:none!important;transition:opacity .16s ease!important}
+.nd-chat-story-photo {position:relative!important;display:grid!important;width:4rem!important;height:4rem!important;min-width:4rem!important;min-height:4rem!important;overflow:hidden!important;border-radius:14px!important;padding:0!important;box-sizing:border-box!important}
+.nd-chat-story-photo>img {position:absolute!important;inset:0!important;z-index:0!important;display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;object-fit:cover!important;object-position:center!important;border-radius:inherit!important}
+.nd-chat-story-photo.is-seen {border-color:#d7e8de!important}
+.nd-chat-story-photo>i {z-index:2!important;right:-2px!important;bottom:-2px!important;width:19px!important;height:19px!important;font-size:12px!important}
+.nd-chat-story-tile small {width:4.25rem!important;max-width:4.25rem!important;font-size:11px!important;line-height:1.2!important}
+@media(max-width:699px) {
+  .nd-chat-row {min-height:68px!important;padding:7px 0!important;gap:9px!important}
+  .nd-chat-row .nd-avatar-chat,.nd-chat-row .nd-avatar {width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;flex-basis:44px!important}
+  .nd-chat-stories-row {min-height:6.7rem!important;transform:none!important}
+  .nd-chat-story-tile,.nd-chat-story-tile:nth-child(-n+3),.nd-chat-story-tile:nth-child(n+4) {transform:none!important}
+}
+
+
+/* Chat story thumbnails match Home's 72px square story tiles exactly. */
+.nd-chat-story-tile {width:76px!important;flex:0 0 76px!important}
+.nd-chat-story-photo {width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex:0 0 72px!important;border-radius:15px!important;overflow:visible!important}
+.nd-chat-story-tile small {width:76px!important;max-width:76px!important}
+.nd-chat-stories-row {min-height:6.9rem!important;padding-bottom:.5rem!important}
+@media(max-width:699px) {
+  .nd-chat-story-tile,.nd-chat-story-tile:nth-child(-n+3),.nd-chat-story-tile:nth-child(n+4) {width:76px!important;flex:0 0 76px!important;transform:none!important}
+  .nd-chat-story-photo {width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex-basis:72px!important}
+}
+
+/* Keep Like, Comment and Share labels tight without reducing their icon hit targets. */
+.nd-post-actions>.nd-post-social-actions {gap:3px!important;flex:0 1 auto!important}
+.nd-post-actions>.nd-post-social-actions button {
+  width:auto!important;min-width:0!important;max-width:max-content!important;
+  min-height:36px!important;flex:0 1 auto!important;gap:2px!important;
+  padding:0 1px!important;white-space:nowrap!important
+}
+.nd-post-actions>.nd-post-social-actions button>svg {width:22px!important;height:22px!important;flex:0 0 22px!important}
+.nd-post-actions>.nd-post-social-actions button>span {font-size:11px!important;line-height:1!important;letter-spacing:-.02em!important}

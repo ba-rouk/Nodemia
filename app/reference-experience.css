@@ -4370,3 +4370,27 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
   .nr-home-page .nr-story-square {display:grid!important;width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex:0 0 72px!important;aspect-ratio:1/1!important}
   .nr-home-page .nr-story-tile-open>small {width:76px!important;height:auto!important;max-width:76px!important;line-height:13px!important}
 }
+
+
+/* Profile backdrop: use the actual uploaded avatar with opacity, blur and a restrained tint. */
+.nr-profile-header-photo img {opacity:.48!important;filter:blur(23px) brightness(.82) saturate(1.08)!important;transform:scale(1.14)!important}
+.nr-profile-header-photo::after {background:linear-gradient(135deg,rgba(23,105,73,.20),rgba(7,48,35,.38))!important}
+/* In dark theme, Edit profile has the same solid white treatment as Business Studio. */
+:root[data-theme="dark"] .nr-profile-header .nr-profile-buttons button:first-child {background:#fff!important;border-color:#fff!important;color:#173d2e!important;box-shadow:0 5px 13px rgba(0,0,0,.18)!important}
+
+/* Compact action glyphs and preserve a guaranteed slot for the Reels overflow menu. */
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) {width:32px!important;min-width:32px!important;height:34px!important;min-height:34px!important;flex:0 0 32px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg {width:22px!important;height:22px!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only {height:32px!important;min-height:32px!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:11px!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text {font-size:11px!important;line-height:1!important}
+.nr-reel-action-rail {width:40px!important;min-width:40px!important;max-width:40px!important;flex:0 0 40px!important;gap:4px!important;overflow:visible!important;align-self:end!important;justify-content:flex-end!important}
+.nr-reel-action-rail button {width:40px!important;min-width:40px!important;max-width:40px!important;min-height:40px!important;flex:0 0 auto!important;gap:1px!important;padding:0!important}
+.nr-reel-action-rail button svg {width:22px!important;height:22px!important}
+.nr-reel-action-rail button b {font-size:10px!important;line-height:1!important}
+.nr-reel-action-rail button.nr-reel-more {display:grid!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;min-height:40px!important;flex:0 0 40px!important;place-items:center!important;margin-top:1px!important}
+.nr-reel-action-rail button.nr-reel-more svg {width:22px!important;height:22px!important}
+.nr-reel-bottom-overlay {overflow:visible!important}
+@media(max-width:699px) {
+  .nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay {grid-template-columns:minmax(0,1fr) 40px!important;column-gap:8px!important;padding-left:10px!important;padding-right:10px!important;padding-bottom:8px!important;overflow:visible!important}
+  .nd-app-shell.nd-reels-shell .nr-reel-action-rail {width:40px!important;min-width:40px!important;max-width:40px!important;flex-basis:40px!important;gap:4px!important;transform:none!important}
+}
