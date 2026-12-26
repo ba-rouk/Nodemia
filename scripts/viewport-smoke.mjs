@@ -265,8 +265,8 @@ try {
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
-    throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
+  if(await productActions.count()>4||postActionAudit.actionCount>4||!postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>22||postActionAudit.socialIconSize>22||postActionAudit.actionIconSize<16||postActionAudit.socialIconSize<16||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+    throw new Error("Post actions must fit one row, show compact icon labels, omit Save, and cap business actions at four: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
