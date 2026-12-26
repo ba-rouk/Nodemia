@@ -4319,3 +4319,9 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nr-profile-sheet-wide .nr-highlights button,.nr-profile-sheet-wide .nr-highlights small {color:var(--text-muted)!important}
 .nr-profile-sheet-wide .nr-highlights button>span {background:var(--surface-2)!important;border-color:var(--border)!important;color:var(--text)!important}
 .nr-profile-sheet-wide .nr-profile-section {color:var(--text)!important}
+
+
+/* Legacy profile mood boards follow the active Nodemia theme. */
+.nd-profile-page .nd-profile-mood-grid .nd-mood{border:1px solid var(--border)!important;color:var(--text)!important;background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))!important}
+.nd-profile-page .nd-profile-mood-grid .mood-two{background:color-mix(in srgb,#F28C28 18%,var(--surface-2))!important}
+.nd-profile-page .nd-profile-mood-grid .mood-four{background:var(--surface-2)!important;color:var(--text)!important}

@@ -4199,3 +4199,21 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 /* Business Studio attention rows use spacing, not horizontal divider lines. */
 .nd-business-studio-page>.nd-screen-header {border-bottom:0!important}
 .nd-business-studio-page .nd-business-attention-row {border-bottom:0!important;min-height:48px!important}
+
+
+/* Compact profile bio and theme-aware Business Studio surfaces. */
+.nd-profile-bio-compact{display:block!important;max-width:min(88vw,520px)!important;overflow:hidden!important;margin:5px auto 0!important;color:#e2eee8!important;font-size:12px!important;line-height:1.25!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.nd-profile-hero .nd-profile-location,.nd-profile-hero .nd-profile-role{display:none!important}
+.nd-business-studio-page{background:var(--bg)!important;color:var(--text)!important}
+.nd-business-studio-page .nd-stat-grid .nd-card,.nd-business-studio-page .nd-module-grid button,.nd-business-studio-page .nd-card{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important;box-shadow:none!important}
+.nd-business-studio-page :is(h1,h2,h3,h4,p,b,strong,small,label,span){color:var(--text)!important}
+.nd-business-studio-page .nd-module-grid button small,.nd-business-studio-page .nd-stat-grid .nd-card small{color:var(--text-muted)!important}
+.nd-business-studio-page .nd-module-grid button span,.nd-business-studio-page .nd-stat-grid .nd-card b{color:var(--accent-bright)!important}
+.nd-business-studio-page .nd-business-attention-row,.nd-business-studio-page .nd-list-row.nd-business-attention-row{border:0!important;border-bottom:0!important;box-shadow:none!important}
+.nd-business-studio-page .nd-business-attention-row::before,.nd-business-studio-page .nd-business-attention-row::after{display:none!important}
+.nd-messages-page .nd-chat-row,.nd-chat-list .nd-chat-row,.nd-chat-list-pane .nd-chat-row{border:0!important;border-bottom:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important}
+.nd-messages-page .nd-chat-row::before,.nd-messages-page .nd-chat-row::after,.nd-chat-list .nd-chat-row::before,.nd-chat-list .nd-chat-row::after{display:none!important}
+.nd-messages-page .nd-chat-row strong,.nd-chat-list .nd-chat-row strong{color:var(--text)!important}
+.nd-messages-page .nd-chat-row small,.nd-messages-page .nd-chat-row time,.nd-chat-list .nd-chat-row small,.nd-chat-list .nd-chat-row time{color:var(--text-muted)!important}
+.nd-messages-page .nd-chats-head,.nd-messages-page .nd-thread-head{background:var(--surface)!important;color:var(--text)!important}
+.nd-messages-page .nd-chats-head :is(h1,button,svg),.nd-messages-page .nd-thread-head :is(strong,button,svg){color:var(--text)!important}
