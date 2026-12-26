@@ -4408,3 +4408,24 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
  .nd-app-shell.nd-reels-shell .nr-reel-category-actions{max-width:100%!important;gap:7px!important}
  .nd-app-shell.nd-reels-shell .nr-reel-action-rail{width:40px!important;min-width:40px!important;max-width:40px!important;gap:4px!important;transform:none!important}
 }
+
+
+/* Override legacy flex-basis on every post/Reel action SVG, not just its width. */
+.nd-post-social-actions button svg{
+  width:20px!important;height:20px!important;
+  min-width:20px!important;max-width:20px!important;
+  min-height:20px!important;max-height:20px!important;
+  flex:0 0 20px!important;
+}
+.nr-reel-action-rail>button svg{
+  width:21px!important;height:21px!important;
+  min-width:21px!important;max-width:21px!important;
+  min-height:21px!important;max-height:21px!important;
+  flex:0 0 21px!important;
+}
+.nr-reel-action-rail>button.nr-reel-more svg{
+  width:21px!important;height:21px!important;
+  min-width:21px!important;max-width:21px!important;
+  min-height:21px!important;max-height:21px!important;
+  flex:0 0 21px!important;
+}
