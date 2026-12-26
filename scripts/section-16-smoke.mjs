@@ -167,12 +167,12 @@ try{
     textOrder:getComputedStyle(node.parentElement.querySelector(".is-text-only")).order,
     iconOrder:getComputedStyle(node).order
   }));
-  if(reelActionStyle.iconSize<27||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none"||Number(reelActionStyle.textOrder)>=Number(reelActionStyle.iconOrder))
+  if(reelActionStyle.iconSize>22||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none"||Number(reelActionStyle.textOrder)>=Number(reelActionStyle.iconOrder))
     throw new Error("Reels action colors/sizes/order are incorrect: "+JSON.stringify(reelActionStyle));
   const reelMore=firstReelItem.locator(".nr-reel-action-rail .nr-reel-more");
   if(await reelMore.count()!==1)throw new Error("Reels right rail must put three dots beneath Save.");
   const railIconSizes=await firstReelItem.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
-  if(!railIconSizes.length||railIconSizes.some(size=>size<27))throw new Error("Reels right-rail icons are not using the post icon size: "+JSON.stringify(railIconSizes));
+  if(!railIconSizes.length||railIconSizes.some(size=>size>22))throw new Error("Reels right-rail icons are not using the post icon size: "+JSON.stringify(railIconSizes));
   const reelFit=await page.evaluate(()=>{
     const feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
     const f=feed?.getBoundingClientRect(),r=frame?.getBoundingClientRect();

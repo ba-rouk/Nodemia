@@ -713,9 +713,9 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={27} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
-        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={27}/><span>{formatCount(commentCount)}</span></button>}
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={27}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={21} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
+        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={21}/><span>{formatCount(commentCount)}</span></button>}
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={21}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {postActionEntries.slice().sort((a,b)=>Number(iconActionTypes.includes(a.type))-Number(iconActionTypes.includes(b.type))).map(entry=>entry.kind==="action"

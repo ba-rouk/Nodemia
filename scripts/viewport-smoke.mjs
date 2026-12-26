@@ -265,7 +265,7 @@ try {
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize<27||postActionAudit.socialIconSize<27||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>22||postActionAudit.socialIconSize>22||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
     throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
   const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
   if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
@@ -506,12 +506,17 @@ try {
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
-    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!document.querySelector(".nr-reel-action-rail .nr-reel-more")};
+    const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more"),rail=document.querySelector(".nr-reel-action-rail");
+    const m=menu?.getBoundingClientRect(),rr=rail?.getBoundingClientRect();
+    const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
+    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
   });
   if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible)
-    throw new Error("Mobile Reels actions must stay capped and retain the overflow menu: "+JSON.stringify(mobileReelAudit));
+  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
+    throw new Error("Mobile Reels actions must stay capped and More must remain visible inside the frame: "+JSON.stringify(mobileReelAudit));
+  if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
+    throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
 
   // A desktop device remains desktop when the browser is narrowed or resized.
   const desktopContext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
@@ -662,9 +667,9 @@ try {
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
   const syncedProfile=await desktopPage.evaluate(()=>{
     const avatar=document.querySelector(".nr-profile-avatar img"),background=document.querySelector(".nr-profile-header-photo img"),stats=[...document.querySelectorAll(".nr-profile-stat")];
-    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row")};
+    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",backgroundOpacity:background?Number(getComputedStyle(background).opacity):1,statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row")};
   });
-  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||!syncedProfile.backgroundFilter.includes("blur(23px)")||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||syncedProfile.moodBoards)
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||!syncedProfile.backgroundFilter.includes("blur(23px)")||!(syncedProfile.backgroundOpacity>0&&syncedProfile.backgroundOpacity<1)||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||syncedProfile.moodBoards)
     throw new Error("Profile avatar backdrop, transparent stats or hidden mood boards are incorrect: "+JSON.stringify(syncedProfile));
   await desktopPage.goto(baseURL+"/site/viewporttester",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-live-creator-page",{timeout:8000});
@@ -716,7 +721,7 @@ try {
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
-  if(!reelRailSizes.length||reelRailSizes.some(size=>size<27))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
+  if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
     const stage=document.querySelector(".nr-reels-desktop-stage"),feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
     const a=stage?.getBoundingClientRect(),b=feed?.getBoundingClientRect(),c=frame?.getBoundingClientRect();

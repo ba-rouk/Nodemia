@@ -4370,3 +4370,62 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
   .nr-home-page .nr-story-square {display:grid!important;width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;flex:0 0 72px!important;aspect-ratio:1/1!important}
   .nr-home-page .nr-story-tile-open>small {width:76px!important;height:auto!important;max-width:76px!important;line-height:13px!important}
 }
+
+
+/* Profile backdrop uses the real profile photo with translucent opacity, not a green fill. */
+.nr-profile-header{isolation:isolate!important;background:#15251f!important}
+.nr-profile-header-photo{z-index:0!important;opacity:1!important}
+.nr-profile-header-photo img{opacity:.34!important;filter:blur(23px) brightness(.92) saturate(1.08)!important;transform:scale(1.12)!important}
+.nr-profile-header-photo::after{content:""!important;position:absolute!important;inset:0!important;background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.30))!important}
+:root[data-theme="dark"] .nr-profile-buttons button:first-child{background:#fff!important;border-color:#fff!important;color:#10271d!important;box-shadow:0 5px 13px rgba(0,0,0,.22)!important}
+
+/* Compact post engagement controls: counts no longer reserve oversized button boxes. */
+.nd-post-actions.nd-post-action-rows{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:4px!important;min-width:0!important;max-width:100%!important;padding:5px 9px 3px!important;overflow:hidden!important;box-sizing:border-box!important}
+.nd-post-actions.nd-post-action-rows>.nd-post-social-actions{display:flex!important;flex:0 1 auto!important;min-width:0!important;align-items:center!important;gap:3px!important;overflow:visible!important}
+.nd-post-social-actions button{display:inline-flex!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:30px!important;min-height:30px!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:0 2px!important;border:0!important;border-radius:5px!important;background:transparent!important;box-shadow:none!important}
+.nd-post-social-actions button svg{width:20px!important;height:20px!important;min-width:20px!important}
+.nd-post-social-actions button span{font-size:10px!important;line-height:1!important;font-weight:600!important;white-space:nowrap!important}
+.nd-post-actions.nd-post-action-rows>.nd-post-category-actions{display:flex!important;flex:0 1 auto!important;min-width:0!important;max-width:58%!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:nowrap!important;gap:7px!important;overflow:hidden!important}
+.nd-post-category-actions .nd-action-icon,.nr-reel-category-actions .nd-action-icon{color:currentColor!important;box-shadow:none!important}
+.nd-post-category-actions .nd-action-icon.is-text-only,.nr-reel-category-actions .nd-action-icon.is-text-only{display:inline-flex!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:max-content!important;height:28px!important;min-height:28px!important;align-items:center!important;justify-content:center!important;padding:0 2px!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:11px!important;font-weight:650!important;line-height:1!important;white-space:nowrap!important}
+.nd-post-category-actions .nd-action-icon.is-text-only .nd-action-text,.nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text{color:currentColor!important;font-size:11px!important;font-weight:650!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only),.nr-reel-category-actions .nd-action-icon:not(.is-text-only){display:inline-grid!important;flex:0 0 24px!important;width:24px!important;min-width:24px!important;max-width:24px!important;height:28px!important;min-height:28px!important;place-items:center!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) svg,.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg{display:block!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important}
+
+/* Reels: reserve an independent compact action rail so category labels cannot push More out. */
+.nr-reel-bottom-overlay{position:absolute!important;inset:0!important;display:grid!important;grid-template-columns:minmax(0,1fr) 40px!important;align-items:end!important;column-gap:6px!important;padding:0 8px 12px 10px!important;overflow:visible!important;pointer-events:none!important}
+.nr-reel-content{min-width:0!important;max-width:100%!important;padding-right:0!important;overflow:hidden!important;pointer-events:auto!important}
+.nr-reel-category-actions{display:flex!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:30px!important;max-height:34px!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:8px!important;margin:5px 0 0!important;padding:0!important;overflow:hidden!important;pointer-events:auto!important}
+.nr-reel-action-rail{position:relative!important;z-index:20!important;display:flex!important;visibility:visible!important;opacity:1!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:auto!important;max-height:none!important;min-height:0!important;flex:0 0 40px!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important;margin:0!important;padding:0 0 1px!important;overflow:visible!important;pointer-events:auto!important}
+.nr-reel-action-rail>button{display:flex!important;position:relative!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:36px!important;min-height:36px!important;max-height:36px!important;flex:0 0 36px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important;text-shadow:0 1px 4px rgba(0,0,0,.65)!important;overflow:visible!important}
+.nr-reel-action-rail>button svg{display:block!important;width:21px!important;height:21px!important;min-width:21px!important;max-width:21px!important}
+.nr-reel-action-rail>button b{display:block!important;font-size:9px!important;line-height:1!important;font-weight:600!important;white-space:nowrap!important}
+.nr-reel-action-rail>button.nr-reel-more{display:grid!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:30!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:36px!important;min-height:36px!important;max-height:36px!important;flex:0 0 36px!important;place-items:center!important;border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;transform:none!important}
+.nr-reel-action-rail>button.nr-reel-more svg{width:21px!important;height:21px!important;min-width:21px!important}
+@media(max-width:699px){
+ .nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay{inset:0!important;grid-template-columns:minmax(0,1fr) 40px!important;column-gap:5px!important;padding:0 7px 10px 10px!important}
+ .nd-app-shell.nd-reels-shell .nr-reel-content{min-width:0!important;max-width:100%!important}
+ .nd-app-shell.nd-reels-shell .nr-reel-category-actions{max-width:100%!important;gap:7px!important}
+ .nd-app-shell.nd-reels-shell .nr-reel-action-rail{width:40px!important;min-width:40px!important;max-width:40px!important;gap:4px!important;transform:none!important}
+}
+
+
+/* Override legacy flex-basis on every post/Reel action SVG, not just its width. */
+.nd-post-social-actions button svg{
+  width:20px!important;height:20px!important;
+  min-width:20px!important;max-width:20px!important;
+  min-height:20px!important;max-height:20px!important;
+  flex:0 0 20px!important;
+}
+.nr-reel-action-rail>button svg{
+  width:21px!important;height:21px!important;
+  min-width:21px!important;max-width:21px!important;
+  min-height:21px!important;max-height:21px!important;
+  flex:0 0 21px!important;
+}
+.nr-reel-action-rail>button.nr-reel-more svg{
+  width:21px!important;height:21px!important;
+  min-width:21px!important;max-width:21px!important;
+  min-height:21px!important;max-height:21px!important;
+  flex:0 0 21px!important;
+}

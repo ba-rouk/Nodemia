@@ -4242,3 +4242,19 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-chat-row strong {font-size:12px!important}
   .nd-chat-row small {font-size:10px!important}
 }
+
+
+/* Stable chat story reveal: keep every tile at one size throughout the drag gesture. */
+.nd-chat-stories-area{height:calc(7.1rem * var(--p))!important;overflow:hidden!important;contain:layout paint!important;transition:height .18s ease!important}
+.nd-chat-stories-row{min-height:7.1rem!important;height:7.1rem!important;align-items:flex-start!important;gap:.65rem!important;padding:.45rem .1rem .5rem!important;transform:translateY(calc((1 - var(--p)) * -10px))!important;opacity:var(--p)!important;transition:opacity .14s linear,transform .18s ease!important;will-change:height,opacity,transform}
+.nd-chat-story-tile{width:4.25rem!important;min-width:4.25rem!important;flex:0 0 4.25rem!important;gap:.3rem!important;padding:0!important;opacity:1!important;transform:none!important;transition:none!important}
+.nd-chat-story-tile:nth-child(n+4){transition-delay:0s!important}
+.nd-chat-story-photo{width:4rem!important;height:4rem!important;min-width:4rem!important;min-height:4rem!important;flex:0 0 4rem!important;border-radius:14px!important;overflow:hidden!important}
+.nd-chat-story-photo>img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important}
+.nd-chat-story-tile small{max-width:4.25rem!important;font-size:11px!important;line-height:1.2!important}
+@media(max-width:699px){
+ .nd-chat-row{min-height:68px!important;padding:7px 0!important;gap:9px!important}
+ .nd-chat-row .nd-avatar-chat,.nd-chat-row .nd-avatar{width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;flex-basis:46px!important}
+ .nd-chat-row strong{font-size:13px!important}
+ .nd-chat-row small{font-size:11px!important}
+}
