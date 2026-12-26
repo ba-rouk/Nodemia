@@ -671,7 +671,7 @@ try {
   if(await desktopPage.locator(".nd-creator-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
     throw new Error("Mood boards must not appear on the public domain/creator website.");
   await desktopPage.goto(baseURL+"/publish",{waitUntil:"domcontentloaded"});
-  await desktopPage.waitForSelector(".nr-publish-screen",{timeout:8000});
+  await desktopPage.waitForSelector(".nr-publish-screen",{state:"attached",timeout:8000});
   if(await desktopPage.locator(".nr-public-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
     throw new Error("Mood boards must not appear in the publish-to-domain preview.");
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
