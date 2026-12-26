@@ -159,6 +159,20 @@ try {
   }
 
   await page.setViewportSize(widths[0]);
+  await page.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector(".nd-chat-row",{timeout:8000});
+  const compactChatAudit=await page.locator(".nd-chat-row").first().evaluate(node=>({height:node.getBoundingClientRect().height,avatar:node.querySelector(".nd-avatar")?.getBoundingClientRect().width||0}));
+  if(compactChatAudit.height<65||compactChatAudit.height>70||compactChatAudit.avatar<42||compactChatAudit.avatar>45)throw new Error("Chat rows should be slightly larger but stay compact: "+JSON.stringify(compactChatAudit));
+  const storyCluster=page.locator(".nd-chats-head .nd-chat-cluster");
+  await storyCluster.click();
+  await page.waitForFunction(()=>{const area=document.querySelector(".nd-chat-stories-area");return !!area&&area.getBoundingClientRect().height>70;});
+  const chatStoryAudit=await page.evaluate(()=>{
+    const tiles=[...document.querySelectorAll(".nd-chat-story-tile")],photos=[...document.querySelectorAll(".nd-chat-story-photo")];
+    return {count:tiles.length,widths:photos.map(x=>Math.round(x.getBoundingClientRect().width)),heights:photos.map(x=>Math.round(x.getBoundingClientRect().height)),transforms:tiles.map(x=>getComputedStyle(x).transform),imageFit:photos.filter(x=>x.querySelector("img")).map(x=>getComputedStyle(x.querySelector("img")).objectFit)};
+  });
+  if(chatStoryAudit.count<1||chatStoryAudit.widths.some(x=>x!==64)||chatStoryAudit.heights.some(x=>x!==64)||chatStoryAudit.transforms.some(x=>x!=="none")||chatStoryAudit.imageFit.some(x=>x!=="cover"))throw new Error("Expanded chat stories must remain uniform, bounded home-style tiles: "+JSON.stringify(chatStoryAudit));
+  await storyCluster.click();
+
   const mobileShellAfterResize = await page.evaluate(() => ({ shell: document.documentElement.dataset.shell, sidebar: (() => { const node = document.querySelector(".nd-desktop-sidebar"); return node ? { display: getComputedStyle(node).display, pointerEvents: getComputedStyle(node).pointerEvents } : null; })() }));
   if (mobileShellAfterResize.shell !== "mobile" || mobileShellAfterResize.sidebar?.display !== "none") throw new Error("Mobile shell changed or desktop navigation became visible after viewport resizing: " + JSON.stringify(mobileShellAfterResize));
   const followButton = page.locator(".nr-suggestion-card .nr-suggestion-follow").first();
@@ -503,6 +517,8 @@ try {
   const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail .nr-reel-more");
   if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible()))
     throw new Error("Mobile Reels right rail must show its three-dot menu below Save.");
+  const mobileRailOrder=await mobileReel.evaluate(node=>{const rail=node.querySelector(".nr-reel-action-rail"),save=rail?.querySelector('button[aria-label^="Save reel"],button[aria-label^="Unsave reel"]'),more=rail?.querySelector(".nr-reel-more"),frame=node.querySelector(".nr-reel-frame");const a=save?.getBoundingClientRect(),b=more?.getBoundingClientRect(),f=frame?.getBoundingClientRect();return {saveBottom:a?.bottom,moreTop:b?.top,moreBottom:b?.bottom,frameBottom:f?.bottom};});
+  if(mobileRailOrder.moreTop<mobileRailOrder.saveBottom-1||mobileRailOrder.moreBottom>mobileRailOrder.frameBottom+1)throw new Error("Mobile Reel menu is clipped or not below Save: "+JSON.stringify(mobileRailOrder));
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
@@ -662,9 +678,10 @@ try {
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
   const syncedProfile=await desktopPage.evaluate(()=>{
     const avatar=document.querySelector(".nr-profile-avatar img"),background=document.querySelector(".nr-profile-header-photo img"),stats=[...document.querySelectorAll(".nr-profile-stat")];
-    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row")};
+    const editProfileButton=document.querySelector(".nr-profile-header .nr-profile-buttons button:first-child");
+    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",backgroundOpacity:background?Number(getComputedStyle(background).opacity):0,editButtonBackground:editProfileButton?getComputedStyle(editProfileButton).backgroundColor:"",statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row")};
   });
-  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||!syncedProfile.backgroundFilter.includes("blur(23px)")||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||syncedProfile.moodBoards)
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||!syncedProfile.backgroundFilter.includes("blur(23px)")||syncedProfile.backgroundOpacity>=.8||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||syncedProfile.moodBoards)
     throw new Error("Profile avatar backdrop, transparent stats or hidden mood boards are incorrect: "+JSON.stringify(syncedProfile));
   await desktopPage.goto(baseURL+"/site/viewporttester",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-live-creator-page",{timeout:8000});
@@ -683,6 +700,10 @@ try {
     await desktopPage.waitForSelector(".nd-app-shell", { timeout: 8000 });
     const theme = await desktopPage.evaluate(() => document.documentElement.dataset.theme);
     if (theme !== "dark") throw new Error("Dark theme was lost while navigating to " + path + ".");
+    if(path==="/profile"){
+      const editBg=await desktopPage.locator(".nr-profile-header .nr-profile-buttons button:first-child").evaluate(node=>getComputedStyle(node).backgroundColor);
+      if(editBg!=="rgb(255, 255, 255)")throw new Error("Edit profile must be white in dark theme like Business Studio: "+editBg);
+    }
   }
   await assertProfileThemeContrast(desktopPage,"dark");
   await desktopPage.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
@@ -716,7 +737,9 @@ try {
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
-  if(!reelRailSizes.length||reelRailSizes.some(size=>size<27))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
+  if(!reelRailSizes.length||reelRailSizes.some(size=>size<20||size>23))throw new Error("Reels engagement icons must use the compact 22px visual scale: "+JSON.stringify(reelRailSizes));
+  const railOrder=await firstDesktopReel.evaluate(node=>{const rail=node.querySelector(".nr-reel-action-rail"),save=rail?.querySelector('button[aria-label^="Save reel"],button[aria-label^="Unsave reel"]'),more=rail?.querySelector(".nr-reel-more");const a=save?.getBoundingClientRect(),b=more?.getBoundingClientRect(),frame=node.querySelector(".nr-reel-frame")?.getBoundingClientRect();return {saveBottom:a?.bottom,moreTop:b?.top,moreBottom:b?.bottom,frameBottom:frame?.bottom,moreVisible:!!more&&getComputedStyle(more).display!=="none"&&getComputedStyle(more).visibility!=="hidden"};});
+  if(!railOrder.moreVisible||railOrder.moreTop<railOrder.saveBottom-1||railOrder.moreBottom>railOrder.frameBottom+1)throw new Error("Reel three-dot menu must remain visible below Save: "+JSON.stringify(railOrder));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
     const stage=document.querySelector(".nr-reels-desktop-stage"),feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
     const a=stage?.getBoundingClientRect(),b=feed?.getBoundingClientRect(),c=frame?.getBoundingClientRect();
