@@ -75,7 +75,7 @@ async function assertProfileThemeContrast(page, expectedTheme) {
       profileBio:profileBio?.textContent?.trim()||"",
       bioWhiteSpace:profileBio?getComputedStyle(profileBio).whiteSpace:"",
       moodTextColor:mood?getComputedStyle(mood).color:"",
-      themeTextColor:getComputedStyle(document.documentElement).getPropertyValue("--text").trim()
+      themeTextColor:getComputedStyle(panel).color
     };
   });
   if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||audit.moodTextColor!==audit.themeTextColor)
@@ -625,12 +625,16 @@ try {
   if(narrowHome.shell!=="desktop"||narrowHome.notifications==="none"||narrowHome.sidebar==="none"||narrowHome.documentWidth>narrowHome.viewportWidth+1)throw new Error("Narrow desktop Home lost its workspace regions or overflowed: "+JSON.stringify(narrowHome));
   await desktopPage.goto(baseURL+"/settings/profile",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-profile-edit-container",{timeout:8000});
-  if(await desktopPage.locator(".nd-settings-detail").getByText("Bio",{exact:true}).count())throw new Error("Bio field is still present in Edit profile settings.");
   const profileNameField=desktopPage.getByRole("textbox",{name:"Profile name"});
+  const profileBioField=desktopPage.getByRole("textbox",{name:"Bio"});
   const profileWebsiteField=desktopPage.getByRole("textbox",{name:"Website"});
-  if(!(await profileNameField.isVisible())||!(await profileWebsiteField.isVisible()))throw new Error("Edit Profile must expose editable name and website fields.");
+  if(!(await profileNameField.isVisible())||!(await profileBioField.isVisible())||!(await profileWebsiteField.isVisible()))throw new Error("Edit Profile must expose editable name, short bio and website fields.");
+  if(await desktopPage.locator(".nd-profile-edit-preferences").count())throw new Error("Removed Threads / AI profile preference section is still displayed.");
+  if(!(await desktopPage.getByRole("button",{name:"Share profile",exact:true}).isVisible()))throw new Error("Share profile must be available from Edit Profile settings.");
   await profileNameField.fill("Nodemia Preview Test");
+  await profileBioField.fill("Design and product builder");
   if(await desktopPage.locator(".nd-profile-edit-name-preview").innerText()!=="Nodemia Preview Test")throw new Error("Profile preview name did not update live.");
+  if(await desktopPage.locator(".nd-profile-edit-bio-preview").innerText()!=="Design and product builder")throw new Error("Profile preview bio did not update live.");
   const intensityControl=desktopPage.locator("#nd-profile-shadow-intensity");
   await intensityControl.focus();
   await intensityControl.press("End");
@@ -641,11 +645,13 @@ try {
   await desktopPage.waitForFunction(()=>document.querySelector("#nd-profile-shadow-blur-value")?.textContent==="60px");
   const photoInput=desktopPage.locator("#nd-photo-profile-gallery");
   if(await photoInput.getAttribute("accept")!=="image/*")throw new Error("Profile photo picker must accept image formats.");
-  const communityToggle=desktopPage.getByRole("switch",{name:"Show Threads / Community badge"});
-  if(await communityToggle.getAttribute("aria-checked")!=="true")throw new Error("Community badge preference is not enabled by default.");
   await profileWebsiteField.fill("nodemia.example");
   await desktopPage.locator(".nd-profile-edit-save").click();
-  await desktopPage.waitForFunction(()=>localStorage.getItem("nodemia.profileName")==="Nodemia Preview Test"&&localStorage.getItem("nodemia.profileWebsite")==="nodemia.example"&&localStorage.getItem("nodemia.profileShadowIntensity")==="100"&&localStorage.getItem("nodemia.profileShadowBlur")==="60");
+  await desktopPage.waitForFunction(()=>localStorage.getItem("nodemia.profileName")==="Nodemia Preview Test"&&localStorage.getItem("nodemia.profileBio")==="Design and product builder"&&localStorage.getItem("nodemia.profileWebsite")==="nodemia.example"&&localStorage.getItem("nodemia.profileShadowIntensity")==="100"&&localStorage.getItem("nodemia.profileShadowBlur")==="60");
+  await desktopPage.goto(baseURL+"/profile",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
+  const syncedProfile=await desktopPage.evaluate(()=>({name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!document.querySelector(".nr-profile-avatar img")}));
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo)throw new Error("Edit Profile values did not sync to the profile page: "+JSON.stringify(syncedProfile));
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
   await desktopPage.getByRole("radio", { name: /Dark/ }).click();
@@ -661,6 +667,21 @@ try {
     if (theme !== "dark") throw new Error("Dark theme was lost while navigating to " + path + ".");
   }
   await assertProfileThemeContrast(desktopPage,"dark");
+  await desktopPage.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nd-chats-head",{timeout:8000});
+  const darkChatAudit=await desktopPage.evaluate(()=>{
+    const header=document.querySelector(".nd-chats-head"),row=document.querySelector(".nd-chat-row");
+    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:row?getComputedStyle(row).borderBottomWidth:""};
+  });
+  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="0px")throw new Error("Dark chat header or chat separators are incorrect: "+JSON.stringify(darkChatAudit));
+  await desktopPage.goto(baseURL+"/chat/mossgrove",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
+  const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
+  if(darkThreadAudit.text!=="rgb(245, 245, 245)"||darkThreadAudit.heading!=="rgb(245, 245, 245)")throw new Error("Dark conversation header text is not white: "+JSON.stringify(darkThreadAudit));
+  await desktopPage.goto(baseURL+"/studio",{waitUntil:"domcontentloaded"});
+  await desktopPage.waitForSelector(".nd-business-attention-row",{timeout:8000});
+  const studioRowBorder=await desktopPage.locator(".nd-business-attention-row").first().evaluate(node=>getComputedStyle(node).borderBottomWidth);
+  if(studioRowBorder!=="0px")throw new Error("Business Studio attention rows still show divider lines.");
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
   await desktopPage.getByRole("radio", { name: /Light/ }).click();
