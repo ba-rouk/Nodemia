@@ -421,7 +421,16 @@ try {
     mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=", "base64")
   });
-  await page.waitForSelector(".nd-create-selected-item", { timeout: 8000 });
+  try {
+    await page.waitForSelector(".nd-create-selected-item", { timeout: 8000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      pickerErrors: [...document.querySelectorAll(".nd-create-dialog .nd-field-error")].map(node=>node.textContent),
+      mediaItems: window.nodemiaMediaAudit ? "audit available" : "no audit helper",
+      body: document.querySelector(".nd-create-dialog")?.innerText.slice(-700) || ""
+    }));
+    throw new Error("Selected media did not appear after file upload: " + JSON.stringify(state));
+  }
   await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).click();
   await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
   await page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" }).click();
