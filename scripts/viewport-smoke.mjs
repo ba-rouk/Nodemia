@@ -147,6 +147,64 @@ try {
   if(mobileHomeHierarchy.categoryHeight>48||mobileHomeHierarchy.chipHeight>34||mobileHomeHierarchy.storyWidth<70||mobileHomeHierarchy.storyHeight<70)
     throw new Error("Mobile Home hierarchy should keep categories compact and story tiles larger: "+JSON.stringify(mobileHomeHierarchy));
 
+  const typePage=await context.newPage();
+  try {
+    await typePage.goto(baseURL + "/?dev=1#/dev/type", { waitUntil: "domcontentloaded" });
+    await typePage.waitForSelector(".nd-type-dev-page .nd-type-demo", { timeout: 10000 });
+    await typePage.evaluate(()=>document.fonts.ready);
+    const typeViewports=[
+      {width:360,height:640},{width:390,height:844},
+      {width:768,height:1024},{width:1440,height:900}
+    ];
+    for(const theme of ["light","dark"]){
+      await typePage.evaluate(value=>{
+        document.documentElement.dataset.theme=value;
+        document.documentElement.style.colorScheme=value;
+      },theme);
+      for(const viewport of typeViewports){
+        await typePage.setViewportSize(viewport);
+        await typePage.waitForTimeout(100);
+        const audit=await typePage.evaluate(()=>{
+          const root=document.documentElement;
+          const body=getComputedStyle(document.body);
+          const input=document.querySelector(".nd-type-demo input.t-input");
+          const appbar=document.querySelector(".nd-type-demo .t-appbar");
+          const title=document.querySelector(".nd-type-demo .t-title");
+          const section=document.querySelector(".nd-type-demo .t-section");
+          const code=document.querySelector(".nd-type-demo pre");
+          const codeFace=code?getComputedStyle(code).fontFamily:"";
+          const prose=document.querySelector(".nd-type-demo .prose");
+          return {
+            width:root.clientWidth,scrollWidth:root.scrollWidth,
+            bodyFont:body.fontFamily,codeFont:codeFace,
+            inputSize:input?parseFloat(getComputedStyle(input).fontSize):0,
+            appbarSize:appbar?parseFloat(getComputedStyle(appbar).fontSize):0,
+            titleSize:title?parseFloat(getComputedStyle(title).fontSize):0,
+            sectionSize:section?parseFloat(getComputedStyle(section).fontSize):0,
+            codeWrap:code?getComputedStyle(code).whiteSpace:"",
+            hasParagraph:!!prose?.querySelector("p"),
+            hasList:!!prose?.querySelector("ul li"),
+            hasOrdered:!!prose?.querySelector("ol li"),
+            hasInlineCode:!!prose?.querySelector("code"),
+            hasLink:prose?.querySelector("a")?.rel==="noopener noreferrer",
+            hasQuote:!!prose?.querySelector("blockquote")
+          };
+        });
+        if(audit.scrollWidth>audit.width+1)throw new Error("Typography dev page horizontal overflow in "+theme+" at "+viewport.width+"x"+viewport.height+": "+JSON.stringify(audit));
+        if(audit.inputSize<16||audit.appbarSize<16||audit.titleSize<19||audit.sectionSize<12||audit.codeWrap!=="pre-wrap"||!audit.hasParagraph||!audit.hasList||!audit.hasOrdered||!audit.hasInlineCode||!audit.hasLink||!audit.hasQuote)
+          throw new Error("Typography dev preview failed role or rich-text checks in "+theme+" at "+viewport.width+"x"+viewport.height+": "+JSON.stringify(audit));
+      }
+    }
+    await typePage.setViewportSize({width:360,height:640});
+    await typePage.evaluate(()=>{document.documentElement.style.fontSize="200%";});
+    const zoomAudit=await typePage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+    if(zoomAudit.scrollWidth>zoomAudit.width+1)throw new Error("Typography dev page overflows at 200% root font size: "+JSON.stringify(zoomAudit));
+  } finally {
+    await typePage.close();
+  }
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-stories-row", { timeout: 10000 });
+
   for (const theme of ["light", "dark"]) {
     await page.evaluate(value => {
       document.documentElement.dataset.theme = value;
