@@ -16,12 +16,12 @@ const aliases = {
   battery: "battery-full", calendarSearch: "calendar-search", fileText: "file-text",
   graduationCap: "graduation-cap", music2: "music-2", playCircle: "play-circle",
   messageCircleMore: "message-circle-more", external: "external-link",
-  left: "chevron-left", right: "chevron-right", pin: "map-pin",
+  left: "chevron-left", right: "chevron-right",
   eyeOff: "eye-off", undo: "undo-2", redo: "redo-2"
 };
 
 const symbols = {
-  "align-left": <><path d="M4 6h16M4 12h10M4 18h16"/></>,
+  "align-left": <><path d="M4 7h16M4 17h10"/></>,
   "square-pen": <><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></>,
   "ellipsis-vertical": <><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></>,
   "ellipsis": <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
@@ -82,7 +82,6 @@ const symbols = {
   "unlock": <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.7-1.5"/></>,
   "monitor": <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
   "smartphone": <><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></>,
-  "check-circle": <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></>,
   "calendar-search": <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h12"/><circle cx="16.5" cy="15.5" r="2.5"/><path d="m18.3 17.3 2 2"/></>,
   "file-text": <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/></>,
   "graduation-cap": <><path d="m2 10 10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c4 3 8 3 12 0v-5m4-2v6"/></>,
@@ -98,7 +97,6 @@ const symbols = {
   "signal": <><path d="M4 19h3V9H4zM10 19h3V6h-3zM16 19h4V3h-4z"/></>,
   "battery-full": <><rect x="2" y="6" width="19" height="12" rx="2"/><path d="M23 10v4M5 9h13v6H5z"/></>,
   "minus": <><path d="M5 12h14"/></>,
-  "map-pin": <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>
 };
 
 export function icon(name, { size = 20, filled = false, className = "" } = {}) {
