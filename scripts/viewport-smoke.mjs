@@ -672,8 +672,16 @@ try {
   await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Open AI assistant"}).click();
   await desktopPage.waitForSelector(".nd-assistant-page",{timeout:8000});
   if(await desktopPage.locator(".nd-unified-nav-wrap").isVisible().catch(()=>false))throw new Error("Mobile dock appeared on desktop assistant page.");
-  const assistantComposer=desktopPage.locator(".nd-assistant-page .nd-assistant-composer input");
-  await assistantComposer.fill("Desktop assistant acceptance message");await assistantComposer.press("Enter");
+  const assistantComposer=desktopPage.getByRole("textbox",{name:"Ask nodemia AI",exact:true});
+  if(!(await assistantComposer.isVisible()))throw new Error("Assistant composer textbox is missing its accessible name.");
+  const assistantComposerForm=desktopPage.locator(".nd-assistant-page .nd-assistant-composer");
+  await assistantComposerForm.getByRole("button",{name:"More actions",exact:true}).click();
+  await desktopPage.getByRole("button",{name:"Attach photo",exact:true}).waitFor({state:"visible",timeout:3000});
+  await desktopPage.getByRole("button",{name:"Feed preferences",exact:true}).waitFor({state:"visible",timeout:3000});
+  await assistantComposerForm.getByRole("button",{name:"More actions",exact:true}).click();
+  await assistantComposer.fill("Desktop assistant acceptance message");
+  await assistantComposerForm.getByRole("button",{name:"Send",exact:true}).waitFor({state:"visible",timeout:3000});
+  await assistantComposer.press("Enter");
   await desktopPage.getByText("Desktop assistant acceptance message",{exact:true}).waitFor({state:"visible",timeout:5000});
   await desktopPage.getByRole("button",{name:"Minimize assistant"}).click();await desktopPage.waitForSelector(".nd-assistant-float-launcher",{timeout:5000});
   await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Reels",exact:true}).click();await desktopPage.waitForSelector(".nr-reels-desktop-stage",{timeout:8000});
