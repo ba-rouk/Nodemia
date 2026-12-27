@@ -814,7 +814,11 @@ try {
   if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
     throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
   await reelOverflowMenu.click({ force: true });
-  await desktopPage.getByRole("button",{name:"Save reel",exact:true}).waitFor({state:"visible",timeout:5000});
+  const reelOptionsDialog = desktopPage.getByRole("dialog", { name: "Post options" });
+  await reelOptionsDialog.waitFor({ state: "visible", timeout: 5000 });
+  // Saved state may differ between the rail item and the post backing the menu.
+  // Accept either accessible action label, but require the save control to be visible.
+  await reelOptionsDialog.getByRole("button", { name: /^(?:Un)?Save reel$/ }).waitFor({ state: "visible", timeout: 5000 });
   await desktopPage.keyboard.press("Escape");
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
     await desktopPage.setViewportSize(viewport);
