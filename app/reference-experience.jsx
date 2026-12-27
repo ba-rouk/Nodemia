@@ -2,55 +2,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ActionIcon from "./action-icon";
+import { icon as renderIcon } from "./icon-system";
 import { resolveFollowId } from "../lib/follow-suggestions";
 
-const paths = {
-  search: <><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4"/></>,
-  heart: <path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z"/>,
-  heartFill: <path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z" fill="currentColor"/>,
-  bookmark: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/>,
-  bookmarkFill: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z" fill="currentColor"/>,
-  message: <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.3-.7L4 20l1.5-4A7.5 7.5 0 1 1 20 11.5Z"/>,
-  send: <><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="m10.1 13.9 5-5"/></>,
-  cart: <><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
-  volume: <><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></>,
-  volumeMute: <><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
-  play: <path d="m8 5 12 7-12 7V5Z" fill="currentColor"/>,
-  chat: <path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.8L3 21l1.8-4.4A8.5 8.5 0 1 1 20.5 11.5Z"/>,
-  home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" fill="currentColor"/>,
-  reels: <><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 9 5 3-5 3V9Z"/><path d="M7 4 10 8M14 4l3 4"/></>,
-  user: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
-  globe: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
-  arrowUpRight: <path d="M7 17 17 7M7 7h10v10"/>,
-  arrowLeft: <path d="m15 18-6-6 6-6M9 12h12"/>,
-  arrowRight: <path d="M5 12h14m-7-7 7 7-7 7"/> ,
-  arrowUp: <path d="M12 19V5m-7 7 7-7 7 7"/> ,
-  arrowDown: <path d="M12 5v14m-7-7 7 7 7-7"/> ,
-  check: <path d="m5 12 4 4L19 6"/>,
-  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></>,
-  refresh: <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
-  phone: <><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></>,
-  monitor: <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
-  sparkle: <><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z"/></>,
-  music: <><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>,
-  plus: <path d="M12 5v14M5 12h14"/>,
-  menu: <path d="M4 6h16M4 12h16M4 18h16"/>,
-  close: <path d="m18 6-12 12M6 6l12 12"/>,
-  key: <><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l2 2M18 5l2 2"/></>,
-  wifi: <path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0M11 15a2 2 0 0 1 2 0M12 19h.01"/>,
-  signal: <path d="M4 19h3V9H4zM10 19h3V6h-3zM16 19h4V3h-4z" fill="currentColor" stroke="none"/>,
-  battery: <><rect x="3" y="6" width="17" height="12" rx="2"/><path d="M22 10v4M6 9h11v6H6z" fill="currentColor" stroke="none"/></>,
-  pencil: <><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/><path d="M13 20h8"/></>,
-  layout: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></>,
-  image: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></>
-};
-
-function Icon({ name, size = 21, className = "" }) {
-  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || null}</svg>;
-}
-
-function StatusBar({ profile = false }) {
+function Icon({ name, size = 21, className = "", filled = false }) {\n  return renderIcon(name, { size, className, filled: filled || /(?:Fill|Active)$/.test(name) });\n}\n\nfunction StatusBar({ profile = false }) {
   return profile
     ? <div className="nr-status nr-profile-status"><span>10:38</span><span className="nr-status-right"><Icon name="key" size={14}/><Icon name="wifi" size={15}/><Icon name="signal" size={15}/><Icon name="battery" size={17}/><span>41%</span></span><i className="nr-island"/></div>
     : <div className="nr-status"><span>9:41</span><span className="nr-status-right"><Icon name="wifi" size={16}/><Icon name="signal" size={16}/><Icon name="battery" size={18}/></span><i className="nr-punch"/></div>;
