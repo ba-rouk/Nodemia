@@ -5,7 +5,11 @@ import ActionIcon from "./action-icon";
 import { icon as renderIcon } from "./icon-system";
 import { resolveFollowId } from "../lib/follow-suggestions";
 
-function Icon({ name, size = 21, className = "", filled = false }) {\n  return renderIcon(name, { size, className, filled: filled || /(?:Fill|Active)$/.test(name) });\n}\n\nfunction StatusBar({ profile = false }) {
+function Icon({ name, size = 21, className = "", filled = false }) {
+  return renderIcon(name, { size, className, filled: filled || /(?:Fill|Active)$/.test(name) });
+}
+
+function StatusBar({ profile = false }) {
   return profile
     ? <div className="nr-status nr-profile-status"><span>10:38</span><span className="nr-status-right"><Icon name="key" size={14}/><Icon name="wifi" size={15}/><Icon name="signal" size={15}/><Icon name="battery" size={17}/><span>41%</span></span><i className="nr-island"/></div>
     : <div className="nr-status"><span>9:41</span><span className="nr-status-right"><Icon name="wifi" size={16}/><Icon name="signal" size={16}/><Icon name="battery" size={18}/></span><i className="nr-punch"/></div>;
