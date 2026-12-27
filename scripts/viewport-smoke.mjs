@@ -3,14 +3,17 @@ import { chromium } from "playwright";
 const baseURL = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
 const widths = [
   { width: 320, height: 568 },
+  { width: 360, height: 640 },
   { width: 360, height: 800 },
   { width: 390, height: 844 },
   { width: 430, height: 932 },
+  { width: 768, height: 1024 },
   { width: 768, height: 900 },
   { width: 900, height: 700 },
   { width: 1024, height: 768 },
   { width: 1280, height: 800 },
-  { width: 1440, height: 900 }
+  { width: 1440, height: 900 },
+  { width: 180, height: 320 } // 200% zoom equivalent of a 360px CSS viewport
 ];
 
 const now = Math.floor(Date.now() / 1000);
@@ -145,16 +148,91 @@ try {
   if(mobileHomeHierarchy.categoryHeight>48||mobileHomeHierarchy.chipHeight>34||mobileHomeHierarchy.storyWidth<70||mobileHomeHierarchy.storyHeight<70)
     throw new Error("Mobile Home hierarchy should keep categories compact and story tiles larger: "+JSON.stringify(mobileHomeHierarchy));
 
-  for (const viewport of widths) {
-    await page.setViewportSize(viewport);
-    await page.waitForTimeout(250);
-    const dimensions = await page.evaluate(() => ({
+  const typePage=await context.newPage();
+  try {
+    await typePage.goto(baseURL + "/?dev=1#/dev/type", { waitUntil: "domcontentloaded" });
+    await typePage.waitForSelector(".nd-type-dev-page .nd-type-demo", { timeout: 10000 });
+    await typePage.evaluate(()=>document.fonts.ready);
+    const typeViewports=[
+      {width:360,height:640},{width:390,height:844},
+      {width:768,height:1024},{width:1440,height:900}
+    ];
+    for(const theme of ["light","dark"]){
+      await typePage.evaluate(value=>{
+        document.documentElement.dataset.theme=value;
+        document.documentElement.style.colorScheme=value;
+      },theme);
+      for(const viewport of typeViewports){
+        await typePage.setViewportSize(viewport);
+        await typePage.waitForTimeout(100);
+        const audit=await typePage.evaluate(()=>{
+          const root=document.documentElement;
+          const body=getComputedStyle(document.body);
+          const input=document.querySelector(".nd-type-demo input.t-input");
+          const appbar=document.querySelector(".nd-type-demo .t-appbar");
+          const title=document.querySelector(".nd-type-demo .t-title");
+          const section=document.querySelector(".nd-type-demo .t-section");
+          const code=document.querySelector(".nd-type-demo pre");
+          const codeFace=code?getComputedStyle(code).fontFamily:"";
+          const prose=document.querySelector(".nd-type-demo .prose");
+          return {
+            width:root.clientWidth,scrollWidth:root.scrollWidth,
+            bodyFont:body.fontFamily,codeFont:codeFace,
+            inputSize:input?parseFloat(getComputedStyle(input).fontSize):0,
+            appbarSize:appbar?parseFloat(getComputedStyle(appbar).fontSize):0,
+            titleSize:title?parseFloat(getComputedStyle(title).fontSize):0,
+            sectionSize:section?parseFloat(getComputedStyle(section).fontSize):0,
+            codeWrap:code?getComputedStyle(code).whiteSpace:"",
+            hasParagraph:!!prose?.querySelector("p"),
+            hasList:!!prose?.querySelector("ul li"),
+            hasOrdered:!!prose?.querySelector("ol li"),
+            hasInlineCode:!!prose?.querySelector("code"),
+            hasLink:prose?.querySelector("a")?.rel==="noopener noreferrer",
+            hasQuote:!!prose?.querySelector("blockquote")
+          };
+        });
+        if(audit.scrollWidth>audit.width+1)throw new Error("Typography dev page horizontal overflow in "+theme+" at "+viewport.width+"x"+viewport.height+": "+JSON.stringify(audit));
+        if(audit.inputSize<16||audit.appbarSize<16||audit.titleSize<19||audit.sectionSize<12||audit.codeWrap!=="pre-wrap"||!audit.hasParagraph||!audit.hasList||!audit.hasOrdered||!audit.hasInlineCode||!audit.hasLink||!audit.hasQuote)
+          throw new Error("Typography dev preview failed role or rich-text checks in "+theme+" at "+viewport.width+"x"+viewport.height+": "+JSON.stringify(audit));
+      }
+    }
+    await typePage.setViewportSize({width:360,height:640});
+    await typePage.evaluate(()=>{document.documentElement.style.fontSize="200%";});
+    const zoomAudit=await typePage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+    if(zoomAudit.scrollWidth>zoomAudit.width+1)throw new Error("Typography dev page overflows at 200% root font size: "+JSON.stringify(zoomAudit));
+  } finally {
+    await typePage.close();
+  }
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-stories-row", { timeout: 10000 });
+
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(value => {
+      document.documentElement.dataset.theme = value;
+      document.documentElement.style.colorScheme = value;
+    }, theme);
+    for (const viewport of widths) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(250);
+      const dimensions = await page.evaluate(() => ({
+        innerWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth
+      }));
+      if (dimensions.documentWidth > dimensions.innerWidth + 1 || dimensions.bodyWidth > dimensions.innerWidth + 1) {
+        throw new Error("Horizontal page overflow in " + theme + " theme at " + viewport.width + "x" + viewport.height + ": " + JSON.stringify(dimensions));
+      }
+    }
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const largeTextDimensions = await page.evaluate(() => ({
       innerWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
       bodyWidth: document.body.scrollWidth
     }));
-    if (dimensions.documentWidth > dimensions.innerWidth + 1 || dimensions.bodyWidth > dimensions.innerWidth + 1) {
-      throw new Error("Horizontal page overflow at " + viewport.width + "px: " + JSON.stringify(dimensions));
+    await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
+    if (largeTextDimensions.documentWidth > largeTextDimensions.innerWidth + 1 || largeTextDimensions.bodyWidth > largeTextDimensions.innerWidth + 1) {
+      throw new Error("Horizontal page overflow with 200% root text sizing in " + theme + " theme: " + JSON.stringify(largeTextDimensions));
     }
   }
 
@@ -500,20 +578,20 @@ try {
   await page.waitForSelector(".nr-reels-page .nr-reels-feed", { timeout: 8000 });
   const mobileReel=page.locator(".nr-reel-item").first();
   await mobileReel.waitFor({state:"visible",timeout:8000});
-  const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail .nr-reel-more");
+  const mobileReelMenu=mobileReel.locator(".nr-reel-category-actions .nr-reel-category-more");
   if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible()))
-    throw new Error("Mobile Reels right rail must show its three-dot menu below Save.");
+    throw new Error("Mobile Reels category row must show its three-dot menu beside business actions.");
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
-    const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more"),rail=document.querySelector(".nr-reel-action-rail");
-    const m=menu?.getBoundingClientRect(),rr=rail?.getBoundingClientRect();
+    const menu=row?.querySelector(".nr-reel-category-more");
+    const m=menu?.getBoundingClientRect();
     const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
-    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
+    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInCategoryRow:!!menu&&menu.parentElement===row,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
   });
   if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
+  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInCategoryRow||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
     throw new Error("Mobile Reels actions must stay capped and More must remain visible inside the frame: "+JSON.stringify(mobileReelAudit));
   if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
     throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
@@ -594,8 +672,16 @@ try {
   await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Open AI assistant"}).click();
   await desktopPage.waitForSelector(".nd-assistant-page",{timeout:8000});
   if(await desktopPage.locator(".nd-unified-nav-wrap").isVisible().catch(()=>false))throw new Error("Mobile dock appeared on desktop assistant page.");
-  const assistantComposer=desktopPage.locator(".nd-assistant-page .nd-assistant-composer input");
-  await assistantComposer.fill("Desktop assistant acceptance message");await assistantComposer.press("Enter");
+  const assistantComposer=desktopPage.getByRole("textbox",{name:"Ask nodemia AI",exact:true});
+  if(!(await assistantComposer.isVisible()))throw new Error("Assistant composer textbox is missing its accessible name.");
+  const assistantComposerForm=desktopPage.locator(".nd-assistant-page .nd-assistant-composer");
+  await assistantComposerForm.getByRole("button",{name:"More actions",exact:true}).click();
+  await desktopPage.getByRole("button",{name:"Attach photo",exact:true}).waitFor({state:"visible",timeout:3000});
+  await desktopPage.getByRole("button",{name:"Feed preferences",exact:true}).waitFor({state:"visible",timeout:3000});
+  await assistantComposerForm.getByRole("button",{name:"More actions",exact:true}).click();
+  await assistantComposer.fill("Desktop assistant acceptance message");
+  await assistantComposerForm.getByRole("button",{name:"Send",exact:true}).waitFor({state:"visible",timeout:3000});
+  await assistantComposer.press("Enter");
   await desktopPage.getByText("Desktop assistant acceptance message",{exact:true}).waitFor({state:"visible",timeout:5000});
   await desktopPage.getByRole("button",{name:"Minimize assistant"}).click();await desktopPage.waitForSelector(".nd-assistant-float-launcher",{timeout:5000});
   await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Reels",exact:true}).click();await desktopPage.waitForSelector(".nr-reels-desktop-stage",{timeout:8000});
@@ -711,15 +797,40 @@ try {
   const lightSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance") }));
   if (lightSelection.theme !== "light" || lightSelection.stored !== "light") throw new Error("Light appearance did not restore and persist: " + JSON.stringify(lightSelection));
   await assertProfileThemeContrast(desktopPage,"light");
+  await desktopPage.setViewportSize({width:1280,height:720});
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
+  // Move the pointer off the desktop sidebar so its hover-expanded panel cannot cover Reels controls.
+  await desktopPage.mouse.move(720, 420);
+  await desktopPage.waitForTimeout(250);
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
-  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-action-rail .nr-reel-more");
-  if(await reelOverflowMenu.count()!==1)throw new Error("Reels right rail is missing the three-dot options button below Save.");
+  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-actions .nr-reel-category-more");
+  await reelOverflowMenu.waitFor({state:"attached",timeout:8000});
+  if(await reelOverflowMenu.count()!==1)throw new Error("Reels business action row is missing its three-dot options button.");
+  const railSave=firstDesktopReel.locator(".nr-reel-action-rail button[aria-label='Save reel']");
+  const railMore=firstDesktopReel.locator(".nr-reel-action-rail button.nr-reel-more");
+  if(await railSave.count()!==1||await railMore.count()!==1)throw new Error("Reels rail must keep More directly below Save.");
+  const saveBox=await railSave.boundingBox(),moreBox=await railMore.boundingBox();
+  if(!saveBox||!moreBox||moreBox.y<saveBox.y+saveBox.height-1)throw new Error("Reels rail More action is not below Save.");
   const reelInlineActions=firstDesktopReel.locator(".nr-reel-category-actions>.nd-action-icon");
   if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category actions beside its rail menu.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
+  const reelActionColorAudit=await desktopPage.evaluate(()=>{
+    const inspect=tone=>{
+      const node=[...document.querySelectorAll('.nr-reel-category-actions .nd-action-icon[data-tone="'+tone+'"]')].find(item=>!item.classList.contains("is-text-only"));
+      if(!node)return null;
+      const probe=document.createElement("span");
+      probe.style.color="var(--act-"+tone+")";
+      document.body.appendChild(probe);
+      const expected=getComputedStyle(probe).color;
+      probe.remove();
+      return {label:node.getAttribute("aria-label"),actual:getComputedStyle(node).color,expected};
+    };
+    return {cart:inspect("violet"),book:inspect("orange"),listen:inspect("magenta")};
+  });
+  if(["cart","book","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
+    throw new Error("Reels Cart/Book/Listen action colors do not match their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
@@ -729,8 +840,26 @@ try {
   });
   if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
     throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
+  const reelMenuProbe=await reelOverflowMenu.evaluate(node=>{
+    const rect=node.getBoundingClientRect();
+    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+    const hit=document.elementFromPoint(x,y);
+    const propsKey=Object.keys(node).find(key=>key.startsWith("__reactProps$"));
+    const chain=[];
+    for(let current=node;current&&chain.length<6;current=current.parentElement){
+      const style=getComputedStyle(current);
+      chain.push({tag:current.tagName,cls:typeof current.className==="string"?current.className:"",pointerEvents:style.pointerEvents,overflow:style.overflow,zIndex:style.zIndex,rect:current.getBoundingClientRect().toJSON()});
+    }
+    return {rect:rect.toJSON(),visible:!!(rect.width&&rect.height),hit:hit?{tag:hit.tagName,cls:typeof hit.className==="string"?hit.className:"",same:hit===node,inside:node.contains(hit)}:null,hasReactClick:typeof node[propsKey]?.onClick==="function",chain};
+  });
+  console.log("REEL_MENU_PROBE "+JSON.stringify({...reelMenuProbe,viewportWidth:await desktopPage.evaluate(()=>innerWidth),shell:await desktopPage.evaluate(()=>document.documentElement.dataset.shell)}));
+  if(!reelMenuProbe.hit?.same&&!reelMenuProbe.hit?.inside)throw new Error("Reels overflow button is covered at its click point: "+JSON.stringify(reelMenuProbe));
   await reelOverflowMenu.click();
-  await desktopPage.getByRole("button",{name:"Save reel",exact:true}).waitFor({state:"visible",timeout:5000});
+  const reelOptionsDialog = desktopPage.getByRole("dialog", { name: "Post options" });
+  await reelOptionsDialog.waitFor({ state: "visible", timeout: 5000 });
+  // Saved state may differ between the rail item and the post backing the menu.
+  // Accept either accessible action label, but require the save control to be visible.
+  await reelOptionsDialog.getByRole("button", { name: /^(?:Un)?Save reel$/ }).waitFor({ state: "visible", timeout: 5000 });
   await desktopPage.keyboard.press("Escape");
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
     await desktopPage.setViewportSize(viewport);
@@ -767,10 +896,25 @@ try {
   if (wideTouch.shell !== "mobile" || wideTouch.sidebarDisplay !== "none" || wideTouch.navDisplay === "none" || wideTouch.notificationsDisplay !== "none" || wideTouch.documentWidth > wideTouch.width + 1 || wideTouch.viewportLeft !== 0) {
     throw new Error("1024px touch tablet did not retain the mobile shell: " + JSON.stringify(wideTouch));
   }
+  await tabletPage.setViewportSize({width:768,height:1024});
+  await tabletPage.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
+  await tabletPage.waitForSelector(".nr-reel-item",{timeout:8000});
+  const mobileReelMore=tabletPage.locator(".nr-reel-item").first().locator(".nr-reel-category-more");
+  await mobileReelMore.waitFor({state:"visible",timeout:8000});
+  const mobileReelHit=await mobileReelMore.evaluate(node=>{
+    const rect=node.getBoundingClientRect(),nav=document.querySelector(".nd-unified-nav-wrap")?.getBoundingClientRect();
+    const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+    return {rect:rect.toJSON(),nav:nav?.toJSON(),hit:hit?{tag:hit.tagName,cls:typeof hit.className==="string"?hit.className:"",same:hit===node,inside:node.contains(hit)}:null};
+  });
+  if(!mobileReelHit.nav||mobileReelHit.rect.bottom>mobileReelHit.nav.top-2||(!mobileReelHit.hit?.same&&!mobileReelHit.hit?.inside))
+    throw new Error("Mobile Reels overflow button is under the navigation or not hit-testable: "+JSON.stringify(mobileReelHit));
+  await mobileReelMore.click();
+  await tabletPage.getByRole("dialog",{name:"Post options"}).waitFor({state:"visible",timeout:5000});
+  await tabletPage.keyboard.press("Escape");
   await tabletContext.close();
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
-  process.stdout.write("Viewport smoke checks passed: 320x568, 360x800, 390x844, 430x932, 768x900, 900x700, 1024x768, 1280x800 and 1440x900; mobile/desktop shell lock, feed, notifications, story overlay and Reels.\\n");
+  process.stdout.write("Viewport smoke checks passed: required 360x640, 390x844, 768x1024 and 1440x900 plus 200% zoom-equivalent 180x320; both themes, horizontal overflow, mobile/desktop shell lock, feed, notifications, story overlay and Reels.\\n");
 } finally {
   await browser.close();
 }

@@ -38,8 +38,8 @@ try{
   const firstPost=page.locator('.nd-post-card').first();
   if(await firstPost.getByText('See more comments',{exact:true}).count())throw new Error('The unwanted inline See more comments control is present.');
   const commentAction=firstPost.locator('button[aria-label^="Comments"]');
-  const iconStroke=await commentAction.locator('svg').getAttribute('stroke-width');
-  if(Number(iconStroke)<1.7||Number(iconStroke)>2.05)throw new Error('Post icon stroke width is outside the shared 1.75–2px range: '+iconStroke);
+  const iconStroke=await commentAction.locator('svg').evaluate(node=>Number.parseFloat(getComputedStyle(node).strokeWidth));
+  if(!Number.isFinite(iconStroke)||iconStroke<1.7||iconStroke>2.05)throw new Error('Post icon stroke width is outside the shared 1.75–2px range: '+iconStroke);
   await commentAction.click();await page.getByRole('dialog',{name:'Comments'}).waitFor({state:'visible',timeout:8000});
   await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
 

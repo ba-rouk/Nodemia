@@ -2,52 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ActionIcon from "./action-icon";
+import { icon as renderIcon } from "./icon-system";
 import { resolveFollowId } from "../lib/follow-suggestions";
 
-const paths = {
-  search: <><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4"/></>,
-  heart: <path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z"/>,
-  heartFill: <path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z" fill="currentColor"/>,
-  bookmark: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/>,
-  bookmarkFill: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z" fill="currentColor"/>,
-  message: <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.3-.7L4 20l1.5-4A7.5 7.5 0 1 1 20 11.5Z"/>,
-  send: <><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="m10.1 13.9 5-5"/></>,
-  cart: <><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
-  volume: <><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></>,
-  volumeMute: <><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
-  play: <path d="m8 5 12 7-12 7V5Z" fill="currentColor"/>,
-  chat: <path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.8L3 21l1.8-4.4A8.5 8.5 0 1 1 20.5 11.5Z"/>,
-  home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" fill="currentColor"/>,
-  reels: <><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 9 5 3-5 3V9Z"/><path d="M7 4 10 8M14 4l3 4"/></>,
-  user: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
-  globe: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
-  arrowUpRight: <path d="M7 17 17 7M7 7h10v10"/>,
-  arrowLeft: <path d="m15 18-6-6 6-6M9 12h12"/>,
-  arrowRight: <path d="M5 12h14m-7-7 7 7-7 7"/> ,
-  arrowUp: <path d="M12 19V5m-7 7 7-7 7 7"/> ,
-  arrowDown: <path d="M12 5v14m-7-7 7 7 7-7"/> ,
-  check: <path d="m5 12 4 4L19 6"/>,
-  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></>,
-  refresh: <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
-  phone: <><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></>,
-  monitor: <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
-  sparkle: <><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z"/></>,
-  music: <><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>,
-  plus: <path d="M12 5v14M5 12h14"/>,
-  menu: <path d="M4 6h16M4 12h16M4 18h16"/>,
-  close: <path d="m18 6-12 12M6 6l12 12"/>,
-  key: <><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l2 2M18 5l2 2"/></>,
-  wifi: <path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0M11 15a2 2 0 0 1 2 0M12 19h.01"/>,
-  signal: <path d="M4 19h3V9H4zM10 19h3V6h-3zM16 19h4V3h-4z" fill="currentColor" stroke="none"/>,
-  battery: <><rect x="3" y="6" width="17" height="12" rx="2"/><path d="M22 10v4M6 9h11v6H6z" fill="currentColor" stroke="none"/></>,
-  pencil: <><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/><path d="M13 20h8"/></>,
-  layout: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></>,
-  image: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></>
-};
-
-function Icon({ name, size = 21, className = "" }) {
-  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || null}</svg>;
+function Icon({ name, size = 21, className = "", filled = false }) {
+  return renderIcon(name, { size, className, filled: filled || /(?:Fill|Active)$/.test(name) });
 }
 
 function StatusBar({ profile = false }) {
@@ -77,7 +36,7 @@ const REEL_ITEMS = [
   {id:"design-lab-course",account:"Design Lab Rwanda",initials:"DL",verified:false,title:"Product Design Foundations",caption:"Beginner-friendly product design course · 6 weeks.",category:"Education",type:"education",likes:744,comments:22,shares:8,scene:"design",price:"90,000 RWF",videoSrc:"",chatTarget:"education"},
   {id:"kigali-makers",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"business",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"},
   {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",videoSrc:"",chatTarget:"creator"},
-  {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"ordinary",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"music"},
+  {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"music",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"music"},
   {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"},
   {id:"video-demo",account:"nodemia sample",initials:"N",verified:false,title:"Video playback test",caption:"A sample clip for checking reel playback, pause controls and sound settings.",category:"Video demo",type:"ordinary",likes:28,comments:4,shares:2,scene:"local",price:"",videoSrc:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",videoPoster:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"},
   {id:"sintel-demo",account:"Blender Foundation sample",initials:"BF",verified:false,title:"Sintel trailer sample",caption:"A public Blender Foundation trailer clip used for video testing. © Blender Foundation · CC BY 3.0.",category:"Animation",type:"ordinary",likes:14,comments:2,shares:1,scene:"design",price:"",videoSrc:"https://media.w3.org/2010/05/sintel/trailer.mp4",videoPoster:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
@@ -329,7 +288,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     setCommentReel(item.id);
     onOpenSheet?.({
       title:"Comments",
-      render:()=> <div className="nr-reel-comments-list">{(comments[item.id]||[]).map((comment,index)=><p key={index}><b>You</b> {comment}</p>)}{!(comments[item.id]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div>,
+      render:()=> <div className="nr-reel-comments-list">{(comments[item.id]||[]).map((comment,index)=><p className="prose" key={index}><b>You</b> {comment}</p>)}{!(comments[item.id]||[]).length?<p className="nr-reel-no-comments">Be the first to comment.</p>:null}</div>,
       footer:<form onSubmit={event=>{addComment(event);setCommentReel(null);onCloseSheet?.();}}><input aria-label="Write a comment" value={commentDraft} onChange={event=>setCommentDraft(event.target.value)} placeholder="Add a comment…"/><button type="submit" disabled={!commentDraft.trim()}>Post</button></form>,
       onClose:()=>setCommentReel(null)
     });
@@ -366,7 +325,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
             <div className="nr-reel-desktop-header-actions">
               <button type="button" aria-label={muted?"Unmute reel":"Mute reel"} onClick={toggleMute}><Icon name={muted?"volumeMute":"volume"} size={20}/></button>
               <button type="button" aria-label={(paused[item.id]??false)?"Play reel":"Pause reel"} onClick={()=>togglePlayback(item)}><Icon name={(paused[item.id]??false)?"play":"pause"} size={20}/></button>
-              <button type="button" aria-label="Post options" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget.closest(".nr-reel-frame"))}><Icon name="more" size={20}/></button>
+              <button type="button" aria-label="Post options" onClick={event=>onOpenPostMenu(item.sourcePost||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments},event.currentTarget)}><Icon name="more" size={20}/></button>
             </div>
           </header>
           <div className={"nr-reel-visual nr-scene-" + item.scene + ((paused[item.id] ?? false) ? " is-paused" : "")}
@@ -392,22 +351,23 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
               <small>{item.category} · {item.title}</small>
               <div className="nr-reel-category-actions">
                 {item.type==="product" ? <><ActionIcon type="cart" label="Add to cart" onClick={()=>selectAction("Cart",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/><ActionIcon type="buy" label="Buy now" textOnly onClick={()=>selectAction("Buy",item)}/></> : null}
-                {item.type==="hotel" ? <><ActionIcon type="check" label="Check availability" textOnly onClick={()=>selectAction("Check",item)}/><ActionIcon type="book" label="Book" textOnly onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
-                {item.type==="service" ? <><ActionIcon type="quote" label="Request a quote" textOnly onClick={()=>selectAction("Quote",item)}/><ActionIcon type="appointment" label="Book appointment" textOnly onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="hotel" ? <><ActionIcon type="check" label="Check availability" textOnly onClick={()=>selectAction("Check",item)}/><ActionIcon type="book" label="Book" onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="service" ? <><ActionIcon type="quote" label="Request a quote" textOnly onClick={()=>selectAction("Quote",item)}/><ActionIcon type="appointment" label="Book appointment" onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="event" ? <><ActionIcon type="register" label="Register" textOnly onClick={()=>selectAction("Register",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="education" ? <><ActionIcon type="explore" label="Explore course" textOnly onClick={()=>selectAction("Course",item)}/><ActionIcon type="enrol" label="Enrol" textOnly onClick={()=>selectAction("Enrol",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="business" ? <><ActionIcon type="details" label="View details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="music" ? <ActionIcon type="listen" label={"Listen: "+item.title} onClick={()=>selectAction("Listen",item)}/> : null}
                 {(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).slice(0,Math.max(0,3-({product:3,hotel:3,service:3,event:2,education:3,business:2,music:1}[item.type]||0))).map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link"),href=String(link.url||link.href||"");const safe=/^https:\/\//i.test(href);const linkType=reelLinkType(link);return <ActionIcon key={link.id||index} type={linkType} label={label} textOnly={!["cart","chat","listen"].includes(linkType)} href={safe?href:undefined} disabled={!safe}/>;})}
 
+<button type="button" className="nr-reel-category-more icon-btn" aria-label="More reel options" title="More reel options" onClick={event=>onOpenPostMenu({...((item.sourcePost)||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments,links:item.links||[],linkButtons:item.linkButtons||[]}),isReel:true},event.currentTarget)}><Icon name="ellipsis" size={20}/></button>
               </div>
             </div>
             <aside className="nr-reel-action-rail" aria-label="Reel actions">
-              <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={21}/><b>{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
-              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b>{formatReelCount(item.comments)}</b></button>
-              <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b>{formatReelCount(item.shares)}</b></button>
-              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>onToggleSaved(item.id,!saved[item.id])}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button>
-              <button type="button" className="nr-reel-more" aria-label="More reel options" title="More reel options" onClick={event=>onOpenPostMenu({...((item.sourcePost)||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments,links:item.links||[],linkButtons:item.linkButtons||[]}),isReel:true},event.currentTarget.closest(".nr-reel-frame"))}><Icon name="more" size={21}/></button>
+              <button className={liked[item.id]?"is-liked":""} aria-label="Like reel" aria-pressed={!!liked[item.id]} title="Like" onClick={()=>toggleLike(item)}><Icon name={liked[item.id]?"heartFill":"heart"} size={21}/><b className="t-count">{formatReelCount(item.likes+(liked[item.id]?1:0))}</b></button>
+              <button type="button" aria-label="Open comments" title="Comments" onClick={()=>openComments(item)}><Icon name="message" size={21}/><b className="t-count">{formatReelCount(item.comments)}</b></button>
+              <button type="button" aria-label="Share reel" title="Share" onClick={()=>share(item)}><Icon name="send" size={21}/><b className="t-count">{formatReelCount(item.shares)}</b></button>
+              <button type="button" className={saved[item.id]?"is-saved":""} aria-label={saved[item.id]?"Unsave reel":"Save reel"} aria-pressed={!!saved[item.id]} title={saved[item.id]?"Unsave reel":"Save reel"} onClick={()=>onToggleSaved(item.id,!saved[item.id])}><Icon name={saved[item.id]?"bookmarkFill":"bookmark"} size={21}/><b>{saved[item.id]?"Saved":"Save"}</b></button><button type="button" className="nr-reel-more" aria-label="More reel options" title="More reel options" onClick={event=>onOpenPostMenu({...((item.sourcePost)||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments,links:item.links||[],linkButtons:item.linkButtons||[]}),isReel:true},event.currentTarget)}><Icon name="ellipsis" size={21}/></button>
+              
             </aside>
           </div>
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
@@ -590,7 +550,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>; };
 
   const Profile = () => <div className="nr-profile-page">
-    <header className="nr-profile-header"><div className="nr-profile-header-photo" aria-hidden="true">{profilePhoto?<img src={profilePhoto} alt=""/>:null}</div><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={String(profileName||"Profile")+" photo"} onError={event=>{event.currentTarget.style.display="none";}}/>:String(profileName||"Nodemia").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()}</div><div className="nr-profile-name">{profileName||"Nodemia"}</div>{String(profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio" title={String(profileBio).trim()}>{String(profileBio).trim()}</div>:null}
+    <header className="nr-profile-header"><div className="nr-profile-header-photo" aria-hidden="true">{profilePhoto?<img src={profilePhoto} alt=""/>:null}</div><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={String(profileName||"Profile")+" photo"} onError={event=>{event.currentTarget.style.display="none";}}/>:String(profileName||"Nodemia").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()}</div><div className="nr-profile-name">{profileName||"Nodemia"}</div>{String(profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileBio).trim()}>{String(profileBio).trim()}</div>:null}
       <div className="nr-profile-stats"><div><strong>{Number.isFinite(profilePostCount)?profilePostCount:24}</strong><small>Posts</small></div><button type="button" className="nr-profile-stat" onClick={()=>go("/followers")}><strong>536</strong><small>Followers</small></button><button type="button" className="nr-profile-stat" onClick={()=>go("/following")}><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></button></div>
       <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>Business Studio</button>:null}</div>
 

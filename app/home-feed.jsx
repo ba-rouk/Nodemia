@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { icon as renderIcon } from "./icon-system";
 
 const STORIES = [
   { id: "mugambi", name: "mugambi", initials: "MN", tone: "emerald", note: "A new creator story preview" },
@@ -39,43 +40,9 @@ const SUGGESTED_POSTS = [
 ];
 
 function FeedIcon({ name, filled = false }) {
-  const common = {
-    viewBox: "0 0 24 24",
-    fill: filled ? "currentColor" : "none",
-    stroke: "currentColor",
-    strokeWidth: 1.9,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": true,
-  };
-
-  if (name === "plus") {
-    return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
-  }
-  if (name === "search") {
-    return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.2 4.2" /></svg>;
-  }
-  if (name === "heart") {
-    return <svg {...common}><path d="M20.8 8.7c0 4.6-8.8 10.1-8.8 10.1S3.2 13.3 3.2 8.7a4.5 4.5 0 0 1 8.8-1.3 4.5 4.5 0 0 1 8.8 1.3Z" /></svg>;
-  }
-  if (name === "comment") {
-    return <svg {...common}><path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z" /></svg>;
-  }
-  if (name === "send") {
-    return <svg {...common}><path d="m21 3-7.5 18-3.2-7.3L3 10.5 21 3Z" /><path d="m10.3 13.7 5-5" /></svg>;
-  }
-  if (name === "bookmark") {
-    return <svg {...common}><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z" /></svg>;
-  }
-  if (name === "close") {
-    return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
-  }
-  if (name === "arrow") {
-    return <svg {...common}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
-  }
-  return <svg {...common}><circle cx="12" cy="12" r="8" /></svg>;
+  const aliases = { comment: "message-circle", close: "x", arrow: "chevron-right" };
+  return renderIcon(aliases[name] || name, { size:20, filled });
 }
-
 function Wordmark() {
   return (
     <h1 className="home-wordmark" aria-label="Nodemia">

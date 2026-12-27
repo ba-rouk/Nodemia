@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
 import ActionIcon from "./action-icon";
+import { icon as renderIcon } from "./icon-system";
+import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
@@ -133,11 +135,23 @@ class RouteErrorBoundary extends React.Component {
 
 function AssistantComposer({onSubmit,onMenu}) {
  const [draft,setDraft]=useState("");
- return <form className="nd-assistant-composer" onSubmit={e=>{e.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
-  <button type="button" aria-label="More actions" onClick={onMenu}>＋</button>
-  <input key="stable-ai-popup-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ask nodemia AI" autoComplete="off"/>
-  <button type="button" aria-label="Microphone">♩</button>
-  <button type="submit" aria-label="Send">➤</button>
+ const [speechAvailable,setSpeechAvailable]=useState(false);
+ const recognitionRef=useRef(null);
+ useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
+ function dictate(continuous=false){
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Speech)return;
+  try{recognitionRef.current?.stop();}catch{}
+  const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+  recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)setDraft(value=>(value?value.trimEnd()+" ":"")+transcript);};
+  recognitionRef.current=recognition;
+  try{recognition.start();}catch{}
+ }
+ return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
+  <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu}><Icon name="plus" size={24}/></button>
+  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off"/>
+  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)}><Icon name="mic" size={24}/></button>:null}
+  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send"><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
  </form>;
 }
 function NewMessageComposer({contacts,onChoose}) {
@@ -195,7 +209,7 @@ function SearchBar({ value, onChange, placeholder = "Search", rightAction, right
   useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),150);return()=>clearTimeout(timer);},[draft,value,onChange]);
   return <div className="nd-search-line nd-stable-search">
     <Icon name="search"/>
-    <input key="stable-search-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onKeyDown={onKeyDown} onBlur={()=>{onChange(draft);onBlur();}} placeholder={placeholder} autoComplete="off"/>
+    <input key="stable-search-input" className="t-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onKeyDown={onKeyDown} onBlur={()=>{onChange(draft);onBlur();}} placeholder={placeholder} autoComplete="off"/>
     {showClear&&draft?<button type="button" onClick={()=>{setDraft("");onChange("");onClear();}} aria-label="Clear search"><Icon name="close"/></button>:null}
     {rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}
   </div>;
@@ -205,7 +219,7 @@ function AIInput({ value, onChange }) {
   const [draft,setDraft]=useState(value||"");
   useEffect(()=>{setDraft(value||"");},[value]);
   useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),180);return()=>clearTimeout(timer);},[draft,value,onChange]);
-  return <input key="stable-ai-input" type="text" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
+  return <input key="stable-ai-input" className="t-input" type="text" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
 }
 function CommentInput({ initials, onSubmit, onNotify }) {
   const [draft,setDraft]=useState("");
@@ -232,27 +246,33 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
   </form>;
 }
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
-  return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p>{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
+  return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach, onVoice }) {
+function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach }) {
   const inputRef=useRef(null);
+  const recognitionRef=useRef(null);
+  const [speechAvailable,setSpeechAvailable]=useState(false);
+  useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
   useEffect(()=>{
     if(!focusAtEnd||!value)return;
-    const frame=window.requestAnimationFrame(()=>{
-      const input=inputRef.current;
-      if(!input)return;
-      input.focus();
-      const end=input.value.length;
-      input.setSelectionRange(end,end);
-    });
+    const frame=window.requestAnimationFrame(()=>{const input=inputRef.current;if(!input)return;input.focus();const end=input.value.length;input.setSelectionRange(end,end);});
     return ()=>window.cancelAnimationFrame(frame);
   },[focusAtEnd]);
-  function submit(e){e.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
+  function dictate(continuous=false){
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Speech)return;
+    try{recognitionRef.current?.stop();}catch{}
+    const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+    recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)onDraftChange((value?String(value).trimEnd()+" ":"")+transcript);};
+    recognitionRef.current=recognition;
+    try{recognition.start();}catch{}
+  }
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
   return <form className="nd-chat-composer" onSubmit={submit}>
-    <button type="button" className="nd-composer-icon nd-composer-attach" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus"/></button>
-    <input ref={inputRef} value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
-    <button type="button" className="nd-composer-icon nd-composer-mic" onClick={onVoice} aria-label="Record voice message"><Icon name="mic"/></button>
-    <button type="submit" className="nd-composer-icon nd-send-message" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="send"/></button>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus" size={24}/></button>
+    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
+    {String(value||"").trim()?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
 }
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
@@ -263,7 +283,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
       <div className="nd-profile-top"><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
       <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label="Choose profile photo">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"} onError={e=>{e.currentTarget.style.display="none";}}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","gallery")} aria-label="Change profile photo">⌖</button>:null}</div>
       <h1>{name} {verified?<Verified/>:null}</h1>
-      <p className="nd-profile-bio nd-profile-bio-compact">{String(bio||"").trim()||"Add a short bio"}</p>
+      <p className="nd-profile-bio nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p>
       <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
       <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
     </div>
@@ -271,7 +291,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
       <div className="nd-profile-desktop-top"><button onClick={onAccount}>@{handle} ▾</button>{own?<button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button>:null}</div>
       <div className="nd-profile-desktop-row">
         <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
-        <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p className="nd-profile-bio-compact">{String(bio||"").trim()||"Add a short bio"}</p></div>
+        <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p className="nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p></div>
         <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
       </div>
       {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
@@ -292,59 +312,84 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
   </div>;
 }
 
-function Icon({ name, size = 21, filled = false }) {
-  const p = { viewBox: "0 0 24 24", width: size, height: size, fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
-  const path = {
-    plus:<path d="M12 5v14M5 12h14"/>, search:<><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></>,
-    heart:<path d="M20.8 8.7c0 4.6-8.8 10.1-8.8 10.1S3.2 13.3 3.2 8.7a4.5 4.5 0 0 1 8.8-1.3 4.5 4.5 0 0 1 8.8 1.3Z"/>,
-    comment:<path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/>,
-    send:<path d="m21 3-7.5 18-3.2-7.3L3 10.5 21 3Z"/>, bookmark:<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/>,
-    home:<><path d="m3 10 9-7 9 7v9.5A1.5 1.5 0 0 1 19.5 21h-15A1.5 1.5 0 0 1 3 19.5V10Z"/><path d="M9 21v-6.5A1.5 1.5 0 0 1 10.5 13h3a1.5 1.5 0 0 1 1.5 1.5V21"/></>,
-    homeActive:<path d="M3 10 12 3l9 7v9.5a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 19.5V10Zm6 11v-6.5A1.5 1.5 0 0 1 10.5 13h3a1.5 1.5 0 0 1 1.5 1.5V21Z" fill="currentColor" stroke="none" fillRule="evenodd"/>,
-    reels:<><circle cx="12" cy="12" r="9"/><path d="m10 8.5 6 3.5-6 3.5v-7Z" fill="currentColor" stroke="none"/></>,
-    reelsActive:<path d="M6 2.8H18A3.2 3.2 0 0 1 21.2 6V18A3.2 3.2 0 0 1 18 21.2H6A3.2 3.2 0 0 1 2.8 18V6A3.2 3.2 0 0 1 6 2.8ZM10 8.3V15.7L16.2 12 10 8.3Z" fill="currentColor" stroke="none" fillRule="evenodd"/>,
-    user:<><circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"/></>,
-    edit:<><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z"/><path d="m14.8 6 3.2 3.2"/></>,
-    menu:<path d="M4 6h16M4 12h16M4 18h16"/>, close:<path d="m6 6 12 12M18 6 6 18"/>, back:<path d="M19 12H5m7 7-7-7 7-7"/>, arrowRight:<path d="M5 12h14m-7-7 7 7-7 7"/>, check:<path d="m5 12 4 4L19 6"/>,
-    cart:<><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
-    image:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
-    more:<><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
-    moreVertical:<><circle cx="12" cy="5" r="1.25" fill="currentColor"/><circle cx="12" cy="12" r="1.25" fill="currentColor"/><circle cx="12" cy="19" r="1.25" fill="currentColor"/></>,
-    spark:<path d="m12 2 1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-2.8L12 2Z"/>,
-    eye:<><path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.7"/></>,
-    mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
-    chat:<path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/>,
-    phone:<path d="M7.2 3.8 4.8 5a2 2 0 0 0-1 2.2c1.4 6.1 6.2 10.9 12.3 12.3a2 2 0 0 0 2.2-1l1.2-2.4-4.1-2-1.6 1.8a13.4 13.4 0 0 1-4.9-4.9l1.8-1.6-2-4.1Z"/>,
-    info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
-    settings:<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1Z"/></>,
-    globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
-    smartphone:<><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></>,
-    monitor:<><rect x="2.5" y="3" width="19" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
-    calendar:<><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M8 2.5v4m8-4v4M3 9h18m-13 4h3m-3 4h3"/></>,
-    attach:<path d="m8 12.5 6.9-6.9a3 3 0 0 1 4.2 4.2L10 19a4.5 4.5 0 0 1-6.4-6.4l9.2-9.2"/>,
-    volume:<><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></>,
-    volumeMute:<><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
-    play:<path d="m8 5 12 7-12 7V5Z" fill="currentColor"/>,
-    pause:<path d="M8 5h3v14H8zM15 5h3v14h-3z" fill="currentColor"/>,
-    fullscreen:<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>,
-  };
-  return <svg {...p}>{path[name] || <circle cx="12" cy="12" r="8"/>}</svg>;
+function Icon({ name, size = 21, filled = false, className = "" }) {
+  return renderIcon(name, { size, filled: filled || /(?:Fill|Active)$/.test(name), className });
+}
+function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }) {
+  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [reading, setReading] = useState(false);
+  const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [shareAvailable, setShareAvailable] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const copyTimer = useRef(null);
+  const messageKey = "nodemia.ai-feedback:" + String(messageId || "reply");
+  useEffect(() => {
+    try { setFeedback(window.localStorage.getItem(messageKey) || ""); } catch {}
+    setSpeechAvailable(!!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function");
+    setShareAvailable(typeof navigator.share === "function" || !!navigator.clipboard?.writeText || document.queryCommandSupported?.("copy") === true);
+    return () => { window.clearTimeout(copyTimer.current); try { window.speechSynthesis?.cancel(); } catch {} };
+  }, [messageKey]);
+  async function copyReply() {
+    try {
+      const value=String(sourceText||"");
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+      else {
+        const field=document.createElement("textarea");
+        field.value=value; field.setAttribute("readonly",""); field.style.position="fixed"; field.style.opacity="0";
+        document.body.appendChild(field); field.select();
+        const ok=document.execCommand("copy"); field.remove();
+        if(!ok)throw new Error("Clipboard unavailable");
+      }
+      setCopied(true); window.clearTimeout(copyTimer.current); copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+    } catch { setCopied(false); }
+  }
+  async function shareReply() {
+    const value = String(sourceText || "");
+    try { if (typeof navigator.share === "function") { await navigator.share({ title: "Nodemia AI reply", text: value }); return; } }
+    catch (error) { if (error?.name === "AbortError") return; }
+    await copyReply();
+  }
+  function toggleSpeech() {
+    if (!speechAvailable) return;
+    if (reading) { window.speechSynthesis.cancel(); setReading(false); return; }
+    const utterance = new window.SpeechSynthesisUtterance(String(sourceText || ""));
+    utterance.onend = () => setReading(false); utterance.onerror = () => setReading(false); setReading(true); window.speechSynthesis.speak(utterance);
+  }
+  function vote(value) {
+    const next = feedback === value ? "" : value; setFeedback(next);
+    try { if (next) window.localStorage.setItem(messageKey, next); else window.localStorage.removeItem(messageKey); } catch {}
+  }
+  async function regenerate() {
+    if(!onRegenerate||regenerating)return;
+    setRegenerating(true);
+    try { await onRegenerate(); } finally { setRegenerating(false); }
+  }
+  if (writing) return null;
+  return <div className="ai-reply-actions" role="group" aria-label="AI reply actions">
+    <button type="button" className="icon-btn" aria-label={copied ? "Copied reply" : "Copy reply"} title={copied ? "Copied" : "Copy"} onClick={copyReply}><Icon name={copied ? "check" : "copy"} size={20}/></button>
+    {shareAvailable ? <button type="button" className="icon-btn" aria-label="Share reply" title="Share (copies when native sharing is unavailable)" onClick={shareReply}><Icon name="share" size={20}/></button> : null}
+    {speechAvailable ? <button type="button" className="icon-btn" aria-label={reading ? "Stop reading reply" : "Read reply aloud"} title={reading ? "Stop reading" : "Read aloud"} onClick={toggleSpeech}><Icon name={reading ? "square" : "volume-2"} size={20}/></button> : null}
+    <button type="button" className="icon-btn" aria-label="Good reply" aria-pressed={feedback === "up"} title="Good reply" onClick={() => vote("up")}><Icon name="thumbs-up" size={20} filled={feedback === "up"}/></button>
+    <button type="button" className="icon-btn" aria-label="Bad reply" aria-pressed={feedback === "down"} title="Bad reply" onClick={() => vote("down")}><Icon name="thumbs-down" size={20} filled={feedback === "down"}/></button>
+    <button type="button" className="icon-btn" aria-label="Regenerate AI reply" title={onRegenerate?"Regenerate":"Regeneration unavailable: this build has no free-text reply provider"} disabled={!onRegenerate||regenerating} onClick={regenerate}><Icon name="refresh-cw" size={20}/></button>
+  </div>;
 }
 function Avatar({ initials="ND", tone="forest", size="md", photo="" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{photo?<img src={photo} alt="" loading="lazy"/>:initials}</span>; }
 function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
 function Wordmark() { return <span className="nd-wordmark">nodemia<span>.</span></span>; }
-function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn nd-btn-"+variant+" "+className}>{children}</button>; }
-function Chip({ children, active=false, onClick }) { return <button className={"nd-chip"+(active?" is-active":"")} onClick={onClick}>{children}</button>; }
+function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn t-btn nd-btn-"+variant+" "+className}>{children}</button>; }
+function Chip({ children, active=false, onClick }) { return <button className={"nd-chip t-chip"+(active?" is-active":"")} onClick={onClick}>{children}</button>; }
 function Toggle({ checked, onChange, label }) { return <button type="button" role="switch" aria-label={label||"Toggle"} aria-checked={checked} className={"nd-toggle"+(checked?" is-on":"")} onClick={()=>onChange(!checked)}><i/></button>; }
 function Card({ children, className="" }) { return <section className={"nd-card "+className}>{children}</section>; }
-function Title({ title, action, onAction }) { return <div className="nd-section-title"><h2>{title}</h2>{action?<button onClick={onAction}>{action}</button>:null}</div>; }
-function Header({ title, subtitle, onBack, action, onAction }) { return <header className="nd-screen-header">{onBack?<button className="nd-back" onClick={onBack} aria-label="Back"><Icon name="back"/></button>:null}<div><h1>{title}</h1>{subtitle?<p>{subtitle}</p>:null}</div>{action?<button className="nd-header-action" onClick={onAction}>{action}</button>:null}</header>; }
+function Title({ title, action, onAction }) { return <div className="nd-section-title"><h2 className={/^[A-Z][A-Z\s&]+$/.test(String(title||""))?"t-section":""}>{title}</h2>{action?<button className="t-btn" onClick={onAction}>{action}</button>:null}</div>; }
+function Header({ title, subtitle, onBack, action, onAction, onMenu, onNew, onMore }) { const appbar=/^(Settings(?: and activity)?|Search|Notifications|Messages|Chats|Business Studio|AI Studio|Chat buttons|nodemia AI|AI sales agent)$/i.test(String(title||"")); const safeMenu=onMenu||(()=>{}); const leftAction=onBack||safeMenu; return <header className="nd-screen-header">{(onBack||appbar)?<button type="button" className="nd-back icon-btn icon-btn--soft" onClick={leftAction} aria-label={onBack?"Back":"Open menu"} title={onBack?"Back":"Menu"}><Icon name={onBack?"chevron-left":"align-left"} size={24}/></button>:null}<div><h1 className={appbar?"t-appbar":"t-title"}>{title}</h1>{subtitle?<p>{subtitle}</p>:null}</div>{appbar?<div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New message" title="New message" onClick={onNew||onAction||(()=>{})}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More options" title="More" onClick={onMore||safeMenu}><Icon name="ellipsis-vertical" size={24}/></button></div>:action?<button className="nd-header-action t-btn" onClick={onAction}>{action}</button>:null}</header>; }
 function Field({ label, value, onChange, placeholder, type="text", multiline=false, hint }) {
   const [draft,setDraft]=useState(value==null?"":String(value));
   useEffect(()=>{setDraft(value==null?"":String(value));},[value]);
   useEffect(()=>{const current=value==null?"":String(value);if(draft===current)return;const timer=setTimeout(()=>onChange(draft),160);return()=>clearTimeout(timer);},[draft,value,onChange]);
   const inputProps={value:draft,onChange:e=>setDraft(e.target.value),onBlur:()=>onChange(draft),placeholder};
-  return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} {...inputProps}/>:<input type={type} {...inputProps}/>}{hint?<small>{hint}</small>:null}</label>;
+  return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} {...inputProps}/>:<input type={type} {...inputProps}/>}{hint?<small className="t-note">{hint}</small>:null}</label>;
 }
 function Callout({ children, warning=false }) { return <div className={"nd-callout"+(warning?" is-warning":"")}>{children}</div>; }
 function Empty({ title, text, action, onAction }) { return <div className="nd-empty"><span>✦</span><strong>{title}</strong><p>{text}</p>{action?<Button onClick={onAction}>{action}</Button>:null}</div>; }
@@ -612,8 +657,8 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
     </div>;
     return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
       {uploaded}
-      <button type="button" className="nd-post-carousel-arrow is-previous" aria-label="Previous media" disabled={activeIndex===0} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.max(0,index-1));}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <button type="button" className="nd-post-carousel-arrow is-next" aria-label="Next media" disabled={activeIndex===slides.length-1} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.min(slides.length-1,index+1));}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button type="button" className="nd-post-carousel-arrow is-previous" aria-label="Previous media" disabled={activeIndex===0} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.max(0,index-1));}}><Icon name="chevron-left" size={22}/></button>
+      <button type="button" className="nd-post-carousel-arrow is-next" aria-label="Next media" disabled={activeIndex===slides.length-1} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.min(slides.length-1,index+1));}}><Icon name="chevron-right" size={22}/></button>
       <span className="nd-post-carousel-count" aria-live="polite">{activeIndex+1} / {slides.length}</span>
       <div className="nd-post-carousel-dots" aria-label="Choose media">{slides.map((item,index)=><button type="button" key={item.id||index} aria-label={"Show media "+(index+1)} aria-current={activeIndex===index?"true":undefined} className={activeIndex===index?"is-active":""} onClick={event=>{event.stopPropagation();setActiveIndex(index);}}/>)}</div>
     </div>:uploaded;
@@ -713,9 +758,9 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     </div>
     <div className="nd-post-actions nd-post-action-rows">
       <div className="nd-post-social-actions">
-        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={21} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span>{formatCount(likeCount)}</span>}</button>
-        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={21}/><span>{formatCount(commentCount)}</span></button>}
-        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={21}/>{post.shares!==undefined&&Number(post.shares)>0?<span>{formatCount(post.shares)}</span>:null}</button>
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={21} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span className="t-count">{formatCount(likeCount)}</span>}</button>
+        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={21}/><span className="t-count">{formatCount(commentCount)}</span></button>}
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="send" size={21}/>{post.shares!==undefined&&Number(post.shares)>0?<span className="t-count">{formatCount(post.shares)}</span>:null}</button>
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {postActionEntries.slice().sort((a,b)=>Number(iconActionTypes.includes(a.type))-Number(iconActionTypes.includes(b.type))).map(entry=>entry.kind==="action"
@@ -724,7 +769,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         )}
       </div>
     </div>
-    <p className={"nd-post-caption"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
+    <p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{post.account}</strong> <CaptionText value={post.caption}/></p>
     {post.type==="product"&&!productOnMedia?<div className="nd-product-details-below" aria-label="Product details">{post.title?<strong>{post.title}</strong>:null}{post.description?<span>{post.description}</span>:null}{post.price!==undefined&&post.price!==null&&Number(post.price)>0?<b><Money value={post.price}/></b>:null}{post.stock!==undefined&&post.stock!==null?<em>{post.stock} in stock</em>:null}</div>:null}
     {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
     {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a href={"#/u/"+encodeURIComponent(tag.handle||tag)} key={tag.handle||tag}>@{tag.handle||tag}</a>)}</div>:null}
@@ -793,6 +838,41 @@ function AnchoredMenuOverlay({menu,onClose}) {
   </div>;
 }
 
+function DevTypographyPage() {
+  const sample = [
+    "Paragraph text with **bold lead-ins**, *italic emphasis*, and `inline code`.",
+    "",
+    "- Bullet item one",
+    "- Bullet item two",
+    "",
+    "1. Numbered item one",
+    "2. Numbered item two",
+    "",
+    "```js",
+    "const wrapped = \"A deliberately long code sample that should wrap instead of forcing horizontal scrolling.\";",
+    "console.log(wrapped);",
+    "```",
+    "",
+    "[Secure link](https://example.com)",
+    "",
+    "> A short blockquote to verify the long-form rhythm."
+  ].join("\n");
+  return <main className="nd-type-dev-page">
+    {["light", "dark"].map(theme => <section className="nd-type-demo" data-demo-theme={theme} key={theme}>
+      <h1 className="t-appbar">Typography preview · {theme}</h1>
+      <div className="t-title">Page title / Customize with AI</div>
+      <div className="t-section">Group label</div>
+      <div className="t-row">Settings row label <span className="t-value">Right-hand value</span></div>
+      <div className="t-note">AI handled · Human handoff available</div>
+      <div className="t-btn">Primary button text</div>
+      <div className="t-chip">Chip label</div>
+      <div className="t-meta">2m · Timestamp</div>
+      <div className="t-count">1,204</div>
+      <input className="t-input" placeholder="Composer input at 16px or larger" aria-label="Typography composer sample"/>
+      <RichText source={sample}/>
+    </section>)}
+  </main>;
+}
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
@@ -1815,7 +1895,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const disabled=downloadable.length===0||(!isOwnPost(post)&&post.postOptions?.allowDownloads===false);
     const reason=downloadable.length===0?"No media to download":disabled?"The creator disabled downloads":"";
     const render=()=> <PostOptionsList post={post} isOwner={isOwnPost(post)} isSaved={!!saved[post.id]} following={!!following[resolveFollowId(post.account)]} downloadDisabled={disabled} downloadReason={reason} onSelect={action=>handlePostMenuAction(post,action)}/>;
-    if(window.matchMedia("(min-width: 700px)").matches)ui.openAnchored({anchor,title:"Post options",postId:post.id,render});
+    // Reel overflow controls use the standard accessible options dialog on all
+    // viewport sizes. Feed-post menus retain their desktop anchored presentation.
+    if(window.matchMedia("(min-width: 700px)").matches&&!post.isReel)ui.openAnchored({anchor,title:"Post options",postId:post.id,render});
     else openSheet("post-menu",{post});
   }
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
@@ -2210,7 +2292,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 <strong>{storyText}</strong>
                 <small>Tap to continue</small>
               </div>}
-            {storyMedia?.url?<div className="nd-story-watermark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h3l2-7 4 14 3-10 2 6 2-3h4"/></svg><span>nodemia • @{storyHandle}</span></div>:null}
+            {storyMedia?.url?<div className="nd-story-watermark" aria-hidden="true"><Icon name="audio-lines" size={14}/><span>nodemia • @{storyHandle}</span></div>:null}
             {storyBurstId===storyId?<span className="nd-story-like-burst" aria-hidden="true">♥</span>:null}
           </div>
           {storyHeld||storyManualPaused?<span className="nd-story-paused-indicator" aria-hidden="true"><Icon name="play" size={27}/></span>:null}
@@ -2287,22 +2369,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=><p key={message.id}>{message.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
-    else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item" key={path} onClick={()=>{setSheet(null);go(path);}}><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return isAI?<article key={message.id}><RichText source={message.text} /><AIReplyActions messageId={message.id} sourceText={message.text}/></article>:<p className="prose" key={message.id}>{message.text}</p>;})}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
 
     else if(sheet.kind==="post-menu"){title="Post options";const media=downloadableItems(p);body=<PostOptionsList post={p} isOwner={isOwnPost(p)} isSaved={!!saved[p.id]} following={!!following[resolveFollowId(p.account)]} downloadDisabled={!media.length||(!isOwnPost(p)&&p.postOptions?.allowDownloads===false)} downloadReason={!media.length?"No media to download":!isOwnPost(p)&&p.postOptions?.allowDownloads===false?"The creator disabled downloads":""} onSelect={action=>handlePostMenuAction(p,action)}/>; }
     else if(sheet.kind==="why"){title="Why am I seeing this?";body=<><p>This post matches your interests, followed creators or saved feed mode ({activeFeed}).</p><div className="nd-setting-row"><b>Show more from this topic</b><Toggle checked onChange={()=>notify("Recommendation setting changed.")}/></div><div className="nd-setting-row"><b>Include discovery posts</b><Toggle checked onChange={()=>notify("Discovery setting changed.")}/></div><Button className="nd-full" onClick={()=>go("/ai")}>Adjust feed</Button></>;}
-    else if(sheet.kind==="save"){title="Add to collection";body=["Saved","coding","gospel","Design inspiration"].map(x=><button className="nd-collection-row" key={x} onClick={()=>saveCollection(x)}>▣ {x}<b>›</b></button>);}
+    else if(sheet.kind==="save"){title="Add to collection";body=["Saved","coding","gospel","Design inspiration"].map(x=><button className="nd-collection-row t-row" key={x} onClick={()=>saveCollection(x)}>▣ {x}<b>›</b></button>);}
     else if(sheet.kind==="checkout"){title="Checkout";body=<><Card><b>{p?.title||"Selected item"}</b><p>{p?.account||"Mossgrove Studio"}</p><strong><Money value={sheet.total||p?.price||75000}/></strong></Card><Field label="Customer name" value={profileName} onChange={setProfileName}/><Field label="Delivery area" value={createLocation} onChange={setCreateLocation}/><Button className="nd-full" onClick={()=>{const order={id:"order-"+Date.now(),reference:"ND-"+String(Date.now()).slice(-6),postId:p?.id||"",title:p?.title||p?.headline||"Selected item",account:p?.account||"Seller",amount:Number(sheet.total||p?.price||75000),customer:profileName,deliveryArea:createLocation,status:"Awaiting seller confirmation",createdAt:Date.now()};setOrders(rows=>[order,...rows]);setNotificationRows(rows=>[{id:"order-notice-"+order.id,kind:"order",title:"Order request saved",detail:order.reference+" is awaiting seller confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["order-notice-"+order.id,...rows]);setCart(rows=>rows.filter(item=>item.id!==p?.id));setSheet({kind:"confirmation",order});}}>Review order</Button></>;}
     else if(sheet.kind==="confirmation"){title="Order request saved";body=<div className="nd-order-confirmation"><Icon name="check" size={32}/><strong>{sheet.order?.reference||"Request received"}</strong><p>Your order request is stored in Orders. The seller must confirm availability and delivery. Payment setup will be added in a later release.</p><Button className="nd-full" onClick={()=>{setSheet(null);go("/orders");}}>View orders</Button><Button variant="outline" className="nd-full" onClick={()=>setSheet(null)}>Done</Button></div>;}
     else if(sheet.kind==="booking"){title="Check availability";body=<><Field label="Check-in" type="date" value={bookingCheckIn} onChange={setBookingCheckIn}/><Field label="Check-out" type="date" value={bookingCheckOut} onChange={setBookingCheckOut}/><Field label="Guests" value={bookingGuests} onChange={setBookingGuests}/><Button className="nd-full" onClick={()=>{if(!bookingCheckIn||!bookingCheckOut||new Date(bookingCheckOut)<=new Date(bookingCheckIn)){notify("Choose a valid check-in and check-out range.");return;}const booking={id:"booking-"+Date.now(),postId:p?.id||"",title:p?.title||p?.headline||"Booking request",account:p?.account||"Business",checkIn:bookingCheckIn,checkOut:bookingCheckOut,guests:Number(bookingGuests)||1,status:"Pending",createdAt:Date.now()};setBookings(rows=>[booking,...rows]);setNotificationRows(rows=>[{id:"booking-notice-"+booking.id,kind:"booking",title:"Booking request saved",detail:booking.title+" is pending confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["booking-notice-"+booking.id,...rows]);setSheet(null);go("/bookings");}}>Check dates</Button></>;}
     else if(sheet.kind==="details"){title=p.title||"Post details";body=<><Media post={p}/><p>{p.description||p.caption}</p>{p.price?<b><Money value={p.price}/></b>:null}<div className="nd-inline-actions"><Button onClick={()=>postAction(p,"Buy")}>Continue</Button><Button variant="outline" onClick={()=>{setSheet(null);askPost(p);}}>Ask seller</Button></div></>;}
     else if(sheet.kind==="new-feed"){title="Create saved feed";body=<><Field label="Describe your feed" value={aiPrompt} onChange={setAiPrompt} placeholder="Premier League and gospel music"/><Button className="nd-full" onClick={()=>{const x=aiPrompt.trim()||"My custom feed";setFeedModes(v=>v.includes(x)?v:[...v,x]);setActiveFeed(x);setSheet(null);notify("Saved feed created.");}}>Create feed</Button></>;}
-    else if(sheet.kind==="approval"){title=sheet.title||"Review proposal";body=<><div className="nd-approval-block"><small>WHAT WILL CHANGE</small><p>Before: {sheet.before||"Current configuration"}</p><p>After: {sheet.after||"Requested configuration"}</p></div><div className="nd-approval-block"><small>ACTOR</small><p>nodemia AI proposal · You remain in control</p></div><Callout warning>{sheet.risk||"Review impact before approving. You can discard or adjust this proposal."}</Callout><div className="nd-inline-actions"><Button onClick={approve}>Implement</Button><Button variant="outline" onClick={()=>setSheet(null)}>Edit</Button><Button variant="ghost" onClick={()=>{setSheet(null);notify("Proposal discarded.");}}>Discard</Button></div></>;}
+    else if(sheet.kind==="approval"){title=sheet.title||"Review proposal";body=<><div className="nd-approval-block"><small>WHAT WILL CHANGE</small><RichText source={"Before: "+(sheet.before||"Current configuration")} className="nd-approval-rich-text"/><RichText source={"After: "+(sheet.after||"Requested configuration")} className="nd-approval-rich-text"/></div><div className="nd-approval-block"><small>ACTOR</small><p>nodemia AI proposal · You remain in control</p></div><Callout warning><RichText source={sheet.risk||"Review impact before approving. You can discard or adjust this proposal."} className="nd-approval-rich-text"/></Callout><AIReplyActions messageId={"approval-"+String(sheet.title||"proposal")} sourceText={["Before: "+(sheet.before||"Current configuration"),"After: "+(sheet.after||"Requested configuration"),sheet.risk||"Review impact before approving."].join("\n\n")}/><div className="nd-inline-actions"><Button onClick={approve}>Implement</Button><Button variant="outline" onClick={()=>setSheet(null)}>Edit</Button><Button variant="ghost" onClick={()=>{setSheet(null);notify("Proposal discarded.");}}>Discard</Button></div></>;}
     else if(sheet.kind==="product-editor"){title=sheet.product?"Edit product":"Add product";body=<><Field label="Title" value={productForm.title||sheet.product?.title||""} onChange={v=>setProductForm(f=>({...f,title:v}))}/><Field label="Description" value={productForm.description||sheet.product?.description||""} onChange={v=>setProductForm(f=>({...f,description:v}))}/><Field label="Price (RWF)" value={productForm.price||String(sheet.product?.price||"")} onChange={v=>setProductForm(f=>({...f,price:v}))}/><Field label="Stock" value={productForm.stock||"1"} onChange={v=>setProductForm(f=>({...f,stock:v}))}/><div className="nd-setting-row"><b>Publish / Draft</b><Toggle checked onChange={()=>notify("Product publish status changed.")}/></div><Button className="nd-full" onClick={()=>{setProductItems(v=>[...v,{id:"new-"+Date.now(),title:productForm.title||"New product",description:productForm.description,price:Number(productForm.price)||0,stock:Number(productForm.stock)||1,status:"Draft",category:"New"}]);setProductForm({title:"",description:"",price:"",stock:"1"});setSheet(null);notify("Product saved as draft.");}}>Save draft</Button></>;}
-    else if(sheet.kind==="accounts"){title="Account switcher";body=<>{["Ba Rouk · Personal","Mossgrove Studio · Business"].map(x=><button key={x} className="nd-collection-row" onClick={()=>{setAccountType(x.includes("Business")?"Business":"Individual");setSheet(null);notify("Account switched locally.");}}>{x}<b>›</b></button>)}<Button onClick={()=>go("/onboarding/type")}>Add business account</Button><button className="nd-sheet-option" onClick={()=>go("/settings/account")}>Go to account settings</button></>;}
+    else if(sheet.kind==="accounts"){title="Account switcher";body=<>{["Ba Rouk · Personal","Mossgrove Studio · Business"].map(x=><button key={x} className="nd-collection-row" onClick={()=>{setAccountType(x.includes("Business")?"Business":"Individual");setSheet(null);notify("Account switched locally.");}}>{x}<b>›</b></button>)}<Button onClick={()=>go("/onboarding/type")}>Add business account</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Go to account settings</button></>;}
     else if(sheet.kind==="edit-profile"){title="Edit profile";body=<><div className="nd-photo-edit-row nd-profile-identity-edit"><div className="nd-photo-edit-preview">{profilePhoto?<img src={profilePhoto} alt="Current profile photo"/>:<Avatar initials={initials}/>}</div><div><b>{profileName}</b><small>@{handle}</small><Button variant="soft" onClick={()=>openPhotoPicker("profile","gallery")}>Change photo</Button></div></div><Field label="Website" value={domainName} onChange={setDomainName} hint="Your website or portfolio link."/><label className="nd-profile-gender-field">Gender<select value={profileGender} onChange={e=>{setProfileGender(e.target.value);try{localStorage.setItem("nodemia.profileGender",e.target.value);}catch(err){}}}><option>Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option></select></label><label className="nd-setting-row"><b>Show account suggestions on profiles</b><input type="checkbox" checked={showAccountSuggestions} onChange={e=>{setShowAccountSuggestions(e.target.checked);try{localStorage.setItem("nodemia.showAccountSuggestions",String(e.target.checked));}catch(err){}}}/></label><Button className="nd-full" onClick={()=>{try{localStorage.setItem("nodemia.profileGender",profileGender);localStorage.setItem("nodemia.showCommunityBadge",String(showCommunityBadge));localStorage.setItem("nodemia.aiProfileBadge",String(aiProfileBadge));localStorage.setItem("nodemia.showAccountSuggestions",String(showAccountSuggestions));}catch(e){}const before=profileName+" · @"+username;setSheet(null);openSheet("approval",{title:"Save profile changes",action:"profile",before,after:profileName+" · @"+handle,risk:"These changes update your account profile metadata."});}}>Save changes</Button></>;}
     else if(sheet.kind==="share-profile"){title="Share profile";body=<><p>{handle}.nodemia.com</p><Button className="nd-full" onClick={()=>notify("Profile link copied in the demo.")}>Copy profile link</Button><Button variant="outline" className="nd-full" onClick={()=>go("/site/"+handle)}>Open public site</Button></>;}
     else if(sheet.kind==="catalogue"){title="Mossgrove catalogue";body=PRODUCTS.map(x=><button className="nd-collection-row" key={x.id} onClick={()=>{setSheet(null);askPost(POSTS[1]);}}>{x.title}<span><Money value={x.price}/></span></button>);}
@@ -2324,8 +2406,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <button className="nd-top-icon" aria-label="Create a post" onClick={()=>openSheet("create")}><Icon name="plus" size={26}/></button>
             <Wordmark/>
             <div>
-              <button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button>
-              <button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button>
+              <button type="button" className="nd-top-icon icon-btn" onClick={()=>go("/explore")} aria-label="Search" title="Search"><Icon name="search" size={24}/></button>
+              <button type="button" className="nd-top-icon nd-notif-dot icon-btn" onClick={()=>go("/notifications")} aria-label="Notifications" title="Notifications"><Icon name="heart" size={24}/></button>
             </div>
           </header>
           <div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
@@ -2457,6 +2539,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
             <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
             <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu({...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
           </div>
         </div>
         <div className="nd-reel-footer">
@@ -2467,7 +2550,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           </div>
           <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
           <small>♫ Original audio · tristanj22</small>
-          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])}><Icon name="cart" size={15}/> Shop featured item</button>
+          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>
         </div>
       </section>
     </div>;
@@ -2484,13 +2567,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const chooseChat=c=>{if(window.matchMedia("(min-width: 1024px)").matches){setChat(c);setContextPost(null);setPendingDraftChoice(null);setChatText(threadDrafts[c.id]||"");if(route.startsWith("/chat/")&&route.split("/")[2]?.split("?")[0]!==c.id)go("/chat/"+c.id);}else openChat(c,null);};
     return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")+(listOnly?" is-list-only":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
       <div className="nd-messages-layout"><section className="nd-chat-list-pane">
-        <header className="nd-chats-head"><h1>Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
+        <header className="nd-chats-head"><div className="nd-chats-title-group"><button type="button" className="icon-btn icon-btn--soft" aria-label="Open menu" title="Menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><h1 className="t-appbar">Chats<span>.</span></h1></div><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" onClick={()=>openSheet("new-message")} aria-label="New message" title="New message"><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" onClick={()=>openSheet("menu")} aria-label="More chat options" title="More"><Icon name="ellipsis-vertical" size={24}/></button></div></header>
         {showStoryTray?<div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
           <div className="nd-chat-stories-row">{homeStories.map((group,i)=><button key={group.id} className="nd-chat-story-tile" onClick={()=>openStoryGroup(group)}><span className={"nd-chat-story-photo tone-"+group.tone+" "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:group.initials}{group.own?<i>+</i>:null}</span><small>{group.own?"My story":group.name}</small></button>)}</div>
         </div>:null}
         <SearchBar value={search} onChange={setSearch} placeholder="Ask nodemia AI or Search chats…"/>
         <div className="nd-scroll-chips">{["All","Unread","Groups","Business"].map(x=><Chip key={x} active={filter===x} onClick={()=>setFilter(x)}>{x}{x==="Business"?" · 1":""}</Chip>)}</div>
-        <div className="nd-chat-list">{visibleChats.map(c=><button className={"nd-chat-row"+(chat?.id===c.id?" is-active":"")} key={c.id} onClick={()=>chooseChat(c)}><Avatar initials={c.initials} tone={c.tone} size="chat"/><span><strong>{c.name}</strong><small>{c.preview}</small>{c.kind==="business"?<em>AI handled</em>:null}</span><time>{c.time}{c.unread?<i>{c.unread}</i>:null}</time></button>)}</div>
+        <div className="nd-chat-list">{visibleChats.map(c=><button className={"nd-chat-row"+(chat?.id===c.id?" is-active":"")} key={c.id} onClick={()=>chooseChat(c)}><Avatar initials={c.initials} tone={c.tone} size="chat"/><span><strong>{c.name}</strong><small>{c.preview}</small>{c.kind==="business"?<em className="t-note">AI handled</em>:null}</span><time className="t-meta">{c.time}{c.unread?<i className="t-count">{c.unread}</i>:null}</time></button>)}</div>
       </section>{listOnly?null:<aside className="nd-chat-desktop-thread">{chat?<Thread embedded/>:<div className="nd-chat-empty-state"><Icon name="chat" size={34}/><strong>Select a chat to start messaging</strong><p>Choose a conversation from your inbox or start a new one.</p><Button onClick={()=>openSheet("new-message",{title:"New message"})}>New message</Button></div>}</aside>}</div>
     </div>;
   }
@@ -2502,27 +2585,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const accountId=businessAccountId(activeChat.name);
     const threadPanel = <div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
-        <button className="nd-thread-back" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back"/></button>
+        <button className="nd-thread-back icon-btn icon-btn--soft" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back" size={24}/></button>
         <Avatar initials={activeChat.initials} tone={activeChat.tone}/>
-        <div className="nd-thread-identity"><strong>{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
-        <div className="nd-thread-header-actions">
-          <button type="button" onClick={()=>notify("Voice calls are not enabled yet.")} aria-label="Voice call"><Icon name="phone"/></button>
-          <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="moreVertical"/></button>
+        <div className="nd-thread-identity"><strong className="t-appbar">{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
+        <div className="nd-thread-header-actions icon-pill">
+          <button type="button" className="icon-btn" onClick={()=>openSheet("new-message")} aria-label="New message" title="New message"><Icon name="square-pen" size={24}/></button>
+          <button type="button" className="icon-btn" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details" title="More"><Icon name="ellipsis-vertical" size={24}/></button>
         </div>
       </header>
       <div className="nd-thread-messages" ref={threadMessagesRef} role="log" aria-live="polite" aria-relevant="additions text">
         {(activeChat.messages||[]).map((m,i)=>{
           const a=typeof m==="string"?{from:"them",text:m}:m;
           return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
-            <time>{a.time||"TODAY"}</time>
+            <time className="t-meta">{a.time||"TODAY"}</time>
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            {a.text||a.attachedPost?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?<span>{a.text}</span>:null}
+            {a.text||a.attachedPost?<div className={"nd-bubble prose nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?(a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<RichText source={a.text} className="nd-bubble-rich-text"/>:<span>{a.text}</span>):null}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
               </div>:null}
               {a.from==="me"?<small>✓✓</small>:null}
             </div>:null}
+            {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={a.text} writing={!!(a.isWriting||a.isGenerating)}/>:null}
             {a.businessMessage?<div className="nd-ai-reply-card nd-business-message-card">
               <small>{["AI sales agent","Business","Team"].includes(a.businessMessage.source)?a.businessMessage.source:(a.source||"Business")}</small>
               {renderBusinessMessage(a.businessMessage,{
@@ -2530,9 +2614,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 onReply:text=>sendCustomerMessage(activeChat,text,null),
                 onAction:payload=>handleBusinessAction(activeChat,payload),
                 onNotify:notify,
+                richText:a.businessMessage.source==="AI sales agent"||a.source==="AI sales agent",
                 overlayRoot,
                 onOverlayOpenChange:registerBusinessOverlay
               })}
+              {(["AI sales agent","AI takeover"].includes(a.businessMessage.source||a.source))?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={[a.businessMessage.header,a.businessMessage.body,a.businessMessage.footer].filter(Boolean).join("\n\n")} writing={!!(a.businessMessage.isWriting||a.businessMessage.isGenerating)} onRegenerate={((a.businessMessage.source==="AI sales agent"||a.source==="AI sales agent")&&getButtonSets(accountId).some(item=>item.id===a.buttonSetId&&item.createdBy==="ai"))?()=>regenerateBusinessReply(activeChat,a,i,accountId):undefined}/>:null}
               {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
             </div>:null}
           </div>;
@@ -2588,6 +2674,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
+  async function regenerateBusinessReply(activeChat,message,messageIndex,accountId){
+    const sourceSet=getButtonSets(accountId).find(item=>item.id===message.buttonSetId);
+    if(!sourceSet||sourceSet.createdBy!=="ai"){notify("This AI reply has no saved AI button-set source to regenerate.");return;}
+    const keywords=sourceSet.trigger?.keywords||[];
+    const labels=(sourceSet.message?.buttons||[]).map(item=>item.label).filter(Boolean);
+    if(!keywords.length||!labels.length){notify("This AI reply cannot be regenerated because its original prompt is incomplete.");return;}
+    const prompt="When someone says "+keywords.join(", ")+", show "+labels.join(", ")+ ".";
+    const generated=await aiProvider.draftButtonSet(prompt,{accountId,accountType,businessType:sourceSet.businessType||"Retail / products",catalogue:getApprovedCatalogue(accountId)});
+    if(!generated?.set?.message)throw new Error("The AI provider returned no replacement message.");
+    const nextMessage=resolveBusinessMessage(generated.set.message,null,activeChat.name);
+    nextMessage.source="AI sales agent";
+    nextMessage.triggerReason=message.triggerReason||sourceSet.trigger?.keywords?.join(", ")||"";
+    setChatItems(rows=>rows.map(row=>{
+      if(row.id!==activeChat.id)return row;
+      const messages=[...(row.messages||[])];
+      if(!messages[messageIndex]?.businessMessage)return row;
+      messages[messageIndex]={...messages[messageIndex],businessMessage:nextMessage,source:"AI sales agent"};
+      return {...row,messages,preview:nextMessage.body||"AI reply regenerated",time:"Now"};
+    }));
+    setChat(current=>current?.id===activeChat.id?{...current,messages:(current.messages||[]).map((item,index)=>index===messageIndex?{...item,businessMessage:nextMessage,source:"AI sales agent"}:item)}:current);
+    notify("AI sales-agent reply regenerated.");
+  }
   function markNotificationRead(id){
     const readAt=Date.now();
     setUnread(rows=>rows.filter(value=>value!==id));
@@ -2599,13 +2707,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const today=list.filter(item=>item.group==="Today"||(item.createdAt&&Date.now()-Number(item.createdAt)<86400000));
     const older=list.filter(item=>!today.includes(item));
     const renderNotification=item=><div className="nd-notification-row" key={item.id} role="button" tabIndex={0} onClick={()=>markNotificationRead(item.id)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();markNotificationRead(item.id);}}}>
-      <span aria-hidden="true">{item.kind==="follow"?"＋":item.kind==="order"?"▣":item.kind==="security"?"⌑":item.kind==="ai"?"✧":"♡"}</span>
+      <span aria-hidden="true"><Icon name={item.kind==="follow"?"user":item.kind==="order"?"shopping-bag":item.kind==="security"?"lock":item.kind==="ai"?"sparkles":"heart"} size={20}/></span>
       <div><b>{item.title}</b><p>{item.detail}</p><small>{item.time||(item.createdAt?new Date(item.createdAt).toLocaleString():"Recently")}</small>
         {item.kind==="security"?<div className="nd-inline-actions"><Button onClick={event=>{event.stopPropagation();openSheet("approval",{title:"Permission request",risk:"Private scopes require your explicit approval."});}}>Approve</Button><Button variant="outline" onClick={event=>{event.stopPropagation();notify("Permission denied.");}}>Deny</Button></div>:null}
       </div>{unread.includes(item.id)?<i className="nd-unread-dot"/>:null}
     </div>;
     return <div className="nd-page nd-notifications-page">
-      <Header title="Notifications" subtitle="Follows, comments and orders."/>
+      <Header title="Notifications" subtitle="Follows, comments and orders." onMenu={()=>openSheet("menu")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/>
       <div className="nd-tabs">{["All","Follows","Comments","Orders"].map(value=><button key={value} className={notificationTab===value?"is-active":""} onClick={()=>setNotificationTab(value)}>{value}</button>)}</div>
       {today.length?<section><Title title="Today"/>{today.map(renderNotification)}</section>:null}
       {older.length?<section><Title title="Earlier"/>{older.map(renderNotification)}</section>:null}
@@ -2617,17 +2725,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function AssistantPage(){
     return <div className="nd-page nd-assistant-page">
-      <header className="nd-assistant-page-header"><span className="nd-assistant-page-mark" aria-hidden="true">n</span><div><h1>nodemia AI</h1><p>Your assistant conversation</p></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
+      <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>setAssistantMessages([])}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
       <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
-        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=><article className="nd-assistant-page-message" key={message.id}><small>You</small><p>{message.text}</p></article>)}
+        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small>{isAI?<><RichText source={message.text}/><AIReplyActions messageId={message.id} sourceText={message.text}/></>:<p>{message.text}</p>}</article>;})}
       </div>
-      <p className="nd-assistant-page-notice">Messages are kept in this conversation state. Automated assistant replies are not connected in this build.</p>
+      <p className="nd-assistant-page-notice t-note">Messages are kept in this conversation state. Automated assistant replies are not connected in this build.</p>
       {assistantMenu?<div className="nd-assistant-page-menu">{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
       <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
     </div>;
   }
 
-  function Ai(){return <div className="nd-page"><Header title="nodemia AI" subtitle="Your feed and profile, under your control."/><div className="nd-ai-greeting"><span>✦</span><h2>Hey {profileName.split(" ")[0]||"there"}.</h2><p>What would you like to shape today?</p></div><form className="nd-ai-ask" onSubmit={e=>{e.preventDefault();if(aiPrompt.trim())openSheet("approval",{title:"AI proposal",action:"feed",before:"Current feed mix",after:aiPrompt,risk:"This changes your mock feed preference only."});}}><AIInput value={aiPrompt} onChange={setAiPrompt}/><button type="button" onClick={()=>notify("Microphone not enabled in mock mode.")}><Icon name="mic"/></button><button><Icon name="send"/></button></form><div className="nd-suggestion-chips">{["Show only football","Music this week","Local businesses near me","Customize my profile","Draft a post","Why this post?"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Title title="Saved feeds" action="+ New" onAction={()=>openSheet("new-feed")}/>{feedModes.map((x,i)=><div className="nd-feed-row" key={x}><button onClick={()=>{setActiveFeed(x);go("/home");}}>{activeFeed===x?"●":"○"}</button><b>{x}</b><Toggle checked={i!==3} onChange={()=>notify("Feed toggled locally.")}/><button onClick={()=>setAiPrompt("Edit "+x)}>Edit</button><button onClick={()=>setFeedModes(v=>v.filter(y=>y!==x))}>×</button></div>)}<Title title="Feed tuner"/><Callout>Excluded topics</Callout><div className="nd-choice-chips">{aiExcluded.map(x=><Chip key={x} onClick={()=>setAiExcluded(v=>v.filter(y=>y!==x))}>{x} ×</Chip>)}<Chip onClick={()=>setAiExcluded(v=>[...v,"Celebrity news"])}>+ Add</Chip></div><div className="nd-range-label"><span>Following</span><b>{discovery}% Discovery</b></div><input className="nd-range" type="range" min="0" max="100" value={discovery} onChange={e=>setDiscovery(Number(e.target.value))}/><div className="nd-choice-chips">{["Reels","Photos","Text","Products"].map(x=><Chip key={x} active={aiFormats.includes(x)} onClick={()=>setAiFormats(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Card><b>AI proposal</b><p>Your feed is currently balanced toward followed accounts with additional discovery.</p><div className="nd-inline-actions"><Button onClick={()=>{go("/home");notify("Feed settings applied in mock mode.")}}>Apply</Button><Button variant="outline" onClick={()=>setDiscovery(70)}>Adjust</Button><Button variant="ghost" onClick={()=>setDiscovery(50)}>Undo</Button></div></Card></div>;}
+  function Ai(){return <div className="nd-page"><Header title="nodemia AI" subtitle="Your feed and profile, under your control." onMenu={()=>openSheet("menu")} onNew={()=>setAiPrompt("")} onMore={()=>openSheet("menu")}/><div className="nd-ai-greeting"><span>✦</span><h2>Hey {profileName.split(" ")[0]||"there"}.</h2><p>What would you like to shape today?</p></div><form className="nd-ai-ask" onSubmit={e=>{e.preventDefault();if(aiPrompt.trim())openSheet("approval",{title:"AI proposal",action:"feed",before:"Current feed mix",after:aiPrompt,risk:"This changes your mock feed preference only."});}}><AIInput value={aiPrompt} onChange={setAiPrompt}/><button type="button" aria-label="Dictate AI prompt" onClick={()=>notify("Voice input is available in the AI assistant composer.")}><Icon name="mic"/></button><button type="submit" aria-label="Submit AI prompt"><Icon name="arrow-up"/></button></form><div className="nd-suggestion-chips">{["Show only football","Music this week","Local businesses near me","Customize my profile","Draft a post","Why this post?"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Title title="Saved feeds" action="+ New" onAction={()=>openSheet("new-feed")}/>{feedModes.map((x,i)=><div className="nd-feed-row" key={x}><button onClick={()=>{setActiveFeed(x);go("/home");}}>{activeFeed===x?"●":"○"}</button><b>{x}</b><Toggle checked={i!==3} onChange={()=>notify("Feed toggled locally.")}/><button onClick={()=>setAiPrompt("Edit "+x)}>Edit</button><button onClick={()=>setFeedModes(v=>v.filter(y=>y!==x))}>×</button></div>)}<Title title="Feed tuner"/><Callout>Excluded topics</Callout><div className="nd-choice-chips">{aiExcluded.map(x=><Chip key={x} onClick={()=>setAiExcluded(v=>v.filter(y=>y!==x))}>{x} ×</Chip>)}<Chip onClick={()=>setAiExcluded(v=>[...v,"Celebrity news"])}>+ Add</Chip></div><div className="nd-range-label"><span>Following</span><b>{discovery}% Discovery</b></div><input className="nd-range" type="range" min="0" max="100" value={discovery} onChange={e=>setDiscovery(Number(e.target.value))}/><div className="nd-choice-chips">{["Reels","Photos","Text","Products"].map(x=><Chip key={x} active={aiFormats.includes(x)} onClick={()=>setAiFormats(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Card><b>AI proposal</b><p>Your feed is currently balanced toward followed accounts with additional discovery.</p><div className="nd-inline-actions"><Button onClick={()=>{go("/home");notify("Feed settings applied in mock mode.")}}>Apply</Button><Button variant="outline" onClick={()=>setDiscovery(70)}>Adjust</Button><Button variant="ghost" onClick={()=>setDiscovery(50)}>Undo</Button></div></Card></div>;}
 
   function Create(){
     if(route==="/create"){go("/create/media");return null;}
@@ -2969,7 +3077,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     const conflicts=aiDraft?(aiDraft.set.trigger.keywords||[]).filter(keyword=>sets.some(item=>item.id!==aiDraft.set.id&&item.status==="published"&&(item.trigger.keywords||[]).some(existing=>normaliseTriggerText(existing)===normaliseTriggerText(keyword)))):[];
     return <div className="nd-page nd-chat-buttons-studio">
-      <Header title="Chat buttons" subtitle="Control the business actions customers see in a conversation." onBack={()=>go("/studio")}/>
+      <Header title="Chat buttons" subtitle="Control the business actions customers see in a conversation." onBack={()=>go("/studio")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/>
       {studioNotice?<div className="nd-chat-studio-notice" role="status">{studioNotice}</div>:null}
       <div className="nd-chat-studio-demo-switch"><span>Viewing as</span>{["Customer","Owner"].map(value=><button key={value} type="button" className={demoView===value?"is-active":""} aria-pressed={demoView===value} onClick={()=>setDemoView(value)}>{value}</button>)}</div>
       <div className="nd-chat-studio-top-actions"><span>{isBusiness?"Business account · commerce and booking actions enabled":"Individual account · basic actions only"}</span><Button variant="soft" onClick={()=>go("/studio/agent")}>AI assistant settings</Button></div>
@@ -2995,7 +3103,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {aiDraft.suggestions.flatMap(row=>[...(row.synonyms||[]).map(value=>({value,language:"Suggested"})),...(row.translations||[]).map(item=>({...item}))]).filter(item=>item.value).map((item,index)=><label key={item.language+"-"+item.value+"-"+index}><input type="checkbox" checked={aiSelectedSuggestions.includes(item.value)} onChange={event=>setAiSelectedSuggestions(current=>event.target.checked?[...current,item.value]:current.filter(value=>value!==item.value))}/>{item.value} <small>{item.language}</small></label>)}
             {aiSelectedSuggestions.length?<Button variant="soft" onClick={applySuggestedKeywords}>Add selected keywords</Button>:null}
           </div>:null}
-          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{products:getApprovedCatalogue(studioAccountId),onNotify:showNotice,onReply:text=>setTestMessage(text),onAction:()=>showNotice("Preview action only.")})}</div>
+          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{richText:true,products:getApprovedCatalogue(studioAccountId),onNotify:showNotice,onReply:text=>setTestMessage(text),onAction:()=>showNotice("Preview action only.")})}<AIReplyActions messageId={aiDraft.set.id} sourceText={[aiDraft.set.message.header,aiDraft.set.message.body,aiDraft.set.message.footer].filter(Boolean).join("\n\n")} onRegenerate={generateAiDraft}/></div>
           {conflicts.length?<Callout warning>Keyword conflict: {conflicts.join(", ")} already appears in a published set. Choose a priority before publishing.</Callout>:null}
           <Field label="Priority (1 runs first)" type="number" value={String(aiPriority)} onChange={value=>setAiPriority(Math.max(1,Math.min(100,Number(value)||50)))}/>
           {validationErrors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
@@ -3116,9 +3224,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Studio(){const sub=route.split("/")[2];if(sub==="chat-buttons")return <StudioChatButtons/>;
-    if(!sub)return <div className="nd-page nd-business-studio-page"><Header title="Business Studio" subtitle="Good morning, Mossgrove Studio."/><Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row nd-business-attention-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
+    if(!sub)return <div className="nd-page nd-business-studio-page"><Header title="Business Studio" subtitle="Good morning, Mossgrove Studio." onMenu={()=>openSheet("menu")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row nd-business-attention-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
     if(sub==="products")return <div className="nd-page"><Header title="Products & catalogue" subtitle="Manage items, variants, stock and policies." action="+ Add" onAction={()=>openSheet("product-editor")}/>{productItems.map(p=><Card key={p.id}><div className="nd-row-between"><b>{p.title}</b><span className="nd-status">{p.status}</span></div><p>{p.category} · {p.stock} in stock</p><strong><Money value={p.price}/></strong><Button variant="soft" onClick={()=>openSheet("product-editor",{product:p})}>Edit</Button></Card>)}<Callout>Approved catalogue data is the source of truth for AI product answers.</Callout></div>;
-    if(sub==="agent")return <div className="nd-page"><Header title="AI sales agent" subtitle="You control what the agent can say and do."/><div className="nd-setting-row"><div><b>AI sales agent</b><small>Answer catalogue and policy questions.</small></div><Toggle checked={agentOn} onChange={setAgentOn}/></div><Title title="Tone"/><div className="nd-choice-chips">{["Helpful","Professional","Friendly","Concise"].map(x=><Chip key={x} active={agentTone===x} onClick={()=>setAgentTone(x)}>{x}</Chip>)}</div><Title title="Knowledge sources"/>{["Catalogue","Returns and delivery policies","Availability","Published website"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x!=="Published website"} onChange={()=>notify("Knowledge source changed.")}/></div>)}<Callout warning>The business retains control of prices, availability and fulfilment.</Callout><Title title="Escalation rules"/>{["Customer asks for a human","Refund or complaint","Out-of-stock request","Custom product request"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked onChange={()=>notify("Escalation rule changed.")}/></div>)}<Button variant="soft" onClick={()=>{setChat(chatItems[1]);go("/chat/mossgrove");}}>Test chat</Button></div>;
+    if(sub==="agent")return <div className="nd-page"><Header title="AI sales agent" subtitle="You control what the agent can say and do." onBack={()=>go("/studio")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><div className="nd-setting-row"><div><b>AI sales agent</b><small>Answer catalogue and policy questions.</small></div><Toggle checked={agentOn} onChange={setAgentOn}/></div><Title title="Tone"/><div className="nd-choice-chips">{["Helpful","Professional","Friendly","Concise"].map(x=><Chip key={x} active={agentTone===x} onClick={()=>setAgentTone(x)}>{x}</Chip>)}</div><Title title="Knowledge sources"/>{["Catalogue","Returns and delivery policies","Availability","Published website"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x!=="Published website"} onChange={()=>notify("Knowledge source changed.")}/></div>)}<Callout warning>The business retains control of prices, availability and fulfilment.</Callout><Title title="Escalation rules"/>{["Customer asks for a human","Refund or complaint","Out-of-stock request","Custom product request"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked onChange={()=>notify("Escalation rule changed.")}/></div>)}<Button variant="soft" onClick={()=>{setChat(chatItems[1]);go("/chat/mossgrove");}}>Test chat</Button></div>;
     if(sub==="orders")return <div className="nd-page"><Header title="Orders & payments" subtitle="Sample order records."/><div className="nd-scroll-chips">{ORDER_STATUSES.map(x=><Chip key={x} active={studioStatus===x} onClick={()=>setStudioStatus(x)}>{x}</Chip>)}</div>{[{id:"ND-1042",name:"Nadine M.",item:"Minimal Desk Lamp",amount:75000,status:"Paid"},{id:"ND-1041",name:"Eric N.",item:"Arc Side Chair",amount:245000,status:"Packed"},{id:"ND-1040",name:"Aline K.",item:"Soko Desk Tray",amount:32000,status:"New"}].filter(x=>studioStatus==="All"||x.status===studioStatus).map(o=><Card key={o.id}><div className="nd-row-between"><b>{o.id}</b><span className="nd-status">{o.status}</span></div><p>{o.item} · {o.name}</p><b><Money value={o.amount}/></b><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Order marked fulfilled in demo.")}>Mark fulfilled</Button><Button variant="outline" onClick={()=>openSheet("approval",{title:"Refund "+o.id,risk:"Refunds are simulated. No payment is processed."})}>Refund</Button></div></Card>)}</div>;
     if(sub==="bookings")return <div className="nd-page"><Header title="Bookings" subtitle="Availability calendar and reservation requests."/><Card><Title title="Availability calendar" action="Edit hours" onAction={()=>notify("Availability editor opened.")}/><div className="nd-calendar">Mon　Tue　Wed　Thu　Fri　Sat　Sun<br/><b>22　23　24　25　26　27　28</b></div><div className="nd-setting-row"><b>Accept bookings</b><Toggle checked onChange={()=>notify("Booking availability changed.")}/></div></Card>{["Lake View Suite · 21 Dec","Design consultation · 22 Dec","Studio visit · 23 Dec"].map(x=><div className="nd-list-row" key={x}>{x}<div><Button onClick={()=>notify("Booking confirmed in demo.")}>Confirm</Button><Button variant="outline" onClick={()=>notify("Booking declined in demo.")}>Decline</Button></div></div>)}</div>;
     if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Create drafts from approved catalogue content."/><Card><span className="nd-status">Draft campaign</span><h3>Light up focused work</h3><p>Introduce the Minimal Desk Lamp and highlight its warm finish.</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve campaign draft",risk:"Approval is required before scheduling or publishing."})}>Approve</Button><Button variant="outline" onClick={()=>notify("Draft edited.")}>Edit</Button><Button variant="soft" onClick={()=>notify("Schedule picker opened.")}>Schedule</Button></div></Card></div>;
@@ -3347,7 +3455,7 @@ function PublicSite({handle:publicHandle,onChat}){
         <Button className="nd-full nd-profile-edit-save" onClick={saveProfileSettings}>Save changes</Button>
       </main>
     </div>
-  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3>{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em>{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
+  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
     const step=route.split("/")[2];if(step==="type")return <div className="nd-page"><Header title="Choose your account" subtitle="You can add another account later."/><div className="nd-choice-grid">{["Individual","Business"].map(x=><button className={accountType===x?"is-selected":""} key={x} onClick={()=>setAccountType(x)}><Avatar initials={x==="Individual"?"BR":"MS"} tone={x==="Individual"?"sunset":"forest"} size="xl"/><b>{x}</b><small>{x==="Individual"?"Creator, friend, portfolio":"Storefront, bookings, AI sales agent"}</small></button>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/handle")}>Continue</Button></div>;
     if(step==="handle")return <div className="nd-page"><Header title="Choose your handle"/><Field label="Your handle" value={handle} onChange={setHandle} hint="Availability is simulated in this demo."/><div className="nd-handle-preview">{handle||"yourname"}<b>.nodemia.com</b></div><Button className="nd-full" onClick={()=>go("/onboarding/interests")}>Check and continue</Button></div>;
     if(step==="interests")return <div className="nd-page"><Header title="What are you into?" subtitle="Select interests to seed your first feed."/><div className="nd-choice-chips">{INTERESTS.map(x=><Chip key={x} active={interestList.includes(x)} onClick={()=>setInterestList(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/profile")}>Continue</Button></div>;
@@ -3447,11 +3555,11 @@ function PublicSite({handle:publicHandle,onChat}){
       return <div className="nd-page"><Header title="Domain" subtitle="Manage the link connected to your Nodemia profile." onBack={()=>go("/settings")}/><Card><b>barouk.nodemia.com</b><p>Your profile domain is available in the current preview. DNS and SSL changes are managed from Publishing.</p><Button className="nd-full" onClick={()=>go("/publish")}>Open publishing settings</Button></Card></div>;
     }
     if(path==="/help"){
-      return <div className="nd-page"><Header title="Help and support" onBack={()=>go("/settings")}/><Card><b>Account and sign-in</b><p>Use Forgot password on the login screen to recover access with your account email.</p></Card><Card><b>Posts and media</b><p>Photos and videos are selected from your device. Videos are limited to 90 seconds and up to 10 media items per post.</p></Card><Card><b>Orders and bookings</b><p>Requests are saved in your account workspace. Payment and seller confirmation are not processed by this preview.</p></Card><Button variant="outline" className="nd-full" onClick={()=>openSheet("custom",{title:"Support request",render:()=> <div className="nd-support-request"><Field label="What do you need help with?" value={aiPrompt} onChange={setAiPrompt}/><Button className="nd-full" onClick={()=>{const text=aiPrompt.trim();if(!text){notify("Describe the issue first.");return;}navigator.clipboard?.writeText("Nodemia support request: "+text).then(()=>notify("Support request copied. Share it with the support team."));setSheet(null);}}>Copy support request</Button></div>})}>Contact support</Button></div>;
+      return <div className="nd-page"><Header title="Help and support" onBack={()=>go("/settings")}/><Card><div className="prose"><b>Account and sign-in</b><p>Use Forgot password on the login screen to recover access with your account email.</p></div></Card><Card><div className="prose"><b>Posts and media</b><p>Photos and videos are selected from your device. Videos are limited to 90 seconds and up to 10 media items per post.</p></div></Card><Card><div className="prose"><b>Orders and bookings</b><p>Requests are saved in your account workspace. Payment and seller confirmation are not processed by this preview.</p></div></Card><Button variant="outline" className="nd-full" onClick={()=>openSheet("custom",{title:"Support request",render:()=> <div className="nd-support-request"><Field label="What do you need help with?" value={aiPrompt} onChange={setAiPrompt}/><Button className="nd-full" onClick={()=>{const text=aiPrompt.trim();if(!text){notify("Describe the issue first.");return;}navigator.clipboard?.writeText("Nodemia support request: "+text).then(()=>notify("Support request copied. Share it with the support team."));setSheet(null);}}>Copy support request</Button></div>})}>Contact support</Button></div>;
     }
     if(path==="/about"||path==="/terms"||path==="/privacy"){
       const copy=path==="/about"?["About Nodemia","Nodemia is a social space where people, creators and local businesses can share posts, stories, products and conversations. You control your audience and how your content is used."]:path==="/terms"?["Terms of use","Use Nodemia respectfully and only share content you have rights to publish. Business availability, prices and fulfilment are confirmed by the seller. Preview transactions are not processed as payments."]:["Privacy","Your Saved items, drafts, audience settings and workspace preferences are stored in your account-scoped app data. Close friends and audience settings are intended to limit post visibility in supported screens."];
-      return <div className="nd-page"><Header title={copy[0]} onBack={()=>go("/settings")}/><Card><p>{copy[1]}</p></Card></div>;
+      return <div className="nd-page"><Header title={copy[0]} onBack={()=>go("/settings")}/><Card><div className="prose"><p>{copy[1]}</p></div></Card></div>;
     }
     return <div className="nd-page"><Header title="Page not found" onBack={()=>go("/home")}/><Empty title="This page doesn’t exist" text="The link may be outdated or the page may have moved." action="Go home" onAction={()=>go("/home")}/><Button variant="outline" className="nd-full" onClick={()=>go("/explore")}>Explore Nodemia</Button></div>;
   }
@@ -3553,6 +3661,8 @@ function PublicSite({handle:publicHandle,onChat}){
   },[routePath]);
   const referenceScreen = ["/home", "/profile", "/publish", "/reels"].includes(routePath);
   function Screen(){
+    const devTypeQuery=typeof window!=="undefined"&&(new URLSearchParams(window.location.search).get("dev")==="1"||new URLSearchParams(String(window.location.hash).split("?")[1]||"").get("dev")==="1");
+    if(routePath==="/dev/type"&&devTypeQuery)return <DevTypographyPage/>;
     if(referenceScreen)return <ReferenceExperience
       route={routePath}
       onNavigate={go}
@@ -3659,7 +3769,7 @@ function PublicSite({handle:publicHandle,onChat}){
     return <aside className="nd-desktop-sidebar">
       <div className="nd-sidebar-header"><span className="nd-sidebar-wordmark" aria-label="Nodemia">n.</span></div>
       <button type="button" className="nd-sidebar-collapse" aria-expanded={sidebarExpanded} aria-controls="nd-primary-navigation" aria-label={sidebarExpanded?"Collapse sidebar":"Expand sidebar"} onClick={toggle}><span><Icon name={sidebarExpanded?"arrowLeft":"arrowRight"} size={16}/></span></button>
-      <nav id="nd-primary-navigation" aria-label="Primary">{navItems.map(([id,label,icon])=><button type="button" key={id} aria-label={label} className={isActive(id)?"is-active":""} aria-current={isActive(id)?"page":undefined} onClick={()=>navigate(id)}><Icon name={icon} size={20}/><span>{label}</span>{id==="notifications"&&unread.length?<i className="nd-sidebar-unread" aria-label={unread.length+" unread notifications"}/>:null}</button>)}</nav>
+      <nav id="nd-primary-navigation" aria-label="Primary">{navItems.map(([id,label,icon])=><button type="button" key={id} aria-label={label} className={isActive(id)?"is-active":""} aria-current={isActive(id)?"page":undefined} onClick={()=>navigate(id)}><Icon name={icon} size={20} filled={isActive(id)}/><span>{label}</span>{id==="notifications"&&unread.length?<i className="nd-sidebar-unread" aria-label={unread.length+" unread notifications"}/>:null}</button>)}</nav>
       <div className="nd-sidebar-bottom-group">
         <button type="button" className={"nd-sidebar-bottom-link"+(routePath==="/profile"||routePath.startsWith("/u/")?" is-active":"")} aria-label="Profile" aria-current={routePath==="/profile"?"page":undefined} onClick={()=>go("/profile")}><Icon name="user" size={20}/><span>Profile</span></button>
         <button type="button" className="nd-sidebar-bottom-link nd-sidebar-assistant" onClick={openAssistant} aria-label="Open AI assistant"><span className="nd-sidebar-ai-mark">n</span><span>AI assistant</span></button>

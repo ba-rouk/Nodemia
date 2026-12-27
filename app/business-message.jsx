@@ -3,20 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isSafeUrl } from "../lib/chat-buttons";
+import { icon as renderIcon } from "./icon-system";
+import { RichText } from "./rich-text";
 
 function BusinessIcon({ name, size = 17 }) {
-  const paths = {
-    plus: <path d="M12 5v14M5 12h14"/>,
-    minus: <path d="M5 12h14"/>,
-    close: <path d="m6 6 12 12M18 6 6 18"/>,
-    copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></>,
-    pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
-    left: <path d="m15 18-6-6 6-6"/>,
-    right: <path d="m9 18 6-6-6-6"/>,
-    check: <path d="m5 12 4 4L19 6"/>,
-    external: <><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></>
-  };
-  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.check}</svg>;
+  return renderIcon(name, { size });
 }
 
 const money = item => {
@@ -27,7 +18,7 @@ const money = item => {
 const safeHref = (value, protocol) => isSafeUrl(value, protocol);
 const displayLabelError = label => String(label || "").length > 20;
 
-function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {}, overlayRoot = null, onOverlayOpenChange = () => {} }) {
+function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {}, overlayRoot = null, onOverlayOpenChange = () => {}, richText = false }) {
   const [selectedReply, setSelectedReply] = useState("");
   const [copied, setCopied] = useState("");
   const [copyFallback, setCopyFallback] = useState("");
@@ -194,8 +185,8 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const secondaryActionButtons = (message.secondaryButtons || []).map((item, index) => renderActionButton(item, "secondary-" + index));
 
   return <article className="nd-business-message">
-    {header ? <small className="nd-business-message-header">{header}</small> : null}
-    {body ? <p className="nd-business-message-body">{body}</p> : null}
+    {header ? (richText ? <RichText source={header} className="nd-business-message-header"/> : <small className="nd-business-message-header">{header}</small>) : null}
+    {body ? (richText ? <RichText source={body} className="nd-business-message-body"/> : <p className="nd-business-message-body">{body}</p>) : null}
     {message.type === "list" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => setSheet("list")}>{message.listButtonLabel || "Choose an option"}</button></div> : null}
     {message.type === "catalogue" && !allButtons.some(item => item.action?.type === "catalogue") ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setSearch(""); setSheet("catalogue"); }}>View catalogue</button></div> : null}
     {message.type === "bookingRequest" || message.type === "booking-request" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setBookingMode(message.booking?.mode || "booking"); setSheet("booking"); }}>{message.booking?.buttonLabel || "Send booking request"}</button></div> : null}
@@ -230,7 +221,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
     {primaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{primaryActionButtons}</div> : null}
     {secondaryActionButtons.length ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
-    {footer ? <small className="nd-business-message-footer">{footer}</small> : null}
+    {footer ? (richText ? <RichText source={footer} className="nd-business-message-footer"/> : <small className="nd-business-message-footer">{footer}</small>) : null}
     {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany || cardButtonsInvalid ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
     {copied ? <small className="nd-business-copied" role="status">Copied</small> : null}
