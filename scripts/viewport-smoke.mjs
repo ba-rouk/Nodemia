@@ -584,8 +584,8 @@ try {
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
-    const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more"),rail=document.querySelector(".nr-reel-action-rail");
-    const m=menu?.getBoundingClientRect(),rr=rail?.getBoundingClientRect();
+    const menu=row?.querySelector(".nr-reel-category-more");
+    const m=menu?.getBoundingClientRect();
     const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
     return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInCategoryRow:!!menu&&menu.parentElement===row,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
   });
