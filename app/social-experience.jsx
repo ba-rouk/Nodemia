@@ -9,6 +9,9 @@ import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
+import { createImageVariants, sha256Blob } from "../lib/media/image-compression";
+import { LIMITS } from "../lib/media/limits";
+import { getMediaRecords, getUrl, putMediaRecord, putObject } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -18,7 +21,7 @@ import {
   getScheduledPosts, saveScheduledPosts, getHiddenPostIds, saveHiddenPostIds,
   getMutedTopics, saveMutedTopics, getAudienceSettings, saveAudienceSettings,
   getPostOptions, savePostOptions, getNotificationItems, saveNotificationItems,
-  getOrders, saveOrders, getBookings, saveBookings, getCartItems, saveCartItems, getFollowerHandles, saveFollowerHandles
+  getOrders, saveOrders, getBookings, saveBookings, getCartItems, saveCartItems, getFollowerHandles, saveFollowerHandles, mediaSafeMetadata
 } from "../lib/social-store";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
@@ -1509,50 +1512,145 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
   }
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
-  function importMedia(e){
+  async function inspectVideoFile(file){
+    const sourceUrl=URL.createObjectURL(file);
+    try{
+      return await new Promise((resolve,reject)=>{
+        const video=document.createElement("video");
+        let finished=false;
+        const finish=(error,value)=>{
+          if(finished)return;
+          finished=true;
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+          URL.revokeObjectURL(sourceUrl);
+          if(error)reject(error);else resolve(value);
+        };
+        video.preload="metadata";
+        video.muted=true;
+        video.onloadedmetadata=()=>{
+          if(!Number.isFinite(video.duration)||video.duration>LIMITS.videoDurationSeconds){
+            const error=new Error("Videos must be 90 seconds or shorter.");
+            error.code="MEDIA_VIDEO_DURATION_EXCEEDED";
+            finish(error);
+          }
+        };
+        video.onloadeddata=()=>{
+          if(finished)return;
+          const width=video.videoWidth||0,height=video.videoHeight||0;
+          if(!width||!height){finish(new Error("Can't read this file"));return;}
+          const scale=Math.min(1,320/Math.max(width,height));
+          const canvas=document.createElement("canvas");
+          canvas.width=Math.max(1,Math.round(width*scale));
+          canvas.height=Math.max(1,Math.round(height*scale));
+          const context=canvas.getContext("2d");
+          if(!context){finish(null,{width,height,duration:video.duration||0,poster:null});return;}
+          try{
+            context.drawImage(video,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>finish(null,{width,height,duration:video.duration||0,poster:blob}),"image/jpeg",0.75);
+          }catch(error){finish(null,{width,height,duration:video.duration||0,poster:null});}
+        };
+        video.onerror=()=>finish(new Error("Can't read this file"));
+        video.src=sourceUrl;
+        video.load();
+      });
+    }catch(error){
+      URL.revokeObjectURL(sourceUrl);
+      throw error;
+    }
+  }
+
+  function mediaFileExtension(mime){
+    const type=String(mime||"").toLowerCase();
+    if(type==="image/jpeg")return "jpg";
+    const extension=type.split("/")[1]||"bin";
+    return extension.replace(/[^a-z0-9.+-]/g,"")||"bin";
+  }
+
+  async function importMedia(e){
     const files=Array.from(e.target.files||[]);
     e.target.value="";
-    if(selectedMedia.length+files.length>10){setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));return;}
+    if(selectedMedia.length+files.length>LIMITS.itemsPerPost){
+      setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));
+      return;
+    }
     setCreateErrors(rows=>({...rows,media:""}));
-    files.forEach(file=>{
-      if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){setCreateErrors(rows=>({...rows,media:"Only photos and videos can be added."}));return;}
-      const id="m-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-      const url=URL.createObjectURL(file);
-      const item={id,name:file.name,type:file.type,url,thumb:url,duration:0,width:0,height:0};
-      const add=()=>{
-        setMediaItems(rows=>[item,...rows]);
-        setSelectedMedia(rows=>rows.length<10?(rows.includes(id)?rows:[...rows,id]):rows);
-        try{
-          const req=indexedDB.open("nodemia-media",1);
-          req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
-          req.onsuccess=()=>{
-            const db=req.result,tx=db.transaction("items","readwrite");
-            tx.objectStore("items").put({id,name:item.name,type:item.type,blob:file,duration:item.duration,width:item.width,height:item.height,createdAt:Date.now(),thumb:item.thumb.startsWith("data:")?item.thumb:null});
-            tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();
+    const ownerId=String(user?.id||storageAccountId||"local-owner");
+    for(const file of files){
+      try{
+        const isImage=String(file.type||"").startsWith("image/");
+        const isVideo=String(file.type||"").startsWith("video/");
+        if(!isImage&&!isVideo)throw new Error("Only photos and videos can be added.");
+        const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
+        if(Number(file.size)>maxBytes){
+          const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 500 MB or smaller.");
+          error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
+          throw error;
+        }
+
+        let metadata,storedObjects=[];
+        if(isImage){
+          const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
+          storedObjects=prepared.objects;
+          for(const object of storedObjects){
+            await putObject(object.key,object.blob,{contentType:object.contentType,cacheControl:"public, max-age=31536000, immutable"});
+          }
+          metadata={
+            id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
+            width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
+            bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
+            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"indexeddb"
           };
-        }catch(err){console.warn("Media persistence unavailable",err);}
-      };
-      if(file.type.startsWith("video/")){
-        const v=document.createElement("video");let invalidDuration=false;
-        v.preload="metadata";v.muted=true;v.src=url;
-        v.onloadedmetadata=()=>{
-          item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;
-          if(item.duration>90){invalidDuration=true;setCreateErrors(rows=>({...rows,media:(rows.media?"Only videos up to 90 seconds are allowed.": "Videos must be 90 seconds or shorter.")}));URL.revokeObjectURL(url);}
+        }else{
+          const inspection=await inspectVideoFile(file);
+          const sha256=await sha256Blob(file);
+          const id="m-"+sha256.slice(0,24);
+          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
+          await putObject(originalKey,file,{contentType:file.type,cacheControl:"private, max-age=0"});
+          storedObjects.push({key:originalKey});
+          let posterKey=null,posterBytes=0;
+          if(inspection.poster){
+            posterKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-poster.jpg";
+            await putObject(posterKey,inspection.poster,{contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
+            storedObjects.push({key:posterKey});
+            posterBytes=inspection.poster.size||0;
+          }
+          metadata={
+            id,name:file.name,ownerId,kind:"video",status:"uploaded",mime:file.type,
+            width:inspection.width,height:inspection.height,durationSec:inspection.duration,
+            bytesOriginal:file.size,bytesStored:file.size+posterBytes,sha256,
+            variants:[{name:"original",key:originalKey,mime:file.type,width:inspection.width,height:inspection.height,bytes:file.size}],
+            posterKey,refs:0,createdAt:Date.now(),storageMode:"indexeddb"
+          };
+        }
+
+        await putMediaRecord(metadata);
+        const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
+        const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
+        const thumbVariant=variantByName.thumb;
+        const url=await getUrl(primaryVariant?.key);
+        const thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl((thumbVariant||primaryVariant)?.key);
+        const large=await getUrl((variantByName.large||primaryVariant)?.key);
+        const item={
+          ...metadata,mediaId:metadata.id,type:metadata.mime,
+          url,thumb:thumb||url,large:large||url,
+          duration:Number(metadata.durationSec)||0
         };
-        v.onloadeddata=()=>{
-          if(invalidDuration)return;
-          const cv=document.createElement("canvas"),scale=Math.min(1,320/Math.max(1,item.width,item.height));
-          cv.width=Math.max(1,Math.round(item.width*scale));cv.height=Math.max(1,Math.round(item.height*scale));
-          try{cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);item.thumb=cv.toDataURL("image/jpeg",.75);}catch(err){item.thumb="";}
-          add();
-        };
-        v.onerror=()=>{if(!invalidDuration){item.thumb="";add();}};
-      }else{
-        const image=new Image();
-        image.onload=()=>{item.width=image.naturalWidth||0;item.height=image.naturalHeight||0;add();};
-        image.onerror=()=>add();image.src=url;
+        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+        setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
+      }catch(error){
+        const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
+          error?.code==="MEDIA_VIDEO_DURATION_EXCEEDED"?"Videos must be 90 seconds or shorter.":
+          error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
+          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 500 MB or smaller.":
+          error?.message==="Only photos and videos can be added."?error.message:
+          error?.message==="Videos must be 90 seconds or shorter."?error.message:
+          error?.message==="Not enough space on this device"?error.message:
+          "Can't read this file";
+        setCreateErrors(rows=>({...rows,media:message}));
       }
-    });
+    }
   }
 
   useEffect(()=>{
