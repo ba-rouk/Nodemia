@@ -792,8 +792,8 @@ try {
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
-  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-action-rail .nr-reel-more");
-  if(await reelOverflowMenu.count()!==1)throw new Error("Reels right rail is missing the three-dot options button below Save.");
+  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-actions .nr-reel-category-more");
+  if(await reelOverflowMenu.count()!==1)throw new Error("Reels business action row is missing its three-dot options button.");
   const reelInlineActions=firstDesktopReel.locator(".nr-reel-category-actions>.nd-action-icon");
   if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category actions beside its rail menu.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
