@@ -14,7 +14,7 @@ function BusinessIcon({ name, size = 17 }) {\n  return renderIcon(name, { size }
 const safeHref = (value, protocol) => isSafeUrl(value, protocol);
 const displayLabelError = label => String(label || "").length > 20;
 
-function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {}, overlayRoot = null, onOverlayOpenChange = () => {} }) {
+function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}, products = [], onNotify = () => {}, overlayRoot = null, onOverlayOpenChange = () => {}, richText = false }) {
   const [selectedReply, setSelectedReply] = useState("");
   const [copied, setCopied] = useState("");
   const [copyFallback, setCopyFallback] = useState("");
@@ -182,7 +182,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
 
   return <article className="nd-business-message">
     {header ? <small className="nd-business-message-header">{header}</small> : null}
-    {body ? <p className="nd-business-message-body">{body}</p> : null}
+    {body ? (richText ? <RichText source={body} className="nd-business-message-body"/> : <p className="nd-business-message-body">{body}</p>) : null}
     {message.type === "list" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => setSheet("list")}>{message.listButtonLabel || "Choose an option"}</button></div> : null}
     {message.type === "catalogue" && !allButtons.some(item => item.action?.type === "catalogue") ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setSearch(""); setSheet("catalogue"); }}>View catalogue</button></div> : null}
     {message.type === "bookingRequest" || message.type === "booking-request" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setBookingMode(message.booking?.mode || "booking"); setSheet("booking"); }}>{message.booking?.buttonLabel || "Send booking request"}</button></div> : null}
