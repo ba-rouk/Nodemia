@@ -4704,3 +4704,28 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
 .nd-thread-identity { text-align:center; }
 .nd-assistant-page-header>div:not(.icon-pill) { text-align:center; }
 .brand-word,.home-wordmark { font-family:var(--font-brand)!important; font-weight:var(--fw-bold)!important; }
+
+/* The Messages header keeps the story shortcut while aligning the shared app-bar controls. */
+.nd-chats-head {
+  grid-template-columns:40px minmax(0,1fr) 83px auto!important;
+  column-gap:8px;
+}
+.nd-chats-head>.nd-chats-menu { grid-column:1; justify-self:start; }
+.nd-chats-head>h1 { grid-column:2; text-align:center; min-width:0; }
+.nd-chats-head>.nd-chat-cluster { grid-column:3; }
+.nd-chats-head>.nd-header-icon-pill { grid-column:4; justify-self:end; }
+.nd-chats-head>.nd-header-icon-pill .icon-btn { width:40px; height:40px; }
+.nd-app-shell .nd-chat-row em,.nd-app-shell .nd-assistant-page-notice,
+.nd-app-shell .nd-field small,.nd-app-shell .nd-callout,
+.nd-app-shell .nd-approval-block p,.nd-app-shell .nd-settings-row small {
+  font-size:var(--fs-sm);
+  line-height:var(--lh-ui);
+}
+.nd-app-shell .nd-message-group>time,.nd-app-shell .nd-chat-row time { font-size:var(--fs-2xs); }
+.nd-app-shell .nd-post-social-actions .t-count { font-size:var(--fs-xs); font-variant-numeric:tabular-nums; }
+.nd-app-shell .nd-settings-row,.nd-app-shell .nd-sheet-option,
+.nd-app-shell .nd-more-menu button,.nd-app-shell .nd-collection-row { font-size:var(--fs-md); line-height:var(--lh-ui); }
+.nd-app-shell .nd-settings-row em,.nd-app-shell .nd-collection-row b { font-size:var(--fs-sm); color:var(--text-muted); }
+.nd-post-caption.prose,.nr-post-caption.prose,.nd-profile-bio.prose,.nd-profile-bio-compact.prose {
+  font-size:inherit; line-height:1.45!important; overflow-wrap:anywhere;
+}
