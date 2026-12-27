@@ -149,7 +149,7 @@ function AssistantComposer({onSubmit,onMenu}) {
  }
  return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
   <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu}><Icon name="plus" size={24}/></button>
-  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" autoComplete="off"/>
+  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off"/>
   {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)}><Icon name="mic" size={24}/></button>:null}
   {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send"><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
  </form>;
@@ -364,7 +364,7 @@ function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }
     try { await onRegenerate(); } finally { setRegenerating(false); }
   }
   if (writing) return null;
-  return <div className="ai-reply-actions" aria-label="AI reply actions">
+  return <div className="ai-reply-actions" role="group" aria-label="AI reply actions">
     <button type="button" className="icon-btn" aria-label={copied ? "Copied reply" : "Copy reply"} title={copied ? "Copied" : "Copy"} onClick={copyReply}><Icon name={copied ? "check" : "copy"} size={20}/></button>
     <button type="button" className="icon-btn" aria-label="Share reply" title="Share (copies when native sharing is unavailable)" onClick={shareReply}><Icon name="share" size={20}/></button>
     <button type="button" className="icon-btn" aria-label={reading ? "Stop reading reply" : "Read reply aloud"} title={speechAvailable ? (reading ? "Stop reading" : "Read aloud") : "Speech output unavailable in this browser"} disabled={!speechAvailable} onClick={toggleSpeech}><Icon name={reading ? "square" : "volume-2"} size={20}/></button>
