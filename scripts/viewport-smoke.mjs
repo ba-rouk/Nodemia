@@ -790,6 +790,9 @@ try {
   if (lightSelection.theme !== "light" || lightSelection.stored !== "light") throw new Error("Light appearance did not restore and persist: " + JSON.stringify(lightSelection));
   await assertProfileThemeContrast(desktopPage,"light");
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
+  // Move the pointer off the desktop sidebar so its hover-expanded panel cannot cover Reels controls.
+  await desktopPage.mouse.move(720, 420);
+  await desktopPage.waitForTimeout(250);
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
   const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-actions .nr-reel-category-more");
