@@ -270,7 +270,7 @@ export default function Home() {
                 </div>
                 <label className="field-label field-label--spaced" htmlFor="recovery-confirm">Re-enter new password</label>
                 <div className="input-wrap input-wrap--password">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.2" /><path d="M8 10V7.5a4 4 0 0 1 8 0V10" /></svg>
+                  {renderIcon("lock",{size:20})}
                   <input id="recovery-confirm" name="confirm-new-password" type="password" value={recoveryConfirm}
                     onChange={(event) => setRecoveryConfirm(event.target.value)}
                     placeholder="Re-enter your new password" autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} />
@@ -314,7 +314,7 @@ export default function Home() {
                   <>
                     <label className="field-label field-label--spaced" htmlFor="password">Password</label>
                     <div className="input-wrap input-wrap--password">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.2" /><path d="M8 10V7.5a4 4 0 0 1 8 0V10" /></svg>
+                      {renderIcon("lock",{size:20})}
                       <input id="password" name="password" type={showPassword ? "text" : "password"}
                         value={password} onChange={(event) => setPassword(event.target.value)}
                         placeholder="Enter your password"
