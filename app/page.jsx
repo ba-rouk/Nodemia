@@ -323,11 +323,7 @@ export default function Home() {
                       <button className="password-toggle" type="button"
                         onClick={() => setShowPassword((value) => !value)}
                         aria-label={showPassword ? "Hide password" : "Show password"}>
-                        {showPassword ? (
-                          {renderIcon("eye-off",{size:20})}
-                        ) : (
-                          {renderIcon("eye",{size:20})}
-                        )}
+                        {showPassword ? renderIcon("eye-off",{size:20}) : renderIcon("eye",{size:20})}
                       </button>
                     </div>
                     <p className="field-hint">{mode === "login" ? "Use the username you signed up with." : "Use at least 8 characters."}</p>
