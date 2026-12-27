@@ -839,6 +839,19 @@ try {
   });
   if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
     throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
+  const reelMenuProbe=await reelOverflowMenu.evaluate(node=>{
+    const rect=node.getBoundingClientRect();
+    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+    const hit=document.elementFromPoint(x,y);
+    const propsKey=Object.keys(node).find(key=>key.startsWith("__reactProps$"));
+    const chain=[];
+    for(let current=node;current&&chain.length<6;current=current.parentElement){
+      const style=getComputedStyle(current);
+      chain.push({tag:current.tagName,cls:typeof current.className==="string"?current.className:"",pointerEvents:style.pointerEvents,overflow:style.overflow,zIndex:style.zIndex,rect:current.getBoundingClientRect().toJSON()});
+    }
+    return {rect:rect.toJSON(),visible:!!(rect.width&&rect.height),hit:hit?{tag:hit.tagName,cls:typeof hit.className==="string"?hit.className:"",same:hit===node,inside:node.contains(hit)}:null,hasReactClick:typeof node[propsKey]?.onClick==="function",chain};
+  });
+  console.log("REEL_MENU_PROBE "+JSON.stringify(reelMenuProbe));
   await reelOverflowMenu.click({ force: true });
   const reelOptionsDialog = desktopPage.getByRole("dialog", { name: "Post options" });
   await reelOptionsDialog.waitFor({ state: "visible", timeout: 5000 });
