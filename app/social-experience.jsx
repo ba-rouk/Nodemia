@@ -1681,7 +1681,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     let cancelled=false;
     async function loadMediaLibrary(){
       try{
-        const records=await getMediaRecords();
+        const activeOwnerId=String(user?.id||storageAccountId||"local-owner");
+        const records=await getMediaRecords(activeOwnerId);
         const rows=await Promise.all(records.filter(record=>record.status!=="deleted").map(async record=>{
           const byName=Object.fromEntries((record.variants||[]).map(variant=>[variant.name,variant]));
           const primary=record.kind==="video"?(byName.original||byName.feed):(byName.feed||byName.large);
@@ -1708,7 +1709,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     loadMediaLibrary();
     return()=>{cancelled=true;};
-  },[]);
+  },[user?.id,storageAccountId]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
   useEffect(()=>{
     try{
