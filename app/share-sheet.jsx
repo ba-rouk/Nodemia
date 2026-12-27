@@ -3,7 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { icon as renderIcon } from "./icon-system";
 
-function ShareIcon({ name, size = 17 }) {\n  const iconName = name === "whatsapp" ? "messages-square" : name;\n  return renderIcon(iconName, { size });\n}\n\nexport default function ShareSheet({
+function ShareIcon({ name, size = 17 }) {
+  const iconName = name === "whatsapp" ? "messages-square" : name;
+  return renderIcon(iconName, { size });
+}
+
+export default function ShareSheet({
   post,
   contacts = [],
   suggested = [],
