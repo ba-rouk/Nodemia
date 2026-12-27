@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "../lib/supabase/client";
 import AuthenticatedShell from "./authenticated-shell";
+import { icon as renderIcon } from "./icon-system";
 
 function Brand() {
   return (
@@ -262,7 +263,7 @@ export default function Home() {
               <form className="auth-form" onSubmit={handleSubmit} noValidate>
                 <label className="field-label" htmlFor="recovery-password">New password</label>
                 <div className="input-wrap input-wrap--password">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.2" /><path d="M8 10V7.5a4 4 0 0 1 8 0V10" /></svg>
+                  {renderIcon("lock",{size:20})}
                   <input id="recovery-password" name="new-password" type="password" value={recoveryPassword}
                     onChange={(event) => setRecoveryPassword(event.target.value)}
                     placeholder="Enter your new password" autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} />
@@ -286,7 +287,7 @@ export default function Home() {
                   <>
                     <label className="field-label" htmlFor="username">Username</label>
                     <div className="input-wrap">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5.5 19c.6-3.1 2.8-4.8 6.5-4.8s5.9 1.7 6.5 4.8" /></svg>
+                      {renderIcon("user",{size:20})}
                       <input id="username" name="username" type="text" value={username}
                         onChange={(event) => setUsername(event.target.value)}
                         placeholder="Choose a username" autoComplete="username"
@@ -300,7 +301,7 @@ export default function Home() {
                   <>
                     <label className={"field-label" + (mode === "signup" ? " field-label--spaced" : "")} htmlFor="email">Email address</label>
                     <div className="input-wrap">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m5 7 7 5.5L19 7" /></svg>
+                      {renderIcon("mail",{size:20})}
                       <input id="email" name="email" type="email" value={email}
                         onChange={(event) => setEmail(event.target.value)}
                         placeholder="you@example.com" autoComplete="email"
@@ -323,9 +324,9 @@ export default function Home() {
                         onClick={() => setShowPassword((value) => !value)}
                         aria-label={showPassword ? "Hide password" : "Show password"}>
                         {showPassword ? (
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.7a2 2 0 0 0 2.7 2.7" /><path d="M9.9 5.3A10.7 10.7 0 0 1 12 5c5.2 0 8.8 4.4 9.5 7-.2.8-.9 2-2.1 3.1M6.2 6.2C3.8 7.7 2.7 10.2 2.5 12c.4 1.6 2.9 7 9.5 7 1.4 0 2.7-.3 3.8-.9" /></svg>
+                          {renderIcon("eye-off",{size:20})}
                         ) : (
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="2.7" /></svg>
+                          {renderIcon("eye",{size:20})}
                         )}
                       </button>
                     </div>
