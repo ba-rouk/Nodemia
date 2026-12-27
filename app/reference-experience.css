@@ -4598,6 +4598,18 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
   .icon-btn,.icon-btn:active { transition:none!important; transform:none!important; }
 }
 
+/* Keep the Reels action row clear of the fixed bottom navigation on small and touch layouts. */
+@media (max-width:699px) {
+  .nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay {
+    bottom:calc(48px + env(safe-area-inset-bottom,0px) + 12px)!important;
+  }
+}
+@media (min-width:700px) and (max-width:1023px) {
+  .nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay {
+    bottom:calc(64px + 16px + 12px)!important;
+  }
+}
+
 /* Retain the existing business-action tone tokens for Cart, Book and Listen. */
 .nd-post-category-actions .nd-action-icon[data-tone="violet"],
 .nr-reel-category-actions .nd-action-icon[data-tone="violet"] { color:var(--act-violet)!important; }
