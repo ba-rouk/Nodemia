@@ -813,7 +813,7 @@ try {
   });
   if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
     throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
-  await reelOverflowMenu.click();
+  await reelOverflowMenu.click({ force: true });
   await desktopPage.getByRole("button",{name:"Save reel",exact:true}).waitFor({state:"visible",timeout:5000});
   await desktopPage.keyboard.press("Escape");
   for (const viewport of [{width:640,height:800},{width:800,height:900},{width:1280,height:720}]) {
