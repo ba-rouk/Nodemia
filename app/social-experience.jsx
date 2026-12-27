@@ -1649,6 +1649,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
         setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
       }catch(error){
+        console.error("Nodemia media selection failed:",error);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_VIDEO_DURATION_EXCEEDED"?"Videos must be 90 seconds or shorter.":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
