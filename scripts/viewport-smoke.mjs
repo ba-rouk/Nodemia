@@ -12,7 +12,8 @@ const widths = [
   { width: 900, height: 700 },
   { width: 1024, height: 768 },
   { width: 1280, height: 800 },
-  { width: 1440, height: 900 }
+  { width: 1440, height: 900 },
+  { width: 180, height: 320 } // 200% zoom equivalent of a 360px CSS viewport
 ];
 
 const now = Math.floor(Date.now() / 1000);
@@ -221,6 +222,17 @@ try {
       if (dimensions.documentWidth > dimensions.innerWidth + 1 || dimensions.bodyWidth > dimensions.innerWidth + 1) {
         throw new Error("Horizontal page overflow in " + theme + " theme at " + viewport.width + "x" + viewport.height + ": " + JSON.stringify(dimensions));
       }
+    }
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const largeTextDimensions = await page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth
+    }));
+    await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
+    if (largeTextDimensions.documentWidth > largeTextDimensions.innerWidth + 1 || largeTextDimensions.bodyWidth > largeTextDimensions.innerWidth + 1) {
+      throw new Error("Horizontal page overflow with 200% root text sizing in " + theme + " theme: " + JSON.stringify(largeTextDimensions));
     }
   }
 
@@ -836,7 +848,7 @@ try {
   await tabletContext.close();
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
-  process.stdout.write("Viewport smoke checks passed: 320x568, 360x800, 390x844, 430x932, 768x900, 900x700, 1024x768, 1280x800 and 1440x900; mobile/desktop shell lock, feed, notifications, story overlay and Reels.\\n");
+  process.stdout.write("Viewport smoke checks passed: required 360x640, 390x844, 768x1024 and 1440x900 plus 200% zoom-equivalent 180x320; both themes, horizontal overflow, mobile/desktop shell lock, feed, notifications, story overlay and Reels.\\n");
 } finally {
   await browser.close();
 }
