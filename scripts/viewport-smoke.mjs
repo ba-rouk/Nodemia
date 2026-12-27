@@ -797,6 +797,7 @@ try {
   const lightSelection = await desktopPage.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem("nodemia.appearance") }));
   if (lightSelection.theme !== "light" || lightSelection.stored !== "light") throw new Error("Light appearance did not restore and persist: " + JSON.stringify(lightSelection));
   await assertProfileThemeContrast(desktopPage,"light");
+  await desktopPage.setViewportSize({width:1280,height:720});
   await desktopPage.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   // Move the pointer off the desktop sidebar so its hover-expanded panel cannot cover Reels controls.
   await desktopPage.mouse.move(720, 420);
@@ -851,8 +852,9 @@ try {
     }
     return {rect:rect.toJSON(),visible:!!(rect.width&&rect.height),hit:hit?{tag:hit.tagName,cls:typeof hit.className==="string"?hit.className:"",same:hit===node,inside:node.contains(hit)}:null,hasReactClick:typeof node[propsKey]?.onClick==="function",chain};
   });
-  console.log("REEL_MENU_PROBE "+JSON.stringify(reelMenuProbe));
-  await reelOverflowMenu.click({ force: true });
+  console.log("REEL_MENU_PROBE "+JSON.stringify({...reelMenuProbe,viewportWidth:await desktopPage.evaluate(()=>innerWidth),shell:await desktopPage.evaluate(()=>document.documentElement.dataset.shell)}));
+  if(!reelMenuProbe.hit?.same&&!reelMenuProbe.hit?.inside)throw new Error("Reels overflow button is covered at its click point: "+JSON.stringify(reelMenuProbe));
+  await reelOverflowMenu.click();
   const reelOptionsDialog = desktopPage.getByRole("dialog", { name: "Post options" });
   await reelOptionsDialog.waitFor({ state: "visible", timeout: 5000 });
   // Saved state may differ between the rail item and the post backing the menu.
@@ -894,6 +896,21 @@ try {
   if (wideTouch.shell !== "mobile" || wideTouch.sidebarDisplay !== "none" || wideTouch.navDisplay === "none" || wideTouch.notificationsDisplay !== "none" || wideTouch.documentWidth > wideTouch.width + 1 || wideTouch.viewportLeft !== 0) {
     throw new Error("1024px touch tablet did not retain the mobile shell: " + JSON.stringify(wideTouch));
   }
+  await tabletPage.setViewportSize({width:768,height:1024});
+  await tabletPage.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
+  await tabletPage.waitForSelector(".nr-reel-item",{timeout:8000});
+  const mobileReelMore=tabletPage.locator(".nr-reel-item").first().locator(".nr-reel-category-more");
+  await mobileReelMore.waitFor({state:"visible",timeout:8000});
+  const mobileReelHit=await mobileReelMore.evaluate(node=>{
+    const rect=node.getBoundingClientRect(),nav=document.querySelector(".nd-unified-nav-wrap")?.getBoundingClientRect();
+    const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+    return {rect:rect.toJSON(),nav:nav?.toJSON(),hit:hit?{tag:hit.tagName,cls:typeof hit.className==="string"?hit.className:"",same:hit===node,inside:node.contains(hit)}:null};
+  });
+  if(!mobileReelHit.nav||mobileReelHit.rect.bottom>mobileReelHit.nav.top-2||(!mobileReelHit.hit?.same&&!mobileReelHit.hit?.inside))
+    throw new Error("Mobile Reels overflow button is under the navigation or not hit-testable: "+JSON.stringify(mobileReelHit));
+  await mobileReelMore.click();
+  await tabletPage.getByRole("dialog",{name:"Post options"}).waitFor({state:"visible",timeout:5000});
+  await tabletPage.keyboard.press("Escape");
   await tabletContext.close();
 
   if (failures.length) throw new Error("Browser page errors: " + failures.join(" | "));
