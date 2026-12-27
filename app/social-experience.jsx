@@ -9,7 +9,7 @@ import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
-import { createImageVariants, sha256Blob } from "../lib/media/image-compression";
+import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
 import { auditMediaStorage, getMediaRecords, getUrl, putMediaRecord, putObject } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
@@ -1614,7 +1614,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }else{
           const inspection=await inspectVideoFile(file);
           const sha256=await sha256Blob(file);
-          const id="m-"+sha256.slice(0,24);
+          const id=await makeMediaId(ownerId,sha256);
           const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
           await putObject(originalKey,file,{contentType:file.type,cacheControl:"private, max-age=0"});
           storedObjects.push({key:originalKey});
