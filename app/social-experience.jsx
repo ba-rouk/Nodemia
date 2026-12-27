@@ -209,7 +209,7 @@ function SearchBar({ value, onChange, placeholder = "Search", rightAction, right
   useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),150);return()=>clearTimeout(timer);},[draft,value,onChange]);
   return <div className="nd-search-line nd-stable-search">
     <Icon name="search"/>
-    <input key="stable-search-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onKeyDown={onKeyDown} onBlur={()=>{onChange(draft);onBlur();}} placeholder={placeholder} autoComplete="off"/>
+    <input key="stable-search-input" className="t-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onKeyDown={onKeyDown} onBlur={()=>{onChange(draft);onBlur();}} placeholder={placeholder} autoComplete="off"/>
     {showClear&&draft?<button type="button" onClick={()=>{setDraft("");onChange("");onClear();}} aria-label="Clear search"><Icon name="close"/></button>:null}
     {rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}
   </div>;
@@ -219,7 +219,7 @@ function AIInput({ value, onChange }) {
   const [draft,setDraft]=useState(value||"");
   useEffect(()=>{setDraft(value||"");},[value]);
   useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),180);return()=>clearTimeout(timer);},[draft,value,onChange]);
-  return <input key="stable-ai-input" type="text" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
+  return <input key="stable-ai-input" className="t-input" type="text" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
 }
 function CommentInput({ initials, onSubmit, onNotify }) {
   const [draft,setDraft]=useState("");
@@ -248,7 +248,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
   return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach, onVoice }) {
+function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach }) {
   const inputRef=useRef(null);
   const recognitionRef=useRef(null);
   const [speechAvailable,setSpeechAvailable]=useState(false);
@@ -361,12 +361,12 @@ function AIReplyActions({ messageId, sourceText, writing = false }) {
 function Avatar({ initials="ND", tone="forest", size="md", photo="" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{photo?<img src={photo} alt="" loading="lazy"/>:initials}</span>; }
 function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
 function Wordmark() { return <span className="nd-wordmark">nodemia<span>.</span></span>; }
-function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn nd-btn-"+variant+" "+className}>{children}</button>; }
-function Chip({ children, active=false, onClick }) { return <button className={"nd-chip"+(active?" is-active":"")} onClick={onClick}>{children}</button>; }
+function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn t-btn nd-btn-"+variant+" "+className}>{children}</button>; }
+function Chip({ children, active=false, onClick }) { return <button className={"nd-chip t-chip"+(active?" is-active":"")} onClick={onClick}>{children}</button>; }
 function Toggle({ checked, onChange, label }) { return <button type="button" role="switch" aria-label={label||"Toggle"} aria-checked={checked} className={"nd-toggle"+(checked?" is-on":"")} onClick={()=>onChange(!checked)}><i/></button>; }
 function Card({ children, className="" }) { return <section className={"nd-card "+className}>{children}</section>; }
-function Title({ title, action, onAction }) { return <div className="nd-section-title"><h2>{title}</h2>{action?<button onClick={onAction}>{action}</button>:null}</div>; }
-function Header({ title, subtitle, onBack, action, onAction }) { const appbar=/^(Settings(?: and activity)?|Search|Notifications|Messages|Chats)$/i.test(String(title||"")); return <header className="nd-screen-header">{onBack?<button className="nd-back icon-btn" onClick={onBack} aria-label="Back"><Icon name="back"/></button>:null}<div><h1 className={appbar?"t-appbar":"t-title"}>{title}</h1>{subtitle?<p>{subtitle}</p>:null}</div>{action?<button className="nd-header-action" onClick={onAction}>{action}</button>:null}</header>; }
+function Title({ title, action, onAction }) { return <div className="nd-section-title"><h2 className={/^[A-Z][A-Z\s&]+$/.test(String(title||""))?"t-section":""}>{title}</h2>{action?<button onClick={onAction}>{action}</button>:null}</div>; }
+function Header({ title, subtitle, onBack, action, onAction }) { const appbar=/^(Settings(?: and activity)?|Search|Notifications|Messages|Chats|Business Studio|AI Studio|Chat buttons)$/i.test(String(title||"")); return <header className="nd-screen-header">{onBack?<button className="nd-back icon-btn" onClick={onBack} aria-label="Back"><Icon name="back"/></button>:null}<div><h1 className={appbar?"t-appbar":"t-title"}>{title}</h1>{subtitle?<p>{subtitle}</p>:null}</div>{action?<button className="nd-header-action" onClick={onAction}>{action}</button>:null}</header>; }
 function Field({ label, value, onChange, placeholder, type="text", multiline=false, hint }) {
   const [draft,setDraft]=useState(value==null?"":String(value));
   useEffect(()=>{setDraft(value==null?"":String(value));},[value]);
