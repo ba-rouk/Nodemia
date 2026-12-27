@@ -315,12 +315,13 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
 function Icon({ name, size = 21, filled = false, className = "" }) {
   return renderIcon(name, { size, filled: filled || /(?:Fill|Active)$/.test(name), className });
 }
-function AIReplyActions({ messageId, sourceText, writing = false }) {
+function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }) {
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [reading, setReading] = useState(false);
   const [shareAvailable, setShareAvailable] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const copyTimer = useRef(null);
   const messageKey = "nodemia.ai-feedback:" + String(messageId || "reply");
   useEffect(() => {
@@ -330,7 +331,18 @@ function AIReplyActions({ messageId, sourceText, writing = false }) {
     return () => { window.clearTimeout(copyTimer.current); try { window.speechSynthesis?.cancel(); } catch {} };
   }, [messageKey]);
   async function copyReply() {
-    try { if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable"); await navigator.clipboard.writeText(String(sourceText || "")); setCopied(true); window.clearTimeout(copyTimer.current); copyTimer.current = window.setTimeout(() => setCopied(false), 1500); } catch { setCopied(false); }
+    try {
+      const value=String(sourceText||"");
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+      else {
+        const field=document.createElement("textarea");
+        field.value=value; field.setAttribute("readonly",""); field.style.position="fixed"; field.style.opacity="0";
+        document.body.appendChild(field); field.select();
+        const ok=document.execCommand("copy"); field.remove();
+        if(!ok)throw new Error("Clipboard unavailable");
+      }
+      setCopied(true); window.clearTimeout(copyTimer.current); copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+    } catch { setCopied(false); }
   }
   async function shareReply() {
     const value = String(sourceText || "");
@@ -348,6 +360,11 @@ function AIReplyActions({ messageId, sourceText, writing = false }) {
     const next = feedback === value ? "" : value; setFeedback(next);
     try { if (next) window.localStorage.setItem(messageKey, next); else window.localStorage.removeItem(messageKey); } catch {}
   }
+  async function regenerate() {
+    if(!onRegenerate||regenerating)return;
+    setRegenerating(true);
+    try { await onRegenerate(); } finally { setRegenerating(false); }
+  }
   if (writing) return null;
   return <div className="ai-reply-actions" aria-label="AI reply actions">
     <button type="button" className="icon-btn" aria-label={copied ? "Copied reply" : "Copy reply"} title={copied ? "Copied" : "Copy"} onClick={copyReply}><Icon name={copied ? "check" : "copy"} size={20}/></button>
@@ -355,7 +372,7 @@ function AIReplyActions({ messageId, sourceText, writing = false }) {
     {speechAvailable ? <button type="button" className="icon-btn" aria-label={reading ? "Stop reading reply" : "Read reply aloud"} title={reading ? "Stop reading" : "Read aloud"} onClick={toggleSpeech}><Icon name={reading ? "square" : "volume-2"} size={20}/></button> : null}
     <button type="button" className="icon-btn" aria-label="Good reply" aria-pressed={feedback === "up"} title="Good reply" onClick={() => vote("up")}><Icon name="thumbs-up" size={20} filled={feedback === "up"}/></button>
     <button type="button" className="icon-btn" aria-label="Bad reply" aria-pressed={feedback === "down"} title="Bad reply" onClick={() => vote("down")}><Icon name="thumbs-down" size={20} filled={feedback === "down"}/></button>
-    <button type="button" className="icon-btn" aria-label="Regenerate AI reply unavailable" title="Regeneration unavailable: this build has no free-text reply provider" disabled><Icon name="refresh-cw" size={20}/></button>
+    <button type="button" className="icon-btn" aria-label="Regenerate AI reply" title={onRegenerate?"Regenerate":"Regeneration unavailable: this build has no free-text reply provider"} disabled={!onRegenerate||regenerating} onClick={regenerate}><Icon name="refresh-cw" size={20}/></button>
   </div>;
 }
 function Avatar({ initials="ND", tone="forest", size="md", photo="" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{photo?<img src={photo} alt="" loading="lazy"/>:initials}</span>; }
@@ -3062,7 +3079,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {aiDraft.suggestions.flatMap(row=>[...(row.synonyms||[]).map(value=>({value,language:"Suggested"})),...(row.translations||[]).map(item=>({...item}))]).filter(item=>item.value).map((item,index)=><label key={item.language+"-"+item.value+"-"+index}><input type="checkbox" checked={aiSelectedSuggestions.includes(item.value)} onChange={event=>setAiSelectedSuggestions(current=>event.target.checked?[...current,item.value]:current.filter(value=>value!==item.value))}/>{item.value} <small>{item.language}</small></label>)}
             {aiSelectedSuggestions.length?<Button variant="soft" onClick={applySuggestedKeywords}>Add selected keywords</Button>:null}
           </div>:null}
-          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{richText:true,products:getApprovedCatalogue(studioAccountId),onNotify:showNotice,onReply:text=>setTestMessage(text),onAction:()=>showNotice("Preview action only.")})}<AIReplyActions messageId={aiDraft.set.id} sourceText={[aiDraft.set.message.header,aiDraft.set.message.body,aiDraft.set.message.footer].filter(Boolean).join("\n\n")}/></div>
+          <div className="nd-ai-live-preview">{renderBusinessMessage(aiDraft.set.message,{richText:true,products:getApprovedCatalogue(studioAccountId),onNotify:showNotice,onReply:text=>setTestMessage(text),onAction:()=>showNotice("Preview action only.")})}<AIReplyActions messageId={aiDraft.set.id} sourceText={[aiDraft.set.message.header,aiDraft.set.message.body,aiDraft.set.message.footer].filter(Boolean).join("\n\n")} onRegenerate={generateAiDraft}/></div>
           {conflicts.length?<Callout warning>Keyword conflict: {conflicts.join(", ")} already appears in a published set. Choose a priority before publishing.</Callout>:null}
           <Field label="Priority (1 runs first)" type="number" value={String(aiPriority)} onChange={value=>setAiPriority(Math.max(1,Math.min(100,Number(value)||50)))}/>
           {validationErrors.map((error,index)=><small className="nd-chat-validation-error" key={index}>{error}</small>)}
