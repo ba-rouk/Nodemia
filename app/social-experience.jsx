@@ -1701,6 +1701,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{cancelled=true;};
   },[]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
+  useEffect(()=>{
+    try{
+      const profileId=window.localStorage.getItem("nodemia.profilePhotoId");
+      const coverId=window.localStorage.getItem("nodemia.coverPhotoId");
+      const profileMedia=mediaItems.find(item=>item.id===profileId);
+      const coverMedia=mediaItems.find(item=>item.id===coverId);
+      if(profileMedia?.url)setProfilePhoto(profileMedia.large||profileMedia.url);
+      if(coverMedia?.url)setCoverPhoto(coverMedia.large||coverMedia.url);
+    }catch(error){}
+  },[mediaItems]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(mediaSafeMetadata(userStories)));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
@@ -2579,6 +2589,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
             <strong>Drag photos and videos here</strong>
             <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
+            <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
             {selectedMedia.length?<div className="nd-create-selected-strip" aria-label="Selected media, drag to reorder">
               {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <div className="nd-create-selected-item" key={id} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;setSelectedMedia(rows=>{const next=[...rows],value=next.splice(from,1)[0];next.splice(index,0,value);return next;});}}>
                 {item?.thumb?<img src={item.thumb} alt={item.name||"Selected media"}/>:<span>{item?.name||"Media"}</span>}
@@ -3047,8 +3058,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
+      <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
       <input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/>
-      <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<10?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
+      <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
     </div>;
     return <div className="nd-page nd-create-details-page">
