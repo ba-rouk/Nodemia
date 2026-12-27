@@ -3,23 +3,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isSafeUrl } from "../lib/chat-buttons";
+import { icon as renderIcon } from "./icon-system";
+import { RichText } from "./rich-text";
 
-function BusinessIcon({ name, size = 17 }) {
-  const paths = {
-    plus: <path d="M12 5v14M5 12h14"/>,
-    minus: <path d="M5 12h14"/>,
-    close: <path d="m6 6 12 12M18 6 6 18"/>,
-    copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></>,
-    pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
-    left: <path d="m15 18-6-6 6-6"/>,
-    right: <path d="m9 18 6-6-6-6"/>,
-    check: <path d="m5 12 4 4L19 6"/>,
-    external: <><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></>
-  };
-  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.check}</svg>;
-}
-
-const money = item => {
+function BusinessIcon({ name, size = 17 }) {\n  return renderIcon(name, { size });\n}\n\nconst money = item => {
   const amount = Number(item?.price);
   if (!Number.isFinite(amount)) return String(item?.price || "Price on request");
   return amount.toLocaleString("en-US") + " " + (item?.currency || "RWF") + (item?.unit === "night" ? " / night" : "");
