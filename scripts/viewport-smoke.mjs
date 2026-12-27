@@ -578,20 +578,20 @@ try {
   await page.waitForSelector(".nr-reels-page .nr-reels-feed", { timeout: 8000 });
   const mobileReel=page.locator(".nr-reel-item").first();
   await mobileReel.waitFor({state:"visible",timeout:8000});
-  const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail .nr-reel-more");
+  const mobileReelMenu=mobileReel.locator(".nr-reel-category-actions .nr-reel-category-more");
   if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible()))
-    throw new Error("Mobile Reels right rail must show its three-dot menu below Save.");
+    throw new Error("Mobile Reels category row must show its three-dot menu beside business actions.");
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
     const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more"),rail=document.querySelector(".nr-reel-action-rail");
     const m=menu?.getBoundingClientRect(),rr=rail?.getBoundingClientRect();
     const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
-    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
+    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInCategoryRow:!!menu&&menu.parentElement===row,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
   });
   if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
+  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInCategoryRow||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
     throw new Error("Mobile Reels actions must stay capped and More must remain visible inside the frame: "+JSON.stringify(mobileReelAudit));
   if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
     throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
