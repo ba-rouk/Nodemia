@@ -640,8 +640,8 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
     </div>;
     return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
       {uploaded}
-      <button type="button" className="nd-post-carousel-arrow is-previous" aria-label="Previous media" disabled={activeIndex===0} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.max(0,index-1));}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <button type="button" className="nd-post-carousel-arrow is-next" aria-label="Next media" disabled={activeIndex===slides.length-1} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.min(slides.length-1,index+1));}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button type="button" className="nd-post-carousel-arrow is-previous" aria-label="Previous media" disabled={activeIndex===0} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.max(0,index-1));}}><Icon name="chevron-left" size={22}/></button>
+      <button type="button" className="nd-post-carousel-arrow is-next" aria-label="Next media" disabled={activeIndex===slides.length-1} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.min(slides.length-1,index+1));}}><Icon name="chevron-right" size={22}/></button>
       <span className="nd-post-carousel-count" aria-live="polite">{activeIndex+1} / {slides.length}</span>
       <div className="nd-post-carousel-dots" aria-label="Choose media">{slides.map((item,index)=><button type="button" key={item.id||index} aria-label={"Show media "+(index+1)} aria-current={activeIndex===index?"true":undefined} className={activeIndex===index?"is-active":""} onClick={event=>{event.stopPropagation();setActiveIndex(index);}}/>)}</div>
     </div>:uploaded;
@@ -2580,7 +2580,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
             <time>{a.time||"TODAY"}</time>
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            {a.text||a.attachedPost?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?<span>{a.text}</span>:null}
+            {a.text||a.attachedPost?<div className={"nd-bubble nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?(a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<RichText source={a.text} className="nd-bubble-rich-text"/>:<span>{a.text}</span>):null}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
