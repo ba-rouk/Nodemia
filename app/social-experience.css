@@ -4258,3 +4258,56 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
  .nd-chat-row strong{font-size:13px!important}
  .nd-chat-row small{font-size:11px!important}
 }
+
+
+/* Typography system — Hanken Grotesk / IBM Plex Mono */
+:root {
+  --font-sans: "Hanken Grotesk", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-brand: "Inter", var(--font-sans);
+  --fs-2xs: 0.75rem;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --lh-tight: 1.2; --lh-ui: 1.35; --lh-prose: 1.6; --lh-code: 1.3;
+  --ls-title: -0.01em; --ls-caps: 0.06em;
+  --font-ui: var(--font-sans);
+}
+html { font-size: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  font-family: var(--font-sans); font-size: var(--fs-md); font-weight: var(--fw-regular);
+  line-height: var(--lh-ui); color: var(--text, var(--nd-text-primary));
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility; font-kerning: normal; font-optical-sizing: auto; font-synthesis: none;
+}
+button, input, select, textarea { font-family: inherit; letter-spacing: inherit; }
+.brand-word, .loading-wordmark, .nd-wordmark { font-family: var(--font-brand); font-weight: 700; }
+.prose { font-size: var(--fs-md); line-height: var(--lh-prose); color: var(--text, var(--nd-text-primary)); text-wrap: pretty; overflow-wrap: anywhere; }
+.prose > * + * { margin-top: 0.75em; }
+.prose strong, .prose b { font-weight: var(--fw-semibold); }
+.prose h1, .prose h2, .prose h3 { font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: var(--ls-title); text-wrap: balance; margin-top: 1.25em; }
+.prose h1 { font-size: 1.25em; } .prose h2 { font-size: 1.125em; } .prose h3 { font-size: 1em; }
+.prose ul, .prose ol { padding-left: 1.4em; margin-top: 0.5em; }
+.prose ul { list-style: disc; } .prose ol { list-style: decimal; }
+.prose li + li { margin-top: 0.25em; }
+.prose li::marker { color: currentColor; font-weight: var(--fw-regular); }
+.prose a { color: var(--accent-bright); text-decoration: underline; text-underline-offset: 0.18em; text-decoration-thickness: 0.07em; }
+.prose blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--text-muted); }
+.prose :not(pre) > code { font-family: var(--font-mono); font-size: 0.9em; padding: 0.1em 0.35em; border-radius: 6px; background: var(--surface-3); border: 1px solid var(--border); }
+.prose pre { font-family: var(--font-mono); font-size: 0.92em; line-height: var(--lh-code); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.prose pre code { font: inherit; background: none; border: 0; padding: 0; }
+.t-appbar { font-size: var(--fs-lg); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-title { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight); letter-spacing: var(--ls-title); text-wrap: balance; }
+.t-section { font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }
+.t-row { font-size: var(--fs-md); font-weight: var(--fw-regular); line-height: var(--lh-ui); }
+.t-value, .t-note { font-size: var(--fs-sm); color: var(--text-muted); line-height: var(--lh-ui); }
+.t-btn { font-size: var(--fs-sm); font-weight: var(--fw-semibold); line-height: 1; letter-spacing: 0; }
+.t-chip { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.t-meta { font-size: var(--fs-2xs); color: var(--text-muted); }
+.t-count { font-size: var(--fs-xs); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.t-input { font-size: max(1rem, var(--fs-lg)); line-height: var(--lh-ui); }
+.t-input::placeholder { color: var(--text-muted); opacity: 1; }
