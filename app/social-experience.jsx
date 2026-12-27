@@ -803,6 +803,41 @@ function AnchoredMenuOverlay({menu,onClose}) {
   </div>;
 }
 
+function DevTypographyPage() {
+  const sample = [
+    "Paragraph text with **bold lead-ins**, *italic emphasis*, and `inline code`.",
+    "",
+    "- Bullet item one",
+    "- Bullet item two",
+    "",
+    "1. Numbered item one",
+    "2. Numbered item two",
+    "",
+    "```js",
+    "const wrapped = \"A deliberately long code sample that should wrap instead of forcing horizontal scrolling.\";",
+    "console.log(wrapped);",
+    "```",
+    "",
+    "[Secure link](https://example.com)",
+    "",
+    "> A short blockquote to verify the long-form rhythm."
+  ].join("\n");
+  return <main className="nd-type-dev-page">
+    {["light", "dark"].map(theme => <section className="nd-type-demo" data-demo-theme={theme} key={theme}>
+      <h1 className="t-appbar">Typography preview · {theme}</h1>
+      <div className="t-title">Page title / Customize with AI</div>
+      <div className="t-section">Group label</div>
+      <div className="t-row">Settings row label <span className="t-value">Right-hand value</span></div>
+      <div className="t-note">AI handled · Human handoff available</div>
+      <div className="t-btn">Primary button text</div>
+      <div className="t-chip">Chip label</div>
+      <div className="t-meta">2m · Timestamp</div>
+      <div className="t-count">1,204</div>
+      <input className="t-input" placeholder="Composer input at 16px or larger" aria-label="Typography composer sample"/>
+      <RichText source={sample}/>
+    </section>)}
+  </main>;
+}
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
@@ -3566,6 +3601,8 @@ function PublicSite({handle:publicHandle,onChat}){
   },[routePath]);
   const referenceScreen = ["/home", "/profile", "/publish", "/reels"].includes(routePath);
   function Screen(){
+    const devTypeQuery=typeof window!=="undefined"&&(new URLSearchParams(window.location.search).get("dev")==="1"||new URLSearchParams(String(window.location.hash).split("?")[1]||"").get("dev")==="1");
+    if(routePath==="/dev/type"&&devTypeQuery)return <DevTypographyPage/>;
     if(referenceScreen)return <ReferenceExperience
       route={routePath}
       onNavigate={go}
