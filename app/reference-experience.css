@@ -4598,6 +4598,15 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
   .icon-btn,.icon-btn:active { transition:none!important; transform:none!important; }
 }
 
+/* The fixed desktop sidebar overlays the Reels stage. Keep the bottom caption/actions
+   out of its hit area without changing the full-bleed media frame. */
+@media (min-width:1024px) {
+  html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-content {
+    padding-left:84px!important;
+    box-sizing:border-box!important;
+  }
+}
+
 /* Keep the Reels action row clear of the fixed bottom navigation on small and touch layouts. */
 @media (max-width:699px) {
   .nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay {
