@@ -135,11 +135,23 @@ class RouteErrorBoundary extends React.Component {
 
 function AssistantComposer({onSubmit,onMenu}) {
  const [draft,setDraft]=useState("");
- return <form className="nd-assistant-composer" onSubmit={e=>{e.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
+ const [speechAvailable,setSpeechAvailable]=useState(false);
+ const recognitionRef=useRef(null);
+ useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
+ function dictate(continuous=false){
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Speech)return;
+  try{recognitionRef.current?.stop();}catch{}
+  const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+  recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)setDraft(value=>(value?value.trimEnd()+" ":"")+transcript);};
+  recognitionRef.current=recognition;
+  try{recognition.start();}catch{}
+ }
+ return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
   <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu}><Icon name="plus" size={24}/></button>
-  <input key="stable-ai-popup-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ask nodemia AI" autoComplete="off"/>
-  <button type="button" className="icon-btn icon-btn--soft" aria-label="Microphone"><Icon name="mic" size={24}/></button>
-  <button type="submit" className="icon-btn icon-btn--solid" aria-label="Send"><Icon name="arrow-up" size={24}/></button>
+  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" autoComplete="off"/>
+  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)}><Icon name="mic" size={24}/></button>:null}
+  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send"><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
  </form>;
 }
 function NewMessageComposer({contacts,onChoose}) {
@@ -238,23 +250,29 @@ function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
 }
 function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach, onVoice }) {
   const inputRef=useRef(null);
+  const recognitionRef=useRef(null);
+  const [speechAvailable,setSpeechAvailable]=useState(false);
+  useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
   useEffect(()=>{
     if(!focusAtEnd||!value)return;
-    const frame=window.requestAnimationFrame(()=>{
-      const input=inputRef.current;
-      if(!input)return;
-      input.focus();
-      const end=input.value.length;
-      input.setSelectionRange(end,end);
-    });
+    const frame=window.requestAnimationFrame(()=>{const input=inputRef.current;if(!input)return;input.focus();const end=input.value.length;input.setSelectionRange(end,end);});
     return ()=>window.cancelAnimationFrame(frame);
   },[focusAtEnd]);
-  function submit(e){e.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
+  function dictate(continuous=false){
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Speech)return;
+    try{recognitionRef.current?.stop();}catch{}
+    const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+    recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)onDraftChange((value?String(value).trimEnd()+" ":"")+transcript);};
+    recognitionRef.current=recognition;
+    try{recognition.start();}catch{}
+  }
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
   return <form className="nd-chat-composer" onSubmit={submit}>
     <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus" size={24}/></button>
-    <input ref={inputRef} value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
-    <button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={onVoice} aria-label="Record voice message"><Icon name="mic" size={24}/></button>
-    <button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="arrow-up" size={24}/></button>
+    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
+    {String(value||"").trim()?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
 }
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
