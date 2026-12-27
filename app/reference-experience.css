@@ -4699,3 +4699,8 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
 .nd-screen-header .icon-pill { flex:0 0 auto; align-items:center; gap:2px; padding:2px; }
 .nd-screen-header .icon-pill .icon-btn { width:40px; height:40px; flex:0 0 40px; }
 .nd-more-menu-item > .icon:first-child { color:var(--text-muted); }
+
+.nd-screen-header:has(.icon-pill) > div { text-align:center; }
+.nd-thread-identity { text-align:center; }
+.nd-assistant-page-header>div:not(.icon-pill) { text-align:center; }
+.brand-word,.home-wordmark { font-family:var(--font-brand)!important; font-weight:var(--fw-bold)!important; }
