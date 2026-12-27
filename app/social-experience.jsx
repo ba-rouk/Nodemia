@@ -1893,7 +1893,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const disabled=downloadable.length===0||(!isOwnPost(post)&&post.postOptions?.allowDownloads===false);
     const reason=downloadable.length===0?"No media to download":disabled?"The creator disabled downloads":"";
     const render=()=> <PostOptionsList post={post} isOwner={isOwnPost(post)} isSaved={!!saved[post.id]} following={!!following[resolveFollowId(post.account)]} downloadDisabled={disabled} downloadReason={reason} onSelect={action=>handlePostMenuAction(post,action)}/>;
-    if(window.matchMedia("(min-width: 700px)").matches)ui.openAnchored({anchor,title:"Post options",postId:post.id,render});
+    // Reel overflow controls use the standard accessible options dialog on all
+    // viewport sizes. Feed-post menus retain their desktop anchored presentation.
+    if(window.matchMedia("(min-width: 700px)").matches&&!post.isReel)ui.openAnchored({anchor,title:"Post options",postId:post.id,render});
     else openSheet("post-menu",{post});
   }
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
