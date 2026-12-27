@@ -2616,7 +2616,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 overlayRoot,
                 onOverlayOpenChange:registerBusinessOverlay
               })}
-              {(["AI sales agent","AI takeover"].includes(a.businessMessage.source||a.source))?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={[a.businessMessage.header,a.businessMessage.body,a.businessMessage.footer].filter(Boolean).join("\n\n")} writing={!!(a.businessMessage.isWriting||a.businessMessage.isGenerating)}/>:null}
+              {(["AI sales agent","AI takeover"].includes(a.businessMessage.source||a.source))?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={[a.businessMessage.header,a.businessMessage.body,a.businessMessage.footer].filter(Boolean).join("\n\n")} writing={!!(a.businessMessage.isWriting||a.businessMessage.isGenerating)} onRegenerate={a.businessMessage.source==="AI sales agent"||a.source==="AI sales agent"?()=>regenerateBusinessReply(activeChat,a,i,accountId):undefined}/>:null}
               {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
             </div>:null}
           </div>;
@@ -2672,6 +2672,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
+  async function regenerateBusinessReply(activeChat,message,messageIndex,accountId){
+    const sourceSet=getButtonSets(accountId).find(item=>item.id===message.buttonSetId);
+    if(!sourceSet||sourceSet.createdBy!=="ai"){notify("This AI reply has no saved AI button-set source to regenerate.");return;}
+    const keywords=sourceSet.trigger?.keywords||[];
+    const labels=(sourceSet.message?.buttons||[]).map(item=>item.label).filter(Boolean);
+    if(!keywords.length||!labels.length){notify("This AI reply cannot be regenerated because its original prompt is incomplete.");return;}
+    const prompt="When someone says "+keywords.join(", ")+", show "+labels.join(", ")+ ".";
+    const generated=await aiProvider.draftButtonSet(prompt,{accountId,accountType,businessType:sourceSet.businessType||"Retail / products",catalogue:getApprovedCatalogue(accountId)});
+    if(!generated?.set?.message)throw new Error("The AI provider returned no replacement message.");
+    const nextMessage=resolveBusinessMessage(generated.set.message,null,activeChat.name);
+    nextMessage.source="AI sales agent";
+    nextMessage.triggerReason=message.triggerReason||sourceSet.trigger?.keywords?.join(", ")||"";
+    setChatItems(rows=>rows.map(row=>{
+      if(row.id!==activeChat.id)return row;
+      const messages=[...(row.messages||[])];
+      if(!messages[messageIndex]?.businessMessage)return row;
+      messages[messageIndex]={...messages[messageIndex],businessMessage:nextMessage,source:"AI sales agent"};
+      return {...row,messages,preview:nextMessage.body||"AI reply regenerated",time:"Now"};
+    }));
+    setChat(current=>current?.id===activeChat.id?{...current,messages:(current.messages||[]).map((item,index)=>index===messageIndex?{...item,businessMessage:nextMessage,source:"AI sales agent"}:item)}:current);
+    notify("AI sales-agent reply regenerated.");
+  }
   function markNotificationRead(id){
     const readAt=Date.now();
     setUnread(rows=>rows.filter(value=>value!==id));
