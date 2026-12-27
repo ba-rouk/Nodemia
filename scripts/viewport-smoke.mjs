@@ -3,9 +3,11 @@ import { chromium } from "playwright";
 const baseURL = process.env.SMOKE_BASE_URL || "http://127.0.0.1:3000";
 const widths = [
   { width: 320, height: 568 },
+  { width: 360, height: 640 },
   { width: 360, height: 800 },
   { width: 390, height: 844 },
   { width: 430, height: 932 },
+  { width: 768, height: 1024 },
   { width: 768, height: 900 },
   { width: 900, height: 700 },
   { width: 1024, height: 768 },
@@ -145,16 +147,22 @@ try {
   if(mobileHomeHierarchy.categoryHeight>48||mobileHomeHierarchy.chipHeight>34||mobileHomeHierarchy.storyWidth<70||mobileHomeHierarchy.storyHeight<70)
     throw new Error("Mobile Home hierarchy should keep categories compact and story tiles larger: "+JSON.stringify(mobileHomeHierarchy));
 
-  for (const viewport of widths) {
-    await page.setViewportSize(viewport);
-    await page.waitForTimeout(250);
-    const dimensions = await page.evaluate(() => ({
-      innerWidth: window.innerWidth,
-      documentWidth: document.documentElement.scrollWidth,
-      bodyWidth: document.body.scrollWidth
-    }));
-    if (dimensions.documentWidth > dimensions.innerWidth + 1 || dimensions.bodyWidth > dimensions.innerWidth + 1) {
-      throw new Error("Horizontal page overflow at " + viewport.width + "px: " + JSON.stringify(dimensions));
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(value => {
+      document.documentElement.dataset.theme = value;
+      document.documentElement.style.colorScheme = value;
+    }, theme);
+    for (const viewport of widths) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(250);
+      const dimensions = await page.evaluate(() => ({
+        innerWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth
+      }));
+      if (dimensions.documentWidth > dimensions.innerWidth + 1 || dimensions.bodyWidth > dimensions.innerWidth + 1) {
+        throw new Error("Horizontal page overflow in " + theme + " theme at " + viewport.width + "x" + viewport.height + ": " + JSON.stringify(dimensions));
+      }
     }
   }
 
