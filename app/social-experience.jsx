@@ -1657,7 +1657,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
           error?.message==="Not enough space on this device"?error.message:
-          "Can't read this file";
+          error?.message||"Can't read this file";
         setCreateErrors(rows=>({...rows,media:message}));
       }
     }
