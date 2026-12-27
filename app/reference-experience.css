@@ -4686,3 +4686,9 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
 .nd-settings-row .t-value { font-size:var(--fs-sm); color:var(--text-muted); line-height:var(--lh-ui); }
 .nd-more-menu-item.t-row,.nd-collection-row.t-row,.nd-sheet-option.t-row { font-size:var(--fs-md); font-weight:var(--fw-regular); line-height:var(--lh-ui); }
 .nd-sheet-head h2 { font-size:var(--fs-xl); font-weight:var(--fw-semibold); line-height:var(--lh-tight); letter-spacing:var(--ls-title); text-wrap:balance; }
+
+.nr-reel-category-more.icon-btn {
+  width:40px; min-width:40px; height:40px; min-height:40px; flex:0 0 40px;
+  border-radius:999px; color:var(--text-muted); background:var(--surface-2);
+}
+.nr-reel-category-more.icon-btn .icon { width:20px; height:20px; }
