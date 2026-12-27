@@ -107,7 +107,7 @@ export function icon(name, { size = 20, filled = false, className = "" } = {}) {
 }
 
 export function IconSprite() {
-  return <svg aria-hidden="true" focusable="false" className="nd-icon-sprite">
+  return <svg hidden aria-hidden="true" focusable="false" className="nd-icon-sprite">
     <defs>{Object.entries(symbols).map(([name, shape]) => <symbol key={name} id={"i-" + name} viewBox="0 0 24 24">{shape}</symbol>)}</defs>
   </svg>;
 }
