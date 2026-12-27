@@ -2616,7 +2616,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 overlayRoot,
                 onOverlayOpenChange:registerBusinessOverlay
               })}
-              {(["AI sales agent","AI takeover"].includes(a.businessMessage.source||a.source))?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={[a.businessMessage.header,a.businessMessage.body,a.businessMessage.footer].filter(Boolean).join("\n\n")} writing={!!(a.businessMessage.isWriting||a.businessMessage.isGenerating)} onRegenerate={a.businessMessage.source==="AI sales agent"||a.source==="AI sales agent"?()=>regenerateBusinessReply(activeChat,a,i,accountId):undefined}/>:null}
+              {(["AI sales agent","AI takeover"].includes(a.businessMessage.source||a.source))?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={[a.businessMessage.header,a.businessMessage.body,a.businessMessage.footer].filter(Boolean).join("\n\n")} writing={!!(a.businessMessage.isWriting||a.businessMessage.isGenerating)} onRegenerate={((a.businessMessage.source==="AI sales agent"||a.source==="AI sales agent")&&getButtonSets(accountId).some(item=>item.id===a.buttonSetId&&item.createdBy==="ai"))?()=>regenerateBusinessReply(activeChat,a,i,accountId):undefined}/>:null}
               {a.triggerReason?<em>Why this message: {a.triggerReason}</em>:null}
             </div>:null}
           </div>;
