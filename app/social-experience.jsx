@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
 import ActionIcon from "./action-icon";
+import { icon as renderIcon } from "./icon-system";
+import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
@@ -292,43 +294,8 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
   </div>;
 }
 
-function Icon({ name, size = 21, filled = false }) {
-  const p = { viewBox: "0 0 24 24", width: size, height: size, fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
-  const path = {
-    plus:<path d="M12 5v14M5 12h14"/>, search:<><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></>,
-    heart:<path d="M20.8 8.7c0 4.6-8.8 10.1-8.8 10.1S3.2 13.3 3.2 8.7a4.5 4.5 0 0 1 8.8-1.3 4.5 4.5 0 0 1 8.8 1.3Z"/>,
-    comment:<path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/>,
-    send:<path d="m21 3-7.5 18-3.2-7.3L3 10.5 21 3Z"/>, bookmark:<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/>,
-    home:<><path d="m3 10 9-7 9 7v9.5A1.5 1.5 0 0 1 19.5 21h-15A1.5 1.5 0 0 1 3 19.5V10Z"/><path d="M9 21v-6.5A1.5 1.5 0 0 1 10.5 13h3a1.5 1.5 0 0 1 1.5 1.5V21"/></>,
-    homeActive:<path d="M3 10 12 3l9 7v9.5a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 19.5V10Zm6 11v-6.5A1.5 1.5 0 0 1 10.5 13h3a1.5 1.5 0 0 1 1.5 1.5V21Z" fill="currentColor" stroke="none" fillRule="evenodd"/>,
-    reels:<><circle cx="12" cy="12" r="9"/><path d="m10 8.5 6 3.5-6 3.5v-7Z" fill="currentColor" stroke="none"/></>,
-    reelsActive:<path d="M6 2.8H18A3.2 3.2 0 0 1 21.2 6V18A3.2 3.2 0 0 1 18 21.2H6A3.2 3.2 0 0 1 2.8 18V6A3.2 3.2 0 0 1 6 2.8ZM10 8.3V15.7L16.2 12 10 8.3Z" fill="currentColor" stroke="none" fillRule="evenodd"/>,
-    user:<><circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"/></>,
-    edit:<><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z"/><path d="m14.8 6 3.2 3.2"/></>,
-    menu:<path d="M4 6h16M4 12h16M4 18h16"/>, close:<path d="m6 6 12 12M18 6 6 18"/>, back:<path d="M19 12H5m7 7-7-7 7-7"/>, arrowRight:<path d="M5 12h14m-7-7 7 7-7 7"/>, check:<path d="m5 12 4 4L19 6"/>,
-    cart:<><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
-    image:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
-    more:<><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
-    moreVertical:<><circle cx="12" cy="5" r="1.25" fill="currentColor"/><circle cx="12" cy="12" r="1.25" fill="currentColor"/><circle cx="12" cy="19" r="1.25" fill="currentColor"/></>,
-    spark:<path d="m12 2 1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-2.8L12 2Z"/>,
-    eye:<><path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.7"/></>,
-    mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
-    chat:<path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 8.6 8.6 0 0 1-3.1-.6L4 20l1.2-4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/>,
-    phone:<path d="M7.2 3.8 4.8 5a2 2 0 0 0-1 2.2c1.4 6.1 6.2 10.9 12.3 12.3a2 2 0 0 0 2.2-1l1.2-2.4-4.1-2-1.6 1.8a13.4 13.4 0 0 1-4.9-4.9l1.8-1.6-2-4.1Z"/>,
-    info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
-    settings:<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1Z"/></>,
-    globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
-    smartphone:<><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></>,
-    monitor:<><rect x="2.5" y="3" width="19" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
-    calendar:<><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M8 2.5v4m8-4v4M3 9h18m-13 4h3m-3 4h3"/></>,
-    attach:<path d="m8 12.5 6.9-6.9a3 3 0 0 1 4.2 4.2L10 19a4.5 4.5 0 0 1-6.4-6.4l9.2-9.2"/>,
-    volume:<><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></>,
-    volumeMute:<><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
-    play:<path d="m8 5 12 7-12 7V5Z" fill="currentColor"/>,
-    pause:<path d="M8 5h3v14H8zM15 5h3v14h-3z" fill="currentColor"/>,
-    fullscreen:<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>,
-  };
-  return <svg {...p}>{path[name] || <circle cx="12" cy="12" r="8"/>}</svg>;
+function Icon({ name, size = 21, filled = false, className = "" }) {
+  return renderIcon(name, { size, filled: filled || /(?:Fill|Active)$/.test(name), className });
 }
 function Avatar({ initials="ND", tone="forest", size="md", photo="" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{photo?<img src={photo} alt="" loading="lazy"/>:initials}</span>; }
 function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
