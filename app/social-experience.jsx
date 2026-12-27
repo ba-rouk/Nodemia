@@ -320,12 +320,14 @@ function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }
   const [feedback, setFeedback] = useState("");
   const [reading, setReading] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [shareAvailable, setShareAvailable] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const copyTimer = useRef(null);
   const messageKey = "nodemia.ai-feedback:" + String(messageId || "reply");
   useEffect(() => {
     try { setFeedback(window.localStorage.getItem(messageKey) || ""); } catch {}
     setSpeechAvailable(!!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function");
+    setShareAvailable(typeof navigator.share === "function" || !!navigator.clipboard?.writeText || document.queryCommandSupported?.("copy") === true);
     return () => { window.clearTimeout(copyTimer.current); try { window.speechSynthesis?.cancel(); } catch {} };
   }, [messageKey]);
   async function copyReply() {
@@ -366,8 +368,8 @@ function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }
   if (writing) return null;
   return <div className="ai-reply-actions" role="group" aria-label="AI reply actions">
     <button type="button" className="icon-btn" aria-label={copied ? "Copied reply" : "Copy reply"} title={copied ? "Copied" : "Copy"} onClick={copyReply}><Icon name={copied ? "check" : "copy"} size={20}/></button>
-    <button type="button" className="icon-btn" aria-label="Share reply" title="Share (copies when native sharing is unavailable)" onClick={shareReply}><Icon name="share" size={20}/></button>
-    <button type="button" className="icon-btn" aria-label={reading ? "Stop reading reply" : "Read reply aloud"} title={speechAvailable ? (reading ? "Stop reading" : "Read aloud") : "Speech output unavailable in this browser"} disabled={!speechAvailable} onClick={toggleSpeech}><Icon name={reading ? "square" : "volume-2"} size={20}/></button>
+    {shareAvailable ? <button type="button" className="icon-btn" aria-label="Share reply" title="Share (copies when native sharing is unavailable)" onClick={shareReply}><Icon name="share" size={20}/></button> : null}
+    {speechAvailable ? <button type="button" className="icon-btn" aria-label={reading ? "Stop reading reply" : "Read reply aloud"} title={reading ? "Stop reading" : "Read aloud"} onClick={toggleSpeech}><Icon name={reading ? "square" : "volume-2"} size={20}/></button> : null}
     <button type="button" className="icon-btn" aria-label="Good reply" aria-pressed={feedback === "up"} title="Good reply" onClick={() => vote("up")}><Icon name="thumbs-up" size={20} filled={feedback === "up"}/></button>
     <button type="button" className="icon-btn" aria-label="Bad reply" aria-pressed={feedback === "down"} title="Bad reply" onClick={() => vote("down")}><Icon name="thumbs-down" size={20} filled={feedback === "down"}/></button>
     <button type="button" className="icon-btn" aria-label="Regenerate AI reply" title={onRegenerate?"Regenerate":"Regeneration unavailable: this build has no free-text reply provider"} disabled={!onRegenerate||regenerating} onClick={regenerate}><Icon name="refresh-cw" size={20}/></button>
