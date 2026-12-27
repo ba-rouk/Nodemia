@@ -185,7 +185,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   const secondaryActionButtons = (message.secondaryButtons || []).map((item, index) => renderActionButton(item, "secondary-" + index));
 
   return <article className="nd-business-message">
-    {header ? <small className="nd-business-message-header">{header}</small> : null}
+    {header ? (richText ? <RichText source={header} className="nd-business-message-header"/> : <small className="nd-business-message-header">{header}</small>) : null}
     {body ? (richText ? <RichText source={body} className="nd-business-message-body"/> : <p className="nd-business-message-body">{body}</p>) : null}
     {message.type === "list" ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => setSheet("list")}>{message.listButtonLabel || "Choose an option"}</button></div> : null}
     {message.type === "catalogue" && !allButtons.some(item => item.action?.type === "catalogue") ? <div className="nd-business-embedded-action"><button type="button" className="nd-business-action" onClick={() => { setSearch(""); setSheet("catalogue"); }}>View catalogue</button></div> : null}
@@ -221,7 +221,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
     {isQuickReply ? <div className="nd-business-quick-replies">{(message.buttons || []).map((item, index) => <button key={item.id || index} type="button" disabled={String(item.label || "").length > 20} className={selectedReply === (item.id || item.label) ? "is-selected" : ""} onClick={() => handleButton(item)}>{item.label}</button>)}</div> : null}
     {primaryActionButtons.length && !isQuickReply ? <div className="nd-business-action-group">{primaryActionButtons}</div> : null}
     {secondaryActionButtons.length ? <div className="nd-business-action-group nd-business-action-group-secondary">{secondaryActionButtons}</div> : null}
-    {footer ? <small className="nd-business-message-footer">{footer}</small> : null}
+    {footer ? (richText ? <RichText source={footer} className="nd-business-message-footer"/> : <small className="nd-business-message-footer">{footer}</small>) : null}
     {bodyTooLong || labelsTooLong.length || rowsInvalid || cardsInvalid || buttonsTooMany || cardButtonsInvalid ? <p className="nd-business-validation" role="status">This message contains invalid limits. Review the button-set editor before publishing.</p> : null}
     {copyFallback ? <div className="nd-business-copy-fallback"><label>Copy this code</label><input value={copyFallback} readOnly onFocus={event => event.currentTarget.select()}/></div> : null}
     {copied ? <small className="nd-business-copied" role="status">Copied</small> : null}
