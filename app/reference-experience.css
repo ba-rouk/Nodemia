@@ -4692,3 +4692,10 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
   border-radius:999px; color:var(--text-muted); background:var(--surface-2);
 }
 .nr-reel-category-more.icon-btn .icon { width:20px; height:20px; }
+
+.nd-chats-title-group { display:flex; min-width:0; align-items:center; gap:6px; }
+.nd-chats-title-group .icon-btn { width:40px; height:40px; flex:0 0 40px; }
+.nd-chats-title-group h1.t-appbar { min-width:0; }
+.nd-screen-header .icon-pill { flex:0 0 auto; align-items:center; gap:2px; padding:2px; }
+.nd-screen-header .icon-pill .icon-btn { width:40px; height:40px; flex:0 0 40px; }
+.nd-more-menu-item > .icon:first-child { color:var(--text-muted); }
