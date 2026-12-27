@@ -1,0 +1,112 @@
+"use client";
+
+import React from "react";
+
+const aliases = {
+  menu: "align-left", close: "x", back: "chevron-left", arrowLeft: "chevron-left",
+  arrowRight: "chevron-right", arrowUp: "arrow-up", arrowDown: "arrow-down",
+  more: "ellipsis", moreVertical: "ellipsis-vertical", edit: "square-pen",
+  pencil: "square-pen", comment: "message-circle", chat: "message-circle",
+  message: "message-circle", cart: "shopping-cart", reels: "clapperboard",
+  reelsActive: "clapperboard", heartFill: "heart", bookmarkFill: "bookmark",
+  homeActive: "home", sparkle: "sparkles", refresh: "refresh-cw",
+  volume: "volume-2", volumeMute: "volume-x", arrowUpRight: "external-link",
+  calendar: "calendar-check", attach: "paperclip", fullscreen: "maximize",
+  pause: "square", key: "key-round", wifi: "wifi", signal: "signal",
+  battery: "battery-full", calendarSearch: "calendar-search", fileText: "file-text",
+  graduationCap: "graduation-cap", music2: "music-2", playCircle: "play-circle",
+  messageCircleMore: "message-circle-more", external: "external-link",
+  left: "chevron-left", right: "chevron-right", pin: "map-pin",
+  eyeOff: "eye-off", undo: "undo-2", redo: "redo-2"
+};
+
+const symbols = {
+  "align-left": <><path d="M4 6h16M4 12h10M4 18h16"/></>,
+  "square-pen": <><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></>,
+  "ellipsis-vertical": <><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></>,
+  "ellipsis": <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
+  "copy": <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></>,
+  "share": <><path d="M12 16V3m-5 5 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></>,
+  "volume-2": <><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></>,
+  "volume-x": <><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
+  "play": <><path d="m9 6 10 6-10 6Z"/></>,
+  "square": <><rect x="6" y="6" width="12" height="12" rx="1"/></>,
+  "thumbs-up": <><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><path d="M7 10 12 3a2 2 0 0 1 2 2l-1 5h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7"/></>,
+  "thumbs-down": <><path d="M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2Z"/><path d="m7 14 5 7a2 2 0 0 0 2-2l-1-5h6a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H7"/></>,
+  "refresh-cw": <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
+  "plus": <><path d="M12 5v14M5 12h14"/></>,
+  "mic": <><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
+  "audio-lines": <><path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-10v6"/></>,
+  "arrow-up": <><path d="M12 19V5m-7 7 7-7 7 7"/></>,
+  "arrow-down": <><path d="M12 5v14m-7-7 7 7 7-7"/></>,
+  "check": <><path d="m5 12 4 4L19 6"/></>,
+  "x": <><path d="m18 6-12 12M6 6l12 12"/></>,
+  "chevron-left": <><path d="m15 18-6-6 6-6"/></>,
+  "chevron-right": <><path d="m9 18 6-6-6-6"/></>,
+  "chevron-down": <><path d="m6 9 6 6 6-6"/></>,
+  "search": <><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></>,
+  "heart": <><path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z"/></>,
+  "message-circle": <><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.8L3 21l1.8-4.4a8.5 8.5 0 1 1 15.7-5.1Z"/></>,
+  "send": <><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="m10.1 13.9 5-5"/></>,
+  "bookmark": <><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/></>,
+  "download": <><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v4h14v-4"/></>,
+  "link": <><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></>,
+  "globe": <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
+  "calendar-check": <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h18m2 4-4 4-2-2"/></>,
+  "shopping-cart": <><circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M2 3h2l2.4 12.2a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 1.9-1.4L22 8H5"/></>,
+  "shopping-bag": <><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></>,
+  "ticket": <><path d="M3 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4h18a2 2 0 0 0 0-4v-2a2 2 0 0 0 0-4H3Z"/><path d="M13 7v2m0 3v2m0 3v1"/></>,
+  "music": <><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>,
+  "music-2": <><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>,
+  "headphones": <><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M3 14h4v7H5a2 2 0 0 1-2-2v-5Zm18 0h-4v7h2a2 2 0 0 0 2-2v-5Z"/></>,
+  "phone": <><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1A19.4 19.4 0 0 1 5.2 13 19.8 19.8 0 0 1 2.1 4.4 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.7a2 2 0 0 1-.6 1.8L7.7 9.5a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.8-.6l2.7.5a2 2 0 0 1 1.5 2Z"/></>,
+  "navigation": <><path d="m3 11 18-8-8 18-2-8-8-2Z"/></>,
+  "info": <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
+  "settings": <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1Z"/></>,
+  "user": <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
+  "home": <><path d="m3 10 9-7 9 7v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5V10Z"/><path d="M9 21v-6.5A1.5 1.5 0 0 1 10.5 13h3a1.5 1.5 0 0 1 1.5 1.5V21"/></>,
+  "clapperboard": <><path d="M3 7h18v14H3z"/><path d="M3 7l3-4h15l-3 4M9 3l3 4m3-4 3 4"/></>,
+  "messages-square": <><path d="M21 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4H14"/><path d="M14 4h7v8h-3l-3 2v-2"/></>,
+  "layers": <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,
+  "code-xml": <><path d="m8 17-5-5 5-5m8 10 5-5-5-5m-3-7-2 20"/></>,
+  "sparkles": <><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z"/></>,
+  "undo-2": <><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/></>,
+  "redo-2": <><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h1"/></>,
+  "trash-2": <><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v7m4-7v7"/></>,
+  "flag": <><path d="M5 21V4"/><path d="M5 4c5-3 9 3 14 0v10c-5 3-9-3-14 0"/></>,
+  "eye": <><path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.7"/></>,
+  "eye-off": <><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6 0 9.5 7 9.5 7a14.8 14.8 0 0 1-4 4.5M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 7 9.5 7c1.4 0 2.6-.3 3.7-.8"/></>,
+  "lock": <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></>,
+  "unlock": <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.7-1.5"/></>,
+  "monitor": <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
+  "smartphone": <><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></>,
+  "check-circle": <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></>,
+  "calendar-search": <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h12"/><circle cx="16.5" cy="15.5" r="2.5"/><path d="m18.3 17.3 2 2"/></>,
+  "file-text": <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/></>,
+  "graduation-cap": <><path d="m2 10 10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c4 3 8 3 12 0v-5m4-2v6"/></>,
+  "compass": <><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5-4.8 2 2-4.8 5-2.2Z"/></>,
+  "cloud": <><path d="M20 16.5a4.5 4.5 0 0 0-4.5-4.5 6 6 0 0 0-11.7 1.7A3.5 3.5 0 0 0 5 20h11a4 4 0 0 0 4-3.5Z"/></>,
+  "play-circle": <><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4V8Z"/></>,
+  "message-circle-more": <><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.3a8.4 8.4 0 1 1 16.1-4.2Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></>,
+  "external-link": <><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></>,
+  "paperclip": <><path d="m8 12.5 6.9-6.9a3 3 0 0 1 4.2 4.2L10 19a4.5 4.5 0 0 1-6.4-6.4l9.2-9.2"/></>,
+  "maximize": <><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></>,
+  "key-round": <><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l2 2M18 5l2 2"/></>,
+  "wifi": <><path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0M11 15a2 2 0 0 1 2 0M12 19h.01"/></>,
+  "signal": <><path d="M4 19h3V9H4zM10 19h3V6h-3zM16 19h4V3h-4z"/></>,
+  "battery-full": <><rect x="2" y="6" width="19" height="12" rx="2"/><path d="M23 10v4M5 9h13v6H5z"/></>,
+  "minus": <><path d="M5 12h14"/></>,
+  "map-pin": <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>
+};
+
+export function icon(name, { size = 20, filled = false, className = "" } = {}) {
+  const resolved = aliases[name] || name;
+  const iconClass = ["icon", size <= 18 ? "icon--sm" : size >= 24 ? "icon--lg" : "", filled ? "icon--filled" : "", className].filter(Boolean).join(" ");
+  return <svg className={iconClass} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href={"#i-" + resolved}/></svg>;
+}
+
+export function IconSprite() {
+  return <svg aria-hidden="true" focusable="false" className="nd-icon-sprite">
+    <defs>{Object.entries(symbols).map(([name, shape]) => <symbol key={name} id={"i-" + name} viewBox="0 0 24 24">{shape}</symbol>)}</defs>
+  </svg>;
+}
