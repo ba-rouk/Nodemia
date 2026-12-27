@@ -4655,3 +4655,28 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
 }
 .nd-reel-rail .nd-reel-more { display:grid; width:40px; height:40px; place-items:center; font-size:20px; }
 .nd-reel-rail .nd-reel-more .icon { width:24px; height:24px; }
+
+/* Role mapping for existing list rows, form helpers and timestamps. */
+.nd-field small,.nd-assistant-page-notice,.nd-chat-studio-notice,.nd-chat-studio-top-actions>span,
+.nd-ai-synonym-suggestions> b,.nd-chat-validation-error { font-size:var(--fs-sm); line-height:var(--lh-ui); }
+.nd-message-group>time,.nd-chat-row time,.nd-comment strong small { font-size:var(--fs-2xs); color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.nd-settings-page .nd-section-title h2.t-section { font-size:var(--fs-xs); font-weight:var(--fw-semibold); letter-spacing:var(--ls-caps); text-transform:uppercase; color:var(--text-muted); }
+.nd-settings-page .nd-setting-row,.nd-settings-page .nd-settings-row { font-size:var(--fs-md); line-height:var(--lh-ui); }
+.nd-settings-page .nd-setting-row small,.nd-settings-page .nd-settings-row em { font-size:var(--fs-sm); color:var(--text-muted); }
+.nd-post-likes-line,.nd-post-social-actions button b,.nd-post-comment-count {
+  font-size:var(--fs-xs); font-weight:var(--fw-semibold); font-variant-numeric:tabular-nums;
+}
+.nd-post-caption.prose,.nr-post-caption.prose,.nd-profile-bio.prose,.nd-profile-bio-compact.prose {
+  font-size:inherit; line-height:1.45!important; overflow-wrap:anywhere;
+}
+.nd-bubble.prose { font-size:var(--fs-md); line-height:var(--lh-prose); overflow-wrap:anywhere; }
+.nd-bubble-rich-text { min-width:0; }
+.nd-bubble-rich-text > p:first-child { margin-top:0; }
+.nd-bubble-rich-text > p:last-child { margin-bottom:0; }
+.nd-chat-composer input,.nd-assistant-composer input,.nd-search-line input,.nd-ai-ask input,
+.nd-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+.nd-app-shell textarea,.nd-app-shell select {
+  min-width:0; font-size:max(1rem,var(--fs-md));
+}
+.nd-search-line input,.nd-ai-ask input { line-height:var(--lh-ui); }
+.nd-app-shell input::placeholder,.nd-app-shell textarea::placeholder { color:var(--text-muted); opacity:1; }
