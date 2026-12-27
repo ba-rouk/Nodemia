@@ -2548,7 +2548,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const chooseChat=c=>{if(window.matchMedia("(min-width: 1024px)").matches){setChat(c);setContextPost(null);setPendingDraftChoice(null);setChatText(threadDrafts[c.id]||"");if(route.startsWith("/chat/")&&route.split("/")[2]?.split("?")[0]!==c.id)go("/chat/"+c.id);}else openChat(c,null);};
     return <div className={"nd-page nd-messages-page"+(chatStoriesExpanded?" is-expanded":"")+(listOnly?" is-list-only":"")} onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
       <div className="nd-messages-layout"><section className="nd-chat-list-pane">
-        <header className="nd-chats-head"><h1 className="t-appbar">Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><button className="nd-icon-quiet" onClick={()=>openSheet("new-message")} aria-label="New message"><Icon name="edit"/></button></header>
+        <header className="nd-chats-head"><h1 className="t-appbar">Chats<span>.</span></h1><button className="nd-chat-cluster" type="button" onClick={()=>chatStoriesExpanded?collapse():expand()} aria-label={chatStoriesExpanded?"Collapse stories":"Expand stories"}>{STORIES.slice(0,3).map((s,i)=><span key={s.id} className={"nd-chat-cluster-tile tone-"+s.tone+" "+(s.seen?"is-seen":"is-new")} style={{zIndex:3-i}}>{s.initials}</span>)}</button><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" onClick={()=>openSheet("new-message")} aria-label="New message" title="New message"><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" onClick={()=>openSheet("menu")} aria-label="More chat options" title="More"><Icon name="ellipsis-vertical" size={24}/></button></div></header>
         {showStoryTray?<div ref={chatStoriesRef} className="nd-chat-stories-area" style={{"--p":chatStoriesExpanded?1:0}}>
           <div className="nd-chat-stories-row">{homeStories.map((group,i)=><button key={group.id} className="nd-chat-story-tile" onClick={()=>openStoryGroup(group)}><span className={"nd-chat-story-photo tone-"+group.tone+" "+(group.seen?"is-seen":"is-new")}>{group.mediaUrl?<img src={group.mediaUrl} alt=""/>:group.initials}{group.own?<i>+</i>:null}</span><small>{group.own?"My story":group.name}</small></button>)}</div>
         </div>:null}
@@ -2566,12 +2566,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const accountId=businessAccountId(activeChat.name);
     const threadPanel = <div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
-        <button className="nd-thread-back" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back"/></button>
+        <button className="nd-thread-back icon-btn icon-btn--soft" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back" size={24}/></button>
         <Avatar initials={activeChat.initials} tone={activeChat.tone}/>
         <div className="nd-thread-identity"><strong className="t-appbar">{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
-        <div className="nd-thread-header-actions">
-          <button type="button" onClick={()=>notify("Voice calls are not enabled yet.")} aria-label="Voice call"><Icon name="phone"/></button>
-          <button type="button" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details"><Icon name="moreVertical"/></button>
+        <div className="nd-thread-header-actions icon-pill">
+          <button type="button" className="icon-btn" onClick={()=>openSheet("new-message")} aria-label="New message" title="New message"><Icon name="square-pen" size={24}/></button>
+          <button type="button" className="icon-btn" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details" title="More"><Icon name="ellipsis-vertical" size={24}/></button>
         </div>
       </header>
       <div className="nd-thread-messages" ref={threadMessagesRef} role="log" aria-live="polite" aria-relevant="additions text">
@@ -2683,7 +2683,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function AssistantPage(){
     return <div className="nd-page nd-assistant-page">
-      <header className="nd-assistant-page-header"><span className="nd-assistant-page-mark" aria-hidden="true">n</span><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
+      <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>setAssistantMessages([])}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
       <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
         {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=><article className="nd-assistant-page-message" key={message.id}><small>You</small><p>{message.text}</p></article>)}
       </div>
