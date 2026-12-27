@@ -2239,7 +2239,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
-    if(selected.length>10)errors.media="Choose up to 10 photos or videos.";
+    if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
+    if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
     if(createType==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
     if(createType==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
     if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
@@ -2256,7 +2257,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
+      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.mediaId||media.id,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaDuration:media.duration||0,fit:cropFill?"cover":"contain",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
       setUserStories(rows=>[...rows,storyItem]);
       if(addStoryToMood){
         setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
@@ -2294,8 +2295,33 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ...(poll?{poll}:{}),
       ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
       postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
-      ...(media?{mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
-      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb}))}:{})
+      ...(media?.id||media?.mediaId?{
+        mediaId:media.mediaId||media.id,
+        mediaType:media.type,
+        mediaWidth:media.width,
+        mediaHeight:media.height,
+        mediaDuration:media.duration||0,
+        durationSec:media.duration||0,
+        fit:cropFill?"cover":"contain"
+      }:media?{
+        mediaUrl:media.url,
+        mediaType:media.type,
+        mediaWidth:media.width,
+        mediaHeight:media.height,
+        mediaThumb:media.thumb,
+        mediaDuration:media.duration
+      }:{}),
+      ...(selected.length?{
+        mediaItems:selected.map(item=>({
+          id:item.mediaId||item.id,
+          mediaId:item.mediaId||item.id,
+          type:item.type,
+          width:item.width,
+          height:item.height,
+          durationSec:Number(item.duration)||0,
+          fit:cropFill?"cover":"contain"
+        }))
+      }:{})
     };
     const destinationSnapshot=[...createShareDestinations];
     if(createOptions.scheduleAt){
