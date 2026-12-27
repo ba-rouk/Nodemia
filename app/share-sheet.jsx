@@ -1,20 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { icon as renderIcon } from "./icon-system";
 
-function ShareIcon({ name, size = 17 }) {
-  const paths = {
-    search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></>,
-    close: <path d="m6 6 12 12M18 6 6 18"/>,
-    send: <><path d="m21 3-7.5 18-3.2-7.3L3 10.5 21 3Z"/><path d="m10.3 13.7 4.8-4.8"/></>,
-    copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></>,
-    check: <path d="m5 12 4 4L19 6"/>,
-    whatsapp: <><path d="M20.2 11.6a8.2 8.2 0 0 1-12.1 7.2L3 20l1.3-4.8a8.2 8.2 0 1 1 15.9-3.6Z"/><path d="M8.2 8.3c.4 2.5 2.5 4.6 5 5"/></>
-  };
-  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.send}</svg>;
-}
-
-export default function ShareSheet({
+function ShareIcon({ name, size = 17 }) {\n  const iconName = name === "whatsapp" ? "messages-square" : name;\n  return renderIcon(iconName, { size });\n}\n\nexport default function ShareSheet({
   post,
   contacts = [],
   suggested = [],
