@@ -2355,7 +2355,72 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle,website:domainName,gender:profileGender,show_community_badge:showCommunityBadge,ai_generated_profile_badge:aiProfileBadge,show_account_suggestions:showAccountSuggestions}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
-  function saveCroppedPhoto(){if(!cropData?.src)return;const image=new Image();image.onload=()=>{const isProfile=cropData.kind==="profile";const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);const width=isProfile?1000:1600,height=Math.round(width/ratio);const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);const dw=image.width*scale,dh=image.height*scale;const dx=(width-dw)/2+(cropData.x||0)*(width/320);const dy=(height-dh)/2+(cropData.y||0)*(height/(isProfile?320:200));ctx.drawImage(image,dx,dy,dw,dh);const result=canvas.toDataURL("image/jpeg",.85);try{if(isProfile){window.localStorage.setItem("nodemia.profilePhoto",result);setProfilePhoto(result);}else{window.localStorage.setItem("nodemia.coverPhoto",result);window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));setCoverPhoto(result);setCoverBlur(cropData.blur);}}catch(e){notify("Photo is ready, but browser storage is full. Try a smaller image.");return;}setSheet(null);setCropData(null);notify("Profile photo updated on this device.");};image.onerror=()=>notify("Unable to crop this image.");image.src=cropData.src;}
+  function saveCroppedPhoto(){
+    if(!cropData?.src)return;
+    const image=new Image();
+    image.onload=async()=>{
+      try{
+        const isProfile=cropData.kind==="profile";
+        const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);
+        const width=isProfile?1000:1600,height=Math.round(width/ratio);
+        const canvas=document.createElement("canvas");
+        canvas.width=width;canvas.height=height;
+        const context=canvas.getContext("2d");
+        if(!context)throw new Error("Photo processing is unavailable in this browser.");
+        const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);
+        const drawWidth=image.width*scale,drawHeight=image.height*scale;
+        const dx=(width-drawWidth)/2+(cropData.x||0)*(width/320);
+        const dy=(height-drawHeight)/2+(cropData.y||0)*(height/(isProfile?320:200));
+        context.drawImage(image,dx,dy,drawWidth,drawHeight);
+        const croppedBlob=await new Promise((resolve,reject)=>{
+          canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Photo compression failed.")),"image/jpeg",0.85);
+        });
+        const filename=isProfile?"profile-photo.jpg":"cover-photo.jpg";
+        const file=new File([croppedBlob],filename,{type:"image/jpeg"});
+        const ownerId=String(user?.id||storageAccountId||"local-owner");
+        const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
+        for(const object of prepared.objects){
+          await putObject(object.key,object.blob,{
+            contentType:object.contentType,
+            cacheControl:"public, max-age=31536000, immutable"
+          });
+        }
+        const metadata={
+          id:prepared.id,name:filename,ownerId,kind:"image",status:"ready",mime:"image/jpeg",
+          width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
+          bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
+          posterKey:null,refs:1,createdAt:Date.now(),storageMode:"indexeddb"
+        };
+        await putMediaRecord(metadata);
+        const byName=Object.fromEntries(prepared.variants.map(variant=>[variant.name,variant]));
+        const photoUrl=await getUrl((byName.large||byName.feed)?.key);
+        const thumbUrl=await getUrl((byName.thumb||byName.feed)?.key);
+        if(!photoUrl)throw new Error("The saved photo could not be reopened.");
+        const runtimeMedia={
+          ...metadata,mediaId:metadata.id,type:metadata.mime,url:photoUrl,large:photoUrl,thumb:thumbUrl||photoUrl
+        };
+        setMediaItems(rows=>[runtimeMedia,...rows.filter(row=>row.id!==runtimeMedia.id)]);
+        if(isProfile){
+          window.localStorage.setItem("nodemia.profilePhotoId",metadata.id);
+          window.localStorage.removeItem("nodemia.profilePhoto");
+          setProfilePhoto(photoUrl);
+        }else{
+          window.localStorage.setItem("nodemia.coverPhotoId",metadata.id);
+          window.localStorage.removeItem("nodemia.coverPhoto");
+          window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));
+          setCoverPhoto(photoUrl);
+          setCoverBlur(cropData.blur);
+        }
+        setSheet(null);
+        setCropData(null);
+        notify("Profile photo updated on this device.");
+      }catch(error){
+        notify(error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":error?.message||"The photo could not be saved.");
+      }
+    };
+    image.onerror=()=>notify("Unable to crop this image.");
+    image.src=cropData.src;
+  }
 
   function StoryViewer(){
     if(!story||route.startsWith("/create/")&&storyAddMode)return null;
