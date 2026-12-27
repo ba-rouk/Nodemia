@@ -793,7 +793,13 @@ try {
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
   const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-actions .nr-reel-category-more");
+  await reelOverflowMenu.waitFor({state:"attached",timeout:8000});
   if(await reelOverflowMenu.count()!==1)throw new Error("Reels business action row is missing its three-dot options button.");
+  const railSave=firstDesktopReel.locator(".nr-reel-action-rail button[aria-label='Save reel']");
+  const railMore=firstDesktopReel.locator(".nr-reel-action-rail button.nr-reel-more");
+  if(await railSave.count()!==1||await railMore.count()!==1)throw new Error("Reels rail must keep More directly below Save.");
+  const saveBox=await railSave.boundingBox(),moreBox=await railMore.boundingBox();
+  if(!saveBox||!moreBox||moreBox.y<saveBox.y+saveBox.height-1)throw new Error("Reels rail More action is not below Save.");
   const reelInlineActions=firstDesktopReel.locator(".nr-reel-category-actions>.nd-action-icon");
   if(await reelInlineActions.count()>3)throw new Error("A Reels item must keep no more than three category actions beside its rail menu.");
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon.is-text-only").count()))throw new Error("Reels must render unfamiliar actions as text.");
