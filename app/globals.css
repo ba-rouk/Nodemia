@@ -4,7 +4,21 @@
   --text: #f6f5ff;
   --muted: #9696aa;
   --line: rgba(255,255,255,.09);
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-hanken), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: var(--font-plex), ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-brand: var(--font-inter), var(--font-sans);
+  --fs-2xs: 0.75rem;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --lh-tight: 1.2; --lh-ui: 1.35; --lh-prose: 1.6; --lh-code: 1.3;
+  --ls-title: -0.01em; --ls-caps: 0.06em;
+  --icon-sm: 18px; --icon-md: 20px; --icon-lg: 24px; --icon-stroke: 1.75;
+  --font-ui: var(--font-sans);
   --font-size-page-title: 26px;
   --font-size-section-title: 19px;
   --font-size-subheading: 16px;
@@ -19,8 +33,8 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  --font-body: var(--font-ui);
-  --font-display: var(--font-ui);
+  --font-body: var(--font-sans);
+  --font-display: var(--font-sans);
 }
 * { box-sizing: border-box; }
 html, body { min-height: 100%; margin: 0; }
