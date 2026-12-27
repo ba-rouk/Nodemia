@@ -6,7 +6,11 @@ import { isSafeUrl } from "../lib/chat-buttons";
 import { icon as renderIcon } from "./icon-system";
 import { RichText } from "./rich-text";
 
-function BusinessIcon({ name, size = 17 }) {\n  return renderIcon(name, { size });\n}\n\nconst money = item => {
+function BusinessIcon({ name, size = 17 }) {
+  return renderIcon(name, { size });
+}
+
+const money = item => {
   const amount = Number(item?.price);
   if (!Number.isFinite(amount)) return String(item?.price || "Price on request");
   return amount.toLocaleString("en-US") + " " + (item?.currency || "RWF") + (item?.unit === "night" ? " / night" : "");
