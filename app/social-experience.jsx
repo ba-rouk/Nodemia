@@ -2368,7 +2368,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }}/>;
     }
     else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=><p className="prose" key={message.id}>{message.text}</p>)}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
-    else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
+    else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
 
@@ -2404,8 +2404,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <button className="nd-top-icon" aria-label="Create a post" onClick={()=>openSheet("create")}><Icon name="plus" size={26}/></button>
             <Wordmark/>
             <div>
-              <button className="nd-top-icon" onClick={()=>go("/explore")}><Icon name="search" size={24}/></button>
-              <button className="nd-top-icon nd-notif-dot" onClick={()=>go("/notifications")}><Icon name="heart" size={24}/></button>
+              <button type="button" className="nd-top-icon icon-btn" onClick={()=>go("/explore")} aria-label="Search" title="Search"><Icon name="search" size={24}/></button>
+              <button type="button" className="nd-top-icon nd-notif-dot icon-btn" onClick={()=>go("/notifications")} aria-label="Notifications" title="Notifications"><Icon name="heart" size={24}/></button>
             </div>
           </header>
           <div className="nd-stories">{homeStories.map(group=><div className="nd-social-story-group" key={group.id}>
@@ -2548,7 +2548,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           </div>
           <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
           <small>♫ Original audio · tristanj22</small>
-          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])}><Icon name="cart" size={15}/> Shop featured item</button>
+          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>
         </div>
       </section>
     </div>;
@@ -2683,7 +2683,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const today=list.filter(item=>item.group==="Today"||(item.createdAt&&Date.now()-Number(item.createdAt)<86400000));
     const older=list.filter(item=>!today.includes(item));
     const renderNotification=item=><div className="nd-notification-row" key={item.id} role="button" tabIndex={0} onClick={()=>markNotificationRead(item.id)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();markNotificationRead(item.id);}}}>
-      <span aria-hidden="true">{item.kind==="follow"?"＋":item.kind==="order"?"▣":item.kind==="security"?"⌑":item.kind==="ai"?"✧":"♡"}</span>
+      <span aria-hidden="true"><Icon name={item.kind==="follow"?"user":item.kind==="order"?"shopping-bag":item.kind==="security"?"lock":item.kind==="ai"?"sparkles":"heart"} size={20}/></span>
       <div><b>{item.title}</b><p>{item.detail}</p><small>{item.time||(item.createdAt?new Date(item.createdAt).toLocaleString():"Recently")}</small>
         {item.kind==="security"?<div className="nd-inline-actions"><Button onClick={event=>{event.stopPropagation();openSheet("approval",{title:"Permission request",risk:"Private scopes require your explicit approval."});}}>Approve</Button><Button variant="outline" onClick={event=>{event.stopPropagation();notify("Permission denied.");}}>Deny</Button></div>:null}
       </div>{unread.includes(item.id)?<i className="nd-unread-dot"/>:null}
