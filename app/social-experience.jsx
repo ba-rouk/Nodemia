@@ -1712,7 +1712,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       try{
         const activeOwnerId=String(user?.id||storageAccountId||"local-owner");
         const records=await getMediaRecords(activeOwnerId);
-        const rows=await Promise.all(records.filter(record=>record.status!=="deleted").map(async record=>{
+        const rows=await Promise.all(records.filter(record=>["ready","uploaded"].includes(record.status)).map(async record=>{
           const byName=Object.fromEntries((record.variants||[]).map(variant=>[variant.name,variant]));
           const primary=record.kind==="video"?(byName.original||byName.feed):(byName.feed||byName.large);
           const thumbVariant=byName.thumb||primary;
