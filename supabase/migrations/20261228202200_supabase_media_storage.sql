@@ -242,6 +242,10 @@ declare
   v_caller uuid := auth.uid();
   v_updated boolean := false;
   v_variant jsonb;
+  v_actual_bytes bigint := 0;
+  v_expected_objects integer := 0;
+  v_found_objects integer := 0;
+  v_used_bytes bigint := 0;
 begin
   if p_status not in ('ready','uploaded') then raise exception 'Invalid completed media status'; end if;
   if p_bytes_stored < 0 then raise exception 'Invalid stored media size'; end if;
@@ -272,9 +276,37 @@ begin
     raise exception 'Invalid media poster path';
   end if;
 
+  with object_keys as (
+    select distinct value->>'key' as key
+    from jsonb_array_elements(coalesce(p_variants,'[]'::jsonb))
+    where coalesce(value->>'key','') <> ''
+    union
+    select p_poster_key where coalesce(p_poster_key,'') <> ''
+  )
+  select count(*), count(o.name), coalesce(sum(coalesce(nullif(o.metadata->>'size','')::bigint,0)),0)
+    into v_expected_objects, v_found_objects, v_actual_bytes
+  from object_keys k
+  left join storage.objects o
+    on o.bucket_id = 'nodemia-media' and o.name = k.key;
+
+  if v_expected_objects = 0 or v_expected_objects <> v_found_objects then
+    raise exception 'One or more media objects are missing from Storage';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 0));
+  select coalesce(sum(
+    case when coalesce(m.bytes_reserved,0) > 0
+      then m.bytes_reserved else coalesce(m.bytes_stored,0) end
+  ),0) into v_used_bytes
+  from public.media m
+  where m.owner_id = v_owner and m.id <> p_media_id and m.status <> 'deleted';
+  if v_used_bytes + v_actual_bytes > 268435456 then
+    raise exception 'Account media quota exceeded';
+  end if;
+
   update public.media m set
     status = p_status,
-    bytes_stored = p_bytes_stored,
+    bytes_stored = v_actual_bytes,
     bytes_reserved = 0,
     variants = coalesce(p_variants,'[]'::jsonb),
     poster_key = nullif(p_poster_key,''),
