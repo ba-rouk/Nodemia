@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { auditMediaStorage, getMediaRecords, getUrl, putMediaRecord, putObject } from "../lib/media/client-storage";
+import { auditMediaStorage, configureMediaStorage, getMediaRecords, getUrl, putMediaRecord, putObject } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -879,6 +879,7 @@ function DevTypographyPage() {
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
+  useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
