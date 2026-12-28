@@ -3420,7 +3420,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next</button></header>
+    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next ({selectedMedia.length})</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
       <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
