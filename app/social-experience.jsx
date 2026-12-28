@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteObject, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -1115,7 +1115,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const now=Date.now();
     const expired=userStories.filter(item=>item.expiresAt&&Number(item.expiresAt)<=now);
     expired.forEach(item=>{
-      if(item.mediaItemId)adjustMediaReferences(item.mediaItemId,-1).catch(error=>console.warn("Could not release expired story media:",error));
+      if(item.mediaItemId&&!Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(item.mediaItemId)))releaseMediaReference(item.mediaItemId).catch(error=>console.warn("Could not release expired story media:",error));
     });
     setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));
   },[]);
@@ -1477,7 +1477,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const stillUsedByPost=postsAdded.some(post=>post.mediaUrl===media?.url||(post.mediaItems||[]).some(item=>item.id===current.mediaItemId));
       const stillSavedToBoard=Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(current.mediaItemId));
       if(!stillUsedByStory&&!stillUsedByPost&&!stillSavedToBoard){
-        adjustMediaReferences(current.mediaItemId,-1).catch(error=>console.warn("Could not release deleted story media:",error));
+        releaseMediaReference(current.mediaItemId).catch(error=>console.warn("Could not release deleted story media:",error));
         if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
         if(media?.thumb?.startsWith("blob:")&&media.thumb!==media.url)URL.revokeObjectURL(media.thumb);
         setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
@@ -2098,7 +2098,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(action==="turn-off-comments"&&isOwner){updatePostOption(post,"commentsOn",false);closeAnchored();return;}
     if(action==="pin"&&isOwner){updatePostOption(post,"pinned",true);closeAnchored();return;}
     if(action==="archive"&&isOwner){setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);closeAnchored();notify("Post archived.");return;}
-    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{const mediaIds=new Set([...(post.mediaItems||[]).map(item=>String(item.mediaId||item.id||"")),String(post.mediaId||"")].filter(Boolean));mediaIds.forEach(id=>adjustMediaReferences(id,-1).catch(error=>console.warn("Could not release deleted post media:",error)));setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
+    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{const mediaIds=new Set([...(post.mediaItems||[]).map(item=>String(item.mediaId||item.id||"")),String(post.mediaId||"")].filter(Boolean));mediaIds.forEach(id=>releaseMediaReference(id).catch(error=>console.warn("Could not release deleted post media:",error)));setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
     if(action==="report"){
       closeAnchored();setReportReason("");
       openSheet("custom",{title:"Report post",render:()=> <div className="nd-report-reasons">{["Spam","Harassment or bullying","False information","Violence or dangerous content","Scam or fraud","Other"].map(reason=><button type="button" key={reason} className={reportReason===reason?"is-selected":""} onClick={()=>setReportReason(reason)}>{reason}</button>)}<Button className="nd-full" disabled={!reportReason} onClick={()=>{setSheet(null);openDialog({title:"Submit report?",message:"Your report will be recorded and this post will be hidden from your feed.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Submit report",variant:"danger",onClick:()=>{setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);notify("Post reported and hidden.");}}]});}}>Continue</Button></div>});return;
@@ -2307,11 +2307,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
     else openSheet("details",{post:p});
   }
+  async function releaseMediaReference(id){
+    if(!id)return;
+    const remaining=await adjustMediaReferences(id,-1);
+    if(remaining===0)await deleteMediaRecord(id);
+  }
   async function syncMediaReferences(previousIds=[],nextIds=[]){
     const previous=new Set(previousIds.map(String).filter(Boolean));
     const next=new Set(nextIds.map(String).filter(Boolean));
     for(const id of previous){
-      if(!next.has(id))await adjustMediaReferences(id,-1);
+      if(!next.has(id))await releaseMediaReference(id);
     }
     for(const id of next){
       if(!previous.has(id))await adjustMediaReferences(id,1);
@@ -2507,7 +2512,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const storageIdKey=isProfile?"nodemia.profilePhotoId":"nodemia.coverPhotoId";
         const previousMediaId=window.localStorage.getItem(storageIdKey);
         if(previousMediaId!==metadata.id){
-          if(previousMediaId)await adjustMediaReferences(previousMediaId,-1).catch(error=>console.warn("Could not release previous profile media reference:",error));
+          if(previousMediaId)await releaseMediaReference(previousMediaId).catch(error=>console.warn("Could not release previous profile media reference:",error));
           await adjustMediaReferences(metadata.id,1).catch(error=>console.warn("Could not record profile media reference:",error));
         }
         if(isProfile){
