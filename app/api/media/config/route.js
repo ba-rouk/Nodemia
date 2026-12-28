@@ -10,6 +10,7 @@ export async function GET() {
       mode,
       staticOnly: mode === "static",
       keepOriginals: process.env.KEEP_ORIGINALS === "true",
+      videoProcessingReady: mode !== "static" && !!process.env.SUPABASE_SERVICE_ROLE_KEY,
       limits: {
         imageBytes: MEDIA_LIMITS.imageBytes,
         videoBytes: MEDIA_LIMITS.videoBytes,
