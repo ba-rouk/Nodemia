@@ -3629,6 +3629,12 @@ function PublicSite({handle:publicHandle,onChat}){
         while(amount>=1024&&index<units.length-1){amount/=1024;index+=1;}
         return amount.toFixed(amount>=100?0:amount>=10?1:2)+" "+units[index];
       };
+async function migrateProfilePhotoMetadata(url){
+  try{
+    const {error}=await supabase.auth.updateUser({data:{avatar_url:url}});
+    if(error)console.warn("Migrated profile photo could not sync to account metadata.",error);
+  }catch(error){console.warn("Migrated profile photo could not sync to account metadata.",error);}
+}
       const runMigration=async(dryRun)=>{
         if(mediaMigrationBusy)return;
         setMediaMigrationBusy(true);
@@ -3681,7 +3687,10 @@ function PublicSite({handle:publicHandle,onChat}){
             try{
               const migratedPhoto=localStorage.getItem("nodemia.profilePhoto");
               const migratedCover=localStorage.getItem("nodemia.coverPhoto");
-              if(migratedPhoto)setProfilePhoto(migratedPhoto);
+              if(migratedPhoto){
+                setProfilePhoto(migratedPhoto);
+                if(supabase?.auth?.updateUser)migrateProfilePhotoMetadata(migratedPhoto);
+              }
               setCoverPhoto(migratedCover||null);
             }catch(error){console.warn("Migrated profile media could not be reloaded.",error);}
           }
