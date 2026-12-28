@@ -4855,6 +4855,11 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
   color:currentColor!important;
 }
 
+/* Keep the overflow affordance comfortably inside the frame without lifting the details card. */
+.nd-app-shell.nd-reels-shell .nr-reel-category-actions .nr-reel-category-more {
+  transform:translateY(-4px)!important;
+}
+
 /* Story reply controls invert cleanly with the selected appearance theme. */
 html[data-theme="dark"] .nd-story-reply-form input {
   color:#fff!important;
