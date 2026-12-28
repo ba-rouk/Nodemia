@@ -33,7 +33,7 @@ begin
      and ((j.status = 'queued' and j.available_at <= now())
        or (j.status = 'processing' and j.locked_at < now() - interval '12 minutes'))
    order by j.created_at
-   for update of j skip locked limit 1;
+   limit 1 for update of j skip locked;
   if not found then
     update public.media_worker_locks set lock_token=null,locked_at=null
       where singleton=true and lock_token=v_token;
