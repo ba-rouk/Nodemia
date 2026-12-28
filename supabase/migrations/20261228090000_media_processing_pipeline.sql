@@ -113,9 +113,11 @@ as $$
 declare
   v_job public.media_processing_jobs%rowtype;
 begin
-  select * into v_job from public.media_processing_jobs j
-   where (j.status = 'queued' and j.available_at <= now())
-      or (j.status = 'processing' and j.locked_at < now() - interval '12 minutes')
+  select j.* into v_job from public.media_processing_jobs j
+   join public.media m on m.id = j.media_id
+   where m.status = 'processing'
+     and ((j.status = 'queued' and j.available_at <= now())
+       or (j.status = 'processing' and j.locked_at < now() - interval '12 minutes'))
    order by j.created_at
    for update skip locked limit 1;
   if not found then return; end if;
