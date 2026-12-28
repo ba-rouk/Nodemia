@@ -1676,6 +1676,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           await putMediaRecord(metadata);
           reservedMediaId="";
           markReservationFailed=false;
+          uploadedKeys.length=0;
         }
 
         const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
@@ -2494,6 +2495,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           }
         }
         await putMediaRecord(metadata);
+        uploadedKeys.length=0;
         const byName=Object.fromEntries(prepared.variants.map(variant=>[variant.name,variant]));
         const photoUrl=await getUrl((byName.large||byName.feed)?.key);
         const thumbUrl=await getUrl((byName.thumb||byName.feed)?.key);
