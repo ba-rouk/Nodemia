@@ -1791,6 +1791,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const feedPosts=useMemo(()=>{
     const visible=allPosts.filter(post=>{
       if(!canSeePost(post))return false;
+      if((post.mediaStatus==="processing"||post.mediaStatus==="failed"||post.status==="processing")&&!isOwnPost(post))return false;
       if(mutedTopics.includes(post.category)||mutedTopics.includes(post.account))return false;
       return true;
     });
@@ -1808,8 +1809,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[route,exploreQuery,exploreLimit,allPosts.length]);
   const homeStories=useMemo(()=>{
     const ownItems=userStories.map(item=>{
-      const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId);
-      return {...item,mediaUrl:media?.url||item.mediaUrl,mediaType:media?.type||item.mediaType,mediaThumb:media?.thumb||item.mediaThumb};
+      const media=mediaItems.find(mediaItem=>mediaItem.id===item.mediaItemId||String(mediaItem.mediaId||"")===String(item.mediaId||""));
+      const pending=media&&(media.status==="processing"||media.status==="failed");
+      return {...item,mediaUrl:pending?(media.thumb||item.mediaThumb||""):(media?.url||item.mediaUrl),mediaType:pending?"image/thumbnail":(media?.type||item.mediaType),mediaThumb:media?.thumb||item.mediaThumb,mediaStatus:media?.status||item.mediaStatus};
     }).sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
     const source=STORIES.filter(item=>!item.own);
     const grouped=new Map();
