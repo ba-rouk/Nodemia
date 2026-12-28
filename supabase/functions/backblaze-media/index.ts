@@ -57,7 +57,6 @@ async function authorize(request: Request) {
   const candidates = [bearer, apiKey].filter(Boolean);
   const trusted = [
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
-    Deno.env.get("SUPABASE_SECRET_KEY") || "",
     ...parseSecretKeys(),
   ].filter(Boolean);
   for (const candidate of candidates) {
