@@ -119,7 +119,7 @@ begin
      and ((j.status = 'queued' and j.available_at <= now())
        or (j.status = 'processing' and j.locked_at < now() - interval '12 minutes'))
    order by j.created_at
-   for update skip locked limit 1;
+   limit 1 for update skip locked;
   if not found then return; end if;
   update public.media_processing_jobs j
     set status='processing', locked_at=now(), attempts=j.attempts+1, updated_at=now()
