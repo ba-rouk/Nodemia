@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { auditMediaStorage, configureMediaStorage, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -2428,18 +2428,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const file=new File([croppedBlob],filename,{type:"image/jpeg"});
         const ownerId=String(user?.id||storageAccountId||"local-owner");
         const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
-        for(const object of prepared.objects){
-          await putObject(object.key,object.blob,{
-            contentType:object.contentType,
-            cacheControl:"public, max-age=31536000, immutable"
-          });
-        }
         const metadata={
           id:prepared.id,name:filename,ownerId,kind:"image",status:"ready",mime:"image/jpeg",
           width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
           bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
-          posterKey:null,refs:1,createdAt:Date.now(),storageMode:"indexeddb"
+          posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
         };
+        const reservation=await reserveMediaRecord(metadata,{
+          batchId:"profile-"+metadata.id,
+          reservedBytes:prepared.objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0)
+        });
+        metadata.id=String(reservation.id||metadata.id);
+        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+        if(reservation.status==="failed")throw new Error("This photo upload previously failed. Choose it again to retry.");
+        if(!(reservation.duplicate&&["ready","uploaded"].includes(reservation.status))){
+          for(const object of prepared.objects){
+            await putObject(object.key,object.blob,{
+              contentType:object.contentType,
+              cacheControl:"public, max-age=31536000, immutable"
+            });
+          }
+        }
         await putMediaRecord(metadata);
         const byName=Object.fromEntries(prepared.variants.map(variant=>[variant.name,variant]));
         const photoUrl=await getUrl((byName.large||byName.feed)?.key);
@@ -2449,6 +2458,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           ...metadata,mediaId:metadata.id,type:metadata.mime,url:photoUrl,large:photoUrl,thumb:thumbUrl||photoUrl
         };
         setMediaItems(rows=>[runtimeMedia,...rows.filter(row=>row.id!==runtimeMedia.id)]);
+        const storageIdKey=isProfile?"nodemia.profilePhotoId":"nodemia.coverPhotoId";
+        const previousMediaId=window.localStorage.getItem(storageIdKey);
+        if(previousMediaId!==metadata.id){
+          if(previousMediaId)await adjustMediaReferences(previousMediaId,-1).catch(error=>console.warn("Could not release previous profile media reference:",error));
+          await adjustMediaReferences(metadata.id,1).catch(error=>console.warn("Could not record profile media reference:",error));
+        }
         if(isProfile){
           window.localStorage.setItem("nodemia.profilePhotoId",metadata.id);
           window.localStorage.removeItem("nodemia.profilePhoto");
@@ -2462,7 +2477,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
         setSheet(null);
         setCropData(null);
-        notify("Profile photo updated on this device.");
+        notify("Profile photo updated.");
       }catch(error){
         notify(error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":error?.message||"The photo could not be saved.");
       }
