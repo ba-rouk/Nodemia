@@ -3,6 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
+import MenuPopover from "./menu-popover";
+import { openPicker, supportsCameraCapture } from "../lib/file-picker";
+import { CHAT_LIMITS, attachmentDuplicateKey, validateChatAttachment, uploadChatAttachment } from "../lib/chat-attachments";
 import ActionIcon from "./action-icon";
 import { icon as renderIcon } from "./icon-system";
 import { RichText } from "./rich-text";
@@ -11,7 +14,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -255,7 +258,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
   return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach }) {
+function ChatComposer({ value = "", focusAtEnd = false, canSend = false, onDraftChange = () => {}, onSubmit, onAttach }) {
   const inputRef=useRef(null);
   const recognitionRef=useRef(null);
   const [speechAvailable,setSpeechAvailable]=useState(false);
@@ -274,12 +277,12 @@ function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}
     recognitionRef.current=recognition;
     try{recognition.start();}catch{}
   }
-  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text&&!canSend)return;onSubmit(text);onDraftChange("");}
   return <form className="nd-chat-composer" onSubmit={submit}>
-    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus" size={24}/></button>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={event=>onAttach?.({anchor:event.currentTarget,input:inputRef.current})} aria-label="Attach" aria-haspopup="menu" aria-expanded={false}><Icon name="plus" size={24}/></button>
     <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
     {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
-    {String(value||"").trim()?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
+    {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
 }
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
@@ -321,6 +324,42 @@ function CropEditor({ crop, onChange, onSave, onCancel }) {
 
 function Icon({ name, size = 21, filled = false, className = "" }) {
   return renderIcon(name, { size, filled: filled || /(?:Fill|Active)$/.test(name), className });
+}
+function formatAttachmentBytes(value){
+  const bytes=Math.max(0,Number(value)||0);
+  if(bytes<1024)return bytes+" B";
+  if(bytes<1024*1024)return (bytes/1024).toFixed(1)+" KB";
+  return (bytes/(1024*1024)).toFixed(1)+" MB";
+}
+function formatAttachmentDuration(value){
+  const seconds=Math.max(0,Math.floor(Number(value)||0));
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+}
+function ChatAttachmentMedia({attachment}){
+  const [urls,setUrls]=useState({src:"",poster:"",error:""});
+  useEffect(()=>{
+    let active=true;
+    setUrls({src:"",poster:"",error:""});
+    Promise.all([
+      getChatAttachmentPreviewUrl(attachment.mediaId,3600),
+      attachment.previewKey&&attachment.previewKey!==attachment.mediaId
+        ?getChatAttachmentPreviewUrl(attachment.previewKey,3600)
+        :Promise.resolve("")
+    ]).then(([src,poster])=>{
+      if(active)setUrls({src:src||"",poster:poster||"",error:""});
+    }).catch(error=>{
+      if(active)setUrls({src:"",poster:"",error:error?.message||"Attachment unavailable"});
+    });
+    return ()=>{active=false;};
+  },[attachment.mediaId,attachment.previewKey,attachment.name]);
+  if(attachment.kind==="image"){
+    return urls.src
+      ?<img src={urls.src} alt={attachment.name||"Attached image"} loading="lazy" style={attachment.width&&attachment.height?{aspectRatio:attachment.width+" / "+attachment.height}:undefined}/>
+      :<span className="nd-message-media-loading" role="status">{urls.error||"Loading image…"}</span>;
+  }
+  return urls.src
+    ?<><video src={urls.src} poster={urls.poster||undefined} controls playsInline preload="none" aria-label={"Play "+(attachment.name||"video")}/><span className="nd-message-video-duration">{formatAttachmentDuration(attachment.durationSec)}</span></>
+    :<span className="nd-message-media-loading" role="status">{urls.error||"Loading video…"}</span>;
 }
 function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }) {
   const [copied, setCopied] = useState(false);
@@ -886,7 +925,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
-  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
+  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[popoverMenu,setPopoverMenu]=useState(null),[reportReason,setReportReason]=useState("");
   const [appearance,setAppearance]=useState("system"),[appearanceReady,setAppearanceReady]=useState(false);
   useEffect(()=>{
     const root=document.documentElement,media=window.matchMedia("(prefers-color-scheme: dark)");
@@ -1083,14 +1122,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState("");
+  const attachmentThreadRef=useRef("");
+  const chatAttachmentsRef=useRef([]);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
-  const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
+  const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
 
   useEffect(()=>{saveSharedPosts(storageAccountId,postsAdded);},[postsAdded,storageAccountId]);
@@ -1134,7 +1175,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
-  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false);
+  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set());
   useEffect(()=>{
     if(typeof window==="undefined")return;
     const audit=()=>auditMediaStorage();
@@ -1511,6 +1552,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function go(p){
     const target=normalizeRoutePath(p);
+    if(popoverMenu)closeMenu();
     setGlobalError(null);
     setRoute(target);
     const nextHash="#"+target;
@@ -1591,17 +1633,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
-  async function importMedia(e){
-    const files=Array.from(e.target.files||[]);
-    e.target.value="";
-    if(selectedMedia.length+files.length>LIMITS.itemsPerPost){
-      setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));
-      return;
+  async function importMediaFiles(files,{replaceSelection=false}={}){
+    const inputFiles=Array.from(files||[]);
+    if(replaceSelection){
+      setSelectedMedia([]);
+      selectedUploadKeysRef.current.clear();
     }
+    setMediaFileErrors([]);
     setCreateErrors(rows=>({...rows,media:""}));
+    const existingCount=replaceSelection?0:selectedMedia.length;
+    const addedIds=[];
     const ownerId=String(user?.id||storageAccountId||"local-owner");
     const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-    for(const file of files){
+    for(const file of inputFiles){
+      const duplicateKey=[String(file.name||""),Number(file.size)||0,Number(file.lastModified)||0].join(":");
+      if(selectedUploadKeysRef.current.has(duplicateKey))continue;
+      if(existingCount+addedIds.length>=LIMITS.itemsPerPost){
+        setMediaFileErrors(rows=>[...rows,{id:"limit-"+Date.now()+"-"+addedIds.length,name:file.name||"Selected file",message:"You can add up to 10"}]);
+        continue;
+      }
+      selectedUploadKeysRef.current.add(duplicateKey);
       let reservedMediaId="";
       let markReservationFailed=false;
       const uploadedKeys=[];
@@ -1692,6 +1743,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         };
         if(!url)throw new Error("The saved media could not be reopened.");
         setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+        addedIds.push(item.id);
         setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
       }catch(error){
         if(reservedMediaId&&markReservationFailed){
@@ -1710,8 +1762,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
           error?.message||"Can't read this file";
         setCreateErrors(rows=>({...rows,media:message}));
+        selectedUploadKeysRef.current.delete(duplicateKey);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name||"Selected file",message}]);
       }
     }
+    return addedIds;
+  }
+
+  function importMedia(event){
+    const files=Array.from(event.target.files||[]);
+    event.target.value="";
+    void importMediaFiles(files);
+  }
+
+  function handleHomeMediaPicked(files){
+    setStoryAddMode(false);
+    setStoryDialog("");
+    setCreateType("ordinary");
+    setCreateCaption("");
+    setCreateTitle("");
+    setMultiSelect(true);
+    setSelectedMedia([]);
+    setCreateErrors({});
+    setMediaFileErrors([]);
+    selectedUploadKeysRef.current.clear();
+    go("/create/media");
+    void importMediaFiles(files,{replaceSelection:true});
   }
 
   useEffect(()=>{
@@ -1976,7 +2052,40 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setAnchoredMenu(null);
     window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));
   }
-  const ui={openSheet,openDialog,openAnchored,toast:notify};
+  function openMenu({anchor,placement="bottom-start",items=[],onClose}={}){
+    if(!anchor?.isConnected||!Array.isArray(items))return;
+    anchor.setAttribute("aria-haspopup","menu");
+    anchor.setAttribute("aria-expanded","true");
+    setPopoverMenu({anchor,placement,items,onClose});
+  }
+  function closeMenu(){
+    const active=popoverMenu;
+    if(!active)return;
+    active.anchor?.setAttribute("aria-expanded","false");
+    setPopoverMenu(null);
+    active.onClose?.();
+    window.requestAnimationFrame(()=>active.anchor?.isConnected&&active.anchor.focus?.({preventScroll:true}));
+  }
+  useEffect(()=>{
+    if(!popoverMenu)return;
+    if(!popoverMenu.anchor?.isConnected){closeMenu();return;}
+    popoverMenu.anchor.setAttribute("aria-expanded","true");
+  },[popoverMenu]);
+  useEffect(()=>{if(popoverMenu)closeMenu();},[route]);
+  useEffect(()=>{chatAttachmentsRef.current=chatAttachments;},[chatAttachments]);
+  useEffect(()=>{
+    const activeThreadId=route.startsWith("/chat/")?route.split("/")[2]?.split("?")[0]:(chat?.id||"");
+    if(attachmentThreadRef.current&&attachmentThreadRef.current!==activeThreadId){
+      const stale=chatAttachmentsRef.current;
+      chatAttachmentsRef.current=[];
+      setChatAttachments([]);
+      stale.forEach(revokeChatAttachmentUrls);
+      const staleKeys=stale.flatMap(item=>item.uploadedMedia?.storageKeys||[]);
+      if(staleKeys.length)Promise.allSettled(Array.from(new Set(staleKeys)).map(key=>deleteChatAttachmentObject(key)));
+    }
+    attachmentThreadRef.current=activeThreadId;
+  },[route,chat?.id]);
+  const ui={openSheet,openDialog,openAnchored,openMenu,toast:notify};
   function openShareSheet({type="post",id,post}={}){
     const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
     openSheet("share",{post:found||{id,type,title:"Shared on Nodemia",account:"Nodemia"},shareType:type,shareId:id||found?.id});
@@ -2196,19 +2305,124 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!resolved.products?.length&&approved.length)resolved.products=approved;
     return resolved;
   }
-  function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text"){
+  function revokeChatAttachmentUrls(item){
+    [item?.previewUrl,item?.posterUrl].filter(Boolean).forEach(url=>{
+      if(String(url).startsWith("blob:"))URL.revokeObjectURL(url);
+    });
+  }
+  async function addChatAttachments(files){
+    const chosen=Array.from(files||[]);
+    const known=new Set(chatAttachments.map(item=>item.file?attachmentDuplicateKey(item.file):""));
+    const added=[];
+    for(const file of chosen){
+      const key=attachmentDuplicateKey(file);
+      if(known.has(key))continue;
+      known.add(key);
+      if(chatAttachments.length+added.filter(item=>item.status!=="invalid").length>=CHAT_LIMITS.MAX_FILES){
+        added.push({id:"limit-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:"You can add up to 10",progress:0});
+        continue;
+      }
+      try{
+        added.push(await validateChatAttachment(file));
+      }catch(error){
+        added.push({id:"invalid-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:error?.message||"Can't read this file",progress:0});
+      }
+    }
+    if(added.length){
+      setChatAttachments(rows=>[...rows,...added]);
+      const valid=added.filter(item=>item.status!=="invalid").length;
+      setAttachmentAnnouncement(valid+" attachments added");
+    }
+  }
+  async function removeChatAttachment(id){
+    const found=chatAttachments.find(item=>item.id===id);
+    if(!found)return;
+    if(found.uploadedMedia?.storageKeys?.length){
+      const keys=Array.from(new Set(found.uploadedMedia.storageKeys));
+      const results=await Promise.allSettled(keys.map(key=>deleteChatAttachmentObject(key)));
+      if(results.some(result=>result.status==="rejected")){
+        notify("Some uploaded files could not be removed. Remove them again after checking your connection.");
+        return;
+      }
+    }
+    revokeChatAttachmentUrls(found);
+    setChatAttachments(rows=>rows.filter(item=>item.id!==id));
+  }
+  async function retryChatAttachment(id){
+    const item=chatAttachments.find(row=>row.id===id);
+    if(!item||item.status==="uploading"||item.status==="invalid")return;
+    setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"uploading",progress:0,error:""}:row));
+    try{
+      const uploaded=await uploadChatAttachment(item,String(user?.id||storageAccountId||"local-owner"),progress=>{
+        setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,progress}:row));
+      });
+      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,uploadedMedia:uploaded,status:"ready",progress:100,error:""}:row));
+    }catch(error){
+      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
+    }
+  }
+  async function sendChatWithAttachments(activeChat,text,attachedPost){
+    const clean=String(text||"").trim();
+    const pending=chatAttachments.filter(item=>item.status==="ready"||item.status==="failed"||!!item.uploadedMedia);
+    if(!clean&&!pending.length&&!attachedPost)return;
+    const uploadedAttachments=[];
+    const sentIds=[];
+    for(const item of pending){
+      try{
+        let stored=item.uploadedMedia;
+        if(!stored){
+          setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,status:"uploading",progress:0,error:""}:row));
+          stored=await uploadChatAttachment(item,String(user?.id||storageAccountId||"local-owner"),progress=>{
+            setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,progress}:row));
+          });
+        }
+        uploadedAttachments.push({
+          id:item.id,kind:item.kind,name:item.name,mime:item.mime,bytes:item.bytes,
+          width:Number(stored.width||item.width)||0,height:Number(stored.height||item.height)||0,
+          durationSec:Number(stored.durationSec||item.durationSec)||0,
+          mediaId:stored.mediaId,previewKey:stored.previewKey||"",posterKey:stored.posterKey||"",
+          storageKeys:Array.isArray(stored.storageKeys)?stored.storageKeys:[],status:"ready"
+        });
+        sentIds.push(item.id);
+      }catch(error){
+        setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
+      }
+    }
+    if(clean||uploadedAttachments.length){
+      sendCustomerMessage(activeChat,clean,attachedPost,"text",uploadedAttachments);
+      const sent=new Set(sentIds);
+      chatAttachments.filter(item=>sent.has(item.id)).forEach(revokeChatAttachmentUrls);
+      setChatAttachments(rows=>rows.filter(item=>!sent.has(item.id)));
+    }
+  }
+  async function downloadChatFile(attachment){
+    try{
+      const url=await getChatAttachmentUrl(attachment.mediaId,attachment.name,60);
+      if(!url)throw new Error("This file is not available.");
+      const link=document.createElement("a");
+      link.href=url;
+      link.download=attachment.name||"attachment";
+      link.rel="noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }catch(error){
+      notify(error?.message||"This file could not be downloaded.");
+    }
+  }
+  function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text",attachments=[]){
     const clean=String(text??"").trim();
-    if((!clean&&!(messageType==="sharedPost"&&attachedPost))||!activeChat)return;
+    if((!clean&&!(messageType==="sharedPost"&&attachedPost)&&!attachments.length)||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
     const now=Date.now();
-    const match=matchTrigger(clean,attachedPost,getButtonSets(accountId),{
+    const match=clean?matchTrigger(clean,attachedPost,getButtonSets(accountId),{
       sender:"customer",isCustomerMessage:true,isBusinessMessage:false,isAIMessage:false,
       isFirstMessage:oldMessages.length===0,isNewChat:oldMessages.length===0,
       isFirstMessageWithPost:firstPostMessage,isBusinessOpen:activeChat.isBusinessOpen,
       cooldowns:activeChat.triggerCooldowns||{},now,accountId
-    });
+    }):null;
     const postSnapshot=attachedPost?{
       id:attachedPost.id,type:attachedPost.type,category:attachedPost.category,
       title:attachedPost.title||attachedPost.headline,headline:attachedPost.headline,
@@ -2216,7 +2430,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       account:attachedPost.account,imageUrl:(isSafeUrl(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"","https:")?(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl):""),
       currency:"RWF"
     }:null;
-    const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
+    const safeAttachments=(Array.isArray(attachments)?attachments:[]).map(item=>({
+      id:String(item.id||""),kind:item.kind,name:String(item.name||"File"),mime:String(item.mime||"application/octet-stream"),
+      bytes:Number(item.bytes)||0,width:Number(item.width)||0,height:Number(item.height)||0,
+      durationSec:Number(item.durationSec)||0,mediaId:String(item.mediaId||""),
+      previewKey:String(item.previewKey||""),posterKey:String(item.posterKey||""),
+      storageKeys:Array.isArray(item.storageKeys)?item.storageKeys.map(String):[],status:"ready"
+    })).filter(item=>item.id&&item.mediaId&&["image","video","file"].includes(item.kind));
+    const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{}),...(safeAttachments.length?{attachments:safeAttachments}:{})}];
     const cooldowns={...(activeChat.triggerCooldowns||{})};
     let status=activeChat.status||"";
     if(match){
@@ -2234,7 +2455,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setChatItems(rows=>{
       const index=rows.findIndex(item=>item.id===activeChat.id);
       const base=index>=0?rows[index]:activeChat;
-      const updated={...base,messages:[...(base.messages||[]),...additions],preview:clean||(messageType==="sharedPost"?"Shared a post":""),time:"Now",triggerCooldowns:cooldowns,status};
+      const firstAttachment=safeAttachments[0];
+      const attachmentPreview=firstAttachment?(firstAttachment.kind==="image"?"Photo":firstAttachment.kind==="video"?"Video":"File: "+firstAttachment.name):"";
+      const preview=clean||(messageType==="sharedPost"?"Shared a post":attachmentPreview);
+      const updated={...base,messages:[...(base.messages||[]),...additions],preview,time:"Now",triggerCooldowns:cooldowns,status};
       return [updated,...rows.filter(item=>item.id!==activeChat.id)];
     });
     recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
@@ -2955,6 +3179,31 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const activeChat=chatItems.find(x=>x.id===id)||chatItems.find(x=>x.id===chat?.id)||chat||chatItems[0]||{id:"conversation",name:"Conversation",initials:"ND",tone:"forest",kind:"person",messages:[]};
     const initialDraft=chatText;
     const accountId=businessAccountId(activeChat.name);
+    function openThreadAttachmentMenu({anchor,input}){
+      const choose=kind=>openPicker(kind,files=>{
+        addChatAttachments(files);
+        window.requestAnimationFrame(()=>input?.focus?.({preventScroll:true}));
+      });
+      const items=[
+        {label:"Camera",icon:"camera",hidden:!supportsCameraCapture(),onSelect:()=>choose("camera")},
+        {label:"Photos",icon:"image",onSelect:()=>choose("photos")},
+        {label:"Files",icon:"file-up",onSelect:()=>choose("files")},
+        {label:"Video",icon:"video",onSelect:()=>choose("video")}
+      ];
+      ui.openMenu({anchor,placement:"top-start",items});
+    }
+    function renderMessageAttachment(attachment,index){
+      if((attachment.kind==="image"||attachment.kind==="video")&&attachment.mime!=="image/svg+xml"){
+        return <div className={"nd-message-"+(attachment.kind==="image"?"image":"video")} key={attachment.id||index}>
+          <ChatAttachmentMedia attachment={attachment}/>
+        </div>;
+      }
+      return <button type="button" className="nd-message-file" key={attachment.id||index} aria-label={"Download "+attachment.name} onClick={()=>downloadChatFile(attachment)}>
+        <Icon name="file" size={22}/>
+        <span className="nd-message-file-copy"><strong>{attachment.name}</strong><small>{formatAttachmentBytes(attachment.bytes)}</small></span>
+        <Icon name="download" size={20}/>
+      </button>;
+    }
     const threadPanel = <div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
         <button className="nd-thread-back icon-btn icon-btn--soft" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back" size={24}/></button>
@@ -2968,14 +3217,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <div className="nd-thread-messages" ref={threadMessagesRef} role="log" aria-live="polite" aria-relevant="additions text">
         {(activeChat.messages||[]).map((m,i)=>{
           const a=typeof m==="string"?{from:"them",text:m}:m;
+          const messageAttachments=Array.isArray(a.attachments)?a.attachments:[];
+          const shownAttachments=messageAttachments.slice(0,4);
           return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
             <time className="t-meta">{a.time||"TODAY"}</time>
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            {a.text||a.attachedPost?<div className={"nd-bubble prose nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?(a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<RichText source={a.text} className="nd-bubble-rich-text"/>:<span>{a.text}</span>):null}
+            {a.text||a.attachedPost||messageAttachments.length?<div className={"nd-bubble prose nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?(a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<RichText source={a.text} className="nd-bubble-rich-text"/>:<span>{a.text}</span>):null}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
               </div>:null}
+              {messageAttachments.length>0?(
+                <div className={"nd-message-attachments"+(messageAttachments.length>1?" is-grid":"")}>
+                  {shownAttachments.map((attachment,index)=>renderMessageAttachment(attachment,index))}
+                  {messageAttachments.length>4?<span className="nd-message-more-count">+{messageAttachments.length-4}</span>:null}
+                </div>
+              ):null}
               {a.from==="me"?<small>✓✓</small>:null}
             </div>:null}
             {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={a.text} writing={!!(a.isWriting||a.isGenerating)}/>:null}
@@ -3001,14 +3258,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <span>You already have an unsent draft. Replace it with the post enquiry?</span>
           <div><button type="button" onClick={replacePreparedDraft}>Replace draft</button><button type="button" onClick={keepExistingDraft}>Keep my draft</button></div>
         </div>:null}
-        {contextPost?<div className="nd-attached-post-chip">
-          {isSafeUrl(contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl||"","https:")?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
-          <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
-          <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
-        </div>:null}
-        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendCustomerMessage(activeChat,text,contextPost)}/>
+        <div className="nd-thread-attachment-row">
+          {contextPost?<div className="nd-attached-post-chip">
+            {isSafeUrl(contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl||"","https:")?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
+            <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
+            <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
+          </div>:null}
+          {chatAttachments.length?<div className="nd-chat-attachment-tray" aria-label="Pending attachments">
+            {chatAttachments.map(item=><div className={"nd-chat-attachment-item is-"+item.status} key={item.id}>
+              <div className="nd-chat-attachment-thumb">
+                {item.kind==="image"&&item.previewUrl?<img src={item.previewUrl} alt={item.name}/>:item.kind==="video"&&item.posterUrl?<><img src={item.posterUrl} alt={item.name}/><small>{formatAttachmentDuration(item.durationSec)}</small></>:<Icon name="file" size={24}/>}
+              </div>
+              <div className="nd-chat-attachment-info">
+                <strong>{item.name}</strong>
+                <small>{formatAttachmentBytes(item.bytes)}</small>
+                {item.error?<em role="status">{item.error}</em>:null}
+                {item.status==="uploading"?<div className="nd-chat-upload-progress" role="progressbar" aria-label={"Uploading "+item.name} aria-valuemin="0" aria-valuemax="100" aria-valuenow={item.progress||0}><span style={{width:(item.progress||0)+"%"}}/></div>:null}
+                {item.status==="failed"?<button type="button" className="nd-chat-attachment-retry" aria-label={"Retry "+item.name} onClick={()=>retryChatAttachment(item.id)}>Retry</button>:null}
+              </div>
+              <button type="button" className="nd-chat-attachment-remove" aria-label={"Remove "+item.name} title={"Remove "+item.name} onClick={()=>removeChatAttachment(item.id)}><Icon name="x" size={18}/></button>
+            </div>)}
+          </div>:null}
+        </div>
+        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} canSend={chatAttachments.some(item=>item.status==="ready"||item.status==="failed"||!!item.uploadedMedia)} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={openThreadAttachmentMenu} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendChatWithAttachments(activeChat,text,contextPost)}/>
       </div>
-      <input id="nd-chat-attachment" type="file" hidden multiple accept="image/*,video/*,.pdf,.doc,.docx,.txt" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value="";if(files.length)notify("Selected for attachment: "+files.map(file=>file.name).join(", ")+". Sending files is not connected yet.");}}/>
     </div>;
     if(embedded)return threadPanel;
     return <div className="nd-thread-with-list"><aside className="nd-thread-desktop-list">{Messages({listOnly:true})}</aside>{threadPanel}</div>;
@@ -3171,10 +3444,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next</button></header>
+    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next ({selectedMedia.length})</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
       <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
+      {mediaFileErrors.length?<div className="nd-picker-file-errors" role="status">{mediaFileErrors.map(item=><div key={item.id}><strong>{item.name}</strong><span>{item.message}</span></div>)}</div>:null}
       <input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/>
       <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
@@ -4043,6 +4317,8 @@ function PublicSite({handle:publicHandle,onChat}){
       onNotify={notify}
       onOpenSheet={ui.openSheet}
       onOpenDialog={ui.openDialog}
+      onOpenMenu={ui.openMenu}
+      onHomeMediaPicked={handleHomeMediaPicked}
       onOpenShare={openShareSheet}
       profileName={profileName}
       profileBio={profileBio}
@@ -4156,6 +4432,7 @@ function PublicSite({handle:publicHandle,onChat}){
     {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
     {overlayRoot?createPortal(<>
       {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
+      {popoverMenu?<MenuPopover menu={popoverMenu} onClose={closeMenu}/>:null}
       {anchoredMenu?<AnchoredMenuOverlay menu={anchoredMenu} onClose={closeAnchored}/>:null}
       {routePath!=="/publish"?Sheet():null}
       {routePath!=="/publish"?StoryViewer():null}
@@ -4164,6 +4441,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {DESKTOP_MODE&&assistantMinimized&&routePath!=="/assistant"&&routePath!=="/publish"?<FloatingAssistantLauncher onOpen={reopenAssistant}/>:null}
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{followAnnouncement}</span>
+      <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{attachmentAnnouncement}</span>
     </>,overlayRoot):null}
   </main>;
 }
