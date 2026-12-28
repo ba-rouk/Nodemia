@@ -1773,7 +1773,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
        };
      });
      const primaryPending=primary&&(primary.status==="processing"||primary.status==="failed");
-     const mediaStatus=primary?.status||post.mediaStatus||(resolvedItems?.some(item=>item.status==="processing")?"processing":post.mediaStatus);
+     const itemStatus=resolvedItems?.some(item=>item.status==="failed")?"failed":resolvedItems?.some(item=>item.status==="processing")?"processing":null;
+     const mediaStatus=itemStatus||primary?.status||post.mediaStatus||"ready";
      return {
        ...post,...(mediaDimensions[post.id]||{}),
        ...(primary?{
