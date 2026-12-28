@@ -88,11 +88,29 @@ declare
 begin
   if v_owner is null then raise exception 'Authentication required'; end if;
   if p_delta not in (-1, 1) then raise exception 'Invalid reference adjustment'; end if;
-  update public.media m
-    set refs = greatest(0, m.refs + p_delta)
-    where m.id = p_media_id and m.owner_id = v_owner and m.status <> 'deleted'
-    returning m.refs into v_refs;
-  if not found then raise exception 'Media not found'; end if;
+  if p_delta = -1 then
+    update public.media m
+      set refs = m.refs - 1
+      where m.id = p_media_id and m.owner_id = v_owner
+        and m.status <> 'deleted' and m.refs > 0
+      returning m.refs into v_refs;
+    if not found then
+      if exists (
+        select 1 from public.media m
+        where m.id = p_media_id and m.owner_id = v_owner
+          and m.status <> 'deleted' and m.refs = 0
+      ) then
+        raise exception 'Media reference count is already zero';
+      end if;
+      raise exception 'Media not found';
+    end if;
+  else
+    update public.media m
+      set refs = m.refs + 1
+      where m.id = p_media_id and m.owner_id = v_owner and m.status <> 'deleted'
+      returning m.refs into v_refs;
+    if not found then raise exception 'Media not found'; end if;
+  end if;
   return v_refs;
 end;
 $function$;
