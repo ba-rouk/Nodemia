@@ -335,6 +335,32 @@ function formatAttachmentDuration(value){
   const seconds=Math.max(0,Math.floor(Number(value)||0));
   return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
 }
+function ChatAttachmentMedia({attachment}){
+  const [urls,setUrls]=useState({src:"",poster:"",error:""});
+  useEffect(()=>{
+    let active=true;
+    setUrls({src:"",poster:"",error:""});
+    Promise.all([
+      getChatAttachmentUrl(attachment.mediaId,attachment.name||"attachment",3600),
+      attachment.previewKey&&attachment.previewKey!==attachment.mediaId
+        ?getChatAttachmentUrl(attachment.previewKey,"preview",3600)
+        :Promise.resolve("")
+    ]).then(([src,poster])=>{
+      if(active)setUrls({src:src||"",poster:poster||"",error:""});
+    }).catch(error=>{
+      if(active)setUrls({src:"",poster:"",error:error?.message||"Attachment unavailable"});
+    });
+    return ()=>{active=false;};
+  },[attachment.mediaId,attachment.previewKey,attachment.name]);
+  if(attachment.kind==="image"){
+    return urls.src
+      ?<img src={urls.src} alt={attachment.name||"Attached image"} loading="lazy" style={attachment.width&&attachment.height?{aspectRatio:attachment.width+" / "+attachment.height}:undefined}/>
+      :<span className="nd-message-media-loading" role="status">{urls.error||"Loading image…"}</span>;
+  }
+  return urls.src
+    ?<><video src={urls.src} poster={urls.poster||undefined} controls playsInline preload="none" aria-label={"Play "+(attachment.name||"video")}/><span className="nd-message-video-duration">{formatAttachmentDuration(attachment.durationSec)}</span></>
+    :<span className="nd-message-media-loading" role="status">{urls.error||"Loading video…"}</span>;
+}
 function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }) {
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -2277,17 +2303,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(String(url).startsWith("blob:"))URL.revokeObjectURL(url);
     });
   }
-  function cacheChatMediaItem(item,uploaded){
-    if(!item||!uploaded||item.kind==="file")return;
-    const record={
-      id:uploaded.mediaId,mediaId:uploaded.mediaId,name:item.name,ownerId:user?.id||storageAccountId,
-      kind:item.kind,status:"ready",mime:uploaded.mime||item.mime,type:uploaded.mime||item.mime,
-      width:Number(uploaded.width||item.width)||0,height:Number(uploaded.height||item.height)||0,
-      duration:Number(uploaded.durationSec||item.durationSec)||0,
-      url:uploaded.url,thumb:uploaded.posterUrl||uploaded.url,large:uploaded.url
-    };
-    setMediaItems(rows=>[record,...rows.filter(row=>String(row.id)!==String(record.id))]);
-  }
   async function addChatAttachments(files){
     const chosen=Array.from(files||[]);
     const known=new Set(chatAttachments.map(item=>item.file?attachmentDuplicateKey(item.file):""));
@@ -2315,11 +2330,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function removeChatAttachment(id){
     const found=chatAttachments.find(item=>item.id===id);
     if(!found)return;
-    if(found.uploadedMedia?.mediaId){
-      try{
-        if(found.kind==="file")await deleteChatAttachmentObject(found.uploadedMedia.mediaId);
-        else await adjustMediaReferences(found.uploadedMedia.mediaId,-1);
-      }catch(error){console.warn("Could not remove the uploaded attachment:",error);}
+    if(found.uploadedMedia?.storageKeys?.length){
+      const keys=Array.from(new Set(found.uploadedMedia.storageKeys));
+      const results=await Promise.allSettled(keys.map(key=>deleteChatAttachmentObject(key)));
+      if(results.some(result=>result.status==="rejected")){
+        notify("Some uploaded files could not be removed. Remove them again after checking your connection.");
+        return;
+      }
     }
     revokeChatAttachmentUrls(found);
     setChatAttachments(rows=>rows.filter(item=>item.id!==id));
@@ -2332,7 +2349,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const uploaded=await uploadChatAttachment(item,String(user?.id||storageAccountId||"local-owner"),progress=>{
         setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,progress}:row));
       });
-      cacheChatMediaItem(item,uploaded);
       setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,uploadedMedia:uploaded,status:"ready",progress:100,error:""}:row));
     }catch(error){
       setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
@@ -2353,12 +2369,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,progress}:row));
           });
         }
-        cacheChatMediaItem(item,stored);
         uploadedAttachments.push({
           id:item.id,kind:item.kind,name:item.name,mime:item.mime,bytes:item.bytes,
           width:Number(stored.width||item.width)||0,height:Number(stored.height||item.height)||0,
           durationSec:Number(stored.durationSec||item.durationSec)||0,
-          mediaId:stored.mediaId,status:"ready"
+          mediaId:stored.mediaId,previewKey:stored.previewKey||"",posterKey:stored.posterKey||"",
+          storageKeys:Array.isArray(stored.storageKeys)?stored.storageKeys:[],status:"ready"
         });
         sentIds.push(item.id);
       }catch(error){
@@ -2374,7 +2390,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   async function downloadChatFile(attachment){
     try{
-      const url=await getChatAttachmentUrl(attachment.mediaId,attachment.name);
+      const url=await getChatAttachmentUrl(attachment.mediaId,attachment.name,60);
       if(!url)throw new Error("This file is not available.");
       const link=document.createElement("a");
       link.href=url;
@@ -2410,7 +2426,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const safeAttachments=(Array.isArray(attachments)?attachments:[]).map(item=>({
       id:String(item.id||""),kind:item.kind,name:String(item.name||"File"),mime:String(item.mime||"application/octet-stream"),
       bytes:Number(item.bytes)||0,width:Number(item.width)||0,height:Number(item.height)||0,
-      durationSec:Number(item.durationSec)||0,mediaId:String(item.mediaId||""),status:"ready"
+      durationSec:Number(item.durationSec)||0,mediaId:String(item.mediaId||""),
+      previewKey:String(item.previewKey||""),posterKey:String(item.posterKey||""),
+      storageKeys:Array.isArray(item.storageKeys)?item.storageKeys.map(String):[],status:"ready"
     })).filter(item=>item.id&&item.mediaId&&["image","video","file"].includes(item.kind));
     const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{}),...(safeAttachments.length?{attachments:safeAttachments}:{})}];
     const cooldowns={...(activeChat.triggerCooldowns||{})};
@@ -3168,19 +3186,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ui.openMenu({anchor,placement:"top-start",items});
     }
     function renderMessageAttachment(attachment,index){
-      const media=mediaItems.find(item=>String(item.id)===String(attachment.mediaId));
-      const mediaUrl=media?.url||media?.large||"";
-      const posterUrl=media?.thumb||mediaUrl;
-      if(attachment.kind==="image"&&mediaUrl&&attachment.mime!=="image/svg+xml"){
-        return <div className="nd-message-image" key={attachment.id||index}>
-          <img src={mediaUrl} alt={attachment.name||"Attached image"} loading="lazy" style={attachment.width&&attachment.height?{aspectRatio:attachment.width+" / "+attachment.height}:undefined}/>
-        </div>;
-      }
-      if(attachment.kind==="video"&&mediaUrl){
-        return <div className="nd-message-video" key={attachment.id||index}>
-          <video src={mediaUrl} poster={posterUrl||undefined} controls playsInline preload="none" aria-label={"Play "+(attachment.name||"video")}/>
-          <span className="nd-message-video-duration">{formatAttachmentDuration(attachment.durationSec)}</span>
-          <span className="nd-message-video-play" aria-hidden="true"><Icon name="play" size={20}/></span>
+      if((attachment.kind==="image"||attachment.kind==="video")&&attachment.mime!=="image/svg+xml"){
+        return <div className={"nd-message-"+(attachment.kind==="image"?"image":"video")} key={attachment.id||index}>
+          <ChatAttachmentMedia attachment={attachment}/>
         </div>;
       }
       return <button type="button" className="nd-message-file" key={attachment.id||index} aria-label={"Download "+attachment.name} onClick={()=>downloadChatFile(attachment)}>
