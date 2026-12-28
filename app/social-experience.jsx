@@ -2309,7 +2309,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   async function releaseMediaReference(id){
     if(!id)return;
-    const remaining=await adjustMediaReferences(id,-1);
+    let remaining;
+    try{
+      remaining=await adjustMediaReferences(id,-1);
+    }catch(error){
+      if(String(error?.message||error).includes("Media reference count is already zero"))return;
+      throw error;
+    }
     if(remaining===0)await deleteMediaRecord(id);
   }
   async function syncMediaReferences(previousIds=[],nextIds=[]){
