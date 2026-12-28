@@ -5308,3 +5308,16 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 @media (prefers-reduced-motion:reduce) {
   .nd-chat-upload-progress span { transition:none; }
 }
+
+
+/* Composer controls meet the 44px minimum hit target. */
+.nd-chat-composer .nd-composer-icon,
+.nd-chat-composer .nd-composer-attach,
+.nd-chat-composer .nd-composer-mic,
+.nd-chat-composer .nd-send-message {
+  width:44px!important;
+  min-width:44px!important;
+  height:44px!important;
+  min-height:44px!important;
+  flex:0 0 44px!important;
+}
