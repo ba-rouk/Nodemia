@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { requireMediaUser, presentMedia, messageFromError } from "../../../../lib/media/api-utils";
-import { createMediaAdminClient, jsonError } from "../../../../lib/media/supabase-server";
+import { createMediaAdminClient, hasMediaAdminKey, jsonError } from "../../../../lib/media/supabase-server";
 import { createUploadUrl, getStorageMode } from "../../../../lib/media/storage-server";
 import { isAllowedImageMime, isAllowedVideoMime, MEDIA_LIMITS } from "../../../../lib/media/limits";
 
@@ -23,7 +23,7 @@ export async function POST(request) {
   let mode;
   try { mode = getStorageMode(); } catch (error) { return jsonError(messageFromError(error), 503); }
   if (mode === "static") return jsonError("Static-only storage does not use the upload API.", 409);
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return jsonError("Server media writes are not configured.", 503);
+  if (!hasMediaAdminKey()) return jsonError("Server media writes are not configured.", 503);
 
   const kind = String(body.kind || "");
   const mime = String(body.mime || "").toLowerCase();
@@ -66,7 +66,7 @@ export async function POST(request) {
   if (kind === "image" && (!slots.feed || !slots.thumb)) return jsonError("The image feed and thumbnail variants are required.", 400);
   if (kind === "image" && Object.keys(slots).some(name => name === "source")) return jsonError("Invalid image upload plan.", 400);
 
-  if (kind === "video" && !process.env.SUPABASE_SERVICE_ROLE_KEY) return jsonError("Video processing is not configured on this server.", 503);
+  if (kind === "video" && !hasMediaAdminKey()) return jsonError("Video processing is not configured on this server.", 503);
   const id = randomUUID();
   // Content-addressed object keys are immutable and deduplicate naturally per owner.
   const prefix = "users/" + auth.user.id + "/" + sha256;
