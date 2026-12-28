@@ -53,6 +53,7 @@ export async function POST(request) {
     }
     if (kind === "image" && !isAllowedImageMime(slotMime)) return jsonError("The image variant format is not supported.", 415);
     if (kind === "video" && slotMime !== mime) return jsonError("The video format does not match the selected file.", 415);
+    if (name === "original" && process.env.KEEP_ORIGINALS !== "true") return jsonError("Original-file retention is disabled.", 400);
     slots[name] = { mime: slotMime, bytes };
   }
   if (kind === "video" && !slots.source) return jsonError("The video file is missing.", 400);
