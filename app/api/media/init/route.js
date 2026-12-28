@@ -23,6 +23,7 @@ export async function POST(request) {
   let mode;
   try { mode = getStorageMode(); } catch (error) { return jsonError(messageFromError(error), 503); }
   if (mode === "static") return jsonError("Static-only storage does not use the upload API.", 409);
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return jsonError("Server media writes are not configured.", 503);
 
   const kind = String(body.kind || "");
   const mime = String(body.mime || "").toLowerCase();
