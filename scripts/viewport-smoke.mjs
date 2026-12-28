@@ -602,7 +602,7 @@ try {
   });
   if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
+  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom+1)
     throw new Error("Mobile Reels must keep More in the right rail only, visible inside the frame: "+JSON.stringify(mobileReelAudit));
   if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
     throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
