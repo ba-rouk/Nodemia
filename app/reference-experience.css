@@ -4848,7 +4848,6 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
   border:1px solid color-mix(in srgb,currentColor 34%,transparent)!important;
   border-radius:50%!important;
   background:color-mix(in srgb,currentColor 16%,transparent)!important;
-  color:inherit;
   box-shadow:none!important;
 }
 .nd-post-category-actions .nd-action-icon:not(.is-text-only) svg,
