@@ -258,7 +258,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
   return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach }) {
+function ChatComposer({ value = "", focusAtEnd = false, canSend = false, onDraftChange = () => {}, onSubmit, onAttach }) {
   const inputRef=useRef(null);
   const recognitionRef=useRef(null);
   const [speechAvailable,setSpeechAvailable]=useState(false);
@@ -277,12 +277,12 @@ function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}
     recognitionRef.current=recognition;
     try{recognition.start();}catch{}
   }
-  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text&&!canSend)return;onSubmit(text);onDraftChange("");}
   return <form className="nd-chat-composer" onSubmit={submit}>
-    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus" size={24}/></button>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={event=>onAttach?.({anchor:event.currentTarget,input:inputRef.current})} aria-label="Attach" aria-haspopup="menu" aria-expanded={false}><Icon name="plus" size={24}/></button>
     <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
     {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
-    {String(value||"").trim()?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
+    {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
 }
 function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
