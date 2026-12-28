@@ -60,6 +60,7 @@ export async function POST(request) {
   if (kind === "image" && (!slots.feed || !slots.thumb)) return jsonError("The image feed and thumbnail variants are required.", 400);
   if (kind === "image" && Object.keys(slots).some(name => name === "source")) return jsonError("Invalid image upload plan.", 400);
 
+  if (kind === "video" && !process.env.SUPABASE_SERVICE_ROLE_KEY) return jsonError("Video processing is not configured on this server.", 503);
   const id = randomUUID();
   const prefix = "users/" + auth.user.id + "/" + id;
   for (const [name, slot] of Object.entries(slots)) {
