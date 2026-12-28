@@ -2251,19 +2251,121 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!resolved.products?.length&&approved.length)resolved.products=approved;
     return resolved;
   }
-  function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text"){
+  function revokeChatAttachmentUrls(item){
+    [item?.previewUrl,item?.posterUrl].filter(Boolean).forEach(url=>{
+      if(String(url).startsWith("blob:"))URL.revokeObjectURL(url);
+    });
+  }
+  async function addChatAttachments(files){
+    const chosen=Array.from(files||[]);
+    const known=new Set(chatAttachments.map(item=>item.file?attachmentDuplicateKey(item.file):""));
+    const added=[];
+    for(const file of chosen){
+      const key=attachmentDuplicateKey(file);
+      if(known.has(key))continue;
+      known.add(key);
+      if(chatAttachments.length+added.filter(item=>item.status!=="invalid").length>=CHAT_LIMITS.MAX_FILES){
+        added.push({id:"limit-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:"You can add up to 10",progress:0});
+        continue;
+      }
+      try{
+        added.push(await validateChatAttachment(file));
+      }catch(error){
+        added.push({id:"invalid-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:error?.message||"Can't read this file",progress:0});
+      }
+    }
+    if(added.length){
+      setChatAttachments(rows=>[...rows,...added]);
+      const valid=added.filter(item=>item.status!=="invalid").length;
+      setAttachmentAnnouncement(valid+" attachments added");
+    }
+  }
+  async function removeChatAttachment(id){
+    const found=chatAttachments.find(item=>item.id===id);
+    if(!found)return;
+    if(found.uploadedMedia?.mediaId){
+      try{
+        if(found.kind==="file")await deleteChatAttachmentObject(found.uploadedMedia.mediaId);
+        else await releaseMediaReference(found.uploadedMedia.mediaId);
+      }catch(error){console.warn("Could not remove the uploaded attachment:",error);}
+    }
+    revokeChatAttachmentUrls(found);
+    setChatAttachments(rows=>rows.filter(item=>item.id!==id));
+  }
+  async function retryChatAttachment(id){
+    const item=chatAttachments.find(row=>row.id===id);
+    if(!item||item.status==="uploading"||item.status==="invalid")return;
+    setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"uploading",progress:0,error:""}:row));
+    try{
+      const uploaded=await uploadChatAttachment(item,String(user?.id||storageAccountId||"local-owner"),progress=>{
+        setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,progress}:row));
+      });
+      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,uploadedMedia:uploaded,status:"ready",progress:100,error:""}:row));
+    }catch(error){
+      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
+    }
+  }
+  async function sendChatWithAttachments(activeChat,text,attachedPost){
+    const clean=String(text||"").trim();
+    const pending=chatAttachments.filter(item=>item.status!=="invalid");
+    if(!clean&&!pending.length&&!attachedPost)return;
+    const uploadedAttachments=[];
+    const sentIds=[];
+    for(const item of pending){
+      try{
+        let stored=item.uploadedMedia;
+        if(!stored){
+          setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,status:"uploading",progress:0,error:""}:row));
+          stored=await uploadChatAttachment(item,String(user?.id||storageAccountId||"local-owner"),progress=>{
+            setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,progress}:row));
+          });
+        }
+        uploadedAttachments.push({
+          id:item.id,kind:item.kind,name:item.name,mime:item.mime,bytes:item.bytes,
+          width:Number(stored.width||item.width)||0,height:Number(stored.height||item.height)||0,
+          durationSec:Number(stored.durationSec||item.durationSec)||0,
+          mediaId:stored.mediaId,status:"ready"
+        });
+        sentIds.push(item.id);
+      }catch(error){
+        setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
+      }
+    }
+    if(clean||uploadedAttachments.length){
+      sendCustomerMessage(activeChat,clean,attachedPost,"text",uploadedAttachments);
+      const sent=new Set(sentIds);
+      chatAttachments.filter(item=>sent.has(item.id)).forEach(revokeChatAttachmentUrls);
+      setChatAttachments(rows=>rows.filter(item=>!sent.has(item.id)));
+    }
+  }
+  async function downloadChatFile(attachment){
+    try{
+      const url=await getChatAttachmentUrl(attachment.mediaId,attachment.name);
+      if(!url)throw new Error("This file is not available.");
+      const link=document.createElement("a");
+      link.href=url;
+      link.download=attachment.name||"attachment";
+      link.rel="noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }catch(error){
+      notify(error?.message||"This file could not be downloaded.");
+    }
+  }
+  function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text",attachments=[]){
     const clean=String(text??"").trim();
     if((!clean&&!(messageType==="sharedPost"&&attachedPost))||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
     const now=Date.now();
-    const match=matchTrigger(clean,attachedPost,getButtonSets(accountId),{
+    const match=clean?matchTrigger(clean,attachedPost,getButtonSets(accountId),{
       sender:"customer",isCustomerMessage:true,isBusinessMessage:false,isAIMessage:false,
       isFirstMessage:oldMessages.length===0,isNewChat:oldMessages.length===0,
       isFirstMessageWithPost:firstPostMessage,isBusinessOpen:activeChat.isBusinessOpen,
       cooldowns:activeChat.triggerCooldowns||{},now,accountId
-    });
+    }):null;
     const postSnapshot=attachedPost?{
       id:attachedPost.id,type:attachedPost.type,category:attachedPost.category,
       title:attachedPost.title||attachedPost.headline,headline:attachedPost.headline,
@@ -2271,7 +2373,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       account:attachedPost.account,imageUrl:(isSafeUrl(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl||"","https:")?(attachedPost.imageUrl||attachedPost.mediaThumb||attachedPost.mediaUrl):""),
       currency:"RWF"
     }:null;
-    const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{})}];
+    const safeAttachments=(Array.isArray(attachments)?attachments:[]).map(item=>({
+      id:String(item.id||""),kind:item.kind,name:String(item.name||"File"),mime:String(item.mime||"application/octet-stream"),
+      bytes:Number(item.bytes)||0,width:Number(item.width)||0,height:Number(item.height)||0,
+      durationSec:Number(item.durationSec)||0,mediaId:String(item.mediaId||""),status:"ready"
+    })).filter(item=>item.id&&item.mediaId&&["image","video","file"].includes(item.kind));
+    const additions=[{from:"me",type:messageType,text:clean,time:"Now",...(postSnapshot?{attachedPost:postSnapshot}:{}),...(safeAttachments.length?{attachments:safeAttachments}:{})}];
     const cooldowns={...(activeChat.triggerCooldowns||{})};
     let status=activeChat.status||"";
     if(match){
@@ -2289,7 +2396,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setChatItems(rows=>{
       const index=rows.findIndex(item=>item.id===activeChat.id);
       const base=index>=0?rows[index]:activeChat;
-      const updated={...base,messages:[...(base.messages||[]),...additions],preview:clean||(messageType==="sharedPost"?"Shared a post":""),time:"Now",triggerCooldowns:cooldowns,status};
+      const firstAttachment=safeAttachments[0];
+      const attachmentPreview=firstAttachment?(firstAttachment.kind==="image"?"Photo":firstAttachment.kind==="video"?"Video":"File: "+firstAttachment.name):"";
+      const preview=clean||(messageType==="sharedPost"?"Shared a post":attachmentPreview);
+      const updated={...base,messages:[...(base.messages||[]),...additions],preview,time:"Now",triggerCooldowns:cooldowns,status};
       return [updated,...rows.filter(item=>item.id!==activeChat.id)];
     });
     recordInteraction(activeChat.id,messageType==="sharedPost"?"share":"message");
