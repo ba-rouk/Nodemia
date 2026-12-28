@@ -5,6 +5,7 @@ on:
     branches:
       - feat/nodemia-social-overlays-sharing
       - feat/desktop-shell-feed-stories-reels
+      - feat/media-storage-compression
   pull_request:
     branches:
       - main
