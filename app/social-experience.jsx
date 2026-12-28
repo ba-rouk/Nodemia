@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getObject, getMediaRecords as getMediaRecordsDup, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -29,6 +29,11 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
+const PICKERS = Object.freeze({camera:{accept:"image/*",capture:"environment",multiple:false},photos:{accept:"image/*,video/*",multiple:true},video:{accept:"video/*",multiple:true},files:{accept:"",multiple:true}});
+const CHAT_LIMITS = Object.freeze({MAX_FILES:10,MAX_IMAGE_MB:25,MAX_VIDEO_MB:100,MAX_FILE_MB:25,MAX_VIDEO_SECONDS:LIMITS.MAX_VIDEO_SECONDS});
+const CHAT_BLOCKED_EXTENSIONS = new Set(["exe","msi","apk","bat","cmd","sh","js","mjs","jar","scr","com","vbs","ps1","html","htm"]);
+const CHAT_BLOCKED_MIME = new Set(["text/html","application/xhtml+xml","application/javascript","text/javascript","text/x-javascript","application/x-sh","application/x-msdownload","application/vnd.android.package-archive"]);
+function formatChatBytes(value){const bytes=Math.max(0,Number(value)||0);if(bytes<1024)return bytes+" B";if(bytes<1024*1024)return (bytes/1024).toFixed(1)+" KB";return (bytes/(1024*1024)).toFixed(1)+" MB";}
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
   "image/jpeg","image/png","image/webp","image/gif","image/avif","image/svg+xml","image/heic","image/heif",
@@ -255,9 +260,8 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
   return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}, onSubmit, onAttach }) {
-  const inputRef=useRef(null);
-  const recognitionRef=useRef(null);
+function ChatComposer({ value = "", focusAtEnd = false, hasAttachments = false, attachMenuOpen = false, sending = false, onDraftChange = () => {}, onSubmit, onAttach }) {
+  const inputRef=useRef(null),recognitionRef=useRef(null);
   const [speechAvailable,setSpeechAvailable]=useState(false);
   useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
   useEffect(()=>{
@@ -266,23 +270,23 @@ function ChatComposer({ value = "", focusAtEnd = false, onDraftChange = () => {}
     return ()=>window.cancelAnimationFrame(frame);
   },[focusAtEnd]);
   function dictate(continuous=false){
-    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!Speech)return;
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech)return;
     try{recognitionRef.current?.stop();}catch{}
-    const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+    const recognition=new Speech();recognition.lang=navigator.language||"en-US";recognition.interimResults=false;recognition.continuous=continuous;
     recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)onDraftChange((value?String(value).trimEnd()+" ":"")+transcript);};
-    recognitionRef.current=recognition;
-    try{recognition.start();}catch{}
+    recognitionRef.current=recognition;try{recognition.start();}catch{}
   }
-  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text)return;onSubmit(text);onDraftChange("");}
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if((!text&&!hasAttachments)||sending)return;onSubmit(text);if(text)onDraftChange("");}
+  const hasText=!!String(value||"").trim();
   return <form className="nd-chat-composer" onSubmit={submit}>
-    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={onAttach} aria-label="Attach files or photos"><Icon name="plus" size={24}/></button>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={event=>onAttach?.(event.currentTarget)} aria-label="Attach" aria-haspopup="menu" aria-expanded={!!attachMenuOpen}><Icon name="plus" size={24}/></button>
     <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
     {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
-    {String(value||"").trim()?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
+    {hasText||hasAttachments?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={sending}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
 }
-function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+
+function ProfileHeader(function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
   const cover = coverPhoto || profilePhoto;
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
@@ -845,6 +849,39 @@ function AnchoredMenuOverlay({menu,onClose}) {
   </div>;
 }
 
+function QuickMenuOverlay({ menu, onClose }) {
+  const menuRef=useRef(null),closeRef=useRef(onClose);const [position,setPosition]=useState(null);closeRef.current=onClose;
+  useEffect(()=>{
+    if(!menu)return;const anchor=menu.anchor,viewport=window.visualViewport;
+    const update=()=>{
+      if(!anchor?.isConnected){closeRef.current?.(false);return;}
+      const rect=anchor.getBoundingClientRect(),vv=window.visualViewport,ox=vv?.offsetLeft||0,oy=vv?.offsetTop||0,vw=vv?.width||window.innerWidth,vh=vv?.height||window.innerHeight;
+      const width=Math.min(menuRef.current?.offsetWidth||224,Math.max(1,vw-16)),height=menuRef.current?.offsetHeight||Math.max(64,(menu.items?.length||1)*48+16);
+      const left=Math.max(ox+8,Math.min(rect.left,ox+vw-width-8)),below=rect.bottom+8,above=rect.top-height-8;
+      const roomBelow=oy+vh-8-below,roomAbove=above-(oy+8);let side=menu.placement==="top-start"?"top":"bottom";
+      if(side==="bottom"&&height>roomBelow&&roomAbove>roomBelow)side="top";if(side==="top"&&height>roomAbove&&roomBelow>roomAbove)side="bottom";
+      const requested=side==="top"?rect.top-height-8:rect.bottom+8,top=Math.max(oy+8,Math.min(requested,oy+vh-height-8));
+      setPosition({left,top,origin:side==="top"?"bottom left":"top left"});
+    };
+    const frame=window.requestAnimationFrame(()=>{update();menuRef.current?.querySelector('[role="menuitem"]')?.focus({preventScroll:true});});
+    window.addEventListener("resize",update);window.addEventListener("scroll",update,true);viewport?.addEventListener("resize",update);viewport?.addEventListener("scroll",update);
+    return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);viewport?.removeEventListener("resize",update);viewport?.removeEventListener("scroll",update);};
+  },[menu?.anchor,menu?.placement,menu?.items]);
+  function handleKeyDown(event){
+    const items=Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]:not(:disabled)')||[]);if(!items.length)return;
+    const current=items.indexOf(document.activeElement);let next=-1;
+    if(event.key==="ArrowDown")next=(current+1+items.length)%items.length;else if(event.key==="ArrowUp")next=(current-1+items.length)%items.length;else if(event.key==="Home")next=0;else if(event.key==="End")next=items.length-1;else if(event.key==="Escape"||event.key==="Tab"){event.preventDefault();onClose();return;}
+    if(next>=0){event.preventDefault();items[next]?.focus({preventScroll:true});}
+  }
+  if(!menu)return null;
+  return <>
+    <button type="button" tabIndex={-1} className="nd-menu-catcher" aria-label="Close menu" onClick={()=>onClose()}/>
+    <div ref={menuRef} className="menu nd-quick-menu" role="menu" aria-label={menu.label||"Options"} style={position?{left:position.left,top:position.top,"--origin":position.origin}:undefined} onKeyDown={handleKeyDown}>
+      {(menu.items||[]).map((item,index)=><button type="button" key={item.id||item.label||index} className="menu-item" role="menuitem" disabled={!!item.disabled} onClick={event=>{try{item.onSelect?.(event);}finally{onClose();}}}>{item.icon?<Icon name={item.icon} size={22}/>:null}<span>{item.label}</span></button>)}
+    </div>
+  </>;
+}
+
 function DevTypographyPage() {
   const sample = [
     "Paragraph text with **bold lead-ins**, *italic emphasis*, and `inline code`.",
@@ -884,9 +921,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
   useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
+  function pickerInput(kind){
+    const config=PICKERS[kind];if(!config)throw new Error("Unsupported picker type");
+    const cached=pickerInputsRef.current[kind];if(cached?.isConnected)return cached;
+    const element=document.createElement("input");element.type="file";element.multiple=!!config.multiple;
+    if(config.accept)element.accept=config.accept;if(config.capture)element.setAttribute("capture",config.capture);
+    element.className="visually-hidden";element.tabIndex=-1;element.setAttribute("aria-hidden","true");document.body.appendChild(element);
+    pickerInputsRef.current[kind]=element;return element;
+  }
+  function openPicker(kind,onFiles){
+    const element=pickerInput(kind);
+    element.onchange=()=>{const files=Array.from(element.files||[]);element.value="";if(files.length)onFiles?.(files,kind);};
+    element.click();
+  }
+  useEffect(()=>()=>{Object.values(pickerInputsRef.current).forEach(element=>element?.remove());pickerInputsRef.current={};},[]);
   const [threadsLoaded,setThreadsLoaded]=useState(false);
+  const pickerInputsRef=useRef({});
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
-  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
+  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[menuState,setMenuState]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
   const [appearance,setAppearance]=useState("system"),[appearanceReady,setAppearanceReady]=useState(false);
   useEffect(()=>{
     const root=document.documentElement,media=window.matchMedia("(prefers-color-scheme: dark)");
@@ -1083,7 +1135,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null);
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState({}),[chatSending,setChatSending]=useState({}),[attachmentAnnouncement,setAttachmentAnnouncement]=useState("");
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
@@ -1511,6 +1563,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function go(p){
     const target=normalizeRoutePath(p);
+    if(menuState)closeMenu(false);
     setGlobalError(null);
     setRoute(target);
     const nextHash="#"+target;
@@ -1591,17 +1644,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
-  async function importMedia(e){
-    const files=Array.from(e.target.files||[]);
-    e.target.value="";
-    if(selectedMedia.length+files.length>LIMITS.itemsPerPost){
-      setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));
-      return;
-    }
-    setCreateErrors(rows=>({...rows,media:""}));
+  async function importMedia(e,{replace=false}={}){
+    const files=Array.from(e.target.files||[]);e.target.value="";
+    if(!files.length)return;if(replace)setSelectedMedia([]);
+    const currentCount=replace?0:selectedMedia.length,available=Math.max(0,LIMITS.itemsPerPost-currentCount);
+    const selectedFiles=files.slice(0,available);
+    setCreateErrors(rows=>({...rows,media:files.length>available?"Choose up to 10 photos or videos per post.":""}));
+    if(!selectedFiles.length)return;
     const ownerId=String(user?.id||storageAccountId||"local-owner");
     const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-    for(const file of files){
+    for(const file of selectedFiles){
       let reservedMediaId="";
       let markReservationFailed=false;
       const uploadedKeys=[];
@@ -1714,6 +1766,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
   }
 
+  async function handleHomeMedia(files){
+    if(!Array.isArray(files)||!files.length)return;
+    setCreateType("ordinary");setCreateErrors({});setCreateCaption("");setCreateTitle("");
+    await importMedia({target:{files,value:""}},{replace:true});go("/create/media");
+  }
+
   useEffect(()=>{
     const read=()=>{
       const hashRoute=window.location.hash.replace(/^#/,"");
@@ -1737,7 +1795,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const records=await getMediaRecords(activeOwnerId);
         const rows=await Promise.all(records.filter(record=>["ready","uploaded"].includes(record.status)).map(async record=>{
           const byName=Object.fromEntries((record.variants||[]).map(variant=>[variant.name,variant]));
-          const primary=record.kind==="video"?(byName.original||byName.feed):(byName.feed||byName.large);
+          const primary=record.kind==="video"||record.kind==="file"?(byName.original||byName.feed):(byName.feed||byName.large);
           const thumbVariant=byName.thumb||primary;
           const url=await getUrl(primary?.key);
           const thumb=record.posterKey?await getUrl(record.posterKey):await getUrl(thumbVariant?.key);
@@ -1967,6 +2025,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function openDialog({title,message,actions=[],alert=false,onClose}={}){
     setSheet({kind:"ui-dialog",title,message,actions,alert,onClose});
   }
+  function openMenu({anchor,placement="bottom-start",items=[],onClose}={}){
+    if(!anchor)return;const cameraAvailable=window.matchMedia("(pointer: coarse)").matches;
+    const visibleItems=(items||[]).filter(item=>item.icon!=="camera"||cameraAvailable);if(!visibleItems.length)return;
+    anchor.setAttribute("aria-haspopup","menu");anchor.setAttribute("aria-expanded","true");
+    setMenuState({anchor,placement,items:visibleItems,onClose});
+  }
+  function closeMenu(restoreFocus=true){
+    const active=menuState;if(!active)return;active.anchor?.setAttribute("aria-expanded","false");setMenuState(null);active.onClose?.();
+    if(restoreFocus)window.requestAnimationFrame(()=>active.anchor?.isConnected&&active.anchor.focus?.({preventScroll:true}));
+  }
+  useEffect(()=>{if(menuState&&(!menuState.anchor?.isConnected))closeMenu(false);},[route]);
   function openAnchored({anchor,title,render,postId}={}){
     if(!anchor)return;
     setAnchoredMenu({anchor,title:title||"Post options",render,postId});
@@ -1976,7 +2045,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setAnchoredMenu(null);
     window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));
   }
-  const ui={openSheet,openDialog,openAnchored,toast:notify};
+  const ui={openSheet,openDialog,openAnchored,openMenu,toast:notify};
   function openShareSheet({type="post",id,post}={}){
     const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
     openSheet("share",{post:found||{id,type,title:"Shared on Nodemia",account:"Nodemia"},shareType:type,shareId:id||found?.id});
