@@ -1,5 +1,5 @@
 import { requireMediaUser, getOwnedMedia, presentMedia } from "../../../../lib/media/api-utils";
-import { jsonError } from "../../../../lib/media/supabase-server";
+import { createMediaAdminClient, jsonError } from "../../../../lib/media/supabase-server";
 import { deleteObject } from "../../../../lib/media/storage-server";
 
 export const runtime = "nodejs";
@@ -27,7 +27,8 @@ export async function DELETE(request, context) {
     try { await deleteObject(key); } catch (error) { failures.push(String(error?.message || error)); }
   }
   if (failures.length) return jsonError("Media deletion was incomplete. Retry after checking storage connectivity.", 503);
-  const { error } = await auth.supabase.from("media").update({
+  const admin = createMediaAdminClient();
+  const { error } = await admin.from("media").update({
     status: "deleted", bytes_stored: 0, bytes_reserved: 0, object_key: null, original_key: null, poster_key: null,
   }).eq("id", row.id).eq("owner_id", auth.user.id);
   if (error) return jsonError(error.message, 500);
