@@ -2266,6 +2266,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(String(url).startsWith("blob:"))URL.revokeObjectURL(url);
     });
   }
+  function cacheChatMediaItem(item,uploaded){
+    if(!item||!uploaded||item.kind==="file")return;
+    const record={
+      id:uploaded.mediaId,mediaId:uploaded.mediaId,name:item.name,ownerId:user?.id||storageAccountId,
+      kind:item.kind,status:"ready",mime:uploaded.mime||item.mime,type:uploaded.mime||item.mime,
+      width:Number(uploaded.width||item.width)||0,height:Number(uploaded.height||item.height)||0,
+      duration:Number(uploaded.durationSec||item.durationSec)||0,
+      url:uploaded.url,thumb:uploaded.posterUrl||uploaded.url,large:uploaded.url
+    };
+    setMediaItems(rows=>[record,...rows.filter(row=>String(row.id)!==String(record.id))]);
+  }
   async function addChatAttachments(files){
     const chosen=Array.from(files||[]);
     const known=new Set(chatAttachments.map(item=>item.file?attachmentDuplicateKey(item.file):""));
@@ -2310,6 +2321,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const uploaded=await uploadChatAttachment(item,String(user?.id||storageAccountId||"local-owner"),progress=>{
         setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,progress}:row));
       });
+      cacheChatMediaItem(item,uploaded);
       setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,uploadedMedia:uploaded,status:"ready",progress:100,error:""}:row));
     }catch(error){
       setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
@@ -2317,7 +2329,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   async function sendChatWithAttachments(activeChat,text,attachedPost){
     const clean=String(text||"").trim();
-    const pending=chatAttachments.filter(item=>item.status!=="invalid");
+    const pending=chatAttachments.filter(item=>item.status==="ready"||item.status==="failed"||!!item.uploadedMedia);
     if(!clean&&!pending.length&&!attachedPost)return;
     const uploadedAttachments=[];
     const sentIds=[];
@@ -2330,6 +2342,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,progress}:row));
           });
         }
+        cacheChatMediaItem(item,stored);
         uploadedAttachments.push({
           id:item.id,kind:item.kind,name:item.name,mime:item.mime,bytes:item.bytes,
           width:Number(stored.width||item.width)||0,height:Number(stored.height||item.height)||0,
@@ -2365,7 +2378,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function sendCustomerMessage(activeChat,text,attachedPost=contextPost,messageType="text",attachments=[]){
     const clean=String(text??"").trim();
-    if((!clean&&!(messageType==="sharedPost"&&attachedPost))||!activeChat)return;
+    if((!clean&&!(messageType==="sharedPost"&&attachedPost)&&!attachments.length)||!activeChat)return;
     const oldMessages=activeChat.messages||[];
     const firstPostMessage=!!attachedPost&&!oldMessages.some(item=>item&&item.attachedPost&&item.attachedPost.id===attachedPost.id);
     const accountId=businessAccountId(activeChat.name);
