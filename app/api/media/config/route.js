@@ -12,6 +12,8 @@ export async function GET() {
     const response = {
       mode,
       provider: health.provider || mode,
+      deliveryMode: health.deliveryMode || (mode === "bridge" ? "private-signed-urls" : mode),
+      browserUploadCorsRequired: health.browserUploadCorsRequired === true,
       staticOnly: mode === "static",
       storageReady: ready,
       storageError: ready ? "" : health.error || "Media storage is not ready.",
