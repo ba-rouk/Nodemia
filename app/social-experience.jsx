@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getObject, getMediaRecords as getMediaRecordsDup, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getObject, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -260,7 +260,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
   return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, hasAttachments = false, attachMenuOpen = false, sending = false, onDraftChange = () => {}, onSubmit, onAttach }) {
+function ChatComposer({ value = "", focusAtEnd = false, hasAttachments = false, attachMenuOpen = false, sending = false, onDraftChange = () => {}, onSubmit, onAttach, onMenuKeyDown }) {
   const inputRef=useRef(null),recognitionRef=useRef(null);
   const [speechAvailable,setSpeechAvailable]=useState(false);
   useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
@@ -276,17 +276,17 @@ function ChatComposer({ value = "", focusAtEnd = false, hasAttachments = false, 
     recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)onDraftChange((value?String(value).trimEnd()+" ":"")+transcript);};
     recognitionRef.current=recognition;try{recognition.start();}catch{}
   }
-  function submit(event){event.preventDefault();const text=String(value||"").trim();if((!text&&!hasAttachments)||sending)return;onSubmit(text);if(text)onDraftChange("");}
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if((!text&&!hasAttachments)||sending)return;onSubmit(text);}
   const hasText=!!String(value||"").trim();
   return <form className="nd-chat-composer" onSubmit={submit}>
-    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={event=>onAttach?.(event.currentTarget)} aria-label="Attach" aria-haspopup="menu" aria-expanded={!!attachMenuOpen}><Icon name="plus" size={24}/></button>
-    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onPointerDown={event=>event.preventDefault()} onClick={event=>onAttach?.(event.currentTarget,inputRef.current)} aria-label="Attach" aria-haspopup="menu" aria-expanded={!!attachMenuOpen}><Icon name="plus" size={24}/></button>
+    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} onKeyDown={onMenuKeyDown} placeholder="Message…" autoComplete="off" aria-label="Message"/>
     {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
     {hasText||hasAttachments?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={sending}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
 }
 
-function ProfileHeader(function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
   const cover = coverPhoto || profilePhoto;
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
@@ -1605,7 +1605,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         video.preload="metadata";
         video.muted=true;
         video.onloadedmetadata=()=>{
-          if(!Number.isFinite(video.duration)||video.duration>LIMITS.videoDurationSeconds){
+          if(!Number.isFinite(video.duration)||video.duration>CHAT_LIMITS.MAX_VIDEO_SECONDS){
             const error=new Error("Videos must be 90 seconds or shorter.");
             error.code="MEDIA_VIDEO_DURATION_EXCEEDED";
             finish(error);
@@ -3221,7 +3221,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               </div>:null}
               {a.from==="me"?<small>✓✓</small>:null}
             </div>:null}
-            {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?            </div>:null}
             {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={a.text} writing={!!(a.isWriting||a.isGenerating)}/>:null}
             {a.businessMessage?<div className="nd-ai-reply-card nd-business-message-card">
               <small>{["AI sales agent","Business","Team"].includes(a.businessMessage.source)?a.businessMessage.source:(a.source||"Business")}</small>
@@ -3276,7 +3275,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           let next=-1;
           if(event.key==="ArrowDown"||event.key==="Home")next=0;
           else if(event.key==="ArrowUp"||event.key==="End")next=items.length-1;
-          else if(event.key==="Escape"){event.preventDefault();closeMenu();return;}
+          else if(event.key==="Escape"||event.key==="Tab"){event.preventDefault();closeMenu();return;}
           if(next>=0){event.preventDefault();items[next]?.focus({preventScroll:true});}
         }} onSubmit={text=>submitChatMessage(activeChat,text)}/>
       </div>
