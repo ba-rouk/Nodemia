@@ -50,6 +50,15 @@ try{
     await page.waitForSelector('#overlay-root .nd-create-dialog');
     await page.locator('#nd-create-desktop-file').setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
     await page.waitForSelector('.nd-create-selected-item');
+    await page.waitForFunction(() => {
+      const item = document.querySelector('.nd-create-selected-item');
+      return item && item.getAttribute('data-media-status') !== 'uploading';
+    }, { timeout: 30000 });
+    const uploadStatus = await page.locator('.nd-create-selected-item').first().getAttribute('data-media-status');
+    if (uploadStatus !== 'ready') {
+      const mediaError = await page.locator('.nd-field-error').allTextContents();
+      throw new Error('Test media did not finish uploading (' + uploadStatus + '): ' + mediaError.join(' | '));
+    }
     await page.locator('.nd-create-dialog-footer button').click();
     await page.waitForSelector('.nd-create-details-page');
     await page.locator('.nd-create-type-chips button').filter({hasText:'Product'}).click();
