@@ -2039,7 +2039,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     active.onClose?.();
     window.requestAnimationFrame(()=>active.anchor?.isConnected&&active.anchor.focus?.({preventScroll:true}));
   }
-  useEffect(()=>{if(popoverMenu&&!popoverMenu.anchor?.isConnected)closeMenu();},[popoverMenu]);
+  useEffect(()=>{
+    if(!popoverMenu)return;
+    if(!popoverMenu.anchor?.isConnected){closeMenu();return;}
+    popoverMenu.anchor.setAttribute("aria-expanded","true");
+  },[popoverMenu]);
   useEffect(()=>{if(popoverMenu)closeMenu();},[route]);
   const ui={openSheet,openDialog,openAnchored,openMenu,toast:notify};
   function openShareSheet({type="post",id,post}={}){
