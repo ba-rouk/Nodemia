@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { requireMediaUser, presentMedia, messageFromError } from "../../../../lib/media/api-utils";
-import { jsonError } from "../../../../lib/media/supabase-server";
+import { createMediaAdminClient, jsonError } from "../../../../lib/media/supabase-server";
 import { createUploadUrl, getStorageMode } from "../../../../lib/media/storage-server";
 import { isAllowedImageMime, isAllowedVideoMime, MEDIA_LIMITS } from "../../../../lib/media/limits";
 
@@ -71,7 +71,9 @@ export async function POST(request) {
   const reservedBytes = Object.values(slots).reduce((sum, slot) => sum + slot.bytes, 0);
   const quotaBytes = Math.max(1, Number(process.env.STORAGE_QUOTA_BYTES) || 2 * 1024 * 1024 * 1024);
 
-  const { data: reserved, error: reserveError } = await auth.supabase.rpc("reserve_media", {
+  const admin = createMediaAdminClient();
+  const { data: reserved, error: reserveError } = await admin.rpc("reserve_media", {
+    p_owner_id: auth.user.id,
     p_id: id,
     p_kind: kind,
     p_mime: mime,
