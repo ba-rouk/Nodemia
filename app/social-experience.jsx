@@ -2284,7 +2284,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
     else openSheet("details",{post:p});
   }
-  function publishMock(){
+  async function syncMediaReferences(previousIds=[],nextIds=[]){
+    const previous=new Set(previousIds.map(String).filter(Boolean));
+    const next=new Set(nextIds.map(String).filter(Boolean));
+    for(const id of previous){
+      if(!next.has(id))await adjustMediaReferences(id,-1);
+    }
+    for(const id of next){
+      if(!previous.has(id))await adjustMediaReferences(id,1);
+    }
+  }
+  async function publishMock(){
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
@@ -2306,6 +2316,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
+      try{await syncMediaReferences([], [media.mediaId||media.id]);}
+      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);return;}
       const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.mediaId||media.id,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaDuration:media.duration||0,fit:cropFill?"cover":"contain",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
       setUserStories(rows=>[...rows,storyItem]);
       if(addStoryToMood){
@@ -2373,6 +2385,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }:{})
     };
     const destinationSnapshot=[...createShareDestinations];
+    const previousPost=editingPostId?postsAdded.find(item=>item.id===editingPostId):null;
+    const previousMediaIds=(previousPost?.mediaItems||[])
+      .map(item=>String(item.mediaId||item.id||""))
+      .filter(Boolean);
+    if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
+    const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
+    try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
+    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);return;}
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
