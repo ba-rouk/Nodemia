@@ -14,7 +14,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -341,9 +341,9 @@ function ChatAttachmentMedia({attachment}){
     let active=true;
     setUrls({src:"",poster:"",error:""});
     Promise.all([
-      getChatAttachmentUrl(attachment.mediaId,attachment.name||"attachment",3600),
+      getChatAttachmentPreviewUrl(attachment.mediaId,3600),
       attachment.previewKey&&attachment.previewKey!==attachment.mediaId
-        ?getChatAttachmentUrl(attachment.previewKey,"preview",3600)
+        ?getChatAttachmentPreviewUrl(attachment.previewKey,3600)
         :Promise.resolve("")
     ]).then(([src,poster])=>{
       if(active)setUrls({src:src||"",poster:poster||"",error:""});
