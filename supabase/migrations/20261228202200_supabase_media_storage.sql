@@ -1,0 +1,300 @@
+-- Supabase Storage backend for Nodemia media uploads.
+-- The bucket is public because these assets are used by public posts, stories and profiles.
+-- Upload, listing and deletion remain scoped to the owning authenticated account.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('nodemia-media', 'nodemia-media', true, 524288000, null)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types,
+    updated_at = now();
+
+drop policy if exists "Nodemia media owners can read object metadata" on storage.objects;
+create policy "Nodemia media owners can read object metadata"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'nodemia-media'
+  and (storage.foldername(name))[1] = 'media'
+  and (storage.foldername(name))[2] = (select auth.uid()::text)
+);
+
+drop policy if exists "Nodemia media owners can upload objects" on storage.objects;
+create policy "Nodemia media owners can upload objects"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'nodemia-media'
+  and (storage.foldername(name))[1] = 'media'
+  and (storage.foldername(name))[2] = (select auth.uid()::text)
+);
+
+drop policy if exists "Nodemia media owners can update objects" on storage.objects;
+create policy "Nodemia media owners can update objects"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'nodemia-media'
+  and (storage.foldername(name))[1] = 'media'
+  and (storage.foldername(name))[2] = (select auth.uid()::text)
+)
+with check (
+  bucket_id = 'nodemia-media'
+  and (storage.foldername(name))[1] = 'media'
+  and (storage.foldername(name))[2] = (select auth.uid()::text)
+);
+
+drop policy if exists "Nodemia media owners can delete objects" on storage.objects;
+create policy "Nodemia media owners can delete objects"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'nodemia-media'
+  and (storage.foldername(name))[1] = 'media'
+  and (storage.foldername(name))[2] = (select auth.uid()::text)
+);
+
+-- Keep quota reservations server-controlled while allowing an account to reserve
+-- media only for its own auth.uid(). Service-role callers remain supported.
+create or replace function public.reserve_media(
+  p_owner_id uuid,
+  p_id text,
+  p_kind text,
+  p_mime text,
+  p_bytes_original bigint,
+  p_sha256 text,
+  p_object_key text,
+  p_original_key text,
+  p_batch_id text,
+  p_variants jsonb,
+  p_reserved_bytes bigint,
+  p_quota_bytes bigint
+)
+returns table(id text, status text, object_key text, variants jsonb, duplicate boolean)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_owner uuid := p_owner_id;
+  v_existing public.media%rowtype;
+  v_used bigint;
+  v_batch_count integer;
+  v_variant jsonb;
+begin
+  if v_owner is null
+     or (auth.role() <> 'service_role' and auth.uid() is distinct from v_owner) then
+    raise exception 'Media reservation is not authorized';
+  end if;
+  if p_kind not in ('image','video') then raise exception 'Unsupported media kind'; end if;
+  if p_id is null or length(p_id) < 3 or length(p_id) > 128 then raise exception 'Invalid media id'; end if;
+  if p_bytes_original <= 0 or p_reserved_bytes <= 0 then raise exception 'Invalid media byte count'; end if;
+  if p_quota_bytes < 1 or p_quota_bytes > 1099511627776 then raise exception 'Invalid storage quota'; end if;
+  if coalesce(p_batch_id,'') = '' then raise exception 'A media batch id is required'; end if;
+  if split_part(coalesce(p_object_key,''),'/',1) <> 'media'
+     or split_part(p_object_key,'/',2) <> v_owner::text then
+    raise exception 'Invalid media object path';
+  end if;
+  if coalesce(p_original_key,'') <> ''
+     and (split_part(p_original_key,'/',1) <> 'media'
+       or split_part(p_original_key,'/',2) <> v_owner::text) then
+    raise exception 'Invalid original media path';
+  end if;
+  if jsonb_typeof(coalesce(p_variants,'[]'::jsonb)) <> 'array' then
+    raise exception 'Media variants must be an array';
+  end if;
+  for v_variant in select value from jsonb_array_elements(coalesce(p_variants,'[]'::jsonb))
+  loop
+    if coalesce(v_variant->>'key','') <> ''
+       and (split_part(v_variant->>'key','/',1) <> 'media'
+         or split_part(v_variant->>'key','/',2) <> v_owner::text) then
+      raise exception 'Invalid media variant path';
+    end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 0));
+
+  select * into v_existing from public.media m
+    where m.owner_id = v_owner and m.sha256 = p_sha256
+      and m.status <> 'deleted'
+    limit 1 for update;
+  if found then
+    if v_existing.status = 'failed' then
+      select coalesce(sum(
+        case when coalesce(m.bytes_reserved,0) > 0
+          then m.bytes_reserved else coalesce(m.bytes_stored,0) end
+      ),0) into v_used
+      from public.media m
+      where m.owner_id = v_owner and m.status <> 'deleted' and m.id <> v_existing.id;
+      if v_used + p_reserved_bytes > p_quota_bytes then raise exception 'Account media quota exceeded'; end if;
+      update public.media m set
+        status = 'uploading',
+        mime = p_mime,
+        bytes_original = p_bytes_original,
+        bytes_stored = 0,
+        bytes_reserved = p_reserved_bytes,
+        object_key = p_object_key,
+        original_key = nullif(p_original_key,''),
+        batch_id = p_batch_id,
+        variants = coalesce(p_variants,'[]'::jsonb),
+        error = null
+      where m.id = v_existing.id
+      returning m.* into v_existing;
+      return query select v_existing.id, v_existing.status, v_existing.object_key, v_existing.variants, false;
+      return;
+    end if;
+    return query select v_existing.id, v_existing.status, v_existing.object_key, v_existing.variants, true;
+    return;
+  end if;
+
+  select * into v_existing from public.media m
+    where m.id = p_id and m.owner_id = v_owner
+    limit 1 for update;
+  if found and v_existing.status <> 'deleted' then
+    return query select v_existing.id, v_existing.status, v_existing.object_key, v_existing.variants, true;
+    return;
+  elsif found then
+    select coalesce(sum(
+      case when coalesce(m.bytes_reserved,0) > 0
+        then m.bytes_reserved else coalesce(m.bytes_stored,0) end
+    ),0) into v_used
+    from public.media m
+    where m.owner_id = v_owner and m.status <> 'deleted';
+    if v_used + p_reserved_bytes > p_quota_bytes then raise exception 'Account media quota exceeded'; end if;
+    update public.media m set
+      status = 'uploading', mime = p_mime, bytes_original = p_bytes_original,
+      bytes_stored = 0, bytes_reserved = p_reserved_bytes, sha256 = p_sha256,
+      object_key = p_object_key, original_key = nullif(p_original_key,''),
+      batch_id = p_batch_id, variants = coalesce(p_variants,'[]'::jsonb), error = null
+    where m.id = p_id and m.owner_id = v_owner
+    returning m.* into v_existing;
+    return query select v_existing.id, v_existing.status, v_existing.object_key, v_existing.variants, false;
+    return;
+  elsif exists(select 1 from public.media m where m.id = p_id) then
+    raise exception 'Media id is already owned by another account';
+  end if;
+
+  select count(*) into v_batch_count from public.media m
+    where m.owner_id = v_owner and m.batch_id = p_batch_id and m.status <> 'deleted';
+  if v_batch_count >= 10 then raise exception 'A post may contain at most 10 media items'; end if;
+
+  select coalesce(sum(
+    case when coalesce(m.bytes_reserved,0) > 0
+      then m.bytes_reserved else coalesce(m.bytes_stored,0) end
+  ),0) into v_used
+  from public.media m where m.owner_id = v_owner and m.status <> 'deleted';
+  if v_used + p_reserved_bytes > p_quota_bytes then raise exception 'Account media quota exceeded'; end if;
+
+  insert into public.media(
+    id,owner_id,kind,status,mime,bytes_original,bytes_stored,bytes_reserved,
+    sha256,object_key,original_key,batch_id,variants
+  )
+  values(
+    p_id,v_owner,p_kind,'uploading',p_mime,p_bytes_original,0,p_reserved_bytes,
+    p_sha256,p_object_key,nullif(p_original_key,''),p_batch_id,coalesce(p_variants,'[]'::jsonb)
+  );
+
+  return query select p_id, 'uploading'::text, p_object_key, coalesce(p_variants,'[]'::jsonb), false;
+end;
+$function$;
+
+create or replace function public.complete_media_upload(
+  p_media_id text,
+  p_bytes_stored bigint,
+  p_variants jsonb,
+  p_poster_key text,
+  p_status text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_owner uuid := auth.uid();
+  v_updated boolean := false;
+begin
+  if auth.role() <> 'service_role' and v_owner is null then
+    raise exception 'Authentication required';
+  end if;
+  if p_status not in ('ready','uploaded') then raise exception 'Invalid completed media status'; end if;
+  if p_bytes_stored < 0 then raise exception 'Invalid stored media size'; end if;
+  if jsonb_typeof(coalesce(p_variants,'[]'::jsonb)) <> 'array' then
+    raise exception 'Media variants must be an array';
+  end if;
+
+  update public.media m set
+    status = p_status,
+    bytes_stored = p_bytes_stored,
+    bytes_reserved = 0,
+    variants = coalesce(p_variants,'[]'::jsonb),
+    poster_key = nullif(p_poster_key,''),
+    error = null
+  where m.id = p_media_id
+    and (auth.role() = 'service_role' or m.owner_id = v_owner)
+    and m.status in ('uploading','uploaded','ready','processing');
+  v_updated := found;
+  if not v_updated then raise exception 'Media reservation not found or no longer active'; end if;
+  return v_updated;
+end;
+$function$;
+
+create or replace function public.fail_media_upload(
+  p_media_id text,
+  p_error text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_owner uuid := auth.uid();
+  v_updated boolean := false;
+begin
+  if auth.role() <> 'service_role' and v_owner is null then
+    raise exception 'Authentication required';
+  end if;
+  update public.media m set
+    status = 'failed',
+    bytes_reserved = 0,
+    error = left(coalesce(p_error,'Media upload failed.'),500)
+  where m.id = p_media_id
+    and (auth.role() = 'service_role' or m.owner_id = v_owner)
+    and m.status = 'uploading';
+  v_updated := found;
+  return v_updated;
+end;
+$function$;
+
+create or replace function public.delete_media_record(p_media_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_owner uuid := auth.uid();
+  v_updated boolean := false;
+begin
+  if auth.role() <> 'service_role' and v_owner is null then
+    raise exception 'Authentication required';
+  end if;
+  update public.media m set
+    status = 'deleted',
+    bytes_reserved = 0
+  where m.id = p_media_id
+    and (auth.role() = 'service_role' or m.owner_id = v_owner)
+    and m.status <> 'deleted'
+    and m.refs = 0;
+  v_updated := found;
+  if not v_updated then raise exception 'Media is missing or still referenced'; end if;
+  return v_updated;
+end;
+$function$;
+
+revoke all on function public.reserve_media(uuid,text,text,text,bigint,text,text,text,text,jsonb,bigint,bigint) from public, anon;
+grant execute on function public.reserve_media(uuid,text,text,text,bigint,text,text,text,text,jsonb,bigint,bigint) to authenticated, service_role;
+revoke all on function public.complete_media_upload(text,bigint,jsonb,text,text) from public, anon;
+grant execute on function public.complete_media_upload(text,bigint,jsonb,text,text) to authenticated, service_role;
+revoke all on function public.fail_media_upload(text,text) from public, anon;
+grant execute on function public.fail_media_upload(text,text) to authenticated, service_role;
+revoke all on function public.delete_media_record(text) from public, anon;
+grant execute on function public.delete_media_record(text) to authenticated, service_role;
