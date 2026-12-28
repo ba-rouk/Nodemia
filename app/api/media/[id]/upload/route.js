@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import { requireMediaUser, getOwnedMedia, messageFromError } from "../../../../../lib/media/api-utils";
 import { jsonError } from "../../../../../lib/media/supabase-server";
-import { putObjectStream } from "../../../../../lib/media/storage-server";
+import { deleteObject, putObjectStream } from "../../../../../lib/media/storage-server";
 
 export const runtime = "nodejs";
 export const maxDuration = 600;
@@ -27,6 +27,7 @@ export async function PUT(request, context) {
       contentLength: length,
     });
     if (stored.bytes !== length) {
+      await deleteObject(slot.key).catch(() => {});
       return jsonError("The uploaded file size changed during transfer.", 413);
     }
     return Response.json({ uploaded: true, slot: slotName, bytes: stored.bytes }, { status: 201 });
