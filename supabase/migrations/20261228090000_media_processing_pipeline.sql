@@ -75,7 +75,7 @@ declare
 begin
   if v_owner is null then raise exception 'Authentication required'; end if;
   if p_kind not in ('image','video') then raise exception 'Unsupported media kind'; end if;
-  if p_bytes_original <= 0 or p_reserved_bytes < p_bytes_original then raise exception 'Invalid media byte count'; end if;
+  if p_bytes_original <= 0 or p_reserved_bytes <= 0 then raise exception 'Invalid media byte count'; end if;
   perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 0));
 
   if p_sha256 is not null then
