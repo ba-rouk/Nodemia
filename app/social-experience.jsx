@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { auditMediaStorage, configureMediaStorage, getMediaRecords, getUrl, putMediaRecord, putObject } from "../lib/media/client-storage";
+import { auditMediaStorage, configureMediaStorage, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -1578,6 +1578,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return extension.replace(/[^a-z0-9.+-]/g,"")||"bin";
   }
 
+
   async function importMedia(e){
     const files=Array.from(e.target.files||[]);
     e.target.value="";
@@ -1587,7 +1588,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     setCreateErrors(rows=>({...rows,media:""}));
     const ownerId=String(user?.id||storageAccountId||"local-owner");
+    const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
     for(const file of files){
+      let reservedMediaId="";
+      let markReservationFailed=false;
       try{
         const isImage=String(file.type||"").startsWith("image/");
         const isVideo=String(file.type||"").startsWith("video/");
@@ -1603,27 +1607,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(isImage){
           const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
           storedObjects=prepared.objects;
-          for(const object of storedObjects){
-            await putObject(object.key,object.blob,{contentType:object.contentType,cacheControl:"public, max-age=31536000, immutable"});
-          }
           metadata={
             id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
             width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
             bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
-            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"indexeddb"
+            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
           };
         }else{
           const inspection=await inspectVideoFile(file);
           const sha256=await sha256Blob(file);
           const id=await makeMediaId(ownerId,sha256);
           const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
-          await putObject(originalKey,file,{contentType:file.type,cacheControl:"private, max-age=0"});
-          storedObjects.push({key:originalKey});
+          storedObjects.push({key:originalKey,blob:file,contentType:file.type,cacheControl:"private, max-age=0"});
           let posterKey=null,posterBytes=0;
           if(inspection.poster){
             posterKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-poster.jpg";
-            await putObject(posterKey,inspection.poster,{contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
-            storedObjects.push({key:posterKey});
+            storedObjects.push({key:posterKey,blob:inspection.poster,contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
             posterBytes=inspection.poster.size||0;
           }
           metadata={
@@ -1631,11 +1630,37 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             width:inspection.width,height:inspection.height,durationSec:inspection.duration,
             bytesOriginal:file.size,bytesStored:file.size+posterBytes,sha256,
             variants:[{name:"original",key:originalKey,mime:file.type,width:inspection.width,height:inspection.height,bytes:file.size}],
-            posterKey,refs:0,createdAt:Date.now(),storageMode:"indexeddb"
+            posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
           };
         }
 
-        await putMediaRecord(metadata);
+        if(isImage){
+          storedObjects=storedObjects.map(object=>({
+            ...object,
+            cacheControl:"public, max-age=31536000, immutable"
+          }));
+        }
+        const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
+        const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
+        metadata.id=String(reservation.id||metadata.id);
+        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+        if(reservation.duplicate&&["ready","uploaded"].includes(reservation.status)){
+          metadata.status=reservation.status;
+        }else{
+          if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
+          reservedMediaId=metadata.id;
+          markReservationFailed=true;
+          for(const object of storedObjects){
+            await putObject(object.key,object.blob,{
+              contentType:object.contentType,
+              cacheControl:object.cacheControl||"private, max-age=0"
+            });
+          }
+          await putMediaRecord(metadata);
+          reservedMediaId="";
+          markReservationFailed=false;
+        }
+
         const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
         const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
         const thumbVariant=variantByName.thumb;
@@ -1647,17 +1672,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           url,thumb:thumb||url,large:large||url,
           duration:Number(metadata.durationSec)||0
         };
+        if(!url)throw new Error("The saved media could not be reopened.");
         setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
         setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
       }catch(error){
+        if(reservedMediaId&&markReservationFailed){
+          try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
+        }
         console.error("Nodemia media selection failed:",error);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
-          error?.code==="MEDIA_VIDEO_DURATION_EXCEEDED"?"Videos must be 90 seconds or shorter.":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
           error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 500 MB or smaller.":
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
-          error?.message==="Not enough space on this device"?error.message:
           error?.message||"Can't read this file";
         setCreateErrors(rows=>({...rows,media:message}));
       }
