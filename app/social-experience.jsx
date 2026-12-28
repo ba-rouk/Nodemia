@@ -1105,7 +1105,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{setNotificationRows(getNotificationItems(storageAccountId));setUnread([...NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id),...getNotificationItems(storageAccountId).filter(n=>n.unread).map(n=>n.id)]);},[storageAccountId]);
   useEffect(()=>{setPostsAdded(getSharedPosts(storageAccountId));setSaved(Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true])));setPostDrafts(getPostDrafts(storageAccountId));setScheduledPosts(getScheduledPosts(storageAccountId));setHiddenPostIds(getHiddenPostIds(storageAccountId));setMutedTopics(getMutedTopics(storageAccountId));setCreateAudienceSettings(getAudienceSettings(storageAccountId));setCreateCloseFriends(getAudienceSettings(storageAccountId).closeFriends||[]);setPostOptionsStore(getPostOptions(storageAccountId));},[storageAccountId]);
   useEffect(()=>{const publishDue=()=>{const now=Date.now();const due=scheduledPosts.filter(item=>Number(new Date(item.scheduledAt).getTime())<=now);if(!due.length)return;const ids=new Set(due.map(item=>item.id));setPostsAdded(rows=>[...due.map(({scheduledAt,status,...post})=>({...post,status:"published",publishedAt:now})),...rows]);setScheduledPosts(rows=>rows.filter(item=>!ids.has(item.id)));};publishDue();const timer=window.setInterval(publishDue,60000);return()=>window.clearInterval(timer);},[scheduledPosts]);
-  useEffect(()=>{const now=Date.now();setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));},[]);
+  useEffect(()=>{
+    const now=Date.now();
+    const expired=userStories.filter(item=>item.expiresAt&&Number(item.expiresAt)<=now);
+    setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));
+    expired.forEach(item=>{if(item.mediaId)changeMediaReference(supabase,item.mediaId,-1).catch(()=>{});});
+  },[]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
   const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
@@ -1460,10 +1465,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(media?.thumb?.startsWith("blob:")&&media.thumb!==media.url)URL.revokeObjectURL(media.thumb);
         setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
         setMoodMediaIds(ids=>ids.filter(id=>id!==current.mediaItemId));
-        try{
-          const request=indexedDB.open("nodemia-media",1);
-          request.onsuccess=()=>{const db=request.result;if(db.objectStoreNames.contains("items")){const tx=db.transaction("items","readwrite");tx.objectStore("items").delete(current.mediaItemId);tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();}else db.close();};
-        }catch(error){}
+        deleteLegacyItem(current.mediaItemId).catch(()=>{});
+        if(media?.thumbKey)deleteLocalMediaObject(media.thumbKey).catch(()=>{});
       }
     }
     if(nextItems.length){
@@ -1622,7 +1625,105 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>window.removeEventListener("hashchange",read);
   },[]);
     useEffect(()=>{const err=e=>setGlobalError(e.error||new Error(e.message||"Browser error")),rej=e=>setGlobalError(e.reason instanceof Error?e.reason:new Error(String(e.reason||"Unhandled rejection")));window.addEventListener("error",err);window.addEventListener("unhandledrejection",rej);return()=>{window.removeEventListener("error",err);window.removeEventListener("unhandledrejection",rej);};},[]);
-  useEffect(()=>{try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();q.onsuccess=()=>{const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));setMediaItems(rows.map(x=>({id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url:URL.createObjectURL(x.blob),thumb:x.thumb||URL.createObjectURL(x.blob)})));db.close();};};}catch(err){console.warn("Media library unavailable",err);}},[]);
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      try{
+        const legacy=await listLegacyItems();
+        const restored=await Promise.all(legacy.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(async item=>{
+          const blob=item.blob instanceof Blob?item.blob:null;
+          const url=blob?URL.createObjectURL(blob):item.url||"";
+          const thumb=item.thumbKey?await getLocalMediaUrl(item.thumbKey).catch(()=>url):item.thumb||url;
+          return {
+            id:item.id,name:item.name||"Media",type:item.type||"",duration:item.duration||0,width:item.width||0,height:item.height||0,
+            url,thumb,thumbKey:item.thumbKey||"",mediaId:item.mediaId||"",status:item.status==="uploading"?"failed":item.status||"ready",
+            progress:item.status==="ready"?100:0,file:blob,uploadFailed:item.status==="uploading"||item.status==="failed"&&!!blob
+          };
+        }));
+        if(active)setMediaItems(restored);
+        const remote=await getMediaLibrary(supabase,()=>notify("Waking up the server…")).catch(error=>{console.warn("Remote media library unavailable",error);return [];});
+        if(active&&remote.length)setMediaItems(current=>{
+          const merged=current.map(local=>{
+            const match=remote.find(row=>String(row.mediaId||row.id)===String(local.mediaId||""));
+            return match?{...local,...match,id:local.id,file:local.file,url:match.url||local.url,thumb:match.thumb||local.thumb,thumbKey:local.thumbKey}:local;
+          });
+          const newRows=remote.filter(row=>!current.some(local=>String(local.mediaId||local.id)===String(row.mediaId||row.id)));
+          return [...newRows,...merged];
+        });
+      }catch(error){console.warn("Media library unavailable",error);}
+    })();
+    return()=>{active=false;};
+  },[supabase,user?.id]);
+  function applyMediaRecord(record){
+    const ready=record.status==="ready",failed=record.status==="failed";
+    setMediaItems(rows=>{
+      let changed=false;
+      const next=rows.map(item=>{
+        if(String(item.mediaId||item.id)!==String(record.id))return item;
+        const updated={...item,status:record.status,progress:ready?100:item.progress,error:record.error||"",url:record.url||item.url,thumb:record.thumb||item.thumb,type:record.type||item.type,width:record.width||item.width,height:record.height||item.height,duration:record.duration||item.duration,file:failed?null:item.file,uploadFailed:false};
+        if(updated.status===item.status&&updated.url===item.url&&updated.thumb===item.thumb&&updated.error===item.error&&updated.progress===item.progress)return item;
+        changed=true;return updated;
+      });
+      return changed?next:rows;
+    });
+    setPostsAdded(rows=>rows.map(post=>{
+      const oldItems=Array.isArray(post.mediaItems)?post.mediaItems:[];
+      const nextItems=oldItems.map(item=>String(item.mediaId||item.id)===String(record.id)?{...item,url:record.url||item.url,thumb:record.thumb||item.thumb,type:record.type||item.type,status:record.status,width:record.width||item.width,height:record.height||item.height,duration:record.duration||item.duration}:item);
+      const primary=String(post.mediaId||"")===String(record.id);
+      const found=primary||nextItems.some((item,index)=>item!==oldItems[index]);
+      if(!found)return post;
+      const nextStatus=nextItems.length?(nextItems.some(item=>item.status==="failed")?"failed":nextItems.some(item=>item.status==="processing")?"processing":"ready"):record.status;
+      return {...post,...(primary?{mediaUrl:record.url||post.mediaUrl,mediaThumb:record.thumb||post.mediaThumb,mediaType:record.type||post.mediaType,mediaWidth:record.width||post.mediaWidth,mediaHeight:record.height||post.mediaHeight,mediaDuration:record.duration||post.mediaDuration}:{}),mediaItems:nextItems,mediaStatus:nextStatus,status:nextStatus==="ready"&&post.status==="processing"?"published":post.status};
+    }));
+    setUserStories(rows=>rows.map(item=>String(item.mediaId||"")===String(record.id)?{...item,mediaUrl:record.url||item.mediaUrl,mediaThumb:record.thumb||item.mediaThumb,mediaType:record.type||item.mediaType,mediaStatus:record.status}:item));
+    if(failed&&!mediaFailureNoticesRef.current.has(record.id)){
+      mediaFailureNoticesRef.current.add(record.id);
+      notify("Video processing failed. Open the media picker and tap the failed video to retry.");
+    }
+    if(ready){
+      const local=mediaItems.find(item=>String(item.mediaId||item.id)===String(record.id));
+      if(local)saveLegacyItem({id:local.id,name:local.name,type:record.type||local.type,blob:null,duration:record.duration||local.duration,width:record.width||local.width,height:record.height||local.height,createdAt:local.createdAt,mediaId:record.id,url:record.url,thumbKey:"",status:"ready"}).catch(()=>{});
+      if(local?.thumbKey)deleteLocalMediaObject(local.thumbKey).catch(()=>{});
+    }
+  }
+  async function retryMediaItem(item){
+    if(!item)return;
+    setMediaItems(rows=>rows.map(row=>row.id===item.id?{...row,status:"uploading",progress:0,error:""}:row));
+    try{
+      if(item.file){
+        const uploaded=await retryMediaUpload(item.file,{
+          supabase,batchId:mediaUploadBatchRef.current||("batch-retry-"+Date.now()),
+          onInit:(mediaId,status)=>setMediaItems(rows=>rows.map(row=>row.id===item.id?{...row,mediaId,status}:row)),
+          onProgress:value=>setMediaItems(rows=>rows.map(row=>row.id===item.id?{...row,progress:value}:row)),
+          onWake:()=>notify("Waking up the server…")
+        });
+        const next={...item,...uploaded,id:item.id,mediaId:uploaded.mediaId||uploaded.id,status:uploaded.status||"ready",url:uploaded.url||item.url,thumb:uploaded.thumb||item.thumb,file:null,progress:100,uploadFailed:false};
+        setMediaItems(rows=>rows.map(row=>row.id===item.id?next:row));
+        await saveLegacyItem({id:item.id,name:item.name,type:next.type,blob:null,duration:next.duration,width:next.width,height:next.height,createdAt:item.createdAt,mediaId:next.mediaId,url:next.status==="ready"?next.url:"",thumbKey:next.status==="ready"?"":item.thumbKey,status:next.status}).catch(()=>{});
+      }else if(item.mediaId){
+        await retryMediaProcessing(supabase,item.mediaId,()=>notify("Waking up the server…"));
+        setMediaItems(rows=>rows.map(row=>row.id===item.id?{...row,status:"processing",error:""}:row));
+        setPostsAdded(rows=>rows.map(post=>post.mediaId===item.mediaId||post.mediaItems?.some(media=>media.mediaId===item.mediaId)?{...post,status:"processing",mediaStatus:"processing"}:post));
+        setUserStories(rows=>rows.map(story=>story.mediaId===item.mediaId?{...story,mediaStatus:"processing"}:story));
+      }else throw new Error("The original upload is no longer available. Select the file again.");
+    }catch(error){
+      setMediaItems(rows=>rows.map(row=>row.id===item.id?{...row,status:"failed",error:error.message||"Retry failed."}:row));
+      notify(error.message||"Could not retry this media.");
+    }
+  }
+  useEffect(()=>{
+    const pending=mediaItems.filter(item=>item.mediaId&&item.status==="processing");
+    if(!pending.length||!supabase)return;
+    let active=true;
+    const poll=async()=>{
+      await Promise.all(pending.map(async item=>{
+        try{const record=await getMediaRecord(supabase,item.mediaId);if(active&&record.status!=="processing"&&record.status!=="uploading")applyMediaRecord(record);}
+        catch(error){console.warn("Media status check failed",error);}
+      }));
+    };
+    const timer=window.setInterval(poll,5000);
+    return()=>{active=false;window.clearInterval(timer);};
+  },[mediaItems,supabase]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
