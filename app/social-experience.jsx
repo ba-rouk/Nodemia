@@ -1124,6 +1124,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState("");
   const attachmentThreadRef=useRef("");
+  const chatAttachmentsRef=useRef([]);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
@@ -1756,7 +1757,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         console.error("Nodemia media selection failed:",error);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
-          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 100 MB or smaller.":
+          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
           error?.message||"Can't read this file";
@@ -2071,10 +2072,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     popoverMenu.anchor.setAttribute("aria-expanded","true");
   },[popoverMenu]);
   useEffect(()=>{if(popoverMenu)closeMenu();},[route]);
+  useEffect(()=>{chatAttachmentsRef.current=chatAttachments;},[chatAttachments]);
   useEffect(()=>{
     const activeThreadId=route.startsWith("/chat/")?route.split("/")[2]?.split("?")[0]:(chat?.id||"");
     if(attachmentThreadRef.current&&attachmentThreadRef.current!==activeThreadId){
-      setChatAttachments(rows=>{rows.forEach(revokeChatAttachmentUrls);return [];});
+      const stale=chatAttachmentsRef.current;
+      chatAttachmentsRef.current=[];
+      setChatAttachments([]);
+      stale.forEach(revokeChatAttachmentUrls);
+      const staleKeys=stale.flatMap(item=>item.uploadedMedia?.storageKeys||[]);
+      if(staleKeys.length)Promise.allSettled(Array.from(new Set(staleKeys)).map(key=>deleteChatAttachmentObject(key)));
     }
     attachmentThreadRef.current=activeThreadId;
   },[route,chat?.id]);
