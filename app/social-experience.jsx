@@ -2045,6 +2045,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     popoverMenu.anchor.setAttribute("aria-expanded","true");
   },[popoverMenu]);
   useEffect(()=>{if(popoverMenu)closeMenu();},[route]);
+  useEffect(()=>{
+    const activeThreadId=route.startsWith("/chat/")?route.split("/")[2]?.split("?")[0]:(chat?.id||"");
+    if(attachmentThreadRef.current&&attachmentThreadRef.current!==activeThreadId){
+      setChatAttachments(rows=>{rows.forEach(revokeChatAttachmentUrls);return [];});
+    }
+    attachmentThreadRef.current=activeThreadId;
+  },[route,chat?.id]);
   const ui={openSheet,openDialog,openAnchored,openMenu,toast:notify};
   function openShareSheet({type="post",id,post}={}){
     const found=post||feedPosts.find(item=>String(item.id)===String(id))||postsAdded.find(item=>String(item.id)===String(id))||POSTS.find(item=>String(item.id)===String(id))||productItems.find(item=>String(item.id)===String(id));
@@ -3147,12 +3154,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const activeChat=chatItems.find(x=>x.id===id)||chatItems.find(x=>x.id===chat?.id)||chat||chatItems[0]||{id:"conversation",name:"Conversation",initials:"ND",tone:"forest",kind:"person",messages:[]};
     const initialDraft=chatText;
     const accountId=businessAccountId(activeChat.name);
-    useEffect(()=>{
-      if(attachmentThreadRef.current&&attachmentThreadRef.current!==activeChat.id){
-        setChatAttachments(rows=>{rows.forEach(revokeChatAttachmentUrls);return [];});
-      }
-      attachmentThreadRef.current=activeChat.id;
-    },[activeChat.id]);
     function openThreadAttachmentMenu({anchor,input}){
       const choose=kind=>openPicker(kind,files=>{
         addChatAttachments(files);
@@ -3165,6 +3166,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         {label:"Video",icon:"video",onSelect:()=>choose("video")}
       ];
       ui.openMenu({anchor,placement:"top-start",items});
+    }
+    function renderMessageAttachment(attachment,index){
+      const media=mediaItems.find(item=>String(item.id)===String(attachment.mediaId));
+      const mediaUrl=media?.url||media?.large||"";
+      const posterUrl=media?.thumb||mediaUrl;
+      if(attachment.kind==="image"&&mediaUrl&&attachment.mime!=="image/svg+xml"){
+        return <div className="nd-message-image" key={attachment.id||index}>
+          <img src={mediaUrl} alt={attachment.name||"Attached image"} loading="lazy" style={attachment.width&&attachment.height?{aspectRatio:attachment.width+" / "+attachment.height}:undefined}/>
+        </div>;
+      }
+      if(attachment.kind==="video"&&mediaUrl){
+        return <div className="nd-message-video" key={attachment.id||index}>
+          <video src={mediaUrl} poster={posterUrl||undefined} controls playsInline preload="none" aria-label={"Play "+(attachment.name||"video")}/>
+          <span className="nd-message-video-duration">{formatAttachmentDuration(attachment.durationSec)}</span>
+          <span className="nd-message-video-play" aria-hidden="true"><Icon name="play" size={20}/></span>
+        </div>;
+      }
+      return <button type="button" className="nd-message-file" key={attachment.id||index} aria-label={"Download "+attachment.name} onClick={()=>downloadChatFile(attachment)}>
+        <Icon name="file" size={22}/>
+        <span className="nd-message-file-copy"><strong>{attachment.name}</strong><small>{formatAttachmentBytes(attachment.bytes)}</small></span>
+        <Icon name="download" size={20}/>
+      </button>;
     }
     const threadPanel = <div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
@@ -3189,31 +3212,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
               </div>:null}
-              {messageAttachments.length?<div className={"nd-message-attachments"+(messageAttachments.length>1?" is-grid":"")}>
-                {shownAttachments.map((attachment,index)=>{
-                  const media=mediaItems.find(item=>String(item.id)===String(attachment.mediaId));
-                  const mediaUrl=media?.url||media?.large||"";
-                  const posterUrl=media?.thumb||mediaUrl;
-                  if(attachment.kind==="image"&&mediaUrl&&attachment.mime!=="image/svg+xml"){
-                    return <div className="nd-message-image" key={attachment.id||index}>
-                      <img src={mediaUrl} alt={attachment.name||"Attached image"} loading="lazy" style={attachment.width&&attachment.height?{aspectRatio:attachment.width+" / "+attachment.height}:undefined}/>
-                      {messageAttachments.length>4&&index===3?<span className="nd-message-more-count">+{messageAttachments.length-4}</span>:null}
-                    </div>;
-                  }
-                  if(attachment.kind==="video"&&mediaUrl){
-                    return <div className="nd-message-video" key={attachment.id||index}>
-                      <video src={mediaUrl} poster={posterUrl||undefined} controls playsInline preload="none"/>
-                      <span className="nd-message-video-duration">{formatAttachmentDuration(attachment.durationSec)}</span>
-                      <span className="nd-message-video-play" aria-hidden="true"><Icon name="play" size={20}/></span>
-                    </div>;
-                  }
-                  return <button type="button" className="nd-message-file" key={attachment.id||index} aria-label={"Download "+attachment.name} onClick={()=>downloadChatFile(attachment)}>
-                    <Icon name="file" size={22}/>
-                    <span className="nd-message-file-copy"><strong>{attachment.name}</strong><small>{formatAttachmentBytes(attachment.bytes)}</small></span>
-                    <Icon name="download" size={20}/>
-                  </button>;
-                })}
-              </div>:null}
+              {messageAttachments.length>0?(
+                <div className={"nd-message-attachments"+(messageAttachments.length>1?" is-grid":"")}>
+                  {shownAttachments.map((attachment,index)=>renderMessageAttachment(attachment,index))}
+                  {messageAttachments.length>4?<span className="nd-message-more-count">+{messageAttachments.length-4}</span>:null}
+                </div>
+              ):null}
               {a.from==="me"?<small>✓✓</small>:null}
             </div>:null}
             {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={a.text} writing={!!(a.isWriting||a.isGenerating)}/>:null}
