@@ -3193,13 +3193,35 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           return <div key={a.id||i} className={"nd-message-group nd-message-"+(a.system?"system":a.from==="me"?"out":"in")}>
             <time className="t-meta">{a.time||"TODAY"}</time>
             {a.from!=="me"&&!a.system&&!a.businessMessage?<Avatar initials={activeChat.initials} tone={activeChat.tone} size="xs"/>:null}
-            {a.text||a.attachedPost?<div className={"nd-bubble prose nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?(a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<RichText source={a.text} className="nd-bubble-rich-text"/>:<span>{a.text}</span>):null}
+            {a.text||a.attachedPost||a.attachments?.length?<div className={"nd-bubble prose nd-bubble-"+(a.from==="me"?"out":"in")}>{a.text?(a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<RichText source={a.text} className="nd-bubble-rich-text"/>:<span>{a.text}</span>):null}
               {a.attachedPost?<div className="nd-attached-post-in-bubble">
                 {isSafeUrl(a.attachedPost.imageUrl,"https:")?<img src={a.attachedPost.imageUrl} alt={a.attachedPost.title||"Attached post"}/>:null}
                 <span><strong>{a.attachedPost.title||"Shared post"}</strong><small>{a.attachedPost.account||activeChat.name}</small>{a.attachedPost.price!=null?<b><Money value={a.attachedPost.price}/></b>:null}</span>
               </div>:null}
+              {Array.isArray(a.attachments)&&a.attachments.length?<div className={"nd-chat-bubble-attachments"+(a.attachments.length===1?" is-single":"")}>
+                {a.attachments.slice(0,4).map((attachment,index)=>{
+                  const media=mediaItems.find(item=>String(item.mediaId||item.id)===String(attachment.mediaId));
+                  if(attachment.kind==="image"){
+                    const source=media?.large||media?.url||media?.thumb||"";
+                    return source?<img key={attachment.id||index} src={source} alt={attachment.name||"Image attachment"} style={{aspectRatio:attachment.width&&attachment.height?attachment.width+"/"+attachment.height:"1"}}/>:<span className="nd-chat-bubble-file"><Icon name="image" size={22}/><span className="nd-chat-bubble-file-name">{attachment.name}</span></span>;
+                  }
+                  if(attachment.kind==="video"){
+                    const source=media?.url||"";
+                    return <div className="nd-chat-bubble-video" key={attachment.id||index}>
+                      {source?<video controls preload="none" poster={media?.thumb||undefined} src={source} aria-label={attachment.name||"Video attachment"}/>:<div className="nd-chat-bubble-file"><Icon name="video" size={22}/><span className="nd-chat-bubble-file-name">{attachment.name}</span></div>}
+                      <span className="nd-chat-video-play" aria-hidden="true"><Icon name="play" size={20}/></span>
+                      {attachment.durationSec>0?<small className="nd-chat-attachment-duration">{Math.floor(attachment.durationSec/60)}:{String(Math.floor(attachment.durationSec%60)).padStart(2,"0")}</small>:null}
+                    </div>;
+                  }
+                  return <button type="button" key={attachment.id||index} className="nd-chat-bubble-file" aria-label={"Download "+attachment.name} onClick={()=>downloadChatAttachment(attachment)}>
+                    <Icon name="file" size={22}/><span className="nd-chat-bubble-file-name">{attachment.name}<small className="nd-chat-bubble-file-size">{formatChatBytes(attachment.bytes)}</small></span><Icon name="download" size={20}/>
+                  </button>;
+                })}
+                {a.attachments.length>4?<div className="nd-chat-bubble-more">+{a.attachments.length-4}</div>:null}
+              </div>:null}
               {a.from==="me"?<small>✓✓</small>:null}
             </div>:null}
+            {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?            </div>:null}
             {a.text&&a.from!=="me"&&["AI takeover","AI sales agent"].includes(a.source)?<AIReplyActions messageId={a.id||activeChat.id+"-"+i} sourceText={a.text} writing={!!(a.isWriting||a.isGenerating)}/>:null}
             {a.businessMessage?<div className="nd-ai-reply-card nd-business-message-card">
               <small>{["AI sales agent","Business","Team"].includes(a.businessMessage.source)?a.businessMessage.source:(a.source||"Business")}</small>
@@ -3223,14 +3245,41 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <span>You already have an unsent draft. Replace it with the post enquiry?</span>
           <div><button type="button" onClick={replacePreparedDraft}>Replace draft</button><button type="button" onClick={keepExistingDraft}>Keep my draft</button></div>
         </div>:null}
-        {contextPost?<div className="nd-attached-post-chip">
-          {isSafeUrl(contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl||"","https:")?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
-          <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
-          <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
+        {(contextPost||pendingAttachments.length)?<div className="nd-chat-composer-previews">
+          {contextPost?<div className="nd-attached-post-chip">
+            {isSafeUrl(contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl||"","https:")?<img src={contextPost.imageUrl||contextPost.mediaThumb||contextPost.mediaUrl} alt="Attached post thumbnail"/>:<span className="nd-attached-post-placeholder"><Icon name="image" size={18}/></span>}
+            <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
+            <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
+          </div>:null}
+          <div className="nd-chat-attachment-tray" aria-label="Pending attachments">
+            {pendingAttachments.map(item=><div className="nd-chat-attachment-item" key={item.id}>
+              {item.thumbUrl?<img src={item.thumbUrl} alt=""/>:<span className="nd-chat-attachment-file-icon"><Icon name={item.kind==="video"?"video":item.kind==="image"?"image":"file"} size={26}/></span>}
+              <span className="nd-chat-attachment-copy"><strong>{item.name}</strong><small>{formatChatBytes(item.bytes)}{item.status==="validating"?" · Checking":item.status==="uploading"?" · Uploading":item.status==="uploaded"?" · Uploaded":""}</small>
+                {item.error?<small className="nd-chat-attachment-error">{item.error}</small>:null}
+                {item.status==="uploading"?<progress className="nd-chat-attachment-progress" max="100" value={item.progress||0} aria-label={"Upload progress for "+item.name}/>:null}
+                {item.status==="failed"?<button type="button" className="nd-chat-attachment-retry" aria-label={"Retry upload "+item.name} onPointerDown={event=>event.preventDefault()} onClick={()=>retryChatAttachment(activeChat,item)}>Retry</button>:null}
+              </span>
+              {item.kind==="video"&&item.durationSec>0?<small className="nd-chat-attachment-duration">{Math.floor(item.durationSec/60)}:{String(Math.floor(item.durationSec%60)).padStart(2,"0")}</small>:null}
+              <button type="button" className="nd-chat-attachment-remove" aria-label={"Remove "+item.name} title={"Remove "+item.name} onPointerDown={event=>event.preventDefault()} onClick={()=>{revokeChatAttachmentUrls(item);setChatAttachments(rows=>({...rows,[activeChat.id]:(rows[activeChat.id]||[]).filter(row=>row.id!==item.id)}));}}><Icon name="x" size={19}/></button>
+            </div>)}
+          </div>
         </div>:null}
-        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={()=>document.getElementById("nd-chat-attachment")?.click()} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendCustomerMessage(activeChat,text,contextPost)}/>
+        {chatAttachmentErrors[activeChat.id]?<small className="nd-chat-attachment-error" role="alert">{chatAttachmentErrors[activeChat.id]}</small>:null}
+        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} hasAttachments={pendingAttachments.some(item=>["ready","uploading","failed","uploaded"].includes(item.status))} attachMenuOpen={menuState?.anchor?.getAttribute("aria-label")==="Attach"} sending={!!chatSending[activeChat.id]} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={(anchor,input)=>openMenu({anchor,placement:"top-start",preserveFocus:true,returnFocusElement:input,items:[
+          {label:"Camera",icon:"camera",onSelect:()=>openPicker("camera",files=>addChatAttachments(activeChat,files))},
+          {label:"Photos",icon:"image",onSelect:()=>openPicker("photos",files=>addChatAttachments(activeChat,files))},
+          {label:"Files",icon:"file-up",onSelect:()=>openPicker("files",files=>addChatAttachments(activeChat,files))},
+          {label:"Video",icon:"video",onSelect:()=>openPicker("video",files=>addChatAttachments(activeChat,files))}
+        ]})} onMenuKeyDown={event=>{
+          if(!menuState?.preserveFocus)return;
+          const items=Array.from(document.querySelectorAll(".nd-quick-menu [role=menuitem]:not(:disabled)"));if(!items.length)return;
+          let next=-1;
+          if(event.key==="ArrowDown"||event.key==="Home")next=0;
+          else if(event.key==="ArrowUp"||event.key==="End")next=items.length-1;
+          else if(event.key==="Escape"){event.preventDefault();closeMenu();return;}
+          if(next>=0){event.preventDefault();items[next]?.focus({preventScroll:true});}
+        }} onSubmit={text=>submitChatMessage(activeChat,text)}/>
       </div>
-      <input id="nd-chat-attachment" type="file" hidden multiple accept="image/*,video/*,.pdf,.doc,.docx,.txt" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value="";if(files.length)notify("Selected for attachment: "+files.map(file=>file.name).join(", ")+". Sending files is not connected yet.");}}/>
     </div>;
     if(embedded)return threadPanel;
     return <div className="nd-thread-with-list"><aside className="nd-thread-desktop-list">{Messages({listOnly:true})}</aside>{threadPanel}</div>;
@@ -3393,7 +3442,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next</button></header>
+    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next ({selectedMedia.length})</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
       <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
@@ -4264,6 +4313,10 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenAI={openAssistant}
       onNotify={notify}
       onOpenSheet={ui.openSheet}
+      onOpenMenu={ui.openMenu}
+      onOpenPicker={openPicker}
+      onHomeMedia={handleHomeMedia}
+      homeMenuOpen={menuState?.anchor?.getAttribute("aria-label")==="Create"}
       onOpenDialog={ui.openDialog}
       onOpenShare={openShareSheet}
       profileName={profileName}
@@ -4378,6 +4431,7 @@ function PublicSite({handle:publicHandle,onChat}){
     {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={28}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
     {overlayRoot?createPortal(<>
       {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
+      {menuState?<QuickMenuOverlay menu={menuState} onClose={closeMenu}/>:null}
       {anchoredMenu?<AnchoredMenuOverlay menu={anchoredMenu} onClose={closeAnchored}/>:null}
       {routePath!=="/publish"?Sheet():null}
       {routePath!=="/publish"?StoryViewer():null}
@@ -4386,6 +4440,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {DESKTOP_MODE&&assistantMinimized&&routePath!=="/assistant"&&routePath!=="/publish"?<FloatingAssistantLauncher onOpen={reopenAssistant}/>:null}
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{storyAnnouncement}</span>
       <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{followAnnouncement}</span>
+    <span className="nd-sr-only" aria-live="polite" aria-atomic="true">{attachmentAnnouncement}</span>
     </>,overlayRoot):null}
   </main>;
 }
