@@ -83,13 +83,10 @@ function storageConfig() {
     "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
     "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY", "STORAGE_SECRET_KEY",
   ]);
-  const publicBaseUrl = firstEnv([
-    "BACKBLAZE_PUBLIC_BASE_URL", "BACKBLAZE_PUBLIC_URL", "B2_PUBLIC_BASE_URL", "B2_PUBLIC_URL", "PUBLIC_MEDIA_BASE_URL",
-  ]).replace(/\/$/, "");
   const endpointRegion = endpointValue.match(/s3[.-]([a-z0-9-]+)\.backblazeb2\.com/i)?.[1] || "";
   const region = firstEnv(["BACKBLAZE_REGION", "B2_REGION", "STORAGE_REGION"]) || endpointRegion;
   const endpoint = endpointValue || (region ? "https://s3." + region + ".backblazeb2.com" : "");
-  return { endpoint, bucket, accessKeyId, secretAccessKey, publicBaseUrl, region };
+  return { endpoint, bucket, accessKeyId, secretAccessKey, region };
 }
 
 function getClient(config: ReturnType<typeof storageConfig>) {
@@ -107,14 +104,6 @@ function checkedKey(value: unknown) {
     throw new Error("Invalid object key.");
   }
   return key;
-}
-
-function publicBase(config: ReturnType<typeof storageConfig>) {
-  return config.publicBaseUrl;
-}
-
-function publicObjectUrl(config: ReturnType<typeof storageConfig>, key: string) {
-  return publicBase(config) + "/" + key.split("/").map(encodeURIComponent).join("/");
 }
 
 Deno.serve(async request => {
@@ -139,7 +128,6 @@ Deno.serve(async request => {
   if (!config.accessKeyId) missing.push("application key ID");
   if (!config.secretAccessKey) missing.push("application key");
   if (!config.region) missing.push("region");
-  if (!config.publicBaseUrl) missing.push("public media base URL");
   if (missing.length) {
     return json({
       error: "Backblaze secrets are missing: " + missing.join(", ") + ". Add the B2 values to Supabase Edge Function secrets using BACKBLAZE_* or B2_* names.",
@@ -153,13 +141,9 @@ Deno.serve(async request => {
       return json({
         ready: true,
         provider: "backblaze-b2",
-        publicBaseUrl: publicBase(config),
-        publicBaseUrlConfigured: Boolean(config.publicBaseUrl),
+        deliveryMode: "private-signed-urls",
+        browserUploadCorsRequired: true,
       });
-    }
-
-    if (action === "public-url") {
-      return json({ url: publicObjectUrl(config, checkedKey(body.key)) });
     }
 
     if (action === "sign-put") {
@@ -185,8 +169,12 @@ Deno.serve(async request => {
       const range = body.range == null ? "" : String(body.range);
       if (range && !/^bytes=\d+-\d*$/.test(range)) return json({ error: "Invalid object byte range." }, 400);
       const command = new GetObjectCommand({ Bucket: config.bucket, Key: key, ...(range ? { Range: range } : {}) });
+      const expiresIn = Number(body.expiresIn || 3600);
+      if (!Number.isSafeInteger(expiresIn) || expiresIn < 60 || expiresIn > 604800) {
+        return json({ error: "Invalid download URL expiry." }, 400);
+      }
       const url = await getSignedUrl(s3, command, {
-        expiresIn: 900,
+        expiresIn,
         ...(range ? { signableHeaders: new Set(["range"]) } : {}),
       });
       return json({ url });
