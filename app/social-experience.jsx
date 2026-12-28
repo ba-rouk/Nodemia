@@ -258,7 +258,7 @@ function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{},
 function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
   return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
 }
-function ChatComposer({ value = "", focusAtEnd = false, canSend = false, onDraftChange = () => {}, onSubmit, onAttach }) {
+function ChatComposer({ value = "", focusAtEnd = false, canSend = false, menuOpen = false, onDraftChange = () => {}, onSubmit, onAttach, onMenuKeyDown }) {
   const inputRef=useRef(null);
   const recognitionRef=useRef(null);
   const [speechAvailable,setSpeechAvailable]=useState(false);
@@ -279,8 +279,8 @@ function ChatComposer({ value = "", focusAtEnd = false, canSend = false, onDraft
   }
   function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text&&!canSend)return;onSubmit(text);onDraftChange("");}
   return <form className="nd-chat-composer" onSubmit={submit}>
-    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onClick={event=>onAttach?.({anchor:event.currentTarget,input:inputRef.current})} aria-label="Attach" aria-haspopup="menu" aria-expanded={false}><Icon name="plus" size={24}/></button>
-    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onPointerDown={event=>event.preventDefault()} onClick={event=>onAttach?.({anchor:event.currentTarget,input:inputRef.current})} aria-label="Attach" aria-haspopup="menu" aria-expanded={!!menuOpen}><Icon name="plus" size={24}/></button>
+    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} onKeyDown={onMenuKeyDown} placeholder="Message…" autoComplete="off" aria-label="Message"/>
     {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={24}/></button>:null}
     {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
   </form>;
@@ -1122,7 +1122,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState("");
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
   const attachmentThreadRef=useRef("");
   const chatAttachmentsRef=useRef([]);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -2052,11 +2052,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setAnchoredMenu(null);
     window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));
   }
-  function openMenu({anchor,placement="bottom-start",items=[],onClose}={}){
+  function openMenu({anchor,placement="bottom-start",items=[],onClose,preserveFocus=false,returnFocusElement=null}={}) {
     if(!anchor?.isConnected||!Array.isArray(items))return;
     anchor.setAttribute("aria-haspopup","menu");
     anchor.setAttribute("aria-expanded","true");
-    setPopoverMenu({anchor,placement,items,onClose});
+    setPopoverMenu({anchor,placement,items,onClose,preserveFocus,returnFocusElement});
   }
   function closeMenu(){
     const active=popoverMenu;
@@ -2064,9 +2064,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     active.anchor?.setAttribute("aria-expanded","false");
     setPopoverMenu(null);
     active.onClose?.();
-    window.requestAnimationFrame(()=>active.anchor?.isConnected&&active.anchor.focus?.({preventScroll:true}));
+    const focusTarget=active.preserveFocus?active.returnFocusElement:active.anchor;
+    window.requestAnimationFrame(()=>focusTarget?.isConnected&&focusTarget.focus?.({preventScroll:true}));
   }
-  useEffect(()=>{
+    useEffect(()=>{
     if(!popoverMenu)return;
     if(!popoverMenu.anchor?.isConnected){closeMenu();return;}
     popoverMenu.anchor.setAttribute("aria-expanded","true");
@@ -2314,13 +2315,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const chosen=Array.from(files||[]);
     const known=new Set(chatAttachments.map(item=>item.file?attachmentDuplicateKey(item.file):""));
     const added=[];
+    let limitReached=false;
     for(const file of chosen){
       const key=attachmentDuplicateKey(file);
       if(known.has(key))continue;
       known.add(key);
-      if(chatAttachments.length+added.filter(item=>item.status!=="invalid").length>=CHAT_LIMITS.MAX_FILES){
-        added.push({id:"limit-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:"You can add up to 10",progress:0});
-        continue;
+      if(chatAttachments.length+added.length>=CHAT_LIMITS.MAX_FILES){
+        limitReached=true;
+        break;
       }
       try{
         added.push(await validateChatAttachment(file));
@@ -2328,10 +2330,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         added.push({id:"invalid-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:error?.message||"Can't read this file",progress:0});
       }
     }
+    setChatAttachmentLimitError(limitReached?"You can add up to 10":"");
     if(added.length){
       setChatAttachments(rows=>[...rows,...added]);
       const valid=added.filter(item=>item.status!=="invalid").length;
-      setAttachmentAnnouncement(valid+" attachments added");
+      if(valid)setAttachmentAnnouncement(valid+" attachments added");
     }
   }
   async function removeChatAttachment(id){
@@ -2347,6 +2350,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     revokeChatAttachmentUrls(found);
     setChatAttachments(rows=>rows.filter(item=>item.id!==id));
+    setChatAttachmentLimitError("");
   }
   async function retryChatAttachment(id){
     const item=chatAttachments.find(row=>row.id===id);
@@ -2393,6 +2397,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const sent=new Set(sentIds);
       chatAttachments.filter(item=>sent.has(item.id)).forEach(revokeChatAttachmentUrls);
       setChatAttachments(rows=>rows.filter(item=>!sent.has(item.id)));
+      setChatAttachmentLimitError("");
     }
   }
   async function downloadChatFile(attachment){
@@ -3190,7 +3195,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         {label:"Files",icon:"file-up",onSelect:()=>choose("files")},
         {label:"Video",icon:"video",onSelect:()=>choose("video")}
       ];
-      ui.openMenu({anchor,placement:"top-start",items});
+      const preserveFocus=document.activeElement===input;
+      ui.openMenu({anchor,placement:"top-start",items,preserveFocus,returnFocusElement:preserveFocus?input:null});
+    }
+    function handleAttachmentMenuKeyDown(event){
+      if(!popoverMenu?.preserveFocus)return;
+      const items=Array.from(document.querySelectorAll('#overlay-root [role="menuitem"]:not([disabled])'));
+      if(!items.length)return;
+      let next=-1;
+      if(event.key==="ArrowDown"||event.key==="Home")next=0;
+      else if(event.key==="ArrowUp"||event.key==="End")next=items.length-1;
+      else if(event.key==="Escape"||event.key==="Tab"){event.preventDefault();closeMenu();return;}
+      if(next>=0){event.preventDefault();items[next]?.focus?.({preventScroll:true});}
     }
     function renderMessageAttachment(attachment,index){
       if((attachment.kind==="image"||attachment.kind==="video")&&attachment.mime!=="image/svg+xml"){
@@ -3264,6 +3280,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <span><small>POST ATTACHED</small><strong>{contextPost.title||contextPost.headline||"Shared post"}</strong><em>{contextPost.account}{contextPost.price!=null?<> · <Money value={contextPost.price}/></>:null}</em></span>
             <button type="button" aria-label="Remove attached post" title="Remove attached post" onClick={()=>{setContextPost(null);setPendingDraftChoice(null);}}>×</button>
           </div>:null}
+          {chatAttachmentLimitError?<small className="nd-chat-attachment-limit-error" role="alert">{chatAttachmentLimitError}</small>:null}
           {chatAttachments.length?<div className="nd-chat-attachment-tray" aria-label="Pending attachments">
             {chatAttachments.map(item=><div className={"nd-chat-attachment-item is-"+item.status} key={item.id}>
               <div className="nd-chat-attachment-thumb">
@@ -3280,7 +3297,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             </div>)}
           </div>:null}
         </div>
-        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} canSend={chatAttachments.some(item=>item.status==="ready"||item.status==="failed"||!!item.uploadedMedia)} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={openThreadAttachmentMenu} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendChatWithAttachments(activeChat,text,contextPost)}/>
+        <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} canSend={chatAttachments.some(item=>item.status==="ready"||item.status==="failed"||!!item.uploadedMedia)} menuOpen={popoverMenu?.anchor?.getAttribute("aria-label")==="Attach"} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={openThreadAttachmentMenu} onMenuKeyDown={handleAttachmentMenuKeyDown} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendChatWithAttachments(activeChat,text,contextPost)}/>
       </div>
     </div>;
     if(embedded)return threadPanel;

@@ -587,21 +587,23 @@ try {
   await page.waitForSelector(".nr-reels-page .nr-reels-feed", { timeout: 8000 });
   const mobileReel=page.locator(".nr-reel-item").first();
   await mobileReel.waitFor({state:"visible",timeout:8000});
-  const mobileReelMenu=mobileReel.locator(".nr-reel-category-actions .nr-reel-category-more");
-  if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible()))
-    throw new Error("Mobile Reels category row must show its three-dot menu beside business actions.");
+  const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail button.nr-reel-more");
+  const duplicateMobileReelMenu=mobileReel.locator(".nr-reel-category-actions .nr-reel-category-more");
+  if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible())||await duplicateMobileReelMenu.count()!==0)
+    throw new Error("Mobile Reels must show one More control in the right action rail and none in the left category row.");
   const mobileReelAudit=await page.evaluate(()=>{
     const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
     const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
-    const menu=row?.querySelector(".nr-reel-category-more");
+    const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more");
+    const duplicateMenu=row?.querySelector(".nr-reel-category-more");
     const m=menu?.getBoundingClientRect();
     const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
-    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInCategoryRow:!!menu&&menu.parentElement===row,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
+    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInRightRail:!!menu&&!!menu.closest(".nr-reel-action-rail"),duplicateLeftMenu:!!duplicateMenu,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
   });
   if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInCategoryRow||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom-6)
-    throw new Error("Mobile Reels actions must stay capped and More must remain visible inside the frame: "+JSON.stringify(mobileReelAudit));
+  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom+1)
+    throw new Error("Mobile Reels must keep More in the right rail only, visible inside the frame: "+JSON.stringify(mobileReelAudit));
   if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
     throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
 
@@ -813,9 +815,8 @@ try {
   await desktopPage.waitForTimeout(250);
   await desktopPage.waitForSelector(".nr-reels-desktop-stage", { timeout: 8000 });
   const firstDesktopReel=desktopPage.locator(".nr-reel-item").first();
-  const reelOverflowMenu=firstDesktopReel.locator(".nr-reel-category-actions .nr-reel-category-more");
-  await reelOverflowMenu.waitFor({state:"attached",timeout:8000});
-  if(await reelOverflowMenu.count()!==1)throw new Error("Reels business action row is missing its three-dot options button.");
+  const duplicateDesktopReelMenu=firstDesktopReel.locator(".nr-reel-category-actions .nr-reel-category-more");
+  if(await duplicateDesktopReelMenu.count()!==0)throw new Error("The left Reels category row must not contain a second More button.");
   const railSave=firstDesktopReel.locator(".nr-reel-action-rail button[aria-label='Save reel']");
   const railMore=firstDesktopReel.locator(".nr-reel-action-rail button.nr-reel-more");
   if(await railSave.count()!==1||await railMore.count()!==1)throw new Error("Reels rail must keep More directly below Save.");
@@ -849,7 +850,7 @@ try {
   });
   if(reelFrameAudit.frameLeft<reelFrameAudit.stageLeft-1||reelFrameAudit.frameRight>reelFrameAudit.stageRight+1)
     throw new Error("Desktop Reels frame extends outside its visible stage: "+JSON.stringify(reelFrameAudit));
-  const reelMenuProbe=await reelOverflowMenu.evaluate(node=>{
+  const reelMenuProbe=await railMore.evaluate(node=>{
     const rect=node.getBoundingClientRect();
     const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
     const hit=document.elementFromPoint(x,y);
@@ -863,7 +864,7 @@ try {
   });
   console.log("REEL_MENU_PROBE "+JSON.stringify({...reelMenuProbe,viewportWidth:await desktopPage.evaluate(()=>innerWidth),shell:await desktopPage.evaluate(()=>document.documentElement.dataset.shell)}));
   if(!reelMenuProbe.hit?.same&&!reelMenuProbe.hit?.inside)throw new Error("Reels overflow button is covered at its click point: "+JSON.stringify(reelMenuProbe));
-  await reelOverflowMenu.click();
+  await railMore.click();
   const reelOptionsDialog = desktopPage.getByRole("dialog", { name: "Post options" });
   await reelOptionsDialog.waitFor({ state: "visible", timeout: 5000 });
   // Saved state may differ between the rail item and the post backing the menu.
@@ -908,8 +909,10 @@ try {
   await tabletPage.setViewportSize({width:768,height:1024});
   await tabletPage.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
   await tabletPage.waitForSelector(".nr-reel-item",{timeout:8000});
-  const mobileReelMore=tabletPage.locator(".nr-reel-item").first().locator(".nr-reel-category-more");
+  const mobileReelMore=tabletPage.locator(".nr-reel-item").first().locator(".nr-reel-action-rail button.nr-reel-more");
+  const duplicateMobileReelMore=tabletPage.locator(".nr-reel-item").first().locator(".nr-reel-category-actions .nr-reel-category-more");
   await mobileReelMore.waitFor({state:"visible",timeout:8000});
+  if(await duplicateMobileReelMore.count()!==0)throw new Error("The mobile Reels category row must not show a second More control.");
   const mobileReelHit=await mobileReelMore.evaluate(node=>{
     const rect=node.getBoundingClientRect(),nav=document.querySelector(".nd-unified-nav-wrap")?.getBoundingClientRect();
     const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
