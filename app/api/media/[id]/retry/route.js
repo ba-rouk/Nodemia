@@ -1,5 +1,5 @@
 import { requireMediaUser, getOwnedMedia } from "../../../../../lib/media/api-utils";
-import { jsonError } from "../../../../../lib/media/supabase-server";
+import { createMediaAdminClient, jsonError } from "../../../../../lib/media/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -11,13 +11,14 @@ export async function POST(request, context) {
   if (!row) return jsonError("Media not found.", 404);
   if (row.kind !== "video" || row.status !== "failed") return jsonError("Only failed video uploads can be retried.", 409);
 
+  const admin = createMediaAdminClient();
   const now = new Date().toISOString();
-  const { error: queueError } = await auth.supabase.from("media_processing_jobs").upsert({
+  const { error: queueError } = await admin.from("media_processing_jobs").upsert({
     media_id: row.id, owner_id: auth.user.id, status: "queued", attempts: 0,
     available_at: now, locked_at: null, last_error: null, updated_at: now,
   }, { onConflict: "media_id" });
   if (queueError) return jsonError(queueError.message, 500);
-  const { error } = await auth.supabase.from("media").update({ status: "processing", error: null })
+  const { error } = await admin.from("media").update({ status: "processing", error: null })
     .eq("id", row.id).eq("owner_id", auth.user.id);
   if (error) return jsonError(error.message, 500);
   return Response.json({ id: row.id, status: "processing" }, { status: 202 });
