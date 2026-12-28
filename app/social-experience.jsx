@@ -1470,7 +1470,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(current.mediaItemId){
       const media=mediaItems.find(item=>item.id===current.mediaItemId);
       const stillUsedByStory=userStories.some(item=>item.id!==current.id&&item.mediaItemId===current.mediaItemId);
-      const stillUsedByPost=postsAdded.some(post=>post.mediaUrl===media?.url||(post.mediaItems||[]).some(item=>item.id===current.mediaItemId));
+      const stillUsedByPost=postsAdded.some(post=>post.mediaUrl===media?.url||post.mediaId===media?.mediaId||(post.mediaItems||[]).some(item=>item.id===current.mediaItemId||item.mediaId===media?.mediaId));
       const stillSavedToBoard=Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(current.mediaItemId));
       if(!stillUsedByStory&&!stillUsedByPost&&!stillSavedToBoard){
         if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
