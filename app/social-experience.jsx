@@ -2318,7 +2318,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(found.uploadedMedia?.mediaId){
       try{
         if(found.kind==="file")await deleteChatAttachmentObject(found.uploadedMedia.mediaId);
-        else await releaseMediaReference(found.uploadedMedia.mediaId);
+        else await adjustMediaReferences(found.uploadedMedia.mediaId,-1);
       }catch(error){console.warn("Could not remove the uploaded attachment:",error);}
     }
     revokeChatAttachmentUrls(found);
@@ -3266,6 +3266,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           </div>:null}
         </div>
         <ChatComposer key={activeChat.id+(contextPost?.id||"")} value={initialDraft} focusAtEnd={!!initialDraft||!!contextPost} canSend={chatAttachments.some(item=>item.status==="ready"||item.status==="failed"||!!item.uploadedMedia)} onDraftChange={value=>{setChatText(value);setThreadDrafts(rows=>({...rows,[activeChat.id]:value}));}} onAttach={openThreadAttachmentMenu} onVoice={()=>notify("Voice message recording is not enabled yet.")} onSubmit={text=>sendChatWithAttachments(activeChat,text,contextPost)}/>
+      </div>
     </div>;
     if(embedded)return threadPanel;
     return <div className="nd-thread-with-list"><aside className="nd-thread-desktop-list">{Messages({listOnly:true})}</aside>{threadPanel}</div>;
