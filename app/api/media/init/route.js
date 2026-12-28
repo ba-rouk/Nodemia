@@ -125,7 +125,7 @@ export async function POST(request) {
       media: { id, kind, status: "uploading" },
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    await auth.supabase.from("media").update({ status: "failed", error: messageFromError(error) }).eq("id", id).eq("owner_id", auth.user.id);
+    await admin.from("media").update({ status: "failed", error: messageFromError(error) }).eq("id", id).eq("owner_id", auth.user.id);
     return jsonError(messageFromError(error), 503);
   }
 }
