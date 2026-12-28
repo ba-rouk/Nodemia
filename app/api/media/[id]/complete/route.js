@@ -26,6 +26,12 @@ export async function POST(request, context) {
   if (row.status === "ready" || row.status === "processing") return Response.json({ media: await presentMedia(row) }, { headers: { "Cache-Control": "no-store" } });
   if (row.status !== "uploading") return jsonError("This media upload cannot be completed.", 409);
 
+  let dimensions = {};
+  if (row.kind === "image") {
+    try { dimensions = await request.json(); } catch { dimensions = {}; }
+  }
+  const width = Math.max(0, Math.min(100000, Math.trunc(Number(dimensions.width) || 0)));
+  const height = Math.max(0, Math.min(100000, Math.trunc(Number(dimensions.height) || 0)));
   const slots = row.variants && typeof row.variants === "object" ? row.variants : {};
   const names = Object.keys(slots);
   if (!names.length) return jsonError("The media upload plan is missing.", 409);
@@ -68,7 +74,8 @@ export async function POST(request, context) {
     ? new Date(Date.now() + originalRetentionDays * 86400000).toISOString()
     : null;
   const { data, error } = await admin.from("media").update({
-    status: "ready", mime: feedMime, bytes_stored: bytesStored, bytes_reserved: bytesStored,
+    status: "ready", mime: feedMime, width: width || null, height: height || null,
+    bytes_stored: bytesStored, bytes_reserved: bytesStored,
     expires_at: expiresAt, error: null,
   }).eq("id", row.id).eq("owner_id", auth.user.id).select("*").single();
   if (error) return jsonError(error.message, 500);
