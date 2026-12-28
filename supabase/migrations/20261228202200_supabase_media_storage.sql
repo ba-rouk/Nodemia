@@ -2,6 +2,28 @@
 -- The bucket is public because these assets are used by public posts, stories and profiles.
 -- Upload, listing and deletion remain scoped to the owning authenticated account.
 
+alter table public.media
+  add column if not exists object_key text,
+  add column if not exists original_key text,
+  add column if not exists batch_id text,
+  add column if not exists bytes_reserved bigint not null default 0,
+  add column if not exists processing_mode text;
+
+alter table public.media drop constraint if exists media_status_check;
+alter table public.media add constraint media_status_check
+  check (status in ('uploading', 'uploaded', 'processing', 'ready', 'failed', 'deleted'));
+
+alter table public.media drop constraint if exists media_processing_mode_check;
+alter table public.media add constraint media_processing_mode_check
+  check (processing_mode is null or processing_mode in ('copied', 'transcoded'));
+
+create index if not exists media_owner_idx on public.media(owner_id);
+create index if not exists media_status_created_idx on public.media(status, created_at);
+create index if not exists media_batch_idx on public.media(owner_id, batch_id) where batch_id is not null;
+create unique index if not exists media_owner_hash_idx
+  on public.media(owner_id, sha256)
+  where sha256 is not null and status <> 'deleted';
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('nodemia-media', 'nodemia-media', true, 524288000, null)
 on conflict (id) do update
@@ -208,16 +230,38 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid;
+  v_caller uuid := auth.uid();
   v_updated boolean := false;
+  v_variant jsonb;
 begin
-  if auth.role() <> 'service_role' and v_owner is null then
-    raise exception 'Authentication required';
-  end if;
   if p_status not in ('ready','uploaded') then raise exception 'Invalid completed media status'; end if;
   if p_bytes_stored < 0 then raise exception 'Invalid stored media size'; end if;
   if jsonb_typeof(coalesce(p_variants,'[]'::jsonb)) <> 'array' then
     raise exception 'Media variants must be an array';
+  end if;
+
+  select m.owner_id into v_owner
+  from public.media m
+  where m.id = p_media_id
+  for update;
+  if not found then raise exception 'Media reservation not found'; end if;
+  if auth.role() <> 'service_role' and v_caller is distinct from v_owner then
+    raise exception 'Media completion is not authorized';
+  end if;
+
+  for v_variant in select value from jsonb_array_elements(coalesce(p_variants,'[]'::jsonb))
+  loop
+    if coalesce(v_variant->>'key','') <> ''
+       and (split_part(v_variant->>'key','/',1) <> 'media'
+         or split_part(v_variant->>'key','/',2) <> v_owner::text) then
+      raise exception 'Invalid media variant path';
+    end if;
+  end loop;
+  if coalesce(p_poster_key,'') <> ''
+     and (split_part(p_poster_key,'/',1) <> 'media'
+       or split_part(p_poster_key,'/',2) <> v_owner::text) then
+    raise exception 'Invalid media poster path';
   end if;
 
   update public.media m set
@@ -228,7 +272,7 @@ begin
     poster_key = nullif(p_poster_key,''),
     error = null
   where m.id = p_media_id
-    and (auth.role() = 'service_role' or m.owner_id = v_owner)
+    and m.owner_id = v_owner
     and m.status in ('uploading','uploaded','ready','processing');
   v_updated := found;
   if not v_updated then raise exception 'Media reservation not found or no longer active'; end if;
