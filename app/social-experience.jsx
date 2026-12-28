@@ -1664,14 +1664,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }));
         if(active)setMediaItems(restored);
         const remote=await getMediaLibrary(supabase,()=>notify("Waking up the server…")).catch(error=>{console.warn("Remote media library unavailable",error);return [];});
-        if(active&&remote.length)setMediaItems(current=>{
-          const merged=current.map(local=>{
-            const match=remote.find(row=>String(row.mediaId||row.id)===String(local.mediaId||""));
-            return match?{...local,...match,id:local.id,file:local.file,url:match.url||local.url,thumb:match.thumb||local.thumb,thumbKey:local.thumbKey}:local;
+        if(active&&remote.length){
+          setMediaItems(current=>{
+            const merged=current.map(local=>{
+              const match=remote.find(row=>String(row.mediaId||row.id)===String(local.mediaId||""));
+              return match?{...local,...match,id:local.id,file:local.file,url:match.url||local.url,thumb:match.thumb||local.thumb,thumbKey:local.thumbKey}:local;
+            });
+            const newRows=remote.filter(row=>!current.some(local=>String(local.mediaId||local.id)===String(row.mediaId||row.id)));
+            return [...newRows,...merged];
           });
-          const newRows=remote.filter(row=>!current.some(local=>String(local.mediaId||local.id)===String(row.mediaId||row.id)));
-          return [...newRows,...merged];
-        });
+          // Refresh expiring signed B2 URLs in posts and stories already saved locally.
+          remote.forEach(record=>applyMediaRecord(record));
+        }
       }catch(error){console.warn("Media library unavailable",error);}
     })();
     return()=>{active=false;};
