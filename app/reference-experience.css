@@ -5009,6 +5009,7 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
   left:50%!important;
   z-index:1;
   display:flex!important;
+  width:8.1rem!important;
   justify-self:auto!important;
   margin:0!important;
   transform:translate(-50%,-50%)!important;
