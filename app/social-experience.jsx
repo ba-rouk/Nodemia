@@ -9,6 +9,9 @@ import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
+import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { LIMITS } from "../lib/media/limits";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -18,7 +21,7 @@ import {
   getScheduledPosts, saveScheduledPosts, getHiddenPostIds, saveHiddenPostIds,
   getMutedTopics, saveMutedTopics, getAudienceSettings, saveAudienceSettings,
   getPostOptions, savePostOptions, getNotificationItems, saveNotificationItems,
-  getOrders, saveOrders, getBookings, saveBookings, getCartItems, saveCartItems, getFollowerHandles, saveFollowerHandles
+  getOrders, saveOrders, getBookings, saveBookings, getCartItems, saveCartItems, getFollowerHandles, saveFollowerHandles, mediaSafeMetadata
 } from "../lib/social-store";
 import {
   CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
@@ -27,6 +30,10 @@ import {
 
 const APP_WORDMARK = "nodemia.";
 const SIDEBAR_SHOW_WORDMARK = false;
+const SUPPORTED_MEDIA_TYPES = new Set([
+  "image/jpeg","image/png","image/webp","image/gif","image/avif","image/svg+xml","image/heic","image/heif",
+  "video/mp4","video/webm","video/quicktime","video/x-m4v"
+]);
 
 function checkThemeContrast(){
   if(typeof window==="undefined"||!document.body)return [];
@@ -876,6 +883,7 @@ function DevTypographyPage() {
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
+  useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
   const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[reportReason,setReportReason]=useState("");
@@ -1103,7 +1111,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{setNotificationRows(getNotificationItems(storageAccountId));setUnread([...NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id),...getNotificationItems(storageAccountId).filter(n=>n.unread).map(n=>n.id)]);},[storageAccountId]);
   useEffect(()=>{setPostsAdded(getSharedPosts(storageAccountId));setSaved(Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true])));setPostDrafts(getPostDrafts(storageAccountId));setScheduledPosts(getScheduledPosts(storageAccountId));setHiddenPostIds(getHiddenPostIds(storageAccountId));setMutedTopics(getMutedTopics(storageAccountId));setCreateAudienceSettings(getAudienceSettings(storageAccountId));setCreateCloseFriends(getAudienceSettings(storageAccountId).closeFriends||[]);setPostOptionsStore(getPostOptions(storageAccountId));},[storageAccountId]);
   useEffect(()=>{const publishDue=()=>{const now=Date.now();const due=scheduledPosts.filter(item=>Number(new Date(item.scheduledAt).getTime())<=now);if(!due.length)return;const ids=new Set(due.map(item=>item.id));setPostsAdded(rows=>[...due.map(({scheduledAt,status,...post})=>({...post,status:"published",publishedAt:now})),...rows]);setScheduledPosts(rows=>rows.filter(item=>!ids.has(item.id)));};publishDue();const timer=window.setInterval(publishDue,60000);return()=>window.clearInterval(timer);},[scheduledPosts]);
-  useEffect(()=>{const now=Date.now();setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));},[]);
+  useEffect(()=>{
+    const now=Date.now();
+    const expired=userStories.filter(item=>item.expiresAt&&Number(item.expiresAt)<=now);
+    expired.forEach(item=>{
+      if(item.mediaItemId&&!Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(item.mediaItemId)))releaseMediaReference(item.mediaItemId).catch(error=>console.warn("Could not release expired story media:",error));
+    });
+    setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));
+  },[]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
   const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
@@ -1120,6 +1135,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false);
+  useEffect(()=>{
+    if(typeof window==="undefined")return;
+    const audit=()=>auditMediaStorage();
+    window.nodemiaMediaAudit=audit;
+    return()=>{
+      if(window.nodemiaMediaAudit===audit)delete window.nodemiaMediaAudit;
+    };
+  },[]);
+
   const [assistantMinimized,setAssistantMinimized]=useState(false);
   const assistantReturnRoute=useRef("/home");
 
@@ -1453,6 +1477,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const stillUsedByPost=postsAdded.some(post=>post.mediaUrl===media?.url||(post.mediaItems||[]).some(item=>item.id===current.mediaItemId));
       const stillSavedToBoard=Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(current.mediaItemId));
       if(!stillUsedByStory&&!stillUsedByPost&&!stillSavedToBoard){
+        releaseMediaReference(current.mediaItemId).catch(error=>console.warn("Could not release deleted story media:",error));
         if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
         if(media?.thumb?.startsWith("blob:")&&media.thumb!==media.url)URL.revokeObjectURL(media.thumb);
         setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
@@ -1509,50 +1534,184 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
   }
   function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
-  function importMedia(e){
+  async function inspectVideoFile(file){
+    const sourceUrl=URL.createObjectURL(file);
+    try{
+      return await new Promise((resolve,reject)=>{
+        const video=document.createElement("video");
+        let finished=false;
+        const finish=(error,value)=>{
+          if(finished)return;
+          finished=true;
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+          URL.revokeObjectURL(sourceUrl);
+          if(error)reject(error);else resolve(value);
+        };
+        video.preload="metadata";
+        video.muted=true;
+        video.onloadedmetadata=()=>{
+          if(!Number.isFinite(video.duration)||video.duration>LIMITS.videoDurationSeconds){
+            const error=new Error("Videos must be 90 seconds or shorter.");
+            error.code="MEDIA_VIDEO_DURATION_EXCEEDED";
+            finish(error);
+          }
+        };
+        video.onloadeddata=()=>{
+          if(finished)return;
+          const width=video.videoWidth||0,height=video.videoHeight||0;
+          if(!width||!height){finish(new Error("Can't read this file"));return;}
+          const scale=Math.min(1,320/Math.max(width,height));
+          const canvas=document.createElement("canvas");
+          canvas.width=Math.max(1,Math.round(width*scale));
+          canvas.height=Math.max(1,Math.round(height*scale));
+          const context=canvas.getContext("2d");
+          if(!context){finish(null,{width,height,duration:video.duration||0,poster:null});return;}
+          try{
+            context.drawImage(video,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>finish(null,{width,height,duration:video.duration||0,poster:blob}),"image/jpeg",0.75);
+          }catch(error){finish(null,{width,height,duration:video.duration||0,poster:null});}
+        };
+        video.onerror=()=>finish(new Error("Can't read this file"));
+        video.src=sourceUrl;
+        video.load();
+      });
+    }catch(error){
+      URL.revokeObjectURL(sourceUrl);
+      throw error;
+    }
+  }
+
+  function mediaFileExtension(mime){
+    const type=String(mime||"").toLowerCase();
+    if(type==="image/jpeg")return "jpg";
+    const extension=type.split("/")[1]||"bin";
+    return extension.replace(/[^a-z0-9.+-]/g,"")||"bin";
+  }
+
+
+  async function importMedia(e){
     const files=Array.from(e.target.files||[]);
     e.target.value="";
-    if(selectedMedia.length+files.length>10){setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));return;}
+    if(selectedMedia.length+files.length>LIMITS.itemsPerPost){
+      setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));
+      return;
+    }
     setCreateErrors(rows=>({...rows,media:""}));
-    files.forEach(file=>{
-      if(!file.type.startsWith("image/")&&!file.type.startsWith("video/")){setCreateErrors(rows=>({...rows,media:"Only photos and videos can be added."}));return;}
-      const id="m-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-      const url=URL.createObjectURL(file);
-      const item={id,name:file.name,type:file.type,url,thumb:url,duration:0,width:0,height:0};
-      const add=()=>{
-        setMediaItems(rows=>[item,...rows]);
-        setSelectedMedia(rows=>rows.length<10?(rows.includes(id)?rows:[...rows,id]):rows);
-        try{
-          const req=indexedDB.open("nodemia-media",1);
-          req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};
-          req.onsuccess=()=>{
-            const db=req.result,tx=db.transaction("items","readwrite");
-            tx.objectStore("items").put({id,name:item.name,type:item.type,blob:file,duration:item.duration,width:item.width,height:item.height,createdAt:Date.now(),thumb:item.thumb.startsWith("data:")?item.thumb:null});
-            tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();
+    const ownerId=String(user?.id||storageAccountId||"local-owner");
+    const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+    for(const file of files){
+      let reservedMediaId="";
+      let markReservationFailed=false;
+      const uploadedKeys=[];
+      try{
+        const mime=String(file.type||"").toLowerCase();
+        const isImage=mime.startsWith("image/");
+        const isVideo=mime.startsWith("video/");
+        if((!isImage&&!isVideo)||!SUPPORTED_MEDIA_TYPES.has(mime)){
+          throw new Error("Use JPEG, PNG, WebP, GIF, AVIF, HEIC, SVG, MP4, WebM or MOV media.");
+        }
+        const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
+        if(Number(file.size)>maxBytes){
+          const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 50 MB or smaller.");
+          error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
+          throw error;
+        }
+
+        let metadata,storedObjects=[];
+        if(isImage){
+          const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
+          storedObjects=prepared.objects;
+          metadata={
+            id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
+            width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
+            bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
+            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
           };
-        }catch(err){console.warn("Media persistence unavailable",err);}
-      };
-      if(file.type.startsWith("video/")){
-        const v=document.createElement("video");let invalidDuration=false;
-        v.preload="metadata";v.muted=true;v.src=url;
-        v.onloadedmetadata=()=>{
-          item.duration=v.duration||0;item.width=v.videoWidth||0;item.height=v.videoHeight||0;
-          if(item.duration>90){invalidDuration=true;setCreateErrors(rows=>({...rows,media:(rows.media?"Only videos up to 90 seconds are allowed.": "Videos must be 90 seconds or shorter.")}));URL.revokeObjectURL(url);}
+        }else{
+          const inspection=await inspectVideoFile(file);
+          const sha256=await sha256Blob(file);
+          const id=await makeMediaId(ownerId,sha256);
+          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
+          storedObjects.push({key:originalKey,blob:file,contentType:file.type,cacheControl:"private, max-age=0"});
+          let posterKey=null,posterBytes=0;
+          if(inspection.poster){
+            posterKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-poster.jpg";
+            storedObjects.push({key:posterKey,blob:inspection.poster,contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
+            posterBytes=inspection.poster.size||0;
+          }
+          metadata={
+            id,name:file.name,ownerId,kind:"video",status:"uploaded",mime:file.type,
+            width:inspection.width,height:inspection.height,durationSec:inspection.duration,
+            bytesOriginal:file.size,bytesStored:file.size+posterBytes,sha256,
+            variants:[{name:"original",key:originalKey,mime:file.type,width:inspection.width,height:inspection.height,bytes:file.size}],
+            posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
+          };
+        }
+
+        if(isImage){
+          storedObjects=storedObjects.map(object=>({
+            ...object,
+            cacheControl:"public, max-age=31536000, immutable"
+          }));
+        }
+        const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
+        const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
+        metadata.id=String(reservation.id||metadata.id);
+        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+        if(reservation.duplicate&&["ready","uploaded"].includes(reservation.status)){
+          metadata.status=reservation.status;
+        }else{
+          if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
+          reservedMediaId=metadata.id;
+          markReservationFailed=true;
+          for(const object of storedObjects){
+            await putObject(object.key,object.blob,{
+              contentType:object.contentType,
+              cacheControl:object.cacheControl||"private, max-age=0"
+            });
+            uploadedKeys.push(object.key);
+          }
+          await putMediaRecord(metadata);
+          reservedMediaId="";
+          markReservationFailed=false;
+          uploadedKeys.length=0;
+        }
+
+        const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
+        const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
+        const thumbVariant=variantByName.thumb;
+        const url=await getUrl(primaryVariant?.key);
+        const thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl((thumbVariant||primaryVariant)?.key);
+        const large=await getUrl((variantByName.large||primaryVariant)?.key);
+        const item={
+          ...metadata,mediaId:metadata.id,type:metadata.mime,
+          url,thumb:thumb||url,large:large||url,
+          duration:Number(metadata.durationSec)||0
         };
-        v.onloadeddata=()=>{
-          if(invalidDuration)return;
-          const cv=document.createElement("canvas"),scale=Math.min(1,320/Math.max(1,item.width,item.height));
-          cv.width=Math.max(1,Math.round(item.width*scale));cv.height=Math.max(1,Math.round(item.height*scale));
-          try{cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);item.thumb=cv.toDataURL("image/jpeg",.75);}catch(err){item.thumb="";}
-          add();
-        };
-        v.onerror=()=>{if(!invalidDuration){item.thumb="";add();}};
-      }else{
-        const image=new Image();
-        image.onload=()=>{item.width=image.naturalWidth||0;item.height=image.naturalHeight||0;add();};
-        image.onerror=()=>add();image.src=url;
+        if(!url)throw new Error("The saved media could not be reopened.");
+        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+        setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
+      }catch(error){
+        if(reservedMediaId&&markReservationFailed){
+          try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
+        }
+        if(uploadedKeys.length){
+          await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(cleanupError=>{
+            console.warn("Could not clean up a failed media upload:",cleanupError);
+          })));
+        }
+        console.error("Nodemia media selection failed:",error);
+        const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
+          error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
+          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
+          error?.message==="Only photos and videos can be added."?error.message:
+          error?.message==="Videos must be 90 seconds or shorter."?error.message:
+          error?.message||"Can't read this file";
+        setCreateErrors(rows=>({...rows,media:message}));
       }
-    });
+    }
   }
 
   useEffect(()=>{
@@ -1570,9 +1729,51 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>window.removeEventListener("hashchange",read);
   },[]);
     useEffect(()=>{const err=e=>setGlobalError(e.error||new Error(e.message||"Browser error")),rej=e=>setGlobalError(e.reason instanceof Error?e.reason:new Error(String(e.reason||"Unhandled rejection")));window.addEventListener("error",err);window.addEventListener("unhandledrejection",rej);return()=>{window.removeEventListener("error",err);window.removeEventListener("unhandledrejection",rej);};},[]);
-  useEffect(()=>{try{const req=indexedDB.open("nodemia-media",1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id"});};req.onsuccess=()=>{const db=req.result,q=db.transaction("items","readonly").objectStore("items").getAll();q.onsuccess=()=>{const rows=(q.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));setMediaItems(rows.map(x=>({id:x.id,name:x.name,type:x.type,duration:x.duration||0,width:x.width||0,height:x.height||0,url:URL.createObjectURL(x.blob),thumb:x.thumb||URL.createObjectURL(x.blob)})));db.close();};};}catch(err){console.warn("Media library unavailable",err);}},[]);
+  useEffect(()=>{
+    let cancelled=false;
+    async function loadMediaLibrary(){
+      try{
+        const activeOwnerId=String(user?.id||storageAccountId||"local-owner");
+        const records=await getMediaRecords(activeOwnerId);
+        const rows=await Promise.all(records.filter(record=>["ready","uploaded"].includes(record.status)).map(async record=>{
+          const byName=Object.fromEntries((record.variants||[]).map(variant=>[variant.name,variant]));
+          const primary=record.kind==="video"?(byName.original||byName.feed):(byName.feed||byName.large);
+          const thumbVariant=byName.thumb||primary;
+          const url=await getUrl(primary?.key);
+          const thumb=record.posterKey?await getUrl(record.posterKey):await getUrl(thumbVariant?.key);
+          const large=await getUrl((byName.large||primary)?.key);
+          return {
+            ...record,
+            mediaId:record.id,
+            type:record.mime||"application/octet-stream",
+            duration:Number(record.durationSec)||0,
+            width:Number(record.width)||0,
+            height:Number(record.height)||0,
+            url,
+            thumb:thumb||url,
+            large:large||url
+          };
+        }));
+        if(!cancelled)setMediaItems(rows.filter(item=>item.url||item.thumb));
+      }catch(error){
+        console.warn("Media library unavailable",error);
+      }
+    }
+    loadMediaLibrary();
+    return()=>{cancelled=true;};
+  },[user?.id,storageAccountId]);
   useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
-  useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(userStories));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
+  useEffect(()=>{
+    try{
+      const profileId=window.localStorage.getItem("nodemia.profilePhotoId");
+      const coverId=window.localStorage.getItem("nodemia.coverPhotoId");
+      const profileMedia=mediaItems.find(item=>item.id===profileId);
+      const coverMedia=mediaItems.find(item=>item.id===coverId);
+      if(profileMedia?.url)setProfilePhoto(profileMedia.large||profileMedia.url);
+      if(coverMedia?.url)setCoverPhoto(coverMedia.large||coverMedia.url);
+    }catch(error){}
+  },[mediaItems]);
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.userStories",JSON.stringify(mediaSafeMetadata(userStories)));}catch(e){notify("Story saved for this session; browser storage is full.");}},[userStories]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.moodMediaIds",JSON.stringify(moodMediaIds));}catch(e){notify("Mood board saved for this session; browser storage is full.");}},[moodMediaIds]);
   useEffect(()=>{if(storyMenuOpen){window.requestAnimationFrame(()=>storyMenuRef.current?.querySelector("button")?.focus());}},[storyMenuOpen]);
   useEffect(()=>{if(storyAddMode&&!route.startsWith("/create/")){setStoryAddMode(false);setSelectedMedia([]);window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}},[route,storyAddMode]);
@@ -1590,7 +1791,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
-  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,...(mediaDimensions[post.id]||{}),mediaItems:(Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:null)?.map((item,index)=>({...item,...((mediaDimensions[post.id]?.items||[])[index]||{})})),postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore,mediaDimensions]);
+  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>{
+    const storedItems=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:null;
+    const resolvedItems=storedItems?.map((item,index)=>{
+      const media=mediaItems.find(row=>row.id===String(item.mediaId||item.id||""));
+      return {
+        ...item,
+        ...(media?{...media,mediaId:media.id,id:item.id||media.id}:{}),
+        ...((mediaDimensions[post.id]?.items||[])[index]||{})
+      };
+    });
+    const primaryMedia=mediaItems.find(row=>row.id===String(post.mediaId||post.mediaItemId||""))||resolvedItems?.[0]||null;
+    return {
+      ...post,
+      ...(primaryMedia?{
+        mediaUrl:primaryMedia.url,
+        mediaThumb:primaryMedia.thumb,
+        mediaType:primaryMedia.type,
+        mediaWidth:primaryMedia.width,
+        mediaHeight:primaryMedia.height,
+        mediaDuration:primaryMedia.duration
+      }:{}),
+      ...(storedItems?{mediaItems:resolvedItems}:{}),
+      ...(mediaDimensions[post.id]||{}),
+      postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}
+    };
+  }),[postsAdded,postOptionsStore,mediaDimensions,mediaItems]);
   const feedPosts=useMemo(()=>{
     const visible=allPosts.filter(post=>{
       if(!canSeePost(post))return false;
@@ -1872,7 +2098,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(action==="turn-off-comments"&&isOwner){updatePostOption(post,"commentsOn",false);closeAnchored();return;}
     if(action==="pin"&&isOwner){updatePostOption(post,"pinned",true);closeAnchored();return;}
     if(action==="archive"&&isOwner){setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);closeAnchored();notify("Post archived.");return;}
-    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
+    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{const mediaIds=new Set([...(post.mediaItems||[]).map(item=>String(item.mediaId||item.id||"")),String(post.mediaId||"")].filter(Boolean));mediaIds.forEach(id=>releaseMediaReference(id).catch(error=>console.warn("Could not release deleted post media:",error)));setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
     if(action==="report"){
       closeAnchored();setReportReason("");
       openSheet("custom",{title:"Report post",render:()=> <div className="nd-report-reasons">{["Spam","Harassment or bullying","False information","Violence or dangerous content","Scam or fraud","Other"].map(reason=><button type="button" key={reason} className={reportReason===reason?"is-selected":""} onClick={()=>setReportReason(reason)}>{reason}</button>)}<Button className="nd-full" disabled={!reportReason} onClick={()=>{setSheet(null);openDialog({title:"Submit report?",message:"Your report will be recorded and this post will be hidden from your feed.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Submit report",variant:"danger",onClick:()=>{setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);notify("Post reported and hidden.");}}]});}}>Continue</Button></div>});return;
@@ -2081,11 +2307,33 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
     else openSheet("details",{post:p});
   }
-  function publishMock(){
+  async function releaseMediaReference(id){
+    if(!id)return;
+    let remaining;
+    try{
+      remaining=await adjustMediaReferences(id,-1);
+    }catch(error){
+      if(String(error?.message||error).includes("Media reference count is already zero"))return;
+      throw error;
+    }
+    if(remaining===0)await deleteMediaRecord(id);
+  }
+  async function syncMediaReferences(previousIds=[],nextIds=[]){
+    const previous=new Set(previousIds.map(String).filter(Boolean));
+    const next=new Set(nextIds.map(String).filter(Boolean));
+    for(const id of previous){
+      if(!next.has(id))await releaseMediaReference(id);
+    }
+    for(const id of next){
+      if(!previous.has(id))await adjustMediaReferences(id,1);
+    }
+  }
+  async function publishMock(){
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
-    if(selected.length>10)errors.media="Choose up to 10 photos or videos.";
+    if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
+    if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
     if(createType==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
     if(createType==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
     if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
@@ -2102,7 +2350,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
+      try{await syncMediaReferences([], [media.mediaId||media.id]);}
+      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);return;}
+      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.mediaId||media.id,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaDuration:media.duration||0,fit:cropFill?"cover":"contain",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
       setUserStories(rows=>[...rows,storyItem]);
       if(addStoryToMood){
         setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
@@ -2140,10 +2390,43 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ...(poll?{poll}:{}),
       ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
       postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
-      ...(media?{mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
-      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb}))}:{})
+      ...(media?.id||media?.mediaId?{
+        mediaId:media.mediaId||media.id,
+        mediaType:media.type,
+        mediaWidth:media.width,
+        mediaHeight:media.height,
+        mediaDuration:media.duration||0,
+        durationSec:media.duration||0,
+        fit:cropFill?"cover":"contain"
+      }:media?{
+        mediaUrl:media.url,
+        mediaType:media.type,
+        mediaWidth:media.width,
+        mediaHeight:media.height,
+        mediaThumb:media.thumb,
+        mediaDuration:media.duration
+      }:{}),
+      ...(selected.length?{
+        mediaItems:selected.map(item=>({
+          id:item.mediaId||item.id,
+          mediaId:item.mediaId||item.id,
+          type:item.type,
+          width:item.width,
+          height:item.height,
+          durationSec:Number(item.duration)||0,
+          fit:cropFill?"cover":"contain"
+        }))
+      }:{})
     };
     const destinationSnapshot=[...createShareDestinations];
+    const previousPost=editingPostId?postsAdded.find(item=>item.id===editingPostId):null;
+    const previousMediaIds=(previousPost?.mediaItems||[])
+      .map(item=>String(item.mediaId||item.id||""))
+      .filter(Boolean);
+    if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
+    const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
+    try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
+    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);return;}
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
@@ -2175,7 +2458,95 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle,website:domainName,gender:profileGender,show_community_badge:showCommunityBadge,ai_generated_profile_badge:aiProfileBadge,show_account_suggestions:showAccountSuggestions}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
-  function saveCroppedPhoto(){if(!cropData?.src)return;const image=new Image();image.onload=()=>{const isProfile=cropData.kind==="profile";const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);const width=isProfile?1000:1600,height=Math.round(width/ratio);const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);const dw=image.width*scale,dh=image.height*scale;const dx=(width-dw)/2+(cropData.x||0)*(width/320);const dy=(height-dh)/2+(cropData.y||0)*(height/(isProfile?320:200));ctx.drawImage(image,dx,dy,dw,dh);const result=canvas.toDataURL("image/jpeg",.85);try{if(isProfile){window.localStorage.setItem("nodemia.profilePhoto",result);setProfilePhoto(result);}else{window.localStorage.setItem("nodemia.coverPhoto",result);window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));setCoverPhoto(result);setCoverBlur(cropData.blur);}}catch(e){notify("Photo is ready, but browser storage is full. Try a smaller image.");return;}setSheet(null);setCropData(null);notify("Profile photo updated on this device.");};image.onerror=()=>notify("Unable to crop this image.");image.src=cropData.src;}
+  function saveCroppedPhoto(){
+    if(!cropData?.src)return;
+    const image=new Image();
+    image.onload=async()=>{
+      const uploadedKeys=[];
+      try{
+        const isProfile=cropData.kind==="profile";
+        const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);
+        const width=isProfile?1000:1600,height=Math.round(width/ratio);
+        const canvas=document.createElement("canvas");
+        canvas.width=width;canvas.height=height;
+        const context=canvas.getContext("2d");
+        if(!context)throw new Error("Photo processing is unavailable in this browser.");
+        const scale=Math.max(width/image.width,height/image.height)*(cropData.zoom||1);
+        const drawWidth=image.width*scale,drawHeight=image.height*scale;
+        const dx=(width-drawWidth)/2+(cropData.x||0)*(width/320);
+        const dy=(height-drawHeight)/2+(cropData.y||0)*(height/(isProfile?320:200));
+        context.drawImage(image,dx,dy,drawWidth,drawHeight);
+        const croppedBlob=await new Promise((resolve,reject)=>{
+          canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Photo compression failed.")),"image/jpeg",0.85);
+        });
+        const filename=isProfile?"profile-photo.jpg":"cover-photo.jpg";
+        const file=new File([croppedBlob],filename,{type:"image/jpeg"});
+        const ownerId=String(user?.id||storageAccountId||"local-owner");
+        const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
+        const metadata={
+          id:prepared.id,name:filename,ownerId,kind:"image",status:"ready",mime:"image/jpeg",
+          width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
+          bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
+          posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
+        };
+        const reservation=await reserveMediaRecord(metadata,{
+          batchId:"profile-"+metadata.id,
+          reservedBytes:prepared.objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0)
+        });
+        metadata.id=String(reservation.id||metadata.id);
+        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+        if(reservation.status==="failed")throw new Error("This photo upload previously failed. Choose it again to retry.");
+        if(!(reservation.duplicate&&["ready","uploaded"].includes(reservation.status))){
+          for(const object of prepared.objects){
+            await putObject(object.key,object.blob,{
+              contentType:object.contentType,
+              cacheControl:"public, max-age=31536000, immutable"
+            });
+            uploadedKeys.push(object.key);
+          }
+        }
+        await putMediaRecord(metadata);
+        uploadedKeys.length=0;
+        const byName=Object.fromEntries(prepared.variants.map(variant=>[variant.name,variant]));
+        const photoUrl=await getUrl((byName.large||byName.feed)?.key);
+        const thumbUrl=await getUrl((byName.thumb||byName.feed)?.key);
+        if(!photoUrl)throw new Error("The saved photo could not be reopened.");
+        const runtimeMedia={
+          ...metadata,mediaId:metadata.id,type:metadata.mime,url:photoUrl,large:photoUrl,thumb:thumbUrl||photoUrl
+        };
+        setMediaItems(rows=>[runtimeMedia,...rows.filter(row=>row.id!==runtimeMedia.id)]);
+        const storageIdKey=isProfile?"nodemia.profilePhotoId":"nodemia.coverPhotoId";
+        const previousMediaId=window.localStorage.getItem(storageIdKey);
+        if(previousMediaId!==metadata.id){
+          if(previousMediaId)await releaseMediaReference(previousMediaId).catch(error=>console.warn("Could not release previous profile media reference:",error));
+          await adjustMediaReferences(metadata.id,1).catch(error=>console.warn("Could not record profile media reference:",error));
+        }
+        if(isProfile){
+          window.localStorage.setItem("nodemia.profilePhotoId",metadata.id);
+          window.localStorage.removeItem("nodemia.profilePhoto");
+          setProfilePhoto(photoUrl);
+        }else{
+          window.localStorage.setItem("nodemia.coverPhotoId",metadata.id);
+          window.localStorage.removeItem("nodemia.coverPhoto");
+          window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));
+          setCoverPhoto(photoUrl);
+          setCoverBlur(cropData.blur);
+        }
+        setSheet(null);
+        setCropData(null);
+        notify("Profile photo updated.");
+      }catch(error){
+        if(uploadedKeys.length){
+          await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(cleanupError=>{
+            console.warn("Could not clean up failed profile media:",cleanupError);
+          })));
+        }
+        notify(error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":error?.message||"The photo could not be saved.");
+      }
+    };
+    image.onerror=()=>notify("Unable to crop this image.");
+    image.src=cropData.src;
+  }
 
   function StoryViewer(){
     if(!story||route.startsWith("/create/")&&storyAddMode)return null;
@@ -2334,6 +2705,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
             <strong>Drag photos and videos here</strong>
             <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
+            <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
             {selectedMedia.length?<div className="nd-create-selected-strip" aria-label="Selected media, drag to reorder">
               {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <div className="nd-create-selected-item" key={id} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;setSelectedMedia(rows=>{const next=[...rows],value=next.splice(from,1)[0];next.splice(index,0,value);return next;});}}>
                 {item?.thumb?<img src={item.thumb} alt={item.name||"Selected media"}/>:<span>{item?.name||"Media"}</span>}
@@ -2802,8 +3174,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
+      <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
       <input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/>
-      <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<10?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
+      <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
     </div>;
     return <div className="nd-page nd-create-details-page">
