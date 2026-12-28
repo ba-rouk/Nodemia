@@ -34,12 +34,11 @@ Configure these Supabase Edge Function secrets (the function also accepts the do
 - `BACKBLAZE_KEY_ID` — the B2 application key ID.
 - `BACKBLAZE_APPLICATION_KEY` — the B2 application key.
 - `BACKBLAZE_REGION` — the region code matching the endpoint.
-- `BACKBLAZE_PUBLIC_BASE_URL` — the public bucket URL prefix or CDN prefix, including the bucket path when required by the chosen download URL format.
+Use a **private B2 bucket**. Reads are served using one-hour presigned `GET` URLs after Nodemia authorizes the signed-in user against the media row. Uploads use one-hour presigned `PUT` URLs; the B2 application key is never sent to the browser. No public bucket URL or CDN URL is required.
 
-On Render, set `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `MEDIA_STORAGE_BRIDGE=true`. The service-role key is server-only and is used by the app server to authenticate its internal bridge requests; never add a `NEXT_PUBLIC_` prefix. Do not copy the B2 application key to Render or browser variables. The bridge requires the Render service-role key to match the Supabase project's built-in `SUPABASE_SERVICE_ROLE_KEY`.
+On Render, set `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `MEDIA_STORAGE_BRIDGE=true`. The service-role key is server-only and is used by the app server to authenticate internal bridge requests; never add a `NEXT_PUBLIC_` prefix. Keep the B2 application key in Supabase Edge Function Secrets only; do not copy it to Render.
 
-The B2 bucket must allow browser-origin `PUT` requests from the Nodemia site for signed uploads and public `GET` playback. Allow the `Content-Type` request header and expose `ETag` where supported. Restrict allowed origins to the deployed Nodemia origin(s). The public base URL means uploaded media objects are publicly readable by URL; this is not suitable for private/close-friends-only media until post-audience authorization is added to the media delivery layer.
-
+B2 direct browser uploads require a bucket CORS rule. Restrict `AllowedOrigins` to the Nodemia deployed origin(s), allow the `PUT` method, and allow the `Content-Type` request header. No public `GET` rule is required for the signed read URLs.
 ### Alternative S3-compatible storage
 
 Instead of the B2 bridge, set `MEDIA_STORAGE_BRIDGE=false` and configure these server-only Render variables: `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, and `PUBLIC_MEDIA_BASE_URL`.
