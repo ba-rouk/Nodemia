@@ -114,7 +114,7 @@ export async function POST(request) {
       const uploads = [];
       try {
         for (const [name, slot] of Object.entries(existing.variants || {})) {
-          const upload = await createUploadUrl(slot.key, slot.mime, "/api/media/" + existing.id + "/upload?slot=" + name, MEDIA_LIMITS.uploadUrlSeconds);
+          const upload = await createUploadUrl(slot.key, slot.mime, Number(slot.bytes), "/api/media/" + existing.id + "/upload?slot=" + name, MEDIA_LIMITS.uploadUrlSeconds);
           uploads.push({ slot: name, key: slot.key, bytes: slot.bytes, ...upload });
         }
       } catch (error) {
@@ -128,7 +128,7 @@ export async function POST(request) {
   const uploads = [];
   try {
     for (const [name, slot] of Object.entries(slots)) {
-      const upload = await createUploadUrl(slot.key, slot.mime, "/api/media/" + id + "/upload?slot=" + name, MEDIA_LIMITS.uploadUrlSeconds);
+      const upload = await createUploadUrl(slot.key, slot.mime, Number(slot.bytes), "/api/media/" + id + "/upload?slot=" + name, MEDIA_LIMITS.uploadUrlSeconds);
       uploads.push({ slot: name, key: slot.key, bytes: slot.bytes, ...upload });
     }
     return Response.json({
