@@ -55,7 +55,12 @@ export async function POST(request) {
     if (kind === "image" && !isAllowedImageMime(slotMime)) return jsonError("The image variant format is not supported.", 415);
     if (kind === "video" && slotMime !== mime) return jsonError("The video format does not match the selected file.", 415);
     if (name === "original" && process.env.KEEP_ORIGINALS !== "true") return jsonError("Original-file retention is disabled.", 400);
-    slots[name] = { mime: slotMime, bytes };
+    const width = Math.trunc(Number(slot?.width) || 0);
+    const height = Math.trunc(Number(slot?.height) || 0);
+    if ((width && (width < 1 || width > 100000)) || (height && (height < 1 || height > 100000))) {
+      return jsonError("The image variant dimensions are invalid.", 400);
+    }
+    slots[name] = { mime: slotMime, bytes, ...(width ? { width } : {}), ...(height ? { height } : {}) };
   }
   if (kind === "video" && !slots.source) return jsonError("The video file is missing.", 400);
   if (kind === "image" && (!slots.feed || !slots.thumb)) return jsonError("The image feed and thumbnail variants are required.", 400);
@@ -63,7 +68,8 @@ export async function POST(request) {
 
   if (kind === "video" && !process.env.SUPABASE_SERVICE_ROLE_KEY) return jsonError("Video processing is not configured on this server.", 503);
   const id = randomUUID();
-  const prefix = "users/" + auth.user.id + "/" + id;
+  // Content-addressed object keys are immutable and deduplicate naturally per owner.
+  const prefix = "users/" + auth.user.id + "/" + sha256;
   for (const [name, slot] of Object.entries(slots)) {
     slot.key = prefix + "/" + name + "." + safeExtension(slot.mime);
   }
