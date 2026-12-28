@@ -4835,24 +4835,54 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
   padding-bottom:0!important;
 }
 
-/* ActionIcon controls in business/category rows keep their semantic colors.
-   The normal like, comment, share and save rails are deliberately unaffected. */
-.nd-post-category-actions .nd-action-icon:not(.is-text-only),
-.nr-reel-category-actions .nd-action-icon:not(.is-text-only) {
-  width:34px!important;
-  min-width:34px!important;
-  height:34px!important;
-  min-height:34px!important;
-  flex:0 0 34px!important;
-  place-items:center!important;
-  border:1px solid color-mix(in srgb,currentColor 34%,transparent)!important;
-  border-radius:50%!important;
-  background:color-mix(in srgb,currentColor 16%,transparent)!important;
-  box-shadow:none!important;
+/* Keep business/category glyphs distinct by semantic action tone, without boxing icons. */
+.nd-post-category-actions .nd-action-icon[data-tone="green"],
+.nr-reel-category-actions .nd-action-icon[data-tone="green"] {
+  color:var(--act-green)!important;
 }
-.nd-post-category-actions .nd-action-icon:not(.is-text-only) svg,
-.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg {
-  color:currentColor!important;
+.nd-post-category-actions .nd-action-icon[data-tone="teal"],
+.nr-reel-category-actions .nd-action-icon[data-tone="teal"] {
+  color:var(--act-teal)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="cyan"],
+.nr-reel-category-actions .nd-action-icon[data-tone="cyan"] {
+  color:var(--act-cyan)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="blue"],
+.nr-reel-category-actions .nd-action-icon[data-tone="blue"] {
+  color:var(--act-blue)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="indigo"],
+.nr-reel-category-actions .nd-action-icon[data-tone="indigo"] {
+  color:var(--act-indigo)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="violet"],
+.nr-reel-category-actions .nd-action-icon[data-tone="violet"] {
+  color:var(--act-violet)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="magenta"],
+.nr-reel-category-actions .nd-action-icon[data-tone="magenta"] {
+  color:var(--act-magenta)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="red"],
+.nr-reel-category-actions .nd-action-icon[data-tone="red"] {
+  color:var(--act-red)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="orange"],
+.nr-reel-category-actions .nd-action-icon[data-tone="orange"] {
+  color:var(--act-orange)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="amber"],
+.nr-reel-category-actions .nd-action-icon[data-tone="amber"] {
+  color:var(--act-amber)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="lime"],
+.nr-reel-category-actions .nd-action-icon[data-tone="lime"] {
+  color:var(--act-lime)!important;
+}
+.nd-post-category-actions .nd-action-icon[data-tone="slate"],
+.nr-reel-category-actions .nd-action-icon[data-tone="slate"] {
+  color:var(--act-slate)!important;
 }
 
 /* Keep the overflow affordance comfortably inside the frame without lifting the details card. */
