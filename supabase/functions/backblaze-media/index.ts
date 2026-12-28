@@ -68,24 +68,27 @@ async function authorize(request: Request) {
 }
 
 function storageConfig() {
-  const endpoint = firstEnv([
-    "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "B2_S3_ENDPOINT", "B2_ENDPOINT", "STORAGE_ENDPOINT",
+  const endpointValue = firstEnv([
+    "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
+    "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL", "STORAGE_ENDPOINT",
   ]).replace(/\/$/, "");
   const bucket = firstEnv([
     "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET", "STORAGE_BUCKET",
   ]);
   const accessKeyId = firstEnv([
-    "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID", "B2_KEY_ID", "B2_APPLICATION_KEY_ID", "STORAGE_ACCESS_KEY",
+    "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID",
+    "B2_KEY_ID", "B2_APP_KEY_ID", "B2_APPLICATION_KEY_ID", "STORAGE_ACCESS_KEY",
   ]);
   const secretAccessKey = firstEnv([
-    "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
-    "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_SECRET_ACCESS_KEY", "STORAGE_SECRET_KEY",
+    "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
+    "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY", "STORAGE_SECRET_KEY",
   ]);
   const publicBaseUrl = firstEnv([
     "BACKBLAZE_PUBLIC_BASE_URL", "BACKBLAZE_PUBLIC_URL", "B2_PUBLIC_BASE_URL", "B2_PUBLIC_URL", "PUBLIC_MEDIA_BASE_URL",
   ]).replace(/\/$/, "");
-  const endpointRegion = endpoint.match(/s3[.-]([a-z0-9-]+)\.backblazeb2\.com/i)?.[1] || "";
+  const endpointRegion = endpointValue.match(/s3[.-]([a-z0-9-]+)\.backblazeb2\.com/i)?.[1] || "";
   const region = firstEnv(["BACKBLAZE_REGION", "B2_REGION", "STORAGE_REGION"]) || endpointRegion;
+  const endpoint = endpointValue || (region ? "https://s3." + region + ".backblazeb2.com" : "");
   return { endpoint, bucket, accessKeyId, secretAccessKey, publicBaseUrl, region };
 }
 
