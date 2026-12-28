@@ -2325,8 +2325,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ...(poll?{poll}:{}),
       ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
       postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
-      ...(media?{mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
-      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb}))}:{})
+      ...(media?{mediaId:media.mediaId||"",mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
+      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,mediaId:item.mediaId||"",url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb,status:item.status||"ready"}))}:{}),
+      ...(selected.length?{mediaStatus:selected.some(item=>item.status==="processing")?"processing":"ready",status:selected.some(item=>item.status==="processing")?"processing":"published"}:{})
     };
     const destinationSnapshot=[...createShareDestinations];
     if(createOptions.scheduleAt){
