@@ -1107,11 +1107,21 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{setPostsAdded(getSharedPosts(storageAccountId));setSaved(Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true])));setPostDrafts(getPostDrafts(storageAccountId));setScheduledPosts(getScheduledPosts(storageAccountId));setHiddenPostIds(getHiddenPostIds(storageAccountId));setMutedTopics(getMutedTopics(storageAccountId));setCreateAudienceSettings(getAudienceSettings(storageAccountId));setCreateCloseFriends(getAudienceSettings(storageAccountId).closeFriends||[]);setPostOptionsStore(getPostOptions(storageAccountId));},[storageAccountId]);
   useEffect(()=>{const publishDue=()=>{const now=Date.now();const due=scheduledPosts.filter(item=>Number(new Date(item.scheduledAt).getTime())<=now);if(!due.length)return;const ids=new Set(due.map(item=>item.id));setPostsAdded(rows=>[...due.map(({scheduledAt,status,...post})=>({...post,status:"published",publishedAt:now})),...rows]);setScheduledPosts(rows=>rows.filter(item=>!ids.has(item.id)));};publishDue();const timer=window.setInterval(publishDue,60000);return()=>window.clearInterval(timer);},[scheduledPosts]);
   useEffect(()=>{
-    const now=Date.now();
-    const expired=userStories.filter(item=>item.expiresAt&&Number(item.expiresAt)<=now);
-    setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));
-    expired.forEach(item=>{if(item.mediaId)changeMediaReference(supabase,item.mediaId,-1).catch(()=>{});});
-  },[]);
+    const processed=new Set();
+    const expire=()=>{
+      const now=Date.now();
+      const expired=userStories.filter(item=>item.expiresAt&&Number(item.expiresAt)<=now&&!processed.has(item.id));
+      if(!expired.length)return;
+      expired.forEach(item=>{
+        processed.add(item.id);
+        if(item.mediaId)changeMediaReference(supabase,item.mediaId,-1).catch(()=>{});
+      });
+      setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));
+    };
+    expire();
+    const timer=window.setInterval(expire,60000);
+    return()=>window.clearInterval(timer);
+  },[userStories,supabase]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
   const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
@@ -1456,6 +1466,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextItems=storyGroup.filter(item=>item.id!==current.id);
     setStoryMenuOpen(false);setStoryDialog("");
     setUserStories(rows=>rows.filter(item=>item.id!==current.id));
+    if(current.mediaId)changeMediaReference(supabase,current.mediaId,-1).catch(error=>console.warn("Media reference update failed",error));
     if(current.mediaItemId){
       const media=mediaItems.find(item=>item.id===current.mediaItemId);
       const stillUsedByStory=userStories.some(item=>item.id!==current.id&&item.mediaItemId===current.mediaItemId);
@@ -2057,7 +2068,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(action==="turn-off-comments"&&isOwner){updatePostOption(post,"commentsOn",false);closeAnchored();return;}
     if(action==="pin"&&isOwner){updatePostOption(post,"pinned",true);closeAnchored();return;}
     if(action==="archive"&&isOwner){setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);closeAnchored();notify("Post archived.");return;}
-    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
+    if(action==="delete"&&isOwner){closeAnchored();openDialog({title:"Delete this post?",message:"This post will be removed from Home, your profile and Saved.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Delete",variant:"danger",onClick:()=>{const mediaIds=[...new Set((post.mediaItems?.length?post.mediaItems.map(item=>item.mediaId):[post.mediaId]).filter(Boolean))];mediaIds.forEach(id=>changeMediaReference(supabase,id,-1).catch(error=>console.warn("Media reference update failed",error)));setPostsAdded(rows=>rows.filter(item=>item.id!==post.id));setSaved(rows=>({...rows,[post.id]:false}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));setHiddenPostIds(rows=>rows.filter(id=>id!==post.id));notify("Post deleted.");}}]});return;}
     if(action==="report"){
       closeAnchored();setReportReason("");
       openSheet("custom",{title:"Report post",render:()=> <div className="nd-report-reasons">{["Spam","Harassment or bullying","False information","Violence or dangerous content","Scam or fraud","Other"].map(reason=><button type="button" key={reason} className={reportReason===reason?"is-selected":""} onClick={()=>setReportReason(reason)}>{reason}</button>)}<Button className="nd-full" disabled={!reportReason} onClick={()=>{setSheet(null);openDialog({title:"Submit report?",message:"Your report will be recorded and this post will be hidden from your feed.",alert:true,actions:[{label:"Cancel",variant:"outline"},{label:"Submit report",variant:"danger",onClick:()=>{setHiddenPostIds(rows=>[...new Set([...rows,post.id])]);notify("Post reported and hidden.");}}]});}}>Continue</Button></div>});return;
@@ -3709,7 +3720,7 @@ function PublicSite({handle:publicHandle,onChat}){
     }
     if(path==="/scheduled"){
       return <div className="nd-page"><Header title="Scheduled" onBack={goBack} subtitle="Posts waiting for their scheduled time."/>
-        {scheduledPosts.map(post=><Card key={post.id}><div className="nd-row-between"><b>{post.title||post.caption||"Scheduled post"}</b><span className="nd-status">Scheduled</span></div><small>{new Date(post.scheduledAt).toLocaleString()}</small><div className="nd-inline-actions"><Button onClick={()=>{const {scheduledAt,status,...publishedPost}=post;setPostsAdded(rows=>[...rows,{...publishedPost,status:"published",publishedAt:Date.now()}]);setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));notify("Post published.");}}>Publish now</Button><Button variant="outline" onClick={()=>setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id))}>Cancel schedule</Button></div></Card>)}
+        {scheduledPosts.map(post=><Card key={post.id}><div className="nd-row-between"><b>{post.title||post.caption||"Scheduled post"}</b><span className="nd-status">Scheduled</span></div><small>{new Date(post.scheduledAt).toLocaleString()}</small><div className="nd-inline-actions"><Button onClick={()=>{const {scheduledAt,status,...publishedPost}=post;setPostsAdded(rows=>[...rows,{...publishedPost,status:"published",publishedAt:Date.now()}]);setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));notify("Post published.");}}>Publish now</Button><Button variant="outline" onClick={()=>{const mediaIds=[...new Set((post.mediaItems?.length?post.mediaItems.map(item=>item.mediaId):[post.mediaId]).filter(Boolean))];mediaIds.forEach(id=>changeMediaReference(supabase,id,-1).catch(()=>{}));setScheduledPosts(rows=>rows.filter(item=>item.id!==post.id));}}>Cancel schedule</Button></div></Card>)}
         {!scheduledPosts.length?<Empty title="Nothing scheduled" text="Choose a future date in More options when creating a post." action="Create post" onAction={()=>openSheet("create")}/>:null}
       </div>;
     }
