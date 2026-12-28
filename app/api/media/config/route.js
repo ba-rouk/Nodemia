@@ -9,6 +9,7 @@ export async function GET() {
     return Response.json({
       mode,
       staticOnly: mode === "static",
+      keepOriginals: process.env.KEEP_ORIGINALS === "true",
       limits: {
         imageBytes: MEDIA_LIMITS.imageBytes,
         videoBytes: MEDIA_LIMITS.videoBytes,
