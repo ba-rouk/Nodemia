@@ -3661,6 +3661,30 @@ function PublicSite({handle:publicHandle,onChat}){
               return migrated?{...story,mediaId:migrated.mediaId,mediaUrl:migrated.url,mediaThumb:migrated.thumb,mediaType:migrated.type,mediaStatus:migrated.status}:story;
             }));
           }
+          if(!dryRun&&report.dataUrlReplacements?.length){
+            const replacements=new Map(report.dataUrlReplacements.map(item=>[item.from,item]));
+            const rewriteState=value=>{
+              if(typeof value==="string")return replacements.get(value)?.url||value;
+              if(Array.isArray(value))return value.map(rewriteState);
+              if(!value||typeof value!=="object")return value;
+              const next={};
+              for(const [key,item] of Object.entries(value)){
+                const replacement=typeof item==="string"?replacements.get(item):null;
+                next[key]=replacement?.url||rewriteState(item);
+                if(replacement&&key==="mediaUrl"){next.mediaId=replacement.mediaId;next.mediaType=replacement.type;next.mediaThumb=replacement.thumb;}
+                else if(replacement&&key==="url"){next.mediaId=replacement.mediaId;next.type=replacement.type;next.thumb=replacement.thumb;}
+              }
+              return next;
+            };
+            setPostsAdded(rewriteState);
+            setUserStories(rewriteState);
+            try{
+              const migratedPhoto=localStorage.getItem("nodemia.profilePhoto");
+              const migratedCover=localStorage.getItem("nodemia.coverPhoto");
+              if(migratedPhoto)setProfilePhoto(migratedPhoto);
+              setCoverPhoto(migratedCover||null);
+            }catch(error){console.warn("Migrated profile media could not be reloaded.",error);}
+          }
           if(dryRun)notify(report.candidates+" legacy media item(s) can be migrated.");
           else notify(report.migrated.length+" migrated; "+report.failed.length+" need attention.");
         }catch(error){notify(error.message||"Media migration failed.");}
