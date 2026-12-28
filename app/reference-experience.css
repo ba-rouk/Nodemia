@@ -4773,3 +4773,103 @@ code,pre,.prose code,.prose pre { font-family:var(--font-mono)!important; }
 .nd-chats-title-group h1.t-appbar { min-width:0; flex:1 1 auto; text-align:center; }
 .nd-chat-composer input,.nd-assistant-composer input,.nd-ai-ask input,
 .nd-search-line input,.nd-new-message-search input { font-size:max(1rem,var(--fs-md))!important; }
+
+
+/* Final refinements requested for Chats, profile photo, Reels and action colors. */
+.nd-chats-head {
+  grid-template-columns:minmax(0,1fr) 83px auto!important;
+  column-gap:8px!important;
+}
+.nd-chats-head>.nd-chats-title-group {
+  grid-column:1!important;
+  min-width:0!important;
+  justify-self:start!important;
+  text-align:left!important;
+}
+.nd-chats-head>.nd-chats-title-group h1 {
+  text-align:left!important;
+}
+.nd-chats-head>.nd-chat-cluster {
+  grid-column:2!important;
+  justify-self:center!important;
+}
+.nd-chats-head>.nd-header-icon-pill {
+  grid-column:3!important;
+  justify-self:end!important;
+}
+
+/* Use the actual profile photo as a recognizable, translucent backdrop. */
+.nr-profile-header {
+  isolation:isolate!important;
+  background:#15251f!important;
+}
+.nr-profile-header-photo {
+  z-index:0!important;
+  opacity:1!important;
+}
+.nr-profile-header-photo img {
+  opacity:.38!important;
+  filter:none!important;
+  transform:scale(1.04)!important;
+}
+.nr-profile-header-photo::after {
+  content:""!important;
+  position:absolute!important;
+  inset:0!important;
+  background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.34))!important;
+}
+
+/* Anchor the Reels creator details and category actions to the actual bottom edge. */
+.nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay {
+  bottom:0!important;
+  padding-bottom:0!important;
+  margin-bottom:0!important;
+}
+.nd-app-shell.nd-reels-shell .nr-reel-content {
+  margin-bottom:0!important;
+  padding-bottom:0!important;
+  bottom:auto!important;
+}
+.nd-app-shell.nd-reels-shell .nr-reel-category-actions {
+  margin-bottom:0!important;
+  padding-bottom:0!important;
+}
+
+/* ActionIcon controls in business/category rows keep their semantic colors.
+   The normal like, comment, share and save rails are deliberately unaffected. */
+.nd-post-category-actions .nd-action-icon:not(.is-text-only),
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) {
+  width:34px!important;
+  min-width:34px!important;
+  height:34px!important;
+  min-height:34px!important;
+  flex:0 0 34px!important;
+  place-items:center!important;
+  border:1px solid color-mix(in srgb,currentColor 34%,transparent)!important;
+  border-radius:50%!important;
+  background:color-mix(in srgb,currentColor 16%,transparent)!important;
+  color:inherit;
+  box-shadow:none!important;
+}
+.nd-post-category-actions .nd-action-icon:not(.is-text-only) svg,
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg {
+  color:currentColor!important;
+}
+
+/* Story reply controls invert cleanly with the selected appearance theme. */
+html[data-theme="dark"] .nd-story-reply-form input {
+  color:#fff!important;
+  border-color:rgba(255,255,255,.78)!important;
+  caret-color:#fff!important;
+}
+html[data-theme="dark"] .nd-story-reply-form input::placeholder {
+  color:rgba(255,255,255,.78)!important;
+}
+html[data-theme="light"] .nd-story-reply-form input {
+  color:#171a18!important;
+  border-color:rgba(23,26,24,.62)!important;
+  caret-color:#171a18!important;
+}
+html[data-theme="light"] .nd-story-reply-form input::placeholder {
+  color:rgba(23,26,24,.66)!important;
+}
