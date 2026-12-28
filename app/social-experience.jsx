@@ -2064,7 +2064,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
   }
   function loadPostIntoComposer(post){
-    setEditingPostId(post.id);setCreateProductDisplayPlacement(post.productDisplayPlacement==="details-below"?"details-below":"media-overlay");setEditingPostMedia(post.mediaItems?.length?null:((post.mediaUrl||post.videoUrl||post.imageUrl)?{url:post.mediaUrl||post.videoUrl||post.imageUrl,type:post.mediaType||(post.videoUrl?"video/mp4":"image/*"),width:post.mediaWidth,height:post.mediaHeight,thumb:post.mediaThumb,name:post.title||"Existing media"}:null));setCreateType(post.type||"ordinary");setCreateCaption(post.caption||"");setCreateTitle(post.title||"");setCreateLocation(post.location||post.venue||"");setCreatePrice(String(post.price??""));setCreateStock(String(post.stock??""));setCreateAiLabel(!!post.aiAssisted);setCreateAudience(post.audience||"Everyone");setCreateSong(post.song||{title:"",url:""});setCreateTags(post.tags||[]);setCreatePoll(post.poll||{question:"",options:["",""],duration:"1 day"});setCreatePrompt(post.prompt?.text||"");setCreateVariants((post.variants||[]).join(", "));setCreateAmenities(post.amenities||[]);setCreateEventDate(post.eventDate||"");setCreateTicketPrice(String(post.ticketPrice??""));setCreateArtist(post.artist||"");setCreateStartingPrice(String(post.price??""));setSelectedMedia((post.mediaItems||[]).map(item=>item.id).filter(id=>mediaItems.some(media=>media.id===id)));setSheet(null);go("/create/details");
+    setEditingPostId(post.id);setCreateProductDisplayPlacement(post.productDisplayPlacement==="details-below"?"details-below":"media-overlay");setEditingPostMedia(post.mediaItems?.length?null:((post.mediaUrl||post.videoUrl||post.imageUrl)?{id:post.mediaId||post.id,mediaId:post.mediaId||"",url:post.mediaUrl||post.videoUrl||post.imageUrl,type:post.mediaType||(post.videoUrl?"video/mp4":"image/*"),width:post.mediaWidth,height:post.mediaHeight,thumb:post.mediaThumb,name:post.title||"Existing media",status:post.mediaStatus||"ready"}:null));setCreateType(post.type||"ordinary");setCreateCaption(post.caption||"");setCreateTitle(post.title||"");setCreateLocation(post.location||post.venue||"");setCreatePrice(String(post.price??""));setCreateStock(String(post.stock??""));setCreateAiLabel(!!post.aiAssisted);setCreateAudience(post.audience||"Everyone");setCreateSong(post.song||{title:"",url:""});setCreateTags(post.tags||[]);setCreatePoll(post.poll||{question:"",options:["",""],duration:"1 day"});setCreatePrompt(post.prompt?.text||"");setCreateVariants((post.variants||[]).join(", "));setCreateAmenities(post.amenities||[]);setCreateEventDate(post.eventDate||"");setCreateTicketPrice(String(post.ticketPrice??""));setCreateArtist(post.artist||"");setCreateStartingPrice(String(post.price??""));setSelectedMedia((post.mediaItems||[]).map(item=>item.id).filter(id=>mediaItems.some(media=>media.id===id)));setSheet(null);go("/create/details");
   }
   function openReelsFromPost(post,time=0){
     const media=post&&post.mediaItems&&post.mediaItems.length===1?post.mediaItems[0]:null;
@@ -2271,8 +2271,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>10)errors.media="Choose up to 10 photos or videos.";
+    if(selected.some(item=>item.status==="uploading"))errors.media="Wait for the selected media uploads to finish.";
+    if(selected.some(item=>item.status==="failed"))errors.media="Retry or remove failed media before publishing.";
     if(createType==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
     if(createType==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
+    if(createType==="story"&&selected.length!==1)errors.media="A story contains one photo or video.";
     if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
     if(config.priceRequired&&(!createPrice.trim()||!Number.isFinite(Number(createPrice))||Number(createPrice)<=0))errors.price="Enter a valid price in RWF.";
     if(config.stockRequired&&(!createStock.trim()||!Number.isFinite(Number(createStock))||Number(createStock)<0))errors.stock="Enter a valid stock quantity.";
@@ -2287,8 +2290,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
+      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaId:media.mediaId||"",mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,mediaStatus:media.status||"ready",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
       setUserStories(rows=>[...rows,storyItem]);
+      if(storyItem.mediaId)changeMediaReference(supabase,storyItem.mediaId,1).catch(error=>console.warn("Media reference update failed",error));
       if(addStoryToMood){
         setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
         const boardId=moodBoards[0]?.id;
@@ -2296,7 +2300,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,storyItem]:[...userStories,storyItem];
       if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
-      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);announceStory("Your new story is ready.");go("/home");return;
+      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);mediaUploadBatchRef.current=null;announceStory(storyItem.mediaStatus==="processing"?"Your story is being processed.":"Your new story is ready.");go("/home");return;
     }
     const now=Date.now();
     const category=createType==="music"?"Music":createType==="event"||createType==="education"?"Tech":["product","hotel","service"].includes(createType)?"Local business":"For you";
@@ -2327,9 +2331,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
       ...(media?{mediaId:media.mediaId||"",mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
       ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,mediaId:item.mediaId||"",url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb,status:item.status||"ready"}))}:{}),
+      ...(selected.length?{mediaStatus:selected.some(item=>item.status==="processing")?"processing":"ready",status:selected.some(item=>item.status==="processing")?"processing":"published"}:{}),
       ...(selected.length?{mediaStatus:selected.some(item=>item.status==="processing")?"processing":"ready",status:selected.some(item=>item.status==="processing")?"processing":"published"}:{})
     };
     const destinationSnapshot=[...createShareDestinations];
+    const nextMediaIds=[...new Set(selected.map(item=>item.mediaId).concat(!selected.length&&media?.mediaId?[media.mediaId]:[]).filter(Boolean))];
+    const previousPost=editingPostId?postsAdded.find(item=>item.id===editingPostId):null;
+    const previousMediaIds=[...new Set((previousPost?.mediaItems?.length?previousPost.mediaItems.map(item=>item.mediaId):[previousPost?.mediaId]).filter(Boolean))];
+    nextMediaIds.filter(id=>!previousMediaIds.includes(id)).forEach(id=>changeMediaReference(supabase,id,1).catch(error=>console.warn("Media reference update failed",error)));
+    previousMediaIds.filter(id=>!nextMediaIds.includes(id)).forEach(id=>changeMediaReference(supabase,id,-1).catch(error=>console.warn("Media reference update failed",error)));
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
@@ -2341,7 +2351,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
       notify("Your post is now on Home and your profile.");
     }
-    setSelectedMedia([]);setEditingPostMedia(null);setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSelectedMedia([]);mediaUploadBatchRef.current=null;setEditingPostMedia(null);setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
     setSheet(null);
     go("/home");
     if(destinationSnapshot.length&&!createOptions.scheduleAt){
