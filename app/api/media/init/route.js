@@ -96,6 +96,18 @@ export async function POST(request) {
     const { data: existing, error } = await auth.supabase.from("media").select("*")
       .eq("id", record.id).eq("owner_id", auth.user.id).maybeSingle();
     if (error || !existing) return jsonError("The existing media record could not be loaded.", 500);
+    if (existing.status === "uploading") {
+      const uploads = [];
+      try {
+        for (const [name, slot] of Object.entries(existing.variants || {})) {
+          const upload = await createUploadUrl(slot.key, slot.mime, "/api/media/" + existing.id + "/upload?slot=" + name, MEDIA_LIMITS.uploadUrlSeconds);
+          uploads.push({ slot: name, key: slot.key, bytes: slot.bytes, ...upload });
+        }
+      } catch (error) {
+        return jsonError(messageFromError(error), 503);
+      }
+      return Response.json({ id: existing.id, status: existing.status, duplicate: true, resume: true, uploads, media: await presentMedia(existing) });
+    }
     return Response.json({ duplicate: true, media: await presentMedia(existing) });
   }
 
