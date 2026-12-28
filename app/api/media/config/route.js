@@ -10,6 +10,7 @@ export async function GET() {
       mode,
       staticOnly: mode === "static",
       keepOriginals: process.env.KEEP_ORIGINALS === "true",
+      storageQuotaBytes: Math.max(1, Number(process.env.STORAGE_QUOTA_BYTES) || 2 * 1024 * 1024 * 1024),
       serverWritesReady: mode !== "static" && !!process.env.SUPABASE_SERVICE_ROLE_KEY,
       videoProcessingReady: mode !== "static" && !!process.env.SUPABASE_SERVICE_ROLE_KEY,
       limits: {
