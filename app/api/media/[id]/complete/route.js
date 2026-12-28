@@ -34,7 +34,7 @@ export async function POST(request, context) {
     for (const name of names) {
       const slot = slots[name];
       const head = await headObject(slot.key);
-      if (head.bytes !== Number(slot.bytes) || head.bytes <= 0) return jsonError("A media variant is incomplete. Retry the upload.", 409, { slot: name });
+      if (head.bytes > Number(slot.bytes) || head.bytes <= 0) return jsonError("A media variant is incomplete or exceeds its reserved size. Retry the upload.", 409, { slot: name });
       const prefix = await readObjectPrefix(slot.key, 32);
       if (row.kind === "image") {
         const detected = detectImageMime(prefix);
