@@ -1743,7 +1743,38 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[storyMenuOpen]);
   useEffect(()=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",chatStoriesExpanded?"1":"0");},[chatStoriesExpanded]);
   useEffect(()=>{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",route==="/reels"?"#0F5C42":"#FFFFFF");const viewport=window.visualViewport;let raf=0;const setViewportVars=()=>{window.cancelAnimationFrame(raf);raf=window.requestAnimationFrame(()=>{const height=viewport?.height||window.innerHeight;const keyboard=Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0));document.documentElement.style.setProperty("--nd-vh",window.innerHeight+"px");document.documentElement.style.setProperty("--kb",keyboard+"px");});};setViewportVars();viewport?.addEventListener("resize",setViewportVars);viewport?.addEventListener("scroll",setViewportVars);window.addEventListener("resize",setViewportVars);return()=>{window.cancelAnimationFrame(raf);viewport?.removeEventListener("resize",setViewportVars);viewport?.removeEventListener("scroll",setViewportVars);window.removeEventListener("resize",setViewportVars);document.documentElement.style.removeProperty("--nd-vh");document.documentElement.style.removeProperty("--kb");};},[route]);
-  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>({...post,...(mediaDimensions[post.id]||{}),mediaItems:(Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:null)?.map((item,index)=>({...item,...((mediaDimensions[post.id]?.items||[])[index]||{})})),postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}})),[postsAdded,postOptionsStore,mediaDimensions]);
+  const allPosts=useMemo(()=>[...postsAdded,...POSTS].map(post=>{
+     const primary=mediaItems.find(media=>String(media.mediaId||media.id)===String(post.mediaId||""));
+     const rawItems=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:null;
+     const resolvedItems=rawItems?.map((item,index)=>{
+       const stored=mediaItems.find(media=>String(media.mediaId||media.id)===String(item.mediaId||item.id));
+       const localStatus=stored?.status||item.status||"ready";
+       return {
+         ...item,
+         ...(stored?{
+           url:stored.status==="ready"?stored.url:(stored.thumb||item.thumb||item.url),
+           thumb:stored.thumb||item.thumb,
+           type:stored.status==="ready"?stored.type:(stored.status==="processing"||stored.status==="failed"?"image/thumbnail":item.type),
+           status:localStatus,progress:stored.progress
+         }:{}),
+         ...((mediaDimensions[post.id]?.items||[])[index]||{})
+       };
+     });
+     const primaryPending=primary&&(primary.status==="processing"||primary.status==="failed");
+     const mediaStatus=primary?.status||post.mediaStatus||(resolvedItems?.some(item=>item.status==="processing")?"processing":post.mediaStatus);
+     return {
+       ...post,...(mediaDimensions[post.id]||{}),
+       ...(primary?{
+         mediaUrl:primary.status==="ready"?primary.url:(primaryPending?(primary.thumb||post.mediaThumb||""):post.mediaUrl),
+         mediaThumb:primary.thumb||post.mediaThumb,
+         mediaType:primaryPending?"image/thumbnail":primary.type,
+         mediaWidth:primary.width||post.mediaWidth,mediaHeight:primary.height||post.mediaHeight,
+         mediaDuration:primary.duration||post.mediaDuration,mediaStatus
+       }:{}),
+       ...(resolvedItems?{mediaItems:resolvedItems}:{}),
+       postOptions:{...(post.postOptions||{}),...(postOptionsStore[post.id]||{})}
+     };
+   }),[postsAdded,postOptionsStore,mediaDimensions,mediaItems]);
   const feedPosts=useMemo(()=>{
     const visible=allPosts.filter(post=>{
       if(!canSeePost(post))return false;
