@@ -3684,6 +3684,9 @@ async function migrateProfilePhotoMetadata(url){
             };
             setPostsAdded(rewriteState);
             setUserStories(rewriteState);
+            setPostDrafts(rewriteState);
+            setScheduledPosts(rewriteState);
+            setCart(rewriteState);
             try{
               const migratedPhoto=localStorage.getItem("nodemia.profilePhoto");
               const migratedCover=localStorage.getItem("nodemia.coverPhoto");
