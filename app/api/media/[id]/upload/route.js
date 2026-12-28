@@ -17,7 +17,7 @@ export async function PUT(request, context) {
   const slot = row.variants?.[slotName];
   if (!slot?.key || !Number.isSafeInteger(Number(slot.bytes))) return jsonError("The upload slot is invalid.", 400);
   const length = Number(request.headers.get("content-length") || 0);
-  if (!Number.isSafeInteger(length) || length !== Number(slot.bytes)) return jsonError("The uploaded file size does not match the reserved size.", 413);
+  if (!Number.isSafeInteger(length) || length < 1 || length > Number(slot.bytes)) return jsonError("The uploaded file exceeds its reserved size.", 413);
   if (!request.body) return jsonError("The upload body is empty.", 400);
 
   try {
