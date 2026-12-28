@@ -5327,8 +5327,8 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 }
 
 
-/* Keep the right-side Reels action rail clear of the fixed mobile navigation. */
-@media(max-width:699px){
+/* Keep the right-side Reels action rail clear of the fixed phone and tablet navigation. */
+@media(max-width:1023px){
   .nd-app-shell.nd-reels-shell .nr-reel-action-rail{
     margin-bottom:calc(48px + env(safe-area-inset-bottom,0px) + 12px)!important;
   }
