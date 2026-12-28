@@ -30,6 +30,10 @@ import {
 
 const APP_WORDMARK = "nodemia.";
 const SIDEBAR_SHOW_WORDMARK = false;
+const SUPPORTED_MEDIA_TYPES = new Set([
+  "image/jpeg","image/png","image/webp","image/gif","image/avif","image/svg+xml","image/heic","image/heif",
+  "video/mp4","video/webm","video/quicktime","video/x-m4v"
+]);
 
 function checkThemeContrast(){
   if(typeof window==="undefined"||!document.body)return [];
@@ -1601,9 +1605,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       let reservedMediaId="";
       let markReservationFailed=false;
       try{
-        const isImage=String(file.type||"").startsWith("image/");
-        const isVideo=String(file.type||"").startsWith("video/");
-        if(!isImage&&!isVideo)throw new Error("Only photos and videos can be added.");
+        const mime=String(file.type||"").toLowerCase();
+        const isImage=mime.startsWith("image/");
+        const isVideo=mime.startsWith("video/");
+        if((!isImage&&!isVideo)||!SUPPORTED_MEDIA_TYPES.has(mime)){
+          throw new Error("Use JPEG, PNG, WebP, GIF, AVIF, HEIC, SVG, MP4, WebM or MOV media.");
+        }
         const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
         if(Number(file.size)>maxBytes){
           const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 500 MB or smaller.");
