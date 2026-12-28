@@ -1,5 +1,5 @@
 import { requireMediaUser, getOwnedMedia, presentMedia, messageFromError } from "../../../../../lib/media/api-utils";
-import { jsonError } from "../../../../../lib/media/supabase-server";
+import { createMediaAdminClient, jsonError } from "../../../../../lib/media/supabase-server";
 import { headObject, readObjectPrefix } from "../../../../../lib/media/storage-server";
 
 export const runtime = "nodejs";
@@ -49,22 +49,27 @@ export async function POST(request, context) {
     return jsonError(messageFromError(error), 409);
   }
 
+  const admin = createMediaAdminClient();
   if (row.kind === "video") {
-    const { error: queueError } = await auth.supabase.from("media_processing_jobs").upsert({
+    const { error: queueError } = await admin.from("media_processing_jobs").upsert({
       media_id: row.id, owner_id: auth.user.id, status: "queued", attempts: 0,
       available_at: new Date().toISOString(), locked_at: null, last_error: null, updated_at: new Date().toISOString(),
     }, { onConflict: "media_id" });
     if (queueError) return jsonError(queueError.message, 500);
-    const { data, error } = await auth.supabase.from("media").update({
+    const { data, error } = await admin.from("media").update({
       status: "processing", bytes_stored: bytesStored, error: null,
     }).eq("id", row.id).eq("owner_id", auth.user.id).select("*").single();
     if (error) return jsonError(error.message, 500);
     return Response.json({ media: await presentMedia(data) }, { status: 202, headers: { "Cache-Control": "no-store" } });
   }
 
-  const { data, error } = await auth.supabase.from("media").update({
+  const originalRetentionDays = Math.max(1, Math.min(90, Number(process.env.KEEP_ORIGINALS_DAYS) || 7));
+  const expiresAt = row.original_key && process.env.KEEP_ORIGINALS === "true"
+    ? new Date(Date.now() + originalRetentionDays * 86400000).toISOString()
+    : null;
+  const { data, error } = await admin.from("media").update({
     status: "ready", mime: feedMime, bytes_stored: bytesStored, bytes_reserved: bytesStored,
-    error: null,
+    expires_at: expiresAt, error: null,
   }).eq("id", row.id).eq("owner_id", auth.user.id).select("*").single();
   if (error) return jsonError(error.message, 500);
   return Response.json({ media: await presentMedia(data) }, { status: 200, headers: { "Cache-Control": "no-store" } });
