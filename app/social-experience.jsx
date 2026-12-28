@@ -1596,17 +1596,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
-  async function importMedia(e){
-    const files=Array.from(e.target.files||[]);
-    e.target.value="";
-    if(selectedMedia.length+files.length>LIMITS.itemsPerPost){
-      setCreateErrors(rows=>({...rows,media:"Choose up to 10 photos or videos per post."}));
-      return;
+  async function importMediaFiles(files,{replaceSelection=false}={}){
+    const inputFiles=Array.from(files||[]);
+    if(replaceSelection){
+      setSelectedMedia([]);
+      selectedUploadKeysRef.current.clear();
     }
+    setMediaFileErrors([]);
     setCreateErrors(rows=>({...rows,media:""}));
+    const existingCount=replaceSelection?0:selectedMedia.length;
+    const addedIds=[];
     const ownerId=String(user?.id||storageAccountId||"local-owner");
     const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-    for(const file of files){
+    for(const file of inputFiles){
+      const duplicateKey=[String(file.name||""),Number(file.size)||0,Number(file.lastModified)||0].join(":");
+      if(selectedUploadKeysRef.current.has(duplicateKey))continue;
+      if(existingCount+addedIds.length>=LIMITS.itemsPerPost){
+        setMediaFileErrors(rows=>[...rows,{id:"limit-"+Date.now()+"-"+addedIds.length,name:file.name||"Selected file",message:"You can add up to 10"}]);
+        continue;
+      }
+      selectedUploadKeysRef.current.add(duplicateKey);
       let reservedMediaId="";
       let markReservationFailed=false;
       const uploadedKeys=[];
@@ -1697,6 +1706,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         };
         if(!url)throw new Error("The saved media could not be reopened.");
         setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+        addedIds.push(item.id);
         setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
       }catch(error){
         if(reservedMediaId&&markReservationFailed){
@@ -1710,13 +1720,37 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         console.error("Nodemia media selection failed:",error);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
-          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
+          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 100 MB or smaller.":
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
           error?.message||"Can't read this file";
         setCreateErrors(rows=>({...rows,media:message}));
+        selectedUploadKeysRef.current.delete(duplicateKey);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name||"Selected file",message}]);
       }
     }
+    return addedIds;
+  }
+
+  function importMedia(event){
+    const files=Array.from(event.target.files||[]);
+    event.target.value="";
+    void importMediaFiles(files);
+  }
+
+  function handleHomeMediaPicked(files){
+    setStoryAddMode(false);
+    setStoryDialog("");
+    setCreateType("ordinary");
+    setCreateCaption("");
+    setCreateTitle("");
+    setMultiSelect(true);
+    setSelectedMedia([]);
+    setCreateErrors({});
+    setMediaFileErrors([]);
+    selectedUploadKeysRef.current.clear();
+    go("/create/media");
+    void importMediaFiles(files,{replaceSelection:true});
   }
 
   useEffect(()=>{
