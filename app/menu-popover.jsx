@@ -53,7 +53,7 @@ export default function MenuPopover({ menu, onClose }) {
 
     const frame = window.requestAnimationFrame(() => {
       updatePosition();
-      node.querySelector('[role="menuitem"]:not([disabled])')?.focus?.({ preventScroll: true });
+      if (!menu.preserveFocus) node.querySelector('[role="menuitem"]:not([disabled])')?.focus?.({ preventScroll: true });
     });
 
     function onKeyDown(event) {

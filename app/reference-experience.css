@@ -5311,6 +5311,8 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 }
 
 
+.nd-chat-attachment-limit-error{display:block;margin:4px 8px;color:var(--nd-text-primary);font-size:.75rem}
+
 /* Composer controls meet the 44px minimum hit target. */
 .nd-chat-composer .nd-composer-icon,
 .nd-chat-composer .nd-composer-attach,
