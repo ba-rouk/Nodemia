@@ -11,7 +11,7 @@ import { getContacts, getRankedContacts, recordInteraction, buildShareLink } fro
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteObject, failMediaUpload, getMediaRecords, getUrl, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -1604,6 +1604,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     for(const file of files){
       let reservedMediaId="";
       let markReservationFailed=false;
+      const uploadedKeys=[];
       try{
         const mime=String(file.type||"").toLowerCase();
         const isImage=mime.startsWith("image/");
@@ -1670,6 +1671,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               contentType:object.contentType,
               cacheControl:object.cacheControl||"private, max-age=0"
             });
+            uploadedKeys.push(object.key);
           }
           await putMediaRecord(metadata);
           reservedMediaId="";
@@ -1693,6 +1695,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }catch(error){
         if(reservedMediaId&&markReservationFailed){
           try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
+        }
+        if(uploadedKeys.length){
+          await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(cleanupError=>{
+            console.warn("Could not clean up a failed media upload:",cleanupError);
+          })));
         }
         console.error("Nodemia media selection failed:",error);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
@@ -2443,6 +2450,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!cropData?.src)return;
     const image=new Image();
     image.onload=async()=>{
+      const uploadedKeys=[];
       try{
         const isProfile=cropData.kind==="profile";
         const ratio=isProfile?1:(window.matchMedia("(min-width: 1024px)").matches?3:1.6);
@@ -2482,6 +2490,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               contentType:object.contentType,
               cacheControl:"public, max-age=31536000, immutable"
             });
+            uploadedKeys.push(object.key);
           }
         }
         await putMediaRecord(metadata);
@@ -2514,6 +2523,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setCropData(null);
         notify("Profile photo updated.");
       }catch(error){
+        if(uploadedKeys.length){
+          await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(cleanupError=>{
+            console.warn("Could not clean up failed profile media:",cleanupError);
+          })));
+        }
         notify(error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":error?.message||"The photo could not be saved.");
       }
     };
