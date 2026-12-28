@@ -27,25 +27,13 @@ create unique index if not exists media_owner_hash_idx
 alter table public.media enable row level security;
 
 revoke all on table public.media from anon;
-grant select, insert, update, delete on table public.media to authenticated;
+revoke insert, update, delete on table public.media from authenticated;
+grant select on table public.media to authenticated;
 
+drop policy if exists "Owners can create their media metadata" on public.media;
+drop policy if exists "Owners can update their media metadata" on public.media;
+drop policy if exists "Owners can delete their media metadata" on public.media;
 drop policy if exists "Owners can read their media metadata" on public.media;
 create policy "Owners can read their media metadata"
   on public.media for select to authenticated
-  using ((select auth.uid()) = owner_id);
-
-drop policy if exists "Owners can create their media metadata" on public.media;
-create policy "Owners can create their media metadata"
-  on public.media for insert to authenticated
-  with check ((select auth.uid()) = owner_id);
-
-drop policy if exists "Owners can update their media metadata" on public.media;
-create policy "Owners can update their media metadata"
-  on public.media for update to authenticated
-  using ((select auth.uid()) = owner_id)
-  with check ((select auth.uid()) = owner_id);
-
-drop policy if exists "Owners can delete their media metadata" on public.media;
-create policy "Owners can delete their media metadata"
-  on public.media for delete to authenticated
   using ((select auth.uid()) = owner_id);
