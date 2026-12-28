@@ -863,7 +863,7 @@ function QuickMenuOverlay({ menu, onClose }) {
       const requested=side==="top"?rect.top-height-8:rect.bottom+8,top=Math.max(oy+8,Math.min(requested,oy+vh-height-8));
       setPosition({left,top,origin:side==="top"?"bottom left":"top left"});
     };
-    const frame=window.requestAnimationFrame(()=>{update();menuRef.current?.querySelector('[role="menuitem"]')?.focus({preventScroll:true});});
+    const frame=window.requestAnimationFrame(()=>{update();if(!(menu.preserveFocus&&menu.returnFocusElement===document.activeElement))menuRef.current?.querySelector('[role="menuitem"]')?.focus({preventScroll:true});});
     window.addEventListener("resize",update);window.addEventListener("scroll",update,true);viewport?.addEventListener("resize",update);viewport?.addEventListener("scroll",update);
     return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);viewport?.removeEventListener("resize",update);viewport?.removeEventListener("scroll",update);};
   },[menu?.anchor,menu?.placement,menu?.items]);
@@ -877,7 +877,7 @@ function QuickMenuOverlay({ menu, onClose }) {
   return <>
     <button type="button" tabIndex={-1} className="nd-menu-catcher" aria-label="Close menu" onClick={()=>onClose()}/>
     <div ref={menuRef} className="menu nd-quick-menu" role="menu" aria-label={menu.label||"Options"} style={position?{left:position.left,top:position.top,"--origin":position.origin}:undefined} onKeyDown={handleKeyDown}>
-      {(menu.items||[]).map((item,index)=><button type="button" key={item.id||item.label||index} className="menu-item" role="menuitem" disabled={!!item.disabled} onClick={event=>{try{item.onSelect?.(event);}finally{onClose();}}}>{item.icon?<Icon name={item.icon} size={22}/>:null}<span>{item.label}</span></button>)}
+      {(menu.items||[]).map((item,index)=><button type="button" key={item.id||item.label||index} className="menu-item" role="menuitem" disabled={!!item.disabled} onPointerDown={event=>{if(menu.preserveFocus)event.preventDefault();}} onClick={event=>{try{item.onSelect?.(event);}finally{onClose();}}}>{item.icon?<Icon name={item.icon} size={22}/>:null}<span>{item.label}</span></button>)}
     </div>
   </>;
 }
@@ -1135,7 +1135,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState({}),[chatSending,setChatSending]=useState({}),[attachmentAnnouncement,setAttachmentAnnouncement]=useState("");
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState({}),[chatSending,setChatSending]=useState({}),[chatAttachmentErrors,setChatAttachmentErrors]=useState({}),[attachmentAnnouncement,setAttachmentAnnouncement]=useState("");
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
@@ -2025,15 +2025,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function openDialog({title,message,actions=[],alert=false,onClose}={}){
     setSheet({kind:"ui-dialog",title,message,actions,alert,onClose});
   }
-  function openMenu({anchor,placement="bottom-start",items=[],onClose}={}){
+  function openMenu({anchor,placement="bottom-start",items=[],onClose,preserveFocus=false,returnFocusElement=null}={}){
     if(!anchor)return;const cameraAvailable=window.matchMedia("(pointer: coarse)").matches;
     const visibleItems=(items||[]).filter(item=>item.icon!=="camera"||cameraAvailable);if(!visibleItems.length)return;
     anchor.setAttribute("aria-haspopup","menu");anchor.setAttribute("aria-expanded","true");
-    setMenuState({anchor,placement,items:visibleItems,onClose});
+    setMenuState({anchor,placement,items:visibleItems,onClose,preserveFocus,returnFocusElement});
   }
   function closeMenu(restoreFocus=true){
     const active=menuState;if(!active)return;active.anchor?.setAttribute("aria-expanded","false");setMenuState(null);active.onClose?.();
-    if(restoreFocus)window.requestAnimationFrame(()=>active.anchor?.isConnected&&active.anchor.focus?.({preventScroll:true}));
+    const focusTarget=active.preserveFocus?active.returnFocusElement:active.anchor;
+    if(restoreFocus)window.requestAnimationFrame(()=>focusTarget?.isConnected&&focusTarget.focus?.({preventScroll:true}));
   }
   useEffect(()=>{if(menuState&&(!menuState.anchor?.isConnected))closeMenu(false);},[route]);
   function openAnchored({anchor,title,render,postId}={}){
@@ -3175,6 +3176,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const activeChat=chatItems.find(x=>x.id===id)||chatItems.find(x=>x.id===chat?.id)||chat||chatItems[0]||{id:"conversation",name:"Conversation",initials:"ND",tone:"forest",kind:"person",messages:[]};
     const initialDraft=chatText;
     const accountId=businessAccountId(activeChat.name);
+    const pendingAttachments=chatAttachments[activeChat.id]||[];
     const threadPanel = <div className="nd-page nd-thread-page">
       <header className="nd-thread-head">
         <button className="nd-thread-back icon-btn icon-btn--soft" onClick={()=>go("/messages")} aria-label="Back to chats"><Icon name="back" size={24}/></button>
