@@ -2035,18 +2035,15 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     border-radius:19px;
   }
   .nd-app-shell.nd-reels-shell .nr-reel-bottom-overlay {
-    right:0!important;
+    right:-58px!important;
     left:0!important;
     width:auto!important;
-    max-width:100%!important;
-    min-width:0!important;
     grid-template-columns:minmax(0,1fr) 44px!important;
-    padding-right:8px!important;
-    box-sizing:border-box!important;
+    padding-right:0!important;
     overflow:visible!important;
   }
   .nd-app-shell.nd-reels-shell .nr-reel-action-rail {
-    transform:none!important;
+    transform:translateX(54px);
     align-self:end;
     margin-bottom:0!important;
   }
@@ -5324,4 +5321,12 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
   height:44px!important;
   min-height:44px!important;
   flex:0 0 44px!important;
+}
+
+
+/* Keep the right-side Reels action rail clear of the fixed mobile navigation. */
+@media(max-width:699px){
+  .nd-app-shell.nd-reels-shell .nr-reel-action-rail{
+    margin-bottom:calc(48px + env(safe-area-inset-bottom,0px) + 12px)!important;
+  }
 }
