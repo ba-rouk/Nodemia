@@ -96,6 +96,10 @@ const symbols = {
   "wifi": <><path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0M11 15a2 2 0 0 1 2 0M12 19h.01"/></>,
   "signal": <><path d="M4 19h3V9H4zM10 19h3V6h-3zM16 19h4V3h-4z"/></>,
   "battery-full": <><rect x="2" y="6" width="19" height="12" rx="2"/><path d="M23 10v4M5 9h13v6H5z"/></>,
+  "camera": <><path d="M14 4h-4L8 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3.5"/></>,
+  "video": <><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/></>,
+  "file-up": <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></>,
+  "file": <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/></>,
   "minus": <><path d="M5 12h14"/></>,
 };
 
