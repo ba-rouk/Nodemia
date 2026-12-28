@@ -172,7 +172,11 @@ Deno.serve(async request => {
       const command = new PutObjectCommand({
         Bucket: config.bucket, Key: key, ContentType: contentType, ContentLength: contentLength,
       });
-      const url = await getSignedUrl(s3, command, { expiresIn: 900, signableHeaders: new Set(["content-type"]) });
+      const expiresIn = Number(body.expiresIn || 3600);
+      if (!Number.isSafeInteger(expiresIn) || expiresIn < 60 || expiresIn > 604800) {
+        return json({ error: "Invalid upload URL expiry." }, 400);
+      }
+      const url = await getSignedUrl(s3, command, { expiresIn, signableHeaders: new Set(["content-type"]) });
       return json({ url });
     }
 
