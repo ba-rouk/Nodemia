@@ -6,7 +6,7 @@ import ShareSheet from "./share-sheet";
 import ActionIcon from "./action-icon";
 import { icon as renderIcon } from "./icon-system";
 import { RichText } from "./rich-text";
-import { getMediaLibrary, uploadMediaFile, getMediaRecord, retryMediaProcessing, retryMediaUpload, changeMediaReference } from "../lib/media/media-client";
+import { getMediaConfig, getMediaLibrary, uploadMediaFile, getMediaRecord, retryMediaProcessing, retryMediaUpload, changeMediaReference, migrateLegacyMedia } from "../lib/media/media-client";
 import { listLegacyItems, saveLegacyItem, deleteLegacyItem, putObject as putLocalMediaObject, getUrl as getLocalMediaUrl, deleteObject as deleteLocalMediaObject } from "../lib/media/storage-browser";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
@@ -645,6 +645,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   useEffect(()=>{setActiveIndex(0);},[post.id,slides.length]);
   const slide=slides[activeIndex]||null;
   const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl||"";
+  const srcSet=slide?.srcSet||post.mediaSrcSet||"";
   const isVideo=String(slide?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
   const width=Number(slide?.width||slide?.mediaWidth||post.mediaWidth||post.width||0);
   const height=Number(slide?.height||slide?.mediaHeight||post.mediaHeight||post.height||0);
@@ -655,7 +656,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const style=ratio?{"--nd-media-aspect":ratio}:isVideo?{"--nd-media-aspect":"4 / 5"}:undefined;
   if(url){
     const uploaded=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")+(isCover?" is-media-cover":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>}
+      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<img src={url} srcSet={srcSet||undefined} sizes="(max-width: 768px) 100vw, 680px" alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" decoding="async" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>}
     </div>;
     return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
       {uploaded}
@@ -1137,7 +1138,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
-  const mediaUploadBatchRef=useRef(null),mediaFailureNoticesRef=useRef(new Set());
+  const [mediaQuality,setMediaQuality]=useState(()=>{try{return localStorage.getItem("nodemia.media.quality")||"Standard";}catch{return "Standard";}});
+   const [mediaStorageQuota,setMediaStorageQuota]=useState(2*1024*1024*1024),[mediaMigrationReport,setMediaMigrationReport]=useState(null),[mediaMigrationBusy,setMediaMigrationBusy]=useState(false);
+   const mediaUploadBatchRef=useRef(null),mediaFailureNoticesRef=useRef(new Set());
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false);
   const [assistantMinimized,setAssistantMinimized]=useState(false);
   const assistantReturnRoute=useRef("/home");
@@ -1639,6 +1642,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     useEffect(()=>{const err=e=>setGlobalError(e.error||new Error(e.message||"Browser error")),rej=e=>setGlobalError(e.reason instanceof Error?e.reason:new Error(String(e.reason||"Unhandled rejection")));window.addEventListener("error",err);window.addEventListener("unhandledrejection",rej);return()=>{window.removeEventListener("error",err);window.removeEventListener("unhandledrejection",rej);};},[]);
   useEffect(()=>{
     let active=true;
+    getMediaConfig(()=>notify("Waking up the server…")).then(config=>{
+      if(active&&Number(config.storageQuotaBytes)>0)setMediaStorageQuota(Number(config.storageQuotaBytes));
+    }).catch(error=>console.warn("Media storage settings unavailable",error));
+    return()=>{active=false;};
+  },[supabase,user?.id]);
+  useEffect(()=>{
+    let active=true;
     (async()=>{
       try{
         const legacy=await listLegacyItems();
@@ -1672,7 +1682,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       let changed=false;
       const next=rows.map(item=>{
         if(String(item.mediaId||item.id)!==String(record.id))return item;
-        const updated={...item,status:record.status,progress:ready?100:item.progress,error:record.error||"",url:record.url||item.url,thumb:record.thumb||item.thumb,type:record.type||item.type,width:record.width||item.width,height:record.height||item.height,duration:record.duration||item.duration,file:failed?null:item.file,uploadFailed:false};
+        const updated={...item,status:record.status,progress:ready?100:item.progress,error:record.error||"",url:record.url||item.url,thumb:record.thumb||item.thumb,srcSet:record.srcSet||item.srcSet,type:record.type||item.type,width:record.width||item.width,height:record.height||item.height,duration:record.duration||item.duration,file:failed?null:item.file,uploadFailed:false};
         if(updated.status===item.status&&updated.url===item.url&&updated.thumb===item.thumb&&updated.error===item.error&&updated.progress===item.progress)return item;
         changed=true;return updated;
       });
@@ -1685,7 +1695,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const found=primary||nextItems.some((item,index)=>item!==oldItems[index]);
       if(!found)return post;
       const nextStatus=nextItems.length?(nextItems.some(item=>item.status==="failed")?"failed":nextItems.some(item=>item.status==="processing")?"processing":"ready"):record.status;
-      return {...post,...(primary?{mediaUrl:record.url||post.mediaUrl,mediaThumb:record.thumb||post.mediaThumb,mediaType:record.type||post.mediaType,mediaWidth:record.width||post.mediaWidth,mediaHeight:record.height||post.mediaHeight,mediaDuration:record.duration||post.mediaDuration}:{}),mediaItems:nextItems,mediaStatus:nextStatus,status:nextStatus==="ready"&&post.status==="processing"?"published":post.status};
+      return {...post,...(primary?{mediaUrl:record.url||post.mediaUrl,mediaThumb:record.thumb||post.mediaThumb,mediaType:record.type||post.mediaType,mediaWidth:record.width||post.mediaWidth,mediaHeight:record.height||post.mediaHeight,mediaDuration:record.duration||post.mediaDuration,mediaSrcSet:record.srcSet||post.mediaSrcSet}:{}),mediaItems:nextItems,mediaStatus:nextStatus,status:nextStatus==="ready"&&post.status==="processing"?"published":post.status};
     }));
     setUserStories(rows=>rows.map(item=>String(item.mediaId||"")===String(record.id)?{...item,mediaUrl:record.url||item.mediaUrl,mediaThumb:record.thumb||item.mediaThumb,mediaType:record.type||item.mediaType,mediaStatus:record.status}:item));
     if(failed&&!mediaFailureNoticesRef.current.has(record.id)){
@@ -1766,6 +1776,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
          ...(stored?{
            url:stored.status==="ready"?stored.url:(stored.thumb||item.thumb||item.url),
            thumb:stored.thumb||item.thumb,
+           srcSet:stored.srcSet||item.srcSet||"",
            type:stored.status==="ready"?stored.type:(stored.status==="processing"||stored.status==="failed"?"image/thumbnail":item.type),
            status:localStatus,progress:stored.progress
          }:{}),
@@ -2115,7 +2126,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function canSeePost(post){
     if(!post)return false;
     if(hiddenPostIds.includes(post.id)&&!isOwnPost(post))return false;
-    if(post.audience==="Followers"&&!isOwnPost(post)&&!following[resolveFollowId(post.account)])return false;
+    if(!isOwnPost(post)){
+       const mediaStates=[post.mediaStatus,...(Array.isArray(post.mediaItems)?post.mediaItems.map(item=>item.status):[])].filter(Boolean);
+       if(mediaStates.some(status=>status!=="ready"&&status!=="published"))return false;
+     }
+     if(post.audience==="Followers"&&!isOwnPost(post)&&!following[resolveFollowId(post.account)])return false;
     if(post.audience==="Close friends"&&!isOwnPost(post)&&!(post.closeFriends||[]).includes(username))return false;
     return true;
   }
@@ -2304,7 +2319,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaId:media.mediaId||"",mediaUrl:media.url,mediaType:media.type,mediaThumb:media.thumb,mediaStatus:media.status||"ready",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
+      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.id,mediaItemId:media.id,mediaId:media.mediaId||"",mediaUrl:media.url,mediaSrcSet:media.srcSet||"",mediaType:media.type,mediaThumb:media.thumb,mediaStatus:media.status||"ready",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
       setUserStories(rows=>[...rows,storyItem]);
       if(storyItem.mediaId)changeMediaReference(supabase,storyItem.mediaId,1).catch(error=>console.warn("Media reference update failed",error));
       if(addStoryToMood){
@@ -2344,7 +2359,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
       postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
       ...(media?{mediaId:media.mediaId||"",mediaUrl:media.url,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaThumb:media.thumb,mediaDuration:media.duration}:{}),
-      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,mediaId:item.mediaId||"",url:item.url,type:item.type,width:item.width,height:item.height,thumb:item.thumb,status:item.status||"ready"}))}:{}),
+      ...(selected.length>1?{mediaItems:selected.map(item=>({id:item.id,mediaId:item.mediaId||"",url:item.url,srcSet:item.srcSet||"",type:item.type,width:item.width,height:item.height,thumb:item.thumb,status:item.status||"ready"}))}:{}),
       ...(selected.length?{mediaStatus:selected.some(item=>item.status==="processing")?"processing":"ready",status:selected.some(item=>item.status==="processing")?"processing":"published"}:{}),
       ...(selected.length?{mediaStatus:selected.some(item=>item.status==="processing")?"processing":"ready",status:selected.some(item=>item.status==="processing")?"processing":"published"}:{})
     };
