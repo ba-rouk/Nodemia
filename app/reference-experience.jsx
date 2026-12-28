@@ -359,7 +359,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
                 {item.type==="business" ? <><ActionIcon type="details" label="View details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="music" ? <ActionIcon type="listen" label={"Listen: "+item.title} onClick={()=>selectAction("Listen",item)}/> : null}
                 {(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).slice(0,Math.max(0,3-({product:3,hotel:3,service:3,event:2,education:3,business:2,music:1}[item.type]||0))).map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link"),href=String(link.url||link.href||"");const safe=/^https:\/\//i.test(href);const linkType=reelLinkType(link);return <ActionIcon key={link.id||index} type={linkType} label={label} textOnly={!["cart","chat","listen"].includes(linkType)} href={safe?href:undefined} disabled={!safe}/>;})}
-                <button type="button" className="nr-reel-category-more icon-btn" aria-label="More reel options" title="More reel options" onClick={event=>onOpenPostMenu({...((item.sourcePost)||{id:item.id,type:item.type||"ordinary",title:item.title,headline:item.title,account:item.account,initials:item.initials,category:item.category,caption:item.caption,mediaType:item.videoSrc?"video/mp4":"image/jpeg",videoUrl:item.videoSrc||"",mediaUrl:item.videoSrc||"",mediaThumb:item.videoPoster||"",likes:item.likes,comments:item.comments,links:item.links||[],linkButtons:item.linkButtons||[]}),isReel:true},event.currentTarget)}><Icon name="ellipsis" size={20}/></button>
+                
 
 
               </div>
