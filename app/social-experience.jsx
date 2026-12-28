@@ -3616,7 +3616,100 @@ function PublicSite({handle:publicHandle,onChat}){
     }
   }
 
-  function Settings(){const sub=route.split("/")[2];const groups=[["DISPLAY",[[ "desktop-mode","Desktop mode","Choose how this device opens Nodemia" ]]],["PREFERENCES",[["appearance","Appearance","Light or dark mode"]]],["YOUR ACCOUNT",[["account","Nodemia Account","Password, security, personal details"],["privacy","Profile privacy","Public"],["close-friends","Close friends",String(createCloseFriends.length)]]],["HOW YOU USE NODEMIA",[["saved","Saved",""],["drafts","Drafts",String(postDrafts.length)],["scheduled","Scheduled",String(scheduledPosts.length)],["activity","Your activity",""],["notifications","Notifications",""],["ai-assistant","AI assistant",activeFeed]]],["YOUR INSIGHTS AND TOOLS",[["studio","Professional dashboard",""],["catalogue","Catalogue manager",""],["cart","Cart",String(cart.length)],["orders","Orders",String(orders.length)],["bookings","Bookings",String(bookings.length)],["analytics","Analytics",""],["publish","Publishing and domains",""],["domain","Domain",""],["connected-apps","Connected apps",""]]],["WHO CAN SEE YOUR CONTENT",[["privacy","Privacy",""],["followers","Followers",String(followerHandles.length)],["following","Following",String(Object.values(following).filter(Boolean).length)],["muted","Muted topics",String(mutedTopics.length)]]],["WHAT YOU SEE",[["favourites","Favourites",""],["content","Content preferences",""],["counts","Like and share counts",""],["language","Language",""],["accessibility","Accessibility",""]]],["ABOUT AND SUPPORT",[["help","Help",""],["about","About Nodemia",""],["terms","Terms of use",""],["policy","Privacy information",""]]],["YOUR DATA",[["export","Export your data",""]]]];const titles=Object.fromEntries(groups.flatMap(g=>g[1].map(r=>[r[0],r[1]])));if(sub==="appearance")return <div className="nd-page nd-settings-page nd-appearance-page"><Header title="Appearance" onBack={()=>go("/settings")}/><p>Choose the appearance used throughout Nodemia.</p><fieldset className="nd-appearance-options"><legend className="sr-only">Appearance</legend>{[["system","System","Follow your device setting"],["light","Light","Use the light theme"],["dark","Dark","Use the dark theme"]].map(([value,label,detail])=><label key={value} className={"nd-appearance-option"+(appearance===value?" is-selected":"")}><input type="radio" name="nodemia-theme" value={value} checked={appearance===value} onChange={()=>{try{window.localStorage.setItem("nodemia.theme",value);window.localStorage.setItem("nodemia.appearance",value);}catch(error){}setAppearance(value);}}/><span><b>{label}</b><small>{detail}</small></span></label>)}</fieldset></div>;if(sub==="profile")return <div className="nd-page nd-settings-page nd-edit-profile-settings">
+  function Settings(){const sub=route.split("/")[2];const groups=[["DISPLAY",[[ "desktop-mode","Desktop mode","Choose how this device opens Nodemia" ]]],["PREFERENCES",[["appearance","Appearance","Light or dark mode"]]],["YOUR ACCOUNT",[["account","Nodemia Account","Password, security, personal details"],["privacy","Profile privacy","Public"],["close-friends","Close friends",String(createCloseFriends.length)]]],["HOW YOU USE NODEMIA",[["saved","Saved",""],["drafts","Drafts",String(postDrafts.length)],["scheduled","Scheduled",String(scheduledPosts.length)],["activity","Your activity",""],["notifications","Notifications",""],["ai-assistant","AI assistant",activeFeed]]],["YOUR INSIGHTS AND TOOLS",[["studio","Professional dashboard",""],["catalogue","Catalogue manager",""],["cart","Cart",String(cart.length)],["orders","Orders",String(orders.length)],["bookings","Bookings",String(bookings.length)],["analytics","Analytics",""],["publish","Publishing and domains",""],["domain","Domain",""],["connected-apps","Connected apps",""]]],["WHO CAN SEE YOUR CONTENT",[["privacy","Privacy",""],["followers","Followers",String(followerHandles.length)],["following","Following",String(Object.values(following).filter(Boolean).length)],["muted","Muted topics",String(mutedTopics.length)]]],["WHAT YOU SEE",[["favourites","Favourites",""],["content","Content preferences",""],["counts","Like and share counts",""],["language","Language",""],["accessibility","Accessibility",""]]],["ABOUT AND SUPPORT",[["help","Help",""],["about","About Nodemia",""],["terms","Terms of use",""],["policy","Privacy information",""]]],["YOUR DATA",[["storage","Media storage","Usage, savings and quality"],["export","Export your data",""]]]];const titles=Object.fromEntries(groups.flatMap(g=>g[1].map(r=>[r[0],r[1]])));if(sub==="storage"){
+      const usedBytes=mediaItems.reduce((sum,item)=>sum+Number(item.storedBytes||item.bytes||item.file?.size||0),0);
+      const originalBytes=mediaItems.reduce((sum,item)=>sum+Number(item.originalBytes||item.file?.size||item.bytes||0),0);
+      const savedBytes=Math.max(0,originalBytes-usedBytes);
+      const quotaPercent=Math.min(100,mediaStorageQuota?usedBytes/mediaStorageQuota*100:0);
+      const formatBytes=value=>{
+        const bytes=Math.max(0,Number(value)||0);
+        if(bytes<1024)return bytes+" B";
+        const units=["KB","MB","GB","TB"];
+        let amount=bytes/1024,index=0;
+        while(amount>=1024&&index<units.length-1){amount/=1024;index+=1;}
+        return amount.toFixed(amount>=100?0:amount>=10?1:2)+" "+units[index];
+      };
+      const runMigration=async(dryRun)=>{
+        if(mediaMigrationBusy)return;
+        setMediaMigrationBusy(true);
+        try{
+          const report=await migrateLegacyMedia(supabase,{
+            dryRun,
+            onWake:()=>notify("Waking up the server…"),
+            onLog:event=>console.info("[Nodemia media migration]",event)
+          });
+          setMediaMigrationReport(report);
+          if(!dryRun&&report.migrated.length){
+            const migratedById=new Map(report.migrated.map(item=>[String(item.id),item]));
+            setMediaItems(rows=>rows.map(item=>{
+              const migrated=migratedById.get(String(item.id));
+              return migrated?{...item,...migrated,file:migrated.status==="ready"?null:item.file,uploadFailed:false}:item;
+            }));
+            setPostsAdded(rows=>rows.map(post=>{
+              const primary=migratedById.get(String(post.mediaItemId||""));
+              const items=Array.isArray(post.mediaItems)?post.mediaItems.map(item=>{
+                const migrated=migratedById.get(String(item.id||""));
+                return migrated?{...item,...migrated}:item;
+              }):post.mediaItems;
+              const first=items?.[0];
+              const statuses=items?.map(item=>item.status)||[];
+              const mediaStatus=statuses.includes("failed")?"failed":statuses.includes("processing")?"processing":primary?.status||post.mediaStatus;
+              return {...post,...(primary?{mediaId:primary.mediaId,mediaUrl:primary.url,mediaThumb:primary.thumb,mediaType:primary.type,mediaWidth:primary.width,mediaHeight:primary.height}:first?{mediaId:first.mediaId,mediaUrl:first.url,mediaThumb:first.thumb,mediaType:first.type,mediaWidth:first.width,mediaHeight:first.height}:{}),...(items?{mediaItems:items}:{}),...(mediaStatus?{mediaStatus,status:mediaStatus==="ready"?"published":post.status}: {})};
+            }));
+            setUserStories(rows=>rows.map(story=>{
+              const migrated=migratedById.get(String(story.mediaItemId||""));
+              return migrated?{...story,mediaId:migrated.mediaId,mediaUrl:migrated.url,mediaThumb:migrated.thumb,mediaType:migrated.type,mediaStatus:migrated.status}:story;
+            }));
+          }
+          if(dryRun)notify(report.candidates+" legacy media item(s) can be migrated.");
+          else notify(report.migrated.length+" migrated; "+report.failed.length+" need attention.");
+        }catch(error){notify(error.message||"Media migration failed.");}
+        finally{setMediaMigrationBusy(false);}
+      };
+      return <div className="nd-page nd-settings-page">
+        <Header title="Media storage" subtitle="Usage, compression and local media migration." onBack={()=>go("/settings")}/>
+        <Card>
+          <Title title="Storage usage"/>
+          <div className="nd-stat-grid">
+            <div><small>Stored</small><b>{formatBytes(usedBytes)}</b></div>
+            <div><small>Original media</small><b>{formatBytes(originalBytes)}</b></div>
+            <div><small>Estimated savings</small><b>{formatBytes(savedBytes)}</b></div>
+            <div><small>Account quota</small><b>{formatBytes(mediaStorageQuota)}</b></div>
+          </div>
+          <progress max="100" value={quotaPercent} aria-label={"Media storage used "+Math.round(quotaPercent)+" percent"}/>
+          <small>{Math.round(quotaPercent)}% of the configured quota used</small>
+          {quotaPercent>=80?<Callout warning>Media storage is nearing its quota. Remove unused media or switch to Data saver before uploading more.</Callout>:null}
+        </Card>
+        <Card>
+          <Title title="Upload quality"/>
+          <p>Choose the image size and compression level used for new uploads.</p>
+          <fieldset className="nd-appearance-options">
+            <legend className="sr-only">Media upload quality</legend>
+            {[
+              ["Standard","Balanced quality · up to 1440 px"],
+              ["High","Higher detail · up to 2048 px"],
+              ["Data saver","Smaller uploads · up to 1080 px"]
+            ].map(([value,detail])=><label key={value} className={"nd-appearance-option"+(mediaQuality===value?" is-selected":"")}>
+              <input type="radio" name="nodemia-media-quality" value={value} checked={mediaQuality===value} onChange={()=>{
+                try{localStorage.setItem("nodemia.media.quality",value);}catch(error){}
+                setMediaQuality(value);
+              }}/>
+              <span><b>{value}</b><small>{detail}</small></span>
+            </label>)}
+          </fieldset>
+        </Card>
+        <Card>
+          <Title title="Legacy media migration"/>
+          <p>Preview first. Local originals are retained until the remote media record is verified; failed migrations keep the local copy.</p>
+          {mediaMigrationReport?<p>Last run: {mediaMigrationReport.candidates} candidate(s), {formatBytes(mediaMigrationReport.bytes)}. Migrated: {mediaMigrationReport.migrated.length}. Failed: {mediaMigrationReport.failed.length}.</p>:null}
+          <div className="nd-inline-actions">
+            <Button variant="outline" disabled={mediaMigrationBusy} onClick={()=>runMigration(true)}>Preview migration</Button>
+            <Button disabled={mediaMigrationBusy} onClick={()=>runMigration(false)}>{mediaMigrationBusy?"Migrating…":"Migrate verified media"}</Button>
+          </div>
+          {mediaMigrationReport?.failed?.length?<Callout warning>{mediaMigrationReport.failed.length} item(s) were not migrated. Their local originals were kept. See the browser console for the migration log.</Callout>:null}
+        </Card>
+      </div>;
+    }if(sub==="appearance")return <div className="nd-page nd-settings-page nd-appearance-page"><Header title="Appearance" onBack={()=>go("/settings")}/><p>Choose the appearance used throughout Nodemia.</p><fieldset className="nd-appearance-options"><legend className="sr-only">Appearance</legend>{[["system","System","Follow your device setting"],["light","Light","Use the light theme"],["dark","Dark","Use the dark theme"]].map(([value,label,detail])=><label key={value} className={"nd-appearance-option"+(appearance===value?" is-selected":"")}><input type="radio" name="nodemia-theme" value={value} checked={appearance===value} onChange={()=>{try{window.localStorage.setItem("nodemia.theme",value);window.localStorage.setItem("nodemia.appearance",value);}catch(error){}setAppearance(value);}}/><span><b>{label}</b><small>{detail}</small></span></label>)}</fieldset></div>;if(sub==="profile")return <div className="nd-page nd-settings-page nd-edit-profile-settings">
     <Header title="Edit profile" onBack={()=>go("/profile")}/>
     <div className="nd-settings-two-column nd-edit-profile-layout">
       <main className="nd-settings-detail nd-profile-edit-container">
