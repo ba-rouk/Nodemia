@@ -25,7 +25,14 @@ create unique index if not exists media_owner_hash_idx
   where sha256 is not null and status <> 'deleted';
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('nodemia-media', 'nodemia-media', true, 524288000, null)
+values (
+  'nodemia-media', 'nodemia-media', true, 524288000,
+  array[
+    'image/jpeg','image/png','image/webp','image/gif','image/avif',
+    'image/svg+xml','image/heic','image/heif',
+    'video/mp4','video/webm','video/quicktime','video/x-m4v'
+  ]::text[]
+)
 on conflict (id) do update
 set public = excluded.public,
     file_size_limit = excluded.file_size_limit,
@@ -100,6 +107,7 @@ declare
   v_used bigint;
   v_batch_count integer;
   v_variant jsonb;
+  v_account_quota_bytes bigint := 2147483648;
 begin
   if v_owner is null
      or (auth.role() <> 'service_role' and auth.uid() is distinct from v_owner) then
@@ -108,7 +116,7 @@ begin
   if p_kind not in ('image','video') then raise exception 'Unsupported media kind'; end if;
   if p_id is null or length(p_id) < 3 or length(p_id) > 128 then raise exception 'Invalid media id'; end if;
   if p_bytes_original <= 0 or p_reserved_bytes <= 0 then raise exception 'Invalid media byte count'; end if;
-  if p_quota_bytes < 1 or p_quota_bytes > 1099511627776 then raise exception 'Invalid storage quota'; end if;
+  if p_quota_bytes <> v_account_quota_bytes then raise exception 'Invalid storage quota'; end if;
   if coalesce(p_batch_id,'') = '' then raise exception 'A media batch id is required'; end if;
   if split_part(coalesce(p_object_key,''),'/',1) <> 'media'
      or split_part(p_object_key,'/',2) <> v_owner::text then
@@ -145,7 +153,7 @@ begin
       ),0) into v_used
       from public.media m
       where m.owner_id = v_owner and m.status <> 'deleted' and m.id <> v_existing.id;
-      if v_used + p_reserved_bytes > p_quota_bytes then raise exception 'Account media quota exceeded'; end if;
+      if v_used + p_reserved_bytes > v_account_quota_bytes then raise exception 'Account media quota exceeded'; end if;
       update public.media m set
         status = 'uploading',
         mime = p_mime,
@@ -179,7 +187,7 @@ begin
     ),0) into v_used
     from public.media m
     where m.owner_id = v_owner and m.status <> 'deleted';
-    if v_used + p_reserved_bytes > p_quota_bytes then raise exception 'Account media quota exceeded'; end if;
+    if v_used + p_reserved_bytes > v_account_quota_bytes then raise exception 'Account media quota exceeded'; end if;
     update public.media m set
       status = 'uploading', mime = p_mime, bytes_original = p_bytes_original,
       bytes_stored = 0, bytes_reserved = p_reserved_bytes, sha256 = p_sha256,
@@ -202,7 +210,7 @@ begin
       then m.bytes_reserved else coalesce(m.bytes_stored,0) end
   ),0) into v_used
   from public.media m where m.owner_id = v_owner and m.status <> 'deleted';
-  if v_used + p_reserved_bytes > p_quota_bytes then raise exception 'Account media quota exceeded'; end if;
+  if v_used + p_reserved_bytes > v_account_quota_bytes then raise exception 'Account media quota exceeded'; end if;
 
   insert into public.media(
     id,owner_id,kind,status,mime,bytes_original,bytes_stored,bytes_reserved,
