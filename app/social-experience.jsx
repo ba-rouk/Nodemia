@@ -1613,7 +1613,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
         const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
         if(Number(file.size)>maxBytes){
-          const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 500 MB or smaller.");
+          const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 50 MB or smaller.");
           error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
           throw error;
         }
@@ -1697,7 +1697,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         console.error("Nodemia media selection failed:",error);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
-          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 500 MB or smaller.":
+          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
           error?.message||"Can't read this file";
