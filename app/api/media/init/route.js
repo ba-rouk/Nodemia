@@ -99,6 +99,11 @@ export async function POST(request) {
     const { data: existing, error } = await auth.supabase.from("media").select("*")
       .eq("id", record.id).eq("owner_id", auth.user.id).maybeSingle();
     if (error || !existing) return jsonError("The existing media record could not be loaded.", 500);
+    if (existing.status === "failed" && existing.kind === "image") {
+      const { error: resetError } = await admin.from("media").update({ status: "uploading", error: null }).eq("id", existing.id).eq("owner_id", auth.user.id);
+      if (resetError) return jsonError(resetError.message, 500);
+      existing.status = "uploading";
+    }
     if (existing.status === "uploading") {
       const uploads = [];
       try {
