@@ -110,7 +110,7 @@ function checkedKey(value: unknown) {
 }
 
 function publicBase(config: ReturnType<typeof storageConfig>) {
-  return config.publicBaseUrl || config.endpoint + "/" + config.bucket;
+  return config.publicBaseUrl;
 }
 
 function publicObjectUrl(config: ReturnType<typeof storageConfig>, key: string) {
@@ -139,6 +139,7 @@ Deno.serve(async request => {
   if (!config.accessKeyId) missing.push("application key ID");
   if (!config.secretAccessKey) missing.push("application key");
   if (!config.region) missing.push("region");
+  if (!config.publicBaseUrl) missing.push("public media base URL");
   if (missing.length) {
     return json({
       error: "Backblaze secrets are missing: " + missing.join(", ") + ". Add the B2 values to Supabase Edge Function secrets using BACKBLAZE_* or B2_* names.",
