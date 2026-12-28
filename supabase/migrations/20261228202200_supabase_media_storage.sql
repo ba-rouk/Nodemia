@@ -26,7 +26,7 @@ create unique index if not exists media_owner_hash_idx
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
-  'nodemia-media', 'nodemia-media', true, 524288000,
+  'nodemia-media', 'nodemia-media', true, 52428800,
   array[
     'image/jpeg','image/png','image/webp','image/gif','image/avif',
     'image/svg+xml','image/heic','image/heif',
@@ -107,7 +107,7 @@ declare
   v_used bigint;
   v_batch_count integer;
   v_variant jsonb;
-  v_account_quota_bytes bigint := 2147483648;
+  v_account_quota_bytes bigint := 268435456;
 begin
   if v_owner is null
      or (auth.role() <> 'service_role' and auth.uid() is distinct from v_owner) then
