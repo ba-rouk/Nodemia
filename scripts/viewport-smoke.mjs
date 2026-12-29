@@ -78,10 +78,11 @@ async function assertProfileThemeContrast(page, expectedTheme) {
       profileBio:profileBio?.textContent?.trim()||"",
       bioWhiteSpace:profileBio?getComputedStyle(profileBio).whiteSpace:"",
       moodBoardsVisible:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),
+      moodBoardCount:panel?.querySelectorAll(".nr-mood").length||0,
       themeTextColor:getComputedStyle(panel).color
     };
   });
-  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||audit.moodBoardsVisible)
+  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||!audit.moodBoardsVisible||audit.moodBoardCount!==4)
     throw new Error("Profile content/theme styling does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
 }
 
