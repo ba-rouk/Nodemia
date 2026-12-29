@@ -78,10 +78,11 @@ async function assertProfileThemeContrast(page, expectedTheme) {
       profileBio:profileBio?.textContent?.trim()||"",
       bioWhiteSpace:profileBio?getComputedStyle(profileBio).whiteSpace:"",
       moodBoardsVisible:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),
+      moodBoardCount:panel?.querySelectorAll(".nr-mood").length||0,
       themeTextColor:getComputedStyle(panel).color
     };
   });
-  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||audit.moodBoardsVisible)
+  if(audit.theme!==expectedTheme||audit.headingContrast<4.5||audit.websiteContrast<4.5||audit.activeTabContrast<4.5||!audit.profileName||!audit.profileBio||audit.bioWhiteSpace!=="nowrap"||!audit.moodBoardsVisible||audit.moodBoardCount!==4)
     throw new Error("Profile content/theme styling does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
 }
 
@@ -764,10 +765,10 @@ try {
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
   const syncedProfile=await desktopPage.evaluate(()=>{
     const avatar=document.querySelector(".nr-profile-avatar img"),background=document.querySelector(".nr-profile-header-photo img"),stats=[...document.querySelectorAll(".nr-profile-stat")];
-    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",backgroundOpacity:background?Number(getComputedStyle(background).opacity):1,statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row")};
+    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",backgroundOpacity:background?Number(getComputedStyle(background).opacity):1,statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),moodBoardCount:document.querySelectorAll(".nr-profile-sheet-wide .nr-mood").length};
   });
-  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||syncedProfile.backgroundFilter!=="none"||!(syncedProfile.backgroundOpacity>0&&syncedProfile.backgroundOpacity<1)||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||syncedProfile.moodBoards)
-    throw new Error("Profile avatar backdrop, transparent stats or hidden mood boards are incorrect: "+JSON.stringify(syncedProfile));
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||syncedProfile.backgroundFilter!=="none"||!(syncedProfile.backgroundOpacity>0&&syncedProfile.backgroundOpacity<1)||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||!syncedProfile.moodBoards||syncedProfile.moodBoardCount!==4)
+    throw new Error("Profile avatar backdrop, transparent stats or four profile mood boards are incorrect: "+JSON.stringify(syncedProfile));
   await desktopPage.goto(baseURL+"/site/viewporttester",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-live-creator-page",{timeout:8000});
   if(await desktopPage.locator(".nd-creator-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
