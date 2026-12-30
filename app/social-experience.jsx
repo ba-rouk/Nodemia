@@ -763,15 +763,16 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const unit=post.priceUnit||post.unit||(post.type==="hotel"?"/ night":post.type==="product"?"/ unit":"");
   const hasRating=post.rating!==undefined&&post.rating!==null&&Number.isFinite(Number(post.rating))&&Number(post.rating)>0;
   const reviewCount=post.reviewCount||post.reviewsCount||post.ratingCount;
+  const detailLocation=post.location||post.venue||String(post.detail||"").split("·").slice(1).join("·").trim();
   const detailChips=[
     ...(Array.isArray(post.amenities)?post.amenities:[]),
     ...(Array.isArray(post.features)?post.features:[]),
     ...(post.stock!==undefined&&post.stock!==null?[String(post.stock)+" in stock"]:[]),
     ...(post.category?[post.category]:[]),
-    ...(post.location||post.venue?[post.location||post.venue]:[])
+    ...(detailLocation?[detailLocation]:[])
   ].map(value=>String(value||"").trim()).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index);
   const specs=String(post.specs||post.specification||"").trim();
-  const hasDetails=!!(post.description||post.detail||specs||detailChips.length||hasRating);
+  const hasDetails=!!(post.subtitle||post.description||post.detail||specs||detailChips.length||hasRating);
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
   const primaryByType={
     product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
@@ -860,7 +861,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
           {specs?<span>{specs}</span>:null}
         </div>:null}
         {detailChips.length?<div className="nd-post-detail-chips">{detailChips.map((chip,index)=><span key={chip+"-"+index}>{chip}</span>)}</div>:null}
-        {post.description?<p>{post.description}</p>:post.detail?<p>{post.detail}</p>:null}
+        {post.subtitle?<p>{post.subtitle}</p>:null}{post.description?<p>{post.description}</p>:post.detail&&!detailLocation?<p>{post.detail}</p>:null}
       </div></div>
     </section>:null}
     {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a key={tag.handle||tag} href={"#/u/"+encodeURIComponent(tag.handle||tag)}>@{tag.handle||tag}</a>)}</div>:null}
@@ -2586,7 +2587,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(a==="Check availability")openSheet("booking",{post:p,intent:"check"});
     else if(a==="Confirm booking")openSheet("booking",{post:p,intent:"book"});
     else if(a==="Get quote"||["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
-    else if(a==="Listen")askPost(p);
+    else if(a==="Listen"){if(p?.song?.url&&isSafeUrl(p.song.url,"https:"))window.open(p.song.url,"_blank","noopener,noreferrer");else askPost(p);}
     else openSheet("details",{post:p});
   }
   async function releaseMediaReference(id){
