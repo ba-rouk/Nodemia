@@ -75,16 +75,17 @@ function formatPostRelativeTime(createdAt, now) {
   const delta = (timestamp - now) / 1000;
   const absolute = Math.abs(delta);
   const units = [
-    ["year", 31536000],
-    ["month", 2592000],
-    ["week", 604800],
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-    ["second", 1]
+    ["y", 31536000],
+    ["mo", 2592000],
+    ["w", 604800],
+    ["d", 86400],
+    ["h", 3600],
+    ["m", 60],
+    ["s", 1]
   ];
   const [unit, seconds] = units.find(([, size]) => absolute >= size) || units[units.length - 1];
-  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(Math.round(delta / seconds), unit);
+  const amount = Math.max(1, Math.floor(absolute / seconds));
+  return delta > 0 ? "in " + amount + unit : amount + unit;
 }
 
 const PROFILE_PHOTO_SEED = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F28C28"/><stop offset="1" stop-color="#F5B50A"/></linearGradient><linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F5C42"/><stop offset="1" stop-color="#1F7A5C"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="500" cy="130" r="95" fill="#ffffff" opacity=".18"/><path d="M92 640c18-154 112-228 228-228s210 74 228 228" fill="url(#shirt)"/><ellipse cx="320" cy="278" rx="136" ry="160" fill="#8A5438"/><path d="M184 281c-28-152 51-219 148-219 104 0 158 76 129 223-28-47-58-82-117-94-66-14-106 18-160 90Z" fill="#17251e"/><path d="M268 309c15 12 30 18 52 18 22 0 38-6 53-18" fill="none" stroke="#542f25" stroke-width="12" stroke-linecap="round"/><circle cx="270" cy="261" r="10" fill="#17251e"/><circle cx="369" cy="261" r="10" fill="#17251e"/><path d="M278 368c24 26 64 28 88 0" fill="none" stroke="#fff1e3" stroke-width="12" stroke-linecap="round"/></svg>');
@@ -758,9 +759,9 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const mediaRatio=Number.isFinite(rawRatio)&&rawRatio>0?Math.min(2,Math.max(9/16,rawRatio)):(post.type==="product"&&!hasMediaSurface?1:4/5);
   const formatCount=value=>Math.max(0,Number(value)||0).toLocaleString("en-US");
   const title=String(post.title||post.headline||"").trim();
-  const subtitle=String(post.subtitle||"").trim();
+  const subtitle=String(post.subtitle||(post.type==="music"?(post.description||post.detail||""):"")).trim();
   const unit=post.priceUnit||post.unit||(post.type==="hotel"?"/ night":post.type==="product"?"/ unit":"");
-  const hasRating=Number.isFinite(Number(post.rating))&&Number(post.rating)>0&&Number(post.reviewCount||post.reviewsCount||post.ratingCount)>0;
+  const hasRating=post.rating!==undefined&&post.rating!==null&&Number.isFinite(Number(post.rating))&&Number(post.rating)>0;
   const reviewCount=post.reviewCount||post.reviewsCount||post.ratingCount;
   const detailChips=[
     ...(Array.isArray(post.amenities)?post.amenities:[]),
@@ -822,7 +823,6 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         <Avatar initials={post.initials} tone={post.tone} photo={post.creatorAvatar||post.avatar||post.profilePhoto} size="post"/>
         <div className="nd-post-who">
           <strong><a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")} aria-label={"Open "+post.account+" profile"}>{post.account}</a>{post.verified?<Verified/>:null}{relativeTime?<time> · {relativeTime}</time>:null}</strong>
-          {post.song?<button type="button" className="nd-post-song-link" onClick={()=>actionClick("listen","Listen")}><Icon name="play" size={13}/>{post.song.title||post.song.service||"Listen"} · {post.song.artist||post.song.service||"Audio"}</button>:null}
           {!isOwn?<button type="button" className={"nd-post-follow-pill"+(isFollowing?" is-following":"")} aria-label={(isFollowing?"Unfollow ":"Follow ")+post.account} aria-pressed={isFollowing} onClick={onFollow}>{isFollowing?"Following":"Follow"}</button>:null}
         </div>
         <button type="button" className="nd-post-media-dots" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>
@@ -856,7 +856,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       <h3 id={detailsId+"-heading"} className="nd-visually-hidden">{title||"Post details"}</h3>
       <div className="nd-post-details-clip"><div className="nd-post-details-inner">
         {(hasRating||specs)?<div className="nd-post-details-meta">
-          {hasRating?<div><strong>★ {Number(post.rating).toFixed(1)}</strong><span>· {formatCount(reviewCount)} reviews</span></div>:null}
+          {hasRating?<div><strong>★ {Number(post.rating).toFixed(1)}</strong>{Number(reviewCount)>0?<span>· {formatCount(reviewCount)} reviews</span>:null}</div>:null}
           {specs?<span>{specs}</span>:null}
         </div>:null}
         {detailChips.length?<div className="nd-post-detail-chips">{detailChips.map((chip,index)=><span key={chip+"-"+index}>{chip}</span>)}</div>:null}
