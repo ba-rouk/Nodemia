@@ -4355,3 +4355,13 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-chat-row.is-active {
   background: var(--bg) !important;
 }
+
+/* Keep the creator tile square at all responsive scales. */
+.nd-post-media-stage > .nd-post-head-overlay > .nd-avatar-post {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  flex: 0 0 44px !important;
+  transform: none !important;
+}
