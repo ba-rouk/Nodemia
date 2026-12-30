@@ -810,7 +810,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const pollTotal=pollCounts.reduce((sum,value)=>sum+value,0);
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
   const onFollow=()=>onAction?.(post,isFollowing?"Unfollow":"Follow");
-  const mediaHasOverlay=!!(title&&(hasPrice||subtitle));
+  const mediaHasOverlay=!!title;
   const showHeader=!hasPrice;
   const showTopScrim=showHeader||hasPrice;
   return <article className="nd-post-card" data-post-id={post.id}>
