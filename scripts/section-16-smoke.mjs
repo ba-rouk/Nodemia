@@ -107,7 +107,7 @@ try{
   if(!initiallyClosed.hidden||initiallyClosed.visibility!=="hidden"||initiallyClosed.height>1)
     throw new Error("Rating and business metadata must stay invisible until Details is clicked: "+JSON.stringify(initiallyClosed));
   await detailsButton.click();
-  await page.waitForFunction(()=>{const node=document.querySelector('.nd-post-card[data-post-id="kivu-lodge"] .nd-post-details');return !!node&&node.classList.contains("is-open")&&node.getBoundingClientRect().height>1;},{timeout:5000});
+  await page.waitForFunction(()=>{const node=document.querySelector('.nd-post-card[data-post-id="kivu-lodge"] .nd-post-details');return !!node&&node.classList.contains("is-open")&&node.getBoundingClientRect().height>1;},undefined,{timeout:5000});
   const openedDetails=await detailsPanel.evaluate(node=>({open:node.classList.contains("is-open"),hidden:node.getAttribute("aria-hidden")==="true",rating:node.querySelector(".nd-post-details-meta")?.textContent||"",height:node.getBoundingClientRect().height}));
   if(!openedDetails.open||openedDetails.hidden||openedDetails.height<=1||!openedDetails.rating.includes("4.8"))
     throw new Error("Clicking Details must reveal the rating and other business information: "+JSON.stringify(openedDetails));
