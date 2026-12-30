@@ -4318,3 +4318,40 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-toast {background:var(--surface-3);border-color:var(--border);color:var(--text);font-size:0.75rem;font-weight:500}
 :root[data-theme="light"] .nd-toast {background:var(--surface-2)}
 @media(prefers-reduced-motion:reduce){.nd-toast{transition:none}}
+
+/* Final post, navigation and Chats surface refinements */
+.nd-post-card,
+.nd-post-card + .nd-post-card {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+}
+
+.nd-unified-bottom-nav button,
+.nd-unified-bottom-nav button.is-active {
+  color: var(--text-soft) !important;
+}
+
+.nd-unified-bottom-nav button svg,
+.nd-unified-bottom-nav button.is-active svg {
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.9 !important;
+}
+
+.nd-chats-head {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+}
+
+.nd-chats-head > .nd-chat-cluster {
+  grid-column: 2;
+  justify-self: center !important;
+  align-self: center;
+  margin-inline: auto;
+}
+
+.nd-chat-list,
+.nd-chat-row,
+.nd-chat-row:hover,
+.nd-chat-row.is-active {
+  background: var(--bg) !important;
+}
