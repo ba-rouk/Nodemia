@@ -1195,6 +1195,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
+  const [chatSearchOpen,setChatSearchOpen]=useState(false);
   const attachmentThreadRef=useRef("");
   const chatAttachmentsRef=useRef([]);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
@@ -3240,7 +3241,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Messages({listOnly=false}={}){
-    const [chatSearchOpen,setChatSearchOpen]=useState(false);
     const showStoryTray=chatStoryVisible;
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
     const expand=()=>{setChatStoriesExpanded(true);setProgress(1);};
