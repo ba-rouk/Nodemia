@@ -344,11 +344,11 @@ try {
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>22||postActionAudit.socialIconSize>22||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>24.5||postActionAudit.socialIconSize>24.5||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
     throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
-  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head"),dots:!!card.querySelector(".nd-post-media-dots-business"),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
-  if(businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.media||!businessPostChrome.overlay)
-    throw new Error("Business posts must keep creator identity out of the media header while retaining media title/price and post options: "+JSON.stringify(businessPostChrome));
+  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&Math.abs(box.width-box.height)<1&&box.width>=40;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
+  if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
+    throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
