@@ -772,11 +772,10 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     ...(detailLocation?[detailLocation]:[])
   ].map(value=>String(value||"").trim()).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index);
   const specs=String(post.specs||post.specification||"").trim();
-  const hasDetails=!!(post.subtitle||post.description||post.detail||specs||detailChips.length||hasRating);
   const compactCaptionText=value=>normalizeSearch(String(value||"")).replace(/[^a-z0-9]/g,"");
   const titleKey=compactCaptionText(title);
   const priceDigits=hasPrice?String(Number(post.price)).replace(/\D/g,""):"";
-  const captionForDescription=String(post.caption||"").split(/\r?\n/).filter(line=>{
+  const stripMediaDuplicates=value=>String(value||"").split(/\r?\n/).filter(line=>{
     const trimmed=line.trim();
     if(!trimmed)return true;
     const lineKey=compactCaptionText(trimmed);
@@ -791,6 +790,10 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     }
     return true;
   }).join("\n").trim();
+  const captionForDescription=stripMediaDuplicates(post.caption);
+  const descriptionForDetails=stripMediaDuplicates(post.description);
+  const detailForDetails=stripMediaDuplicates(post.detail);
+  const hasDetails=!!(post.subtitle||descriptionForDetails||detailForDetails||specs||detailChips.length||hasRating);
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
   const primaryByType={
     product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
@@ -879,7 +882,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
           {specs?<span>{specs}</span>:null}
         </div>:null}
         {detailChips.length?<div className="nd-post-detail-chips">{detailChips.map((chip,index)=><span key={chip+"-"+index}>{chip}</span>)}</div>:null}
-        {post.subtitle?<p>{post.subtitle}</p>:null}{post.description?<p>{post.description}</p>:post.detail&&!detailLocation?<p>{post.detail}</p>:null}
+        {post.subtitle?<p>{post.subtitle}</p>:null}{descriptionForDetails?<p>{descriptionForDetails}</p>:detailForDetails&&!detailLocation?<p>{detailForDetails}</p>:null}
       </div></div>
     </section>:null}
     {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a key={tag.handle||tag} href={"#/u/"+encodeURIComponent(tag.handle||tag)}>@{tag.handle||tag}</a>)}</div>:null}
