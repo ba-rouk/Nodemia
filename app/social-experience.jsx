@@ -778,6 +778,8 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const subtitle=String(post.subtitle||(post.type==="music"?(post.description||post.detail||""):"")).trim();
   const unit=post.priceUnit||post.unit||(post.type==="hotel"?"/ night":post.type==="product"?"/ unit":"");
   const caption=stripPostOverlayCopy(post.caption,title,post.price,unit);
+  const description=stripPostOverlayCopy(post.description,title,post.price,unit);
+  const detailDescription=stripPostOverlayCopy(post.detail,title,post.price,unit);
   const hasRating=post.rating!==undefined&&post.rating!==null&&Number.isFinite(Number(post.rating))&&Number(post.rating)>0;
   const reviewCount=post.reviewCount||post.reviewsCount||post.ratingCount;
   const detailLocation=post.location||post.venue||String(post.detail||"").split("·").slice(1).join("·").trim();
@@ -789,7 +791,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     ...(detailLocation?[detailLocation]:[])
   ].map(value=>String(value||"").trim()).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index);
   const specs=String(post.specs||post.specification||"").trim();
-  const hasDetails=!!(post.subtitle||post.description||post.detail||specs||hasRating||detailLocation||(Array.isArray(post.amenities)&&post.amenities.length)||(Array.isArray(post.features)&&post.features.length)||(post.stock!==undefined&&post.stock!==null));
+  const hasDetails=!!(post.subtitle||description||detailDescription||specs||hasRating||detailLocation||(Array.isArray(post.amenities)&&post.amenities.length)||(Array.isArray(post.features)&&post.features.length)||(post.stock!==undefined&&post.stock!==null));
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
   const primaryByType={
     product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
@@ -878,7 +880,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
           {specs?<span>{specs}</span>:null}
         </div>:null}
         {detailChips.length?<div className="nd-post-detail-chips">{detailChips.map((chip,index)=><span key={chip+"-"+index}>{chip}</span>)}</div>:null}
-        {post.subtitle?<p>{post.subtitle}</p>:null}{post.description?<p>{post.description}</p>:post.detail&&!detailLocation?<p>{post.detail}</p>:null}
+        {post.subtitle?<p>{post.subtitle}</p>:null}{description?<p>{description}</p>:detailDescription&&!detailLocation?<p>{detailDescription}</p>:null}
       </div></div>
     </section>:null}
     {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a key={tag.handle||tag} href={"#/u/"+encodeURIComponent(tag.handle||tag)}>@{tag.handle||tag}</a>)}</div>:null}
@@ -4520,7 +4522,7 @@ function PublicSite({handle:publicHandle,onChat}){
   return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded||sheet?.kind==="menu"?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
-    {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={24} filled={active}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
+    {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={icon} size={24}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
     {overlayRoot?createPortal(<>
       {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
       {popoverMenu?<MenuPopover menu={popoverMenu} onClose={closeMenu}/>:null}
