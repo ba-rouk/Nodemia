@@ -5230,3 +5230,51 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
  html[data-shell="desktop"] .nr-home-page .nr-site-header {display:block!important;width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;margin-inline:auto!important}
  html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips {width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;margin-inline:auto!important}
 }
+
+
+/* Follow-up visual polish: borderless feed items, media chrome, chat surfaces and icons. */
+.nd-post-card,
+.nd-post-card + .nd-post-card,
+.nd-app-shell .nd-post-card,
+.nd-app-shell .nd-post-card + .nd-post-card {
+  border-top:0!important;
+  border-bottom:0!important;
+}
+.nd-post-media-detail {left:8px!important;}
+.nd-post-details[hidden] {display:none!important;}
+
+.nd-app-shell .nd-unified-bottom-nav>button,
+.nd-app-shell .nd-unified-bottom-nav>button.is-active {
+  color:var(--text)!important;
+  background:transparent!important;
+}
+.nd-app-shell .nd-unified-bottom-nav>button svg.icon {width:26px!important;height:26px!important;}
+.nd-app-shell .nd-desktop-sidebar nav>button svg.icon,
+.nd-app-shell .nd-sidebar-bottom-link svg.icon {width:22px!important;height:22px!important;}
+.nd-app-shell .nd-screen-header svg.icon,
+.nd-app-shell .nd-thread-head>button svg.icon,
+.nd-app-shell .nd-header-action svg.icon,
+.nd-app-shell .nd-top-icon svg.icon {width:24px!important;height:24px!important;}
+.nd-app-shell .nd-post-media-dots svg.icon {width:22px!important;height:22px!important;}
+.nd-app-shell .nd-post-social-actions button svg.icon {width:22px!important;height:22px!important;}
+.nd-app-shell .nd-post-category-actions .nd-action-icon:not(.is-text-only) svg.icon {width:22px!important;height:22px!important;}
+.nd-app-shell .nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg.icon {width:24px!important;height:24px!important;}
+.nd-app-shell .nr-reel-action-rail>button svg.icon {width:26px!important;height:26px!important;}
+.nd-app-shell .nd-post-media-carousel .icon {width:24px!important;height:24px!important;}
+
+.nd-app-shell .nd-messages-page,
+.nd-app-shell .nd-messages-page .nd-chat-list-pane,
+.nd-app-shell .nd-messages-page .nd-chat-list,
+.nd-app-shell .nd-messages-page .nd-chat-list .nd-chat-row,
+.nd-app-shell .nd-messages-page .nd-chat-row:is(:hover,:active,.is-active) {
+  background:var(--bg)!important;
+}
+.nd-app-shell .nd-chats-head {position:relative!important;width:100%!important;}
+.nd-app-shell .nd-chats-head>.nd-chat-cluster {
+  position:absolute!important;
+  top:50%!important;
+  left:50%!important;
+  transform:translate(-50%,-50%)!important;
+  width:8.1rem!important;
+  margin:0!important;
+}
