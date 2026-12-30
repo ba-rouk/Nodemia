@@ -122,10 +122,11 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .nd-feed-modes { position:sticky; z-index:9; top:calc(62px + env(safe-area-inset-top)); gap:7px; padding:10px 13px; background:rgba(255,255,255,.96); }
 .nd-feed-modes .nd-chip { min-height:33px; padding:0 12px; font-size:0.6875rem; }
 .nd-add-mode { width:34px; height:34px; flex:0 0 34px; border:1px dashed #A7BDB0; border-radius:50%; background:#fff; color:var(--nd-green); font-size:1.25rem; }
-.nd-post-card { margin:0 0 11px; padding:13px 0 14px; border-bottom:1px solid #EDF2EE; background:#fff; }
-.nd-post-head { display:flex; min-height:48px; align-items:center; gap:9px; padding:0 13px 10px; }
-.nd-post-who { display:flex; min-width:0; flex:1; flex-direction:column; gap:4px; }
-.nd-post-who strong { overflow:hidden; color:var(--nd-ink); font-size:0.8125rem; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.nd-post-card { width:100%; min-width:0; margin:0; padding:12px 14px 16px; border:0; border-radius:0; background:transparent; box-shadow:none; }
+.nd-post-card + .nd-post-card { border-top:1px solid var(--divider); }
+.nd-post-head { display:flex; min-width:0; align-items:center; gap:8px; padding:0; }
+.nd-post-who { display:flex; min-width:0; flex:1; flex-direction:row; align-items:center; flex-wrap:wrap; gap:6px; }
+.nd-post-who strong { display:inline-flex; min-width:0; align-items:center; gap:5px; overflow:hidden; color:var(--on-media); font-size:0.875rem; font-weight:600; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 4px rgba(0,0,0,.55); }
 .nd-post-who small { color:var(--nd-muted); font-size:0.625rem; }
 .nd-suggested-pill,.nd-storefront-pill { flex:0 0 auto; padding:6px 8px; border-radius:8px; font-size:0.625rem; font-weight:800; }
 .nd-suggested-pill { background:#F0F5F2; color:#64786D; }
@@ -166,13 +167,13 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .nd-post-extra strong { font-size:0.875rem; }
 .nd-post-extra span,.nd-post-extra p,.nd-post-extra small { margin:0; color:var(--nd-muted); font-size:0.75rem; }
 .nd-post-extra b { color:var(--nd-green); font-size:0.9375rem; }
-.nd-post-actions { display:flex; align-items:center; justify-content:space-between; padding:11px 15px 4px; }
-.nd-post-actions>div { display:flex; gap:22px; }
-.nd-post-actions button { display:flex; min-width:30px; min-height:36px; align-items:center; justify-content:center; gap:6px; padding:0; border:0; background:transparent; color:var(--nd-ink); font-size:0.75rem; font-weight:700; }
-.nd-post-actions button.is-liked { color:#D94B4B; }
+.nd-post-actions { display:flex; min-width:0; align-items:center; justify-content:space-between; padding:12px 2px 6px; }
+.nd-post-actions>div { display:flex; min-width:0; align-items:center; gap:16px; }
+.nd-post-actions button { display:inline-flex; min-width:44px; min-height:44px; align-items:center; justify-content:center; gap:5px; padding:0; border:0; background:transparent; color:var(--text-soft); font-size:0.8125rem; font-weight:500; }
+.nd-post-actions button.is-liked { color:var(--like); }
 .nd-post-actions button.is-saved { color:var(--nd-green); }
-.nd-post-caption { margin:2px 15px 8px; color:#33483D; font-size:0.8125rem; line-height:1.5; }
-.nd-post-caption strong { color:var(--nd-ink); font-weight:800; }
+.nd-post-caption { display:-webkit-box; margin:0; padding:0; overflow:hidden; color:var(--text); font-size:0.84375rem; font-weight:400; line-height:1.375; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.nd-post-caption strong { color:var(--text); font-weight:700; }
 .nd-transaction-actions { padding:3px 13px 0; }
 .nd-transaction-primary { display:flex; width:100%; min-height:43px; align-items:center; justify-content:space-between; padding:0 14px; border:0; border-radius:11px; background:var(--nd-green); color:#fff; font-size:0.8125rem; font-weight:800; }
 .nd-transaction-primary b { font-size:1.1875rem; }
@@ -2437,7 +2438,7 @@ body { font-size: 0.875rem; }
 .nd-post-who strong { font-size:0.9375rem; font-weight:650; line-height:1.35; letter-spacing:0; }
 .nd-post-actions { display:flex; width:100%; min-width:0; align-items:center; justify-content:space-between; gap:5px; padding:5px 13px 4px; }
 .nd-post-actions > .nd-post-social-actions { display:flex; flex:0 0 auto; align-items:center; gap:6px; min-width:0; }
-.nd-post-social-actions button { min-width:30px; min-height:36px; gap:4px; }
+.nd-post-social-actions button { min-width:44px; min-height:44px; gap:5px; }
 .nd-post-actions > .nd-transaction-actions { display:flex; width:auto; min-width:0; flex:1 1 auto; align-items:center; justify-content:flex-end; flex-wrap:nowrap; gap:4px; margin:0; padding:0 !important; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
 .nd-post-actions > .nd-transaction-actions::-webkit-scrollbar { display:none; }
 .nd-post-actions .nd-transaction-chip { min-width:0; min-height:36px; flex:0 0 auto; padding:0 8px; border:0; border-radius:999px; background:#EDEEF0; color:#26352D; font-size:0.6875rem; font-weight:750; white-space:nowrap; }
@@ -2475,10 +2476,7 @@ body { font-size: 0.875rem; }
   line-height: 1.35;
   font-weight: 650;
 }
-.nd-post-actions {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
+.nd-post-actions { flex-wrap:wrap; overflow:visible; }
 .nd-post-actions > .nd-post-social-actions {
   flex: 0 0 auto;
 }
@@ -2504,17 +2502,7 @@ body { font-size: 0.875rem; }
 
 
 /* Feed post alignment: media, one shared engagement/commerce row, then caption. */
-.nd-post-actions {
-  display: flex;
-  min-width: 0;
-  min-height: 52px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 13px 3px;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
+.nd-post-actions { display:flex; width:100%; min-width:0; min-height:0; align-items:center; justify-content:space-between; gap:12px; padding:12px 2px 6px; flex-wrap:wrap; overflow:visible; }
 .nd-post-actions > .nd-post-social-actions {
   display: flex;
   flex: 0 0 auto;
@@ -3769,7 +3757,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 
 /* Section 14: media-less posts retain an ordinary in-card identity row. */
 .nd-avatar > img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
-.nd-post-media-stage.is-text-only { overflow: visible; background: var(--nd-white); }
+.nd-post-media-stage.is-text-only { position:relative; overflow:hidden; background:var(--surface-2); border-radius:16px; }
 .nd-post-head-inline { position: relative; inset: auto; min-height: 58px; padding: 10px 14px; color: var(--nd-ink); background: transparent; }
 .nd-post-head-inline .nd-post-who strong { color: var(--nd-ink); text-shadow: none; font-size: 0.9375rem; font-weight: 650; }
 .nd-post-head-inline .nd-post-who small { color: var(--nd-muted); text-shadow: none; font-size: 0.8125rem; }
@@ -3883,9 +3871,9 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-app-shell button:focus-visible,.nd-app-shell input:focus-visible,.nd-app-shell textarea:focus-visible,.nd-app-shell select:focus-visible {
   outline:2px solid var(--nd-orange); outline-offset:3px;
 }
-.nd-post-card { background:var(--nd-post-bg); border-color:var(--nd-divider); }
-.nd-post-media-stage,.nd-post-media-stage.is-text-only { background:var(--nd-media-matte); }
-.nd-post-details,.nd-post-actions,.nd-post-likes-line,.nd-post-caption,.nd-post-comments-link,.nd-post-relative-time { background:var(--nd-details-bg); }
+.nd-post-card { background:transparent; border:0; border-radius:0; box-shadow:none; }
+.nd-post-media-stage,.nd-post-media-stage.is-text-only { background:var(--surface-2); border-radius:16px; overflow:hidden; }
+.nd-post-details,.nd-post-actions,.nd-post-likes-line,.nd-post-caption,.nd-post-comments-link,.nd-post-relative-time { background:transparent; }
 .nd-product-details-below { display:flex; flex-direction:column; gap:5px; padding:7px 14px 10px; color:var(--nd-text-primary); }
 .nd-product-details-below strong { font-size:var(--font-size-subheading); font-weight:var(--font-weight-semibold); }
 .nd-product-details-below span { color:var(--nd-text-secondary); font-size:var(--font-size-body); line-height:1.4; }
