@@ -1362,8 +1362,8 @@ body { font-size: 0.875rem; }
   opacity: .42;
 }
 .nd-thread-page .nd-chat-composer .nd-composer-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 /* Keep these proportions on small phones and wide mobile/tablet layouts */
