@@ -830,8 +830,8 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
   const onFollow=()=>onAction?.(post,isFollowing?"Unfollow":"Follow");
   const mediaHasOverlay=!!title;
-  const showHeader=true;
-  const showTopScrim=true;
+  const showHeader=!hasPrice||hasMediaSurface;
+  const showTopScrim=showHeader||hasPrice;
   return <article className="nd-post-card" data-post-id={post.id}>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
       <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
@@ -845,6 +845,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         </div>
         <button type="button" className="nd-post-media-dots" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>
       </header>:null}
+      {hasPrice&&!hasMediaSurface?<button type="button" className="nd-post-media-dots nd-post-media-dots-business" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>:null}
       {mediaHasOverlay?<div className="nd-post-media-detail" aria-label="Post title and price">
         <strong>{title}</strong>
         {hasPrice?<div className="nd-post-media-price"><b><Money value={post.price}/></b>{unit?<span>{unit}</span>:null}</div>:subtitle?<span>{subtitle}</span>:null}
