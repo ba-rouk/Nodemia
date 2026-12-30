@@ -361,7 +361,7 @@ try {
   await detailsPanel.waitFor({state:"hidden",timeout:3000});
   const postChromeBorders=await productCard.evaluate(card=>({top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth}));
   if(postChromeBorders.top!=="0px"||postChromeBorders.bottom!=="0px")throw new Error("Post containers must not display top/bottom borders: "+JSON.stringify(postChromeBorders));
-  const captionText=(await productCard.locator(".nd-post-caption").innerText()).replace(/\\s+/g," ");
+  const captionText=(await productCard.locator(".nd-post-caption").innerText()).replace(/\s+/g," ");
   if(captionText.includes("Minimal Desk Lamp")||captionText.includes("75,000"))throw new Error("The media title/price must not be duplicated in the post description: "+captionText);
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
