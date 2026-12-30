@@ -5,10 +5,10 @@ import { createPortal } from "react-dom";
 import { icon as renderIcon } from "./icon-system";
 
 const ACTIONS = {
-  chat:["chat-dots","chat"], details:["info","details"], order:["shopping-bag","primary"], cart:["shopping-cart","violet"], buy:["shopping-bag","blue"],
-  check:["calendar-search","teal"], book:["calendar-check","primary"], appointment:["calendar-check","orange"],
+  chat:["chat-dots","chat"], details:["info","details"], order:["shopping-bag","violet"], cart:["shopping-cart","violet"], buy:["shopping-bag","blue"],
+  check:["calendar-search","teal"], book:["calendar-check","orange"], appointment:["calendar-check","orange"],
   register:["ticket","primary"], tickets:["ticket","indigo"], quote:["file-text","primary"], enrol:["graduation-cap","primary"],
-  explore:["compass","slate"], listen:["speaker-wave","listen"], spotify:["audio-lines","magenta"], youtubeMusic:["music-2","magenta"],
+  explore:["compass","slate"], listen:["speaker-wave","magenta"], spotify:["audio-lines","magenta"], youtubeMusic:["music-2","magenta"],
   appleMusic:["music","magenta"], soundcloud:["cloud","magenta"], youtube:["play-circle","red"], website:["globe","blue"],
   link:["link","slate"], call:["phone","lime"], whatsapp:["message-circle-more","teal"], directions:["navigation","amber"]
 };
