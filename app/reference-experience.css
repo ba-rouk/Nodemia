@@ -5376,8 +5376,10 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chats-head {
 }
 .nd-app-shell .nd-messages-page .nd-chats-head>.nd-header-icon-pill .icon-btn {
   display:grid!important;
-  width:36px!important;
+  width:34px!important;
+  min-width:34px!important;
   height:40px!important;
-  flex:0 0 36px!important;
+  min-height:40px!important;
+  flex:0 0 34px!important;
   place-items:center!important;
 }
