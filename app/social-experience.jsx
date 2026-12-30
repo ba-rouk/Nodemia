@@ -739,7 +739,7 @@ function CaptionText({value=""}){
 function stripPostOverlayCopy(value,title,price,unit){
   const text=String(value||"").trim();
   if(!text)return "";
-  const normalise=value=>String(value||"").normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").toLowerCase().trim();
+  const normalise=value=>String(value||"").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").toLowerCase().trim();
   const formattedPrice=Number(price)>0?Number(price).toLocaleString("en-US")+" RWF":String(price||"").trim();
   const candidates=[
     title,String(price||"").trim(),formattedPrice,
@@ -748,7 +748,7 @@ function stripPostOverlayCopy(value,title,price,unit){
     [title,formattedPrice].filter(Boolean).join(" · "),
     [title,formattedPrice].filter(Boolean).join(" | ")
   ].map(normalise).filter(Boolean);
-  const segments=text.split(/\\r?\\n+|(?<=\\s)[|•·—–](?=\\s)/g).map(segment=>segment.trim()).filter(Boolean);
+  const segments=text.split(/\r?\n+|(?<=\s)[|•·—–](?=\s)/g).map(segment=>segment.trim()).filter(Boolean);
   return segments.filter(segment=>!candidates.includes(normalise(segment))).join(" · ").trim();
 }
 function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
