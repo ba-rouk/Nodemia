@@ -5308,6 +5308,12 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chats-head {
   justify-self:center!important;
   width:8.1rem!important;
   margin:0!important;
+  transform:none!important;
+}
+.nd-app-shell.nd-reference-shell .nd-messages-page.is-expanded .nd-chat-list-pane>.nd-chats-head>.nd-chat-cluster {
+  opacity:0!important;
+  transform:scale(.72)!important;
+  pointer-events:none!important;
 }
 .nd-app-shell.nd-reference-shell .nd-chat-list-pane>.nd-chats-head>.nd-header-icon-pill {
   grid-column:3!important;
