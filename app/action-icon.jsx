@@ -5,16 +5,16 @@ import { createPortal } from "react-dom";
 import { icon as renderIcon } from "./icon-system";
 
 const ACTIONS = {
-  chat:["message-circle","green"], details:["info","slate"], cart:["shopping-cart","violet"], buy:["shopping-bag","blue"],
-  check:["calendar-search","teal"], book:["calendar-check","orange"], appointment:["calendar-check","orange"],
-  register:["ticket","indigo"], tickets:["ticket","indigo"], quote:["file-text","cyan"], enrol:["graduation-cap","amber"],
-  explore:["compass","slate"], listen:["headphones","magenta"], spotify:["audio-lines","magenta"], youtubeMusic:["music-2","magenta"],
+  chat:["chat-dots","chat"], details:["info","details"], order:["shopping-bag","primary"], cart:["shopping-cart","violet"], buy:["shopping-bag","blue"],
+  check:["calendar-search","teal"], book:["calendar-check","primary"], appointment:["calendar-check","orange"],
+  register:["ticket","primary"], tickets:["ticket","indigo"], quote:["file-text","primary"], enrol:["graduation-cap","primary"],
+  explore:["compass","slate"], listen:["speaker-wave","listen"], spotify:["audio-lines","magenta"], youtubeMusic:["music-2","magenta"],
   appleMusic:["music","magenta"], soundcloud:["cloud","magenta"], youtube:["play-circle","red"], website:["globe","blue"],
   link:["link","slate"], call:["phone","lime"], whatsapp:["message-circle-more","teal"], directions:["navigation","amber"]
 };
 const SHORT_ACTION_LABELS = {
-  chat:"Chat", details:"Details", cart:"Cart", buy:"Buy", check:"Check", book:"Book", appointment:"Book",
-  register:"Join", tickets:"Ticket", quote:"Quote", enrol:"Enrol", explore:"Course", listen:"Listen",
+  chat:"Chat", details:"Details", order:"Order", cart:"Cart", buy:"Buy", check:"Check", book:"Book", appointment:"Book",
+  register:"Register", tickets:"Ticket", quote:"Get quote", enrol:"Enrol", explore:"Course", listen:"Listen",
   spotify:"Listen", youtubeMusic:"Listen", appleMusic:"Listen", soundcloud:"Listen", youtube:"Watch",
   website:"Site", link:"Link", call:"Call", whatsapp:"Chat", directions:"Map"
 };
