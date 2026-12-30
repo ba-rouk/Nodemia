@@ -5232,7 +5232,7 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 .nr-profile-avatar img,.nr-story-tile-avatar,.nr-story-tile-open img {
   border-radius:12px!important;
 }
-.nr-site-header,.nr-chip-row.nr-sticky-chips {background:color-mix(in srgb,var(--bg) 95%,transparent)!important;backdrop-filter:blur(12px)}
+.nr-site-header,.nr-chip-row.nr-sticky-chips {background:color-mix(in srgb,var(--bg) 95%,var(--nd-literal-color-002))!important;backdrop-filter:blur(12px)}
 .nr-site-header-inner>.nr-home-create,.nr-site-header-inner>.nr-site-tools button,
 .nr-reel-desktop-header-actions button,.nr-reels-topbar button,.nr-reels-desktop-controls button {
   position:relative;
@@ -5247,13 +5247,13 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 .nr-reel-category-actions .nd-action-icon.is-text-only {
   position:relative;display:inline-flex!important;width:auto!important;min-width:44px!important;height:44px!important;min-height:44px!important;
   align-items:center!important;justify-content:center!important;padding:0!important;border:0!important;border-radius:0!important;
-  background:transparent!important;box-shadow:none!important;font-size:0.8125rem!important;font-weight:600!important;line-height:1!important;
+  background:var(--nd-literal-color-002)!important;box-shadow:none!important;font-size:0.8125rem!important;font-weight:600!important;line-height:1!important;
 }
 .nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text {font-size:0.8125rem!important;font-weight:600!important}
 .nr-reel-category-actions .nd-action-icon.is-text-only::after {position:absolute;inset:0;min-width:44px;min-height:44px;content:""}
 .nr-reel-category-actions .nd-action-icon:not(.is-text-only) {
   display:inline-grid!important;width:32px!important;min-width:32px!important;height:44px!important;min-height:44px!important;
-  flex:0 0 32px!important;place-items:center!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  flex:0 0 32px!important;place-items:center!important;padding:0!important;border:0!important;border-radius:0!important;background:var(--nd-literal-color-002)!important;
 }
 .nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg {width:22px!important;height:22px!important}
 .nr-reel-category-actions .nd-action-icon[data-tone="details"] {color:var(--act-details)!important}
