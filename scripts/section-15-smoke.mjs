@@ -70,7 +70,7 @@ try{
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Share',exact:true}).click();
-    const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-caption strong', {hasText:'Section 15 Tester'})}).first();
+    const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-head-overlay .nd-post-who strong', {hasText:'Section 15 Tester'})}).first();
     await card.waitFor({state:'visible',timeout:12000});
     const id=await card.getAttribute('data-post-id');
     if(!(await card.locator('.nd-post-media-detail').isVisible())||await card.locator('.nd-product-details-below').count())throw new Error('Business post must show only title and price on media.');
