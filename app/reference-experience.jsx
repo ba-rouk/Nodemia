@@ -250,23 +250,24 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   useEffect(() => {
     const item = reelItems[activeIndex];
-    if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
+    if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || expandedCaptionId || (paused[item.id] ?? false)) return;
     const timer = window.setTimeout(() => {
-      if (!document.hidden && !commentReel && !actionSheet && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
+      if (!document.hidden && !commentReel && !actionSheet && !expandedCaptionId && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
     }, 8000);
     return () => window.clearTimeout(timer);
-  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, expandedCaptionId, paused]);
 
   useEffect(() => {
     const item = reelItems[activeIndex];
-    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
+    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || expandedCaptionId || (paused[item.id] ?? false)) return;
     delete endedReelsRef.current[item.id];
     scrollTo(activeIndex + 1);
-  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, expandedCaptionId, paused]);
 
   useEffect(() => {
     const onKey = (event) => {
       if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
+      if (event.key === "Escape" && expandedCaptionId) { setExpandedCaptionId(""); return; }
       if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
       else if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
       else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
@@ -275,7 +276,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeIndex, muted, paused]);
+  }, [activeIndex, muted, paused, expandedCaptionId]);
 
   const share = item => onOpenShare?.({type:"reel",id:item.id,post:item});
   const addComment = (event) => {
