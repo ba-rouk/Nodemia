@@ -4143,7 +4143,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 /* Chat surfaces and text follow the selected application theme. */
 .nd-messages-page,.nd-thread-page,.nd-chat-desktop-thread {background:var(--bg);color:var(--text);}
 .nd-chat-list-pane {background:transparent;color:var(--text);border:0;border-radius:0;box-shadow:none;min-height:0;padding-top:0;padding-bottom:0;}
-.nd-chats-head {background:var(--surface)!important;color:var(--text)!important}
+.nd-chats-head {background:transparent;color:var(--text)}
 .nd-chats-head h1,.nd-chats-head .nd-icon-quiet {color:var(--text)!important}
 .nd-chats-head .nd-chat-cluster .nd-avatar {border-color:var(--surface)!important}
 .nd-chat-row {border:0;color:var(--text);background:transparent}
@@ -4183,7 +4183,8 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-messages-page .nd-chat-row:is(:hover,:active,.is-active),.nd-chat-list .nd-chat-row:is(:hover,:active,.is-active),.nd-chat-list-pane .nd-chat-row:is(:hover,:active,.is-active){background:var(--surface-3);border-radius:12px}
 .nd-messages-page .nd-chat-row strong,.nd-chat-list .nd-chat-row strong{color:var(--text)}
 .nd-messages-page .nd-chat-row small,.nd-messages-page .nd-chat-row time,.nd-chat-list .nd-chat-row small,.nd-chat-list .nd-chat-row time{color:var(--text-muted)!important}
-.nd-messages-page .nd-chats-head,.nd-messages-page .nd-thread-head{background:var(--surface)!important;color:var(--text)!important}
+.nd-messages-page .nd-chats-head{background:transparent;color:var(--text)}
+.nd-messages-page .nd-thread-head{background:var(--surface)!important;color:var(--text)!important}
 .nd-messages-page .nd-chats-head :is(h1,button,svg),.nd-messages-page .nd-thread-head :is(strong,button,svg){color:var(--text)!important}
 
 
