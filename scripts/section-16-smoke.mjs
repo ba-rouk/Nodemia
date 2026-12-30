@@ -73,7 +73,7 @@ try{
     const form=document.createElement("form");
     form.className="nd-chat-composer";
     const button=document.createElement("button");
-    button.className="nd-composer-icon";
+    button.className="nd-composer-icon nd-composer-attach";
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     button.appendChild(svg);form.appendChild(button);thread.appendChild(form);shell.appendChild(thread);
     document.body.appendChild(shell);
