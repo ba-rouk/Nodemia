@@ -54,6 +54,14 @@ function checkThemeContrast(){
     ["--text-muted on --surface-2",get("--text-muted"),get("--surface-2"),4.5],
     ["--accent-bright on --bg",get("--accent-bright"),get("--bg"),4.5],
     ["--on-primary on --primary",get("--on-primary"),get("--primary"),4.5],
+    ["--act-details on --surface",get("--act-details"),get("--surface"),4.5],
+    ["--act-primary on --surface",get("--act-primary"),get("--surface"),4.5],
+    ["--star on --surface",get("--star"),get("--surface"),4.5],
+    ["--act-chat on --surface",get("--act-chat"),get("--surface"),3],
+    ["--act-listen on --surface",get("--act-listen"),get("--surface"),3],
+    ["--like on --surface",get("--like"),get("--surface"),3],
+    ["black check on --verified", "#000000",get("--verified"),4.5],
+    ["--on-media on --bg",get("--on-media"),get("--bg"),4.5],
     ...["green","teal","cyan","blue","indigo","violet","magenta","red","orange","amber","lime","slate"].map(tone=>["--act-"+tone+" on --surface",get("--act-"+tone),get("--surface"),3])
   ];
   const failures=checks.map(([name,foreground,background,minimum])=>({name,ratio:ratio(foreground,background),minimum})).filter(row=>row.ratio<row.minimum);
