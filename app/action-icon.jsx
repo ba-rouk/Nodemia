@@ -49,7 +49,7 @@ export default function ActionIcon({type,label,onClick,href,disabled=false,class
   const visibleLabel=SHORT_ACTION_LABELS[type]||"Link";
   const contents=textOnly
     ? <span className="nd-action-text">{visibleLabel}</span>
-    : <>{renderIcon(icon,{size:20})}{showLabel?<span className="nd-action-icon-label">{visibleLabel}</span>:null}</>;
+    : <>{renderIcon(icon,{size:type==="listen"?22:20})}{showLabel?<span className="nd-action-icon-label">{visibleLabel}</span>:null}</>;
   const tooltipNode=tooltip&&typeof document!=="undefined"&&document.getElementById("overlay-root")?createPortal(<div className="nd-action-tooltip" role="tooltip" style={{left:tooltip.left,top:tooltip.top,transform:"translate(-50%,calc(-100% - 9px))"}}>{label}</div>,document.getElementById("overlay-root")):null;
   const common={
     ref:controlRef,
