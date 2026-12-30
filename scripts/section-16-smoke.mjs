@@ -86,6 +86,32 @@ try{
     if(!attributes.label)throw new Error("Action icon is missing aria-label.");
   }
 
+  const businessPost=page.locator('.nd-post-card[data-post-id="kivu-lodge"]');
+  await businessPost.waitFor({state:"attached",timeout:10000});
+  const businessMediaHeader=await businessPost.evaluate(card=>{
+    const media=card.querySelector(".nd-post-media-stage"),header=card.querySelector(".nd-post-head-overlay");
+    const avatar=header?.querySelector(".nd-avatar-post"),dots=header?.querySelector(".nd-post-media-dots");
+    const box=avatar?.getBoundingClientRect();
+    return {headerInMedia:!!media?.contains(header),squareAvatar:!!box&&Math.abs(box.width-box.height)<1&&box.width>=40,dots:!!dots};
+  });
+  if(!businessMediaHeader.headerInMedia||!businessMediaHeader.squareAvatar||!businessMediaHeader.dots)
+    throw new Error("Priced media posts must keep the square creator avatar, name and three-dot menu in the media header: "+JSON.stringify(businessMediaHeader));
+  const businessCaption=(await businessPost.locator(".nd-post-caption").textContent())||"";
+  if(businessCaption.includes("Lake Kivu Garden Suite")||businessCaption.includes("185,000 RWF"))
+    throw new Error("The media title and price must not be repeated in the post caption.");
+  const detailsButton=businessPost.locator(".nd-post-action-text.is-details-action");
+  const detailsPanel=businessPost.locator(".nd-post-details");
+  if(await detailsButton.count()!==1||await detailsPanel.count()!==1)
+    throw new Error("Business posts with details must show a Details control and a details panel.");
+  const initiallyClosed=await detailsPanel.evaluate(node=>({hidden:node.getAttribute("aria-hidden")==="true",visibility:getComputedStyle(node).visibility,height:node.getBoundingClientRect().height}));
+  if(!initiallyClosed.hidden||initiallyClosed.visibility!=="hidden"||initiallyClosed.height>1)
+    throw new Error("Rating and business metadata must stay invisible until Details is clicked: "+JSON.stringify(initiallyClosed));
+  await detailsButton.click();
+  await detailsPanel.waitFor({state:"visible",timeout:5000});
+  const openedDetails=await detailsPanel.evaluate(node=>({open:node.classList.contains("is-open"),hidden:node.getAttribute("aria-hidden")==="true",rating:node.querySelector(".nd-post-details-meta")?.textContent||"",height:node.getBoundingClientRect().height}));
+  if(!openedDetails.open||openedDetails.hidden||openedDetails.height<=1||!openedDetails.rating.includes("4.8"))
+    throw new Error("Clicking Details must reveal the rating and other business information: "+JSON.stringify(openedDetails));
+
   async function openStory(index){
     await page.locator(".nr-story-tile-open").nth(index).click();
     await page.waitForSelector(".nd-story-overlay .nd-story-frame",{timeout:8000});
