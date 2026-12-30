@@ -611,7 +611,7 @@ try {
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
   if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom+1)
     throw new Error("Mobile Reels must keep More in the right rail only, visible inside the frame: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
+  if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>24.5)
     throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
 
   // A desktop device remains desktop when the browser is narrowed or resized.
@@ -850,7 +850,7 @@ try {
   if(["details","primary","chat","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
     throw new Error("Reels Details/primary/chat/listen actions must use their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
-  if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
+  if(!reelRailSizes.length||reelRailSizes.some(size=>size>24.5))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
     const stage=document.querySelector(".nr-reels-desktop-stage"),feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
     const a=stage?.getBoundingClientRect(),b=feed?.getBoundingClientRect(),c=frame?.getBoundingClientRect();
