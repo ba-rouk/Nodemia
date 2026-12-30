@@ -758,7 +758,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const mediaRatio=Number.isFinite(rawRatio)&&rawRatio>0?Math.min(2,Math.max(9/16,rawRatio)):(post.type==="product"&&!hasMediaSurface?1:4/5);
   const formatCount=value=>Math.max(0,Number(value)||0).toLocaleString("en-US");
   const title=String(post.title||post.headline||"").trim();
-  const subtitle=String(post.subtitle||post.description||"").trim();
+  const subtitle=String(post.subtitle||"").trim();
   const unit=post.priceUnit||post.unit||(post.type==="hotel"?"/ night":post.type==="product"?"/ unit":"");
   const hasRating=Number.isFinite(Number(post.rating))&&Number(post.rating)>0&&Number(post.reviewCount||post.reviewsCount||post.ratingCount)>0;
   const reviewCount=post.reviewCount||post.reviewsCount||post.ratingCount;
