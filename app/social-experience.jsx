@@ -740,9 +740,16 @@ function stripPostOverlayCopy(value,title,price,unit){
   const text=String(value||"").trim();
   if(!text)return "";
   const normalise=value=>String(value||"").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").toLowerCase().trim();
-  const formattedPrice=Number(price)>0?Number(price).toLocaleString("en-US")+" RWF":String(price||"").trim();
+  const rawPrice=String(price||"").trim();
+  const groupedPrice=Number(price)>0?Number(price).toLocaleString("en-US"):rawPrice;
+  const formattedPrice=Number(price)>0?groupedPrice+" RWF":rawPrice;
   const candidates=[
-    title,String(price||"").trim(),formattedPrice,
+    title,rawPrice,groupedPrice,formattedPrice,
+    [title,rawPrice].filter(Boolean).join(" "),
+    [title,rawPrice,unit].filter(Boolean).join(" "),
+    [title,rawPrice].filter(Boolean).join(" · "),
+    [title,rawPrice].filter(Boolean).join(" | "),
+    [title,groupedPrice].filter(Boolean).join(" "),
     [title,formattedPrice].filter(Boolean).join(" "),
     [title,formattedPrice,unit].filter(Boolean).join(" "),
     [title,formattedPrice].filter(Boolean).join(" · "),
