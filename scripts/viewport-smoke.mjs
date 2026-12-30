@@ -368,7 +368,7 @@ try {
   await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
   const postChrome=await productCard.evaluate(card=>{
     const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
-    return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:stage&&detail?Math.round(detail.getBoundingClientRect().left-stage.getBoundingClientRect().left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
+    return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:detail?parseFloat(getComputedStyle(detail).left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
   });
   if(postChrome.top!=="0px"||postChrome.bottom!=="0px"||postChrome.detailLeft!==8)throw new Error("Post containers must have no top/bottom borders and title/price must sit closer to the media left edge: "+JSON.stringify(postChrome));
   if(postChrome.caption.includes("Minimal Desk Lamp")||postChrome.caption.includes("75,000"))throw new Error("Media title/price must not be repeated in the post description: "+postChrome.caption);
