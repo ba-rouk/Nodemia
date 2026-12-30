@@ -5278,3 +5278,32 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
   width:8.1rem!important;
   margin:0!important;
 }
+
+
+/* Exact +2px sizing for icon slots with fixed legacy dimensions. */
+.nd-app-shell .nd-post-actions.nd-post-action-rows>.nd-post-social-actions button svg.icon {
+  width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;
+}
+.nd-app-shell .nd-post-actions .nd-transaction-cart svg.icon,
+.nd-app-shell .nd-post-actions .nd-ask-round svg.icon,
+.nd-app-shell .nd-ask-round svg.icon {width:22px!important;height:22px!important;}
+.nd-app-shell .nd-post-link-actions .nd-action-icon svg.icon {width:26px!important;height:26px!important;}
+.nd-app-shell .nd-thread-header-actions svg.icon {width:20px!important;height:20px!important;}
+.nd-app-shell .nd-publish-back svg.icon {width:19px!important;height:19px!important;}
+.nd-app-shell .nd-thread-head>.nd-thread-header-actions svg.icon {width:21px!important;height:21px!important;}
+.nd-app-shell .nr-site-header-inner>.nr-home-create svg.icon {width:26px!important;height:26px!important;}
+.nd-app-shell .nr-site-header-inner>.nr-site-tools button svg.icon {width:24px!important;height:24px!important;}
+.nd-app-shell .nr-reel-category-actions .nd-action-icon.has-label svg.icon {width:27px!important;height:27px!important;min-width:27px!important;}
+.nd-app-shell .nr-reel-category-menu svg.icon {width:29px!important;height:29px!important;}
+.nd-app-shell .nd-post-bookmark-mobile svg.icon {width:28px!important;height:28px!important;}
+.nd-app-shell .nd-post-bookmark-desktop svg.icon {width:30px!important;height:30px!important;}
+.nd-app-shell .nr-reel-resume-control svg.icon {width:32px!important;height:32px!important;}
+.nd-app-shell .nr-metric svg.icon,
+.nd-app-shell .nr-social-actions .nr-metric svg.icon {width:22px!important;height:22px!important;}
+.nd-app-shell .nr-cart-circle svg.icon,
+.nd-app-shell .nr-chat-circle svg.icon {width:21px!important;height:21px!important;}
+.nd-app-shell .nr-story-add>svg.icon {width:24px!important;height:24px!important;}
+.nd-app-shell .nd-unified-bottom-nav>button svg.icon {
+  fill:none!important;
+  stroke:currentColor!important;
+}
