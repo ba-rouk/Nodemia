@@ -287,7 +287,21 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   };
   const chat = (item) => onChat?.(item.chatTarget);
   const selectAction = (action, item, allLinks=[]) => {
-    if (action === "Cart") { onNotify?.(item.title + " added to cart."); return; }
+    const complete=(nextAction)=>{setActionSheet(null);onCloseSheet?.();onCommerceAction?.(item,nextAction);};
+    if(action==="Cart"){complete("Add to cart");return;}
+    if(action==="Order"||action==="Book"){
+      const options=action==="Order"?[
+        {label:"Add to cart",value:"Add to cart"},
+        {label:"Buy now",value:"Buy now"}
+      ]:[
+        {label:"Check availability",value:"Check availability"},
+        {label:"Book",value:"Book"}
+      ];
+      setActionSheet({action,item});
+      onOpenSheet?.({title:action+" · "+item.title,render:()=> <><p>{item.title+" · "+(item.price||"Contact the creator for details.")}</p><div className="nr-reel-sheet-actions">{options.map(option=><button type="button" key={option.value} onClick={()=>complete(option.value)}>{option.label}</button>)}</div></>,onClose:()=>setActionSheet(null)});
+      return;
+    }
+    if(["Details","Get quote","Register","Enrol","Listen"].includes(action)){complete(action);return;}
     setActionSheet({action,item});
     onOpenSheet?.({
       title:action==="More"?"All post buttons":action+" · "+item.title,
@@ -459,7 +473,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -567,11 +581,11 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           } else {
             onOpenSheet?.({kind:"create"});
           }
-        }}><Icon name="plus" size={25}/></button>
+        }}><Icon name="plus" size={24}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
-          <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={24}/></button>
-          <button aria-label="Likes and notifications" onClick={() => go("/notifications")}><Icon name="heart" size={25}/></button>
+          <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={22}/></button>
+          <button aria-label="Likes and notifications" onClick={() => go("/notifications")}><Icon name="heart" size={22}/></button>
         </div>
       </div>
     </header>
