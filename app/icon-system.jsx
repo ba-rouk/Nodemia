@@ -10,7 +10,7 @@ const aliases = {
   message: "message-circle", cart: "shopping-cart", reels: "clapperboard",
   reelsActive: "clapperboard", heartFill: "heart", bookmarkFill: "bookmark",
   homeActive: "home", sparkle: "sparkles", refresh: "refresh-cw",
-  volume: "volume-2", volumeMute: "volume-x", arrowUpRight: "external-link", spark: "sparkles",
+  volume: "volume-2", speakerWave: "volume-2", "speaker-wave": "volume-2", volumeMute: "volume-x", arrowUpRight: "external-link", spark: "sparkles",
   calendar: "calendar-check", attach: "paperclip", fullscreen: "maximize",
   pause: "square", key: "key-round", wifi: "wifi", signal: "signal",
   battery: "battery-full", calendarSearch: "calendar-search", fileText: "file-text",
