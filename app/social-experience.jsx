@@ -783,7 +783,12 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     if(titleKey&&lineKey===titleKey)return false;
     const digits=trimmed.replace(/\D/g,"");
     if(priceDigits&&digits===priceDigits&&/^[\sA-Za-z$€£¥₹₣₩₦.,/:()\-]*$/u.test(trimmed))return false;
-    if(titleKey&&priceDigits&&lineKey.startsWith(titleKey)&&lineKey.endsWith(priceDigits))return false;
+    if(titleKey&&priceDigits&&lineKey.startsWith(titleKey)){
+      const priceAt=lineKey.indexOf(priceDigits,titleKey.length);
+      const beforePrice=lineKey.slice(titleKey.length,priceAt);
+      const afterPrice=lineKey.slice(priceAt+priceDigits.length);
+      if(priceAt>=0&&!/[a-z]/.test(beforePrice)&&/^[a-z]{0,4}$/.test(afterPrice))return false;
+    }
     return true;
   }).join("\n").trim();
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
