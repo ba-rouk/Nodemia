@@ -5281,7 +5281,7 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chats-head {
 .nd-app-shell .nd-messages-page .nd-chat-row:is(:hover,:active,.is-active) {border-radius:0!important;}
 
 .nd-app-shell .nd-unified-bottom-nav>button,
-.nd-app-shell .nd-unified-bottom-nav>button.is-active {color:var(--text-soft)!important;}
+.nd-app-shell .nd-unified-bottom-nav>button.is-active {color:var(--text)!important;}
 .nd-app-shell .nd-unified-bottom-nav>button svg,
 .nd-app-shell .nd-unified-bottom-nav>button.is-active svg {
   fill:none!important;
