@@ -113,6 +113,40 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   useEffect(()=>{if(!initialPost)return;setActiveIndex(0);const frame=window.requestAnimationFrame(()=>itemRefs.current[0]?.scrollIntoView({behavior:"auto",block:"start"}));return()=>window.cancelAnimationFrame(frame);},[initialPost]);
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("dev") !== "1") return;
+    const feed = feedRef.current;
+    if (!feed) return;
+    let frame = 0;
+    const checkAlignment = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        feed.querySelectorAll(".nr-reel-bottom-overlay").forEach(overlay => {
+          const more = overlay.querySelector(".nr-reel-more");
+          const actionSlot = overlay.querySelector(".nr-reel-category-actions");
+          if (!more || !actionSlot) return;
+          const difference = Math.abs(more.getBoundingClientRect().bottom - actionSlot.getBoundingClientRect().bottom);
+          if (difference > 1) {
+            console.warn("[Nodemia] Reels More/action-row bottom mismatch.", {
+              reel: overlay.closest(".nr-reel-item")?.dataset.index,
+              difference
+            });
+          }
+        });
+      });
+    };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(checkAlignment);
+    observer?.observe(feed);
+    feed.querySelectorAll(".nr-reel-bottom-overlay, .nr-reel-category-actions, .nr-reel-action-rail").forEach(node => observer?.observe(node));
+    checkAlignment();
+    window.addEventListener("resize", checkAlignment);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", checkAlignment);
+    };
+  }, [reelItems]);
+
   const showHeartBurst = (item) => {
     setBurstId(item.id);
     window.setTimeout(() => setBurstId(current => current === item.id ? "" : current), 650);
