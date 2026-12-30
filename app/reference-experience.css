@@ -5221,4 +5221,54 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 }
 
 
-
+/* Shared Inter, avatar, feed, Reels and header action primitives. */
+.nr-site-wordmark,.nr-reels-desktop-brand,.nr-profile-wordmark,
+.nr-publish-brand .nd-wordmark,.nr-creator-web-header .nd-wordmark {
+  font-family:var(--font-inter),Inter,ui-sans-serif,system-ui,sans-serif;
+  font-size:1.375rem!important;font-weight:800!important;letter-spacing:-.025em!important;
+}
+.nr-site-wordmark span,.nr-reels-desktop-brand span,.nr-wordmark span {color:inherit!important}
+.nr-avatar,.nr-avatar img,.nr-reel-avatar,.nr-profile-avatar,.nr-suggestion-avatar,
+.nr-profile-avatar img,.nr-story-tile-avatar,.nr-story-tile-open img {
+  border-radius:12px!important;
+}
+.nr-site-header,.nr-chip-row.nr-sticky-chips {background:color-mix(in srgb,var(--bg) 95%,transparent)!important;backdrop-filter:blur(12px)}
+.nr-site-header-inner>.nr-home-create,.nr-site-header-inner>.nr-site-tools button,
+.nr-reel-desktop-header-actions button,.nr-reels-topbar button,.nr-reels-desktop-controls button {
+  position:relative;
+}
+.nr-home-create::after,.nr-site-tools button::after,.nr-reels-topbar button::after,
+.nr-reel-desktop-header-actions button::after,.nr-reels-desktop-controls button::after {
+  position:absolute;inset:0;min-width:44px;min-height:44px;content:"";
+}
+.nr-site-header-inner>.nr-home-create svg {width:24px;height:24px}
+.nr-site-header-inner>.nr-site-tools button svg {width:22px;height:22px}
+.nr-reel-category-actions {display:flex!important;min-width:0;max-width:100%;align-items:center;justify-content:flex-end;flex-wrap:wrap!important;gap:12px!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only {
+  position:relative;display:inline-flex!important;width:auto!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+  align-items:center!important;justify-content:center!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;font-size:0.8125rem!important;font-weight:600!important;line-height:1!important;
+}
+.nr-reel-category-actions .nd-action-icon.is-text-only .nd-action-text {font-size:0.8125rem!important;font-weight:600!important}
+.nr-reel-category-actions .nd-action-icon.is-text-only::after {position:absolute;inset:0;min-width:44px;min-height:44px;content:""}
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) {
+  display:inline-grid!important;width:32px!important;min-width:32px!important;height:44px!important;min-height:44px!important;
+  flex:0 0 32px!important;place-items:center!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+}
+.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg {width:22px!important;height:22px!important}
+.nr-reel-category-actions .nd-action-icon[data-tone="details"] {color:var(--act-details)!important}
+.nr-reel-category-actions .nd-action-icon[data-tone="primary"] {color:var(--act-primary)!important}
+.nr-reel-category-actions .nd-action-icon[data-tone="chat"] {color:var(--act-chat)!important}
+.nr-reel-category-actions .nd-action-icon[data-tone="listen"] {color:var(--act-listen)!important}
+.nr-reel-action-rail button svg {width:24px!important;height:24px!important}
+.nr-reel-action-rail button b {font-size:0.75rem!important;font-weight:500!important}
+.nr-reel-action-rail .nr-reel-more {width:32px!important;min-width:32px!important;flex-basis:32px!important}
+@media(min-width:700px){
+ html[data-shell="desktop"] .nr-home-page .nr-feed-grid {
+   width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;min-width:0!important;
+   margin-inline:auto!important;display:flex;flex-direction:column;align-items:stretch;gap:0;
+ }
+ html[data-shell="desktop"] .nr-home-page .nr-feed-grid>* {width:100%;max-width:100%;min-width:0}
+ html[data-shell="desktop"] .nr-home-page .nr-site-header {display:block!important;width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;margin-inline:auto!important}
+ html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips {width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;margin-inline:auto!important}
+}
