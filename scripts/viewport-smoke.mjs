@@ -291,6 +291,7 @@ try {
   }
 
   await page.evaluate(() => { window.location.hash = "#/home"; });
+  await page.locator(".nd-post-social-actions button svg.icon").first().waitFor({state:"visible",timeout:8000});
   const floatingIconAudit=await page.evaluate(()=>{
     const nav=document.querySelector(".nd-unified-bottom-nav>button:not(.nd-unified-ai) svg.icon");
     const action=document.querySelector(".nd-post-social-actions button svg.icon");
@@ -361,10 +362,10 @@ try {
   const postDetails=productCard.locator(".nd-post-details");
   if(await postDetails.isVisible())throw new Error("Rating/specification details must be hidden before the Details action is clicked.");
   await productCard.getByRole("button",{name:"Details",exact:true}).click();
-  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},{timeout:3000});
+  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},undefined,{timeout:3000});
   if(!(await postDetails.isVisible()))throw new Error("Post details did not become visible after clicking Details.");
   await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
-  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},{timeout:3000});
+  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
   const postChrome=await productCard.evaluate(card=>{
     const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
     return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:stage&&detail?Math.round(detail.getBoundingClientRect().left-stage.getBoundingClientRect().left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
