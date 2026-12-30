@@ -2146,14 +2146,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     sendCustomerMessage(conversation,message||"",post,"sharedPost");
   }
-  function toggleFollow(value,successMessage="Following updated."){
+  function toggleFollow(value,successMessage="Following updated.",removedMessage="Unfollowed."){
     const id=resolveFollowId(value);
     const next={...followingRef.current};
     if(next[id])delete next[id];else next[id]=true;
     followingRef.current=next;
     saveFollowingState(next);
     setFollowing(next);
-    notify(next[id]?successMessage:"Unfollowed.");
+    notify(next[id]?successMessage:removedMessage);
     return !!next[id];
   }
   const suggestionUser=useMemo(()=>({id:user?.id,handle:username,username,name:profileName,interests:interestList,city:String(createLocation||"Kigali, Rwanda").split(",")[0].trim()}),[user?.id,username,profileName,interestList,createLocation]);
@@ -2575,11 +2575,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setPostsAdded(rows=>rows.map(item=>item.id!==post.id?item:{...item,poll:{...item.poll,votes:{...(item.poll.votes||{}),[storageAccountId]:index}}}));
   }
   function postAction(p,a){
-    if(a==="Follow"){const becameFollowing=toggleFollow(p.account||p.ownerId||p.id,"Following "+p.account);if(becameFollowing){setFollowAnnouncement("Following "+p.account);window.setTimeout(()=>setFollowAnnouncement(""),1600);}}
-    else if(a==="Add to cart"){setCart(v=>[...v,p]);notify(p.title+" added to cart.");}
-    else if(["Buy","Book","Enrol","Buy ticket","Register"].includes(a))openSheet("checkout",{post:p});
-    else if(a==="Check availability")openSheet("booking",{post:p});
-    else if(["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
+    if(a==="Follow"||a==="Unfollow"){
+      const becameFollowing=toggleFollow(p.account||p.ownerId||p.id,"Following "+p.account,"Unfollowed "+p.account);
+      if(becameFollowing){setFollowAnnouncement("Following "+p.account);window.setTimeout(()=>setFollowAnnouncement(""),1600);}
+    }
+    else if(a==="Details")openSheet("details",{post:p});
+    else if(a==="Order")openSheet("order-options",{post:p});
+    else if(a==="Add to cart"){setCart(v=>[...v,p]);setSheet(null);notify(p.title+" added to cart.");}
+    else if(a==="Buy now"||["Buy","Enrol","Buy ticket","Register"].includes(a))openSheet("checkout",{post:p});
+    else if(a==="Book")openSheet("booking-options",{post:p});
+    else if(a==="Check availability")openSheet("booking",{post:p,intent:"check"});
+    else if(a==="Confirm booking")openSheet("booking",{post:p,intent:"book"});
+    else if(a==="Get quote"||["Request a quote","Book appointment","Contact","Ask for information"].includes(a))askPost(p);
+    else if(a==="Listen")askPost(p);
     else openSheet("details",{post:p});
   }
   async function releaseMediaReference(id){
