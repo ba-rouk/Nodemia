@@ -773,6 +773,19 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   ].map(value=>String(value||"").trim()).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index);
   const specs=String(post.specs||post.specification||"").trim();
   const hasDetails=!!(post.subtitle||post.description||post.detail||specs||detailChips.length||hasRating);
+  const compactCaptionText=value=>normalizeSearch(String(value||"")).replace(/[^a-z0-9]/g,"");
+  const titleKey=compactCaptionText(title);
+  const priceDigits=hasPrice?String(Number(post.price)).replace(/\\D/g,""):"";
+  const captionForDescription=String(post.caption||"").split(/\\r?\\n/).filter(line=>{
+    const trimmed=line.trim();
+    if(!trimmed)return true;
+    const lineKey=compactCaptionText(trimmed);
+    if(titleKey&&lineKey===titleKey)return false;
+    const digits=trimmed.replace(/\\D/g,"");
+    if(priceDigits&&digits===priceDigits&&/^[\\sA-Za-z$€£¥₹₣₩₦.,/:()\\-]*$/u.test(trimmed))return false;
+    if(titleKey&&priceDigits&&lineKey.startsWith(titleKey)&&lineKey.endsWith(priceDigits))return false;
+    return true;
+  }).join("\\n").trim();
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
   const primaryByType={
     product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
@@ -813,7 +826,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
   const onFollow=()=>onAction?.(post,isFollowing?"Unfollow":"Follow");
   const mediaHasOverlay=!!title;
-  const showHeader=!hasPrice;
+  const showHeader=hasMediaSurface||!hasPrice;
   const showTopScrim=showHeader||hasPrice;
   return <article className="nd-post-card" data-post-id={post.id}>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
@@ -828,7 +841,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         </div>
         <button type="button" className="nd-post-media-dots" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>
       </header>:null}
-      {hasPrice?<button type="button" className="nd-post-media-dots nd-post-media-dots-business" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>:null}
+      {hasPrice&&!showHeader?<button type="button" className="nd-post-media-dots nd-post-media-dots-business" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>:null}
       {mediaHasOverlay?<div className="nd-post-media-detail" aria-label="Post title and price">
         <strong>{title}</strong>
         {hasPrice?<div className="nd-post-media-price"><b><Money value={post.price}/></b>{unit?<span>{unit}</span>:null}</div>:subtitle?<span>{subtitle}</span>:null}
@@ -842,18 +855,18 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {!hasPrice&&post.type==="music"?<ActionIcon type="listen" label={"Listen to "+(post.song?.title||title||"song")} onClick={()=>actionClick("listen","Listen")}/>:null}
-        {hasPrice&&hasDetails?<button type="button" className="nd-post-action-text is-details-action" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setDetailsOpen(value=>!value)}>{detailsOpen?"Hide details":"Details"}</button>:null}
+        {hasDetails?<button type="button" className="nd-post-action-text is-details-action" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setDetailsOpen(value=>!value)}>{detailsOpen?"Hide details":"Details"}</button>:null}
         {hasPrice&&primary?<ActionIcon type={primary[0]} label={primary[1]} textOnly onClick={()=>actionClick(primary[0],primary[1])}/>:null}
         {hasPrice?<ActionIcon type="chat" label={"Chat with "+post.account} onClick={()=>onAsk?.(post)}/>:null}
       </div>
     </div>
-    <p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={post.caption}/></p>
-    {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
+    <p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={captionForDescription}/></p>
+    {String(captionForDescription||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
     {links.length?<div className="nd-post-link-actions" aria-label="Post links">{links.map((link,index)=>{
       const type=linkType(link),href=String(link.url||link.href||"");
       return <ActionIcon key={link.id||"link-"+index} type={type} label={String(link.label||link.title||link.type||"Open link")} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")}/>;
     })}</div>:null}
-    {hasDetails?<section className={"nd-post-details"+(detailsOpen?" is-open":"")} id={detailsId} aria-labelledby={detailsId+"-heading"} aria-hidden={!detailsOpen}>
+    {hasDetails?<section hidden={!detailsOpen} className={"nd-post-details"+(detailsOpen?" is-open":"")} id={detailsId} aria-labelledby={detailsId+"-heading"} aria-hidden={!detailsOpen}>
       <h3 id={detailsId+"-heading"} className="nd-visually-hidden">{title||"Post details"}</h3>
       <div className="nd-post-details-clip"><div className="nd-post-details-inner">
         {(hasRating||specs)?<div className="nd-post-details-meta">
@@ -4503,7 +4516,7 @@ function PublicSite({handle:publicHandle,onChat}){
   return <main data-route={routePath==="/publish"?"publish":routePath} className={"nd-app-shell"+(sharedNavRoute?" nd-reference-shell":"")+(routePath==="/reels"?" nd-reels-shell":"")+(routePath.startsWith("/site/")||routePath==="/publish/preview"?" nd-public-shell":"")+(routePath.startsWith("/publish")?" nd-publish-shell":"")+(sidebarExpanded||sheet?.kind==="menu"?" nd-sidebar-expanded":"")+(hideSidebar?" nd-no-sidebar":"")}>
     {!hideSidebar?DesktopSidebar():null}
     <div className="nd-app-viewport" onScroll={onViewportScroll}><RouteErrorBoundary key={routePath} onError={e=>setGlobalError(e)} onRetry={()=>setGlobalError(null)} onHome={()=>go("/home")}>{Screen()}</RouteErrorBoundary></div>
-    {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={active&&id==="home"?"homeActive":active&&id==="reels"?"reelsActive":icon} size={24} filled={active}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
+    {!hideNav?<div className="nd-unified-nav-wrap"><nav className="nd-unified-bottom-nav" aria-label="Primary navigation">{[["home","Home","home",routePath==="/home"],["reels","Reels","reels",routePath==="/reels"],["messages","Messages","send",routePath==="/messages"||routePath.startsWith("/chat/")],["profile","Profile","user",routePath==="/profile"||routePath==="/publish"]].map(([id,label,icon,active])=><button key={id} type="button" className={active?"is-active":""} aria-label={label} aria-current={active?"page":undefined} onClick={()=>go("/"+id)}><Icon name={icon} size={24}/></button>)}<button type="button" className="nd-unified-ai" aria-label="Open nodemia AI" onClick={openAssistantFromTap} onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e=>e.preventDefault()}><span>n</span></button></nav></div>:null}
     {overlayRoot?createPortal(<>
       {globalError?<div className="nd-global-error"><div className="nd-error-card"><b>Something went wrong</b><p>A rendering error stopped this screen. Retry it or return to Home.</p><button type="button" onClick={()=>{setGlobalError(null);window.location.reload();}}>Reload app</button><button type="button" onClick={()=>go("/home")}>Back to Home</button><button type="button" onClick={()=>navigator.clipboard?.writeText((globalError?.message||String(globalError))+"\\n"+(globalError?.stack||""))}>Copy error</button><pre>{globalError?.message||String(globalError)}\\n{globalError?.stack||""}</pre></div></div>:null}
       {popoverMenu?<MenuPopover menu={popoverMenu} onClose={closeMenu}/>:null}
