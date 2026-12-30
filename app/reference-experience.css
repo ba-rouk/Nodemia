@@ -3509,8 +3509,8 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 .nr-site-wordmark{color:var(--text)}
 .nr-site-wordmark span{color:inherit}
 .nr-site-tools button,.nr-home-create{color:var(--text)}
-.nr-chip-row,.nr-sticky-chips{background:var(--surface)}
-.nr-chip{background:transparent;color:var(--text-muted);border-color:var(--border)}
+.nr-chip-row,.nr-sticky-chips{background:color-mix(in srgb,var(--bg) 95%,transparent)}
+.nr-chip{min-height:36px;padding:6px 16px;border-radius:999px;background:var(--surface-2)!important;color:var(--text-soft)!important;border:1px solid var(--border)!important;box-shadow:none!important;font-size:0.8125rem;font-weight:500}
 .nr-chip.is-active{background:var(--primary)!important;color:var(--on-primary)!important;border-color:var(--primary)!important}
 .nr-stories-row{background:var(--surface)}
 .nr-story-tile-open small{color:var(--text)}
@@ -4286,6 +4286,12 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nr-home-page .nr-suggestion-card{border:1px solid var(--border)}
 @media(min-width:700px){html[data-shell="desktop"] .nr-home-page .nr-site-header{display:block!important}}
 
+.nr-site-header,.nr-chip-row.nr-sticky-chips{background:color-mix(in srgb,var(--bg) 95%,transparent)!important;backdrop-filter:blur(12px)}
+.nr-home-page .nr-chip-row.nr-sticky-chips{top:var(--header-h,68px)!important;border-bottom:1px solid var(--divider)!important}
+.nr-site-header-inner>.nr-home-create,.nr-site-header-inner>.nr-site-tools{min-width:0}
+.nr-site-header-inner>.nr-site-tools{gap:4px}
+.nr-site-header-inner>.nr-site-tools button{width:44px;height:44px}
+.nr-home-page .nr-chip-row .nr-plus-chip{width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border-radius:50%}
 /* Reels: action labels lead on the left; Cart/Chat/Listen icons stay on the right. */
 .nr-reel-category-actions {display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:7px!important}
 .nr-reel-category-actions .nd-action-icon.is-text-only {order:0!important}
