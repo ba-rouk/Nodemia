@@ -735,6 +735,22 @@ function CaptionText({value=""}){
     return <span key={index}>{part}</span>;
   })}</>;
 }
+
+function stripPostOverlayCopy(value,title,price,unit){
+  const text=String(value||"").trim();
+  if(!text)return "";
+  const normalise=value=>String(value||"").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").toLowerCase().trim();
+  const formattedPrice=Number(price)>0?Number(price).toLocaleString("en-US")+" RWF":String(price||"").trim();
+  const candidates=[
+    title,String(price||"").trim(),formattedPrice,
+    [title,formattedPrice].filter(Boolean).join(" "),
+    [title,formattedPrice,unit].filter(Boolean).join(" "),
+    [title,formattedPrice].filter(Boolean).join(" · "),
+    [title,formattedPrice].filter(Boolean).join(" | ")
+  ].map(normalise).filter(Boolean);
+  const segments=text.split(/\r?\n+|(?<=\s)[|•·—–](?=\s)/g).map(segment=>segment.trim()).filter(Boolean);
+  return segments.filter(segment=>!candidates.includes(normalise(segment))).join(" · ").trim();
+}
 function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
   const firstMedia=Array.isArray(post.mediaItems)?post.mediaItems[0]:Array.isArray(post.media)?post.media[0]:null;
   const hasMediaSurface=!!(firstMedia?.url||firstMedia?.mediaUrl||firstMedia?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl);
@@ -761,6 +777,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const title=String(post.title||post.headline||"").trim();
   const subtitle=String(post.subtitle||(post.type==="music"?(post.description||post.detail||""):"")).trim();
   const unit=post.priceUnit||post.unit||(post.type==="hotel"?"/ night":post.type==="product"?"/ unit":"");
+  const caption=stripPostOverlayCopy(post.caption,title,post.price,unit);
   const hasRating=post.rating!==undefined&&post.rating!==null&&Number.isFinite(Number(post.rating))&&Number(post.rating)>0;
   const reviewCount=post.reviewCount||post.reviewsCount||post.ratingCount;
   const detailLocation=post.location||post.venue||String(post.detail||"").split("·").slice(1).join("·").trim();
@@ -772,7 +789,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
     ...(detailLocation?[detailLocation]:[])
   ].map(value=>String(value||"").trim()).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index);
   const specs=String(post.specs||post.specification||"").trim();
-  const hasDetails=!!(post.subtitle||post.description||post.detail||specs||detailChips.length||hasRating);
+  const hasDetails=!!(post.subtitle||post.description||post.detail||specs||hasRating||detailLocation||(Array.isArray(post.amenities)&&post.amenities.length)||(Array.isArray(post.features)&&post.features.length)||(post.stock!==undefined&&post.stock!==null));
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
   const primaryByType={
     product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
@@ -813,7 +830,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
   const onFollow=()=>onAction?.(post,isFollowing?"Unfollow":"Follow");
   const mediaHasOverlay=!!title;
-  const showHeader=!hasPrice;
+  const showHeader=!hasPrice||hasMediaSurface;
   const showTopScrim=showHeader||hasPrice;
   return <article className="nd-post-card" data-post-id={post.id}>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
@@ -828,7 +845,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         </div>
         <button type="button" className="nd-post-media-dots" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>
       </header>:null}
-      {hasPrice?<button type="button" className="nd-post-media-dots nd-post-media-dots-business" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>:null}
+      {hasPrice&&!hasMediaSurface?<button type="button" className="nd-post-media-dots nd-post-media-dots-business" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><Icon name="more" size={20}/></button>:null}
       {mediaHasOverlay?<div className="nd-post-media-detail" aria-label="Post title and price">
         <strong>{title}</strong>
         {hasPrice?<div className="nd-post-media-price"><b><Money value={post.price}/></b>{unit?<span>{unit}</span>:null}</div>:subtitle?<span>{subtitle}</span>:null}
@@ -842,13 +859,13 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {!hasPrice&&post.type==="music"?<ActionIcon type="listen" label={"Listen to "+(post.song?.title||title||"song")} onClick={()=>actionClick("listen","Listen")}/>:null}
-        {hasPrice&&hasDetails?<button type="button" className="nd-post-action-text is-details-action" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setDetailsOpen(value=>!value)}>{detailsOpen?"Hide details":"Details"}</button>:null}
+        {hasDetails?<button type="button" className="nd-post-action-text is-details-action" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setDetailsOpen(value=>!value)}>{detailsOpen?"Hide details":"Details"}</button>:null}
         {hasPrice&&primary?<ActionIcon type={primary[0]} label={primary[1]} textOnly onClick={()=>actionClick(primary[0],primary[1])}/>:null}
         {hasPrice?<ActionIcon type="chat" label={"Chat with "+post.account} onClick={()=>onAsk?.(post)}/>:null}
       </div>
     </div>
-    <p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={post.caption}/></p>
-    {String(post.caption||"").length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
+    {caption?<p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={caption}/></p>:null}
+    {caption.length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
     {links.length?<div className="nd-post-link-actions" aria-label="Post links">{links.map((link,index)=>{
       const type=linkType(link),href=String(link.url||link.href||"");
       return <ActionIcon key={link.id||"link-"+index} type={type} label={String(link.label||link.title||link.type||"Open link")} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")}/>;

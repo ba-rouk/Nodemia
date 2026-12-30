@@ -5230,3 +5230,26 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
  html[data-shell="desktop"] .nr-home-page .nr-site-header {display:block!important;width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;margin-inline:auto!important}
  html[data-shell="desktop"] .nr-home-page .nr-chip-row.nr-sticky-chips {width:min(var(--feed-w),calc(100% - 32px))!important;max-width:var(--feed-w)!important;margin-inline:auto!important}
 }
+
+/* Keep the author tile square in the final media-header cascade. */
+.nd-app-shell .nd-post-media-stage.has-media > .nd-post-head.nd-post-head-overlay > .nd-avatar {
+  display: grid !important;
+  box-sizing: border-box !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  max-width: 44px !important;
+  max-height: 44px !important;
+  flex: 0 0 44px !important;
+  aspect-ratio: 1 / 1 !important;
+  align-self: center !important;
+  transform: none !important;
+}
+
+/* Align media title and price closer to the lower-left edge. */
+.nd-app-shell .nd-post-media-stage > .nd-post-media-detail {
+  left: 10px !important;
+  right: 14px !important;
+  padding-left: 0 !important;
+}

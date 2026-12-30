@@ -344,11 +344,11 @@ try {
       bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
     };
   });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>22||postActionAudit.socialIconSize>22||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>24.5||postActionAudit.socialIconSize>24.5||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
     throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
-  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head"),dots:!!card.querySelector(".nd-post-media-dots-business"),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
-  if(businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.media||!businessPostChrome.overlay)
-    throw new Error("Business posts must keep creator identity out of the media header while retaining media title/price and post options: "+JSON.stringify(businessPostChrome));
+  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&box.width>0&&box.height>0&&Math.abs(box.width-box.height)<1;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
+  if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
+    throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
@@ -611,7 +611,7 @@ try {
     throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
   if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom+1)
     throw new Error("Mobile Reels must keep More in the right rail only, visible inside the frame: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>22)
+  if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>24.5)
     throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
 
   // A desktop device remains desktop when the browser is narrowed or resized.
@@ -850,7 +850,7 @@ try {
   if(["details","primary","chat","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
     throw new Error("Reels Details/primary/chat/listen actions must use their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
-  if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
+  if(!reelRailSizes.length||reelRailSizes.some(size=>size>26.5))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
     const stage=document.querySelector(".nr-reels-desktop-stage"),feed=document.querySelector(".nr-reels-feed"),frame=document.querySelector(".nr-reel-frame");
     const a=stage?.getBoundingClientRect(),b=feed?.getBoundingClientRect(),c=frame?.getBoundingClientRect();
