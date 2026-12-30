@@ -798,9 +798,10 @@ try {
   await desktopPage.waitForSelector(".nd-chats-head",{timeout:8000});
   const darkChatAudit=await desktopPage.evaluate(()=>{
     const header=document.querySelector(".nd-chats-head"),row=document.querySelector(".nd-chat-row");
-    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:row?getComputedStyle(row).borderBottomWidth:"",rowHeight:row?.getBoundingClientRect().height||0,avatarSize:row?.querySelector(".nd-avatar")?.getBoundingClientRect().width||0,nameSize:row?getComputedStyle(row.querySelector("strong")).fontSize:""};
+    const rowStyle=row?getComputedStyle(row):null;
+    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:rowStyle?.borderBottomWidth||"",rowBorderStyle:rowStyle?.borderBottomStyle||"",rowBackground:rowStyle?.backgroundColor||"",rowHeight:row?.getBoundingClientRect().height||0,avatarSize:row?.querySelector(".nd-avatar")?.getBoundingClientRect().width||0,nameSize:row?getComputedStyle(row.querySelector("strong")).fontSize:""};
   });
-  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="0px"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14)throw new Error("Dark chat text/dividers or compact row sizing are incorrect: "+JSON.stringify(darkChatAudit));
+  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="1px"||darkChatAudit.rowBorderStyle!=="solid"||darkChatAudit.rowBackground!=="rgba(0, 0, 0, 0)"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14)throw new Error("Dark chat rows must use transparent list surfaces with 1px dividers and compact sizing: "+JSON.stringify(darkChatAudit));
   await desktopPage.goto(baseURL+"/chat/mossgrove",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
   const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
