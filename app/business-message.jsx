@@ -172,7 +172,7 @@ function BusinessMessage({ message = {}, onReply = () => {}, onAction = () => {}
   function renderActionButton(item, index) {
     const action = item.action || {};
     if (action.type === "url" && safeHref(action.params?.url, "https:")) {
-      return <a key={item.id || index} className="nd-business-action" href={action.params.url} target="_blank" rel="noopener noreferrer">{item.label}<BusinessIcon name="external"/></a>;
+      return <a key={item.id || index} className="nd-business-action has-icon" href={action.params.url} target="_blank" rel="noopener noreferrer">{item.label}<BusinessIcon name="external"/></a>;
     }
     if (action.type === "call" && safeHref(action.params?.phone, "tel:")) {
       const phone = String(action.params.phone || "");
