@@ -836,19 +836,19 @@ try {
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
   const reelActionColorAudit=await desktopPage.evaluate(()=>{
     const inspect=tone=>{
-      const node=[...document.querySelectorAll('.nr-reel-category-actions .nd-action-icon[data-tone="'+tone+'"]')].find(item=>!item.classList.contains("is-text-only"));
+      const node=[...document.querySelectorAll('.nr-reel-category-actions .nd-action-icon[data-tone="'+tone+'"]')][0];
       if(!node)return null;
       const probe=document.createElement("span");
       probe.style.color="var(--act-"+tone+")";
       document.body.appendChild(probe);
       const expected=getComputedStyle(probe).color;
       probe.remove();
-      return {label:node.getAttribute("aria-label"),actual:getComputedStyle(node).color,expected};
+      return {label:node.getAttribute("aria-label"),textOnly:node.classList.contains("is-text-only"),actual:getComputedStyle(node).color,expected};
     };
-    return {cart:inspect("violet"),book:inspect("orange"),listen:inspect("magenta")};
+    return {details:inspect("details"),primary:inspect("primary"),chat:inspect("chat"),listen:inspect("listen")};
   });
-  if(["cart","book","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
-    throw new Error("Reels Cart/Book/Listen action colors do not match their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
+  if(["details","primary","chat","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
+    throw new Error("Reels Details/primary/chat/listen actions must use their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
