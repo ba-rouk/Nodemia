@@ -290,6 +290,16 @@ try {
     throw new Error("Reels feed does not end at the navigation edge: " + JSON.stringify(reelGeometry));
   }
 
+  await page.evaluate(() => { window.location.hash = "#/home"; });
+  await page.locator(".nd-post-social-actions button svg.icon").first().waitFor({state:"visible",timeout:8000});
+  const mobileNavigationIcons=await page.evaluate(()=>{
+    const nav=document.querySelector(".nd-unified-bottom-nav>button:not(.nd-unified-ai) svg.icon");
+    const post=document.querySelector(".nd-post-social-actions button svg.icon");
+    return {navWidth:nav?.getBoundingClientRect().width||0,navHeight:nav?.getBoundingClientRect().height||0,postWidth:post?.getBoundingClientRect().width||0,navColor:nav?getComputedStyle(nav).color:"",postColor:post?getComputedStyle(post).color:"",navFill:nav?getComputedStyle(nav).fill:"",postFill:post?getComputedStyle(post).fill:""};
+  });
+  if(mobileNavigationIcons.navWidth!==26||mobileNavigationIcons.navHeight!==26||mobileNavigationIcons.postWidth!==22||mobileNavigationIcons.navColor!==mobileNavigationIcons.postColor||mobileNavigationIcons.navFill!=="none"||mobileNavigationIcons.postFill!=="none")
+    throw new Error("Floating navigation icons must match the post engagement outline style and use consistent 2px icon growth: "+JSON.stringify(mobileNavigationIcons));
+
   // Switch the same desktop browser session to its explicit desktop shell.
   // Shell selection is locked at navigation time and must not follow viewport width.
   await page.evaluate(() => { localStorage.setItem("nodemia.shell", "desktop"); });
@@ -359,8 +369,11 @@ try {
   if(!(await detailsPanel.getByText("Warm emerald anodized finish",{exact:true}).isVisible()))throw new Error("Post details did not reveal the product description.");
   await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
   await detailsPanel.waitFor({state:"hidden",timeout:3000});
-  const postChromeBorders=await productCard.evaluate(card=>({top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth}));
-  if(postChromeBorders.top!=="0px"||postChromeBorders.bottom!=="0px")throw new Error("Post containers must not display top/bottom borders: "+JSON.stringify(postChromeBorders));
+  const postChromeBorders=await productCard.evaluate(card=>{
+    const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
+    return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:stage&&detail?Math.round(detail.getBoundingClientRect().left-stage.getBoundingClientRect().left):999};
+  });
+  if(postChromeBorders.top!=="0px"||postChromeBorders.bottom!=="0px"||postChromeBorders.detailLeft!==8)throw new Error("Post containers must be borderless with the title/price overlay aligned closer to the media left edge: "+JSON.stringify(postChromeBorders));
   const captionText=(await productCard.locator(".nd-post-caption").innerText()).replace(/\s+/g," ");
   if(captionText.includes("Minimal Desk Lamp")||captionText.includes("75,000"))throw new Error("The media title/price must not be duplicated in the post description: "+captionText);
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
