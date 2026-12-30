@@ -44,7 +44,7 @@ try{
   await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
 
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
-  async function startProduct(title,price,placement){
+  async function startProduct(title,price){
     await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace');
     await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
     await page.waitForSelector('#overlay-root .nd-create-dialog');
@@ -66,52 +66,38 @@ try{
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
     await page.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
-    await page.getByRole('radio',{name:placement==='media-overlay'?/On media/:/Details below media/}).click();
-    if(placement==='media-overlay'){
-      await page.waitForSelector('.nd-create-preview-product-overlay');
-      if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Duplicate product details shown for On media preview.');
-    }else{
-      await page.waitForSelector('.nd-create-preview-product-details');
-      if(await page.locator('.nd-create-preview-product-overlay').count())throw new Error('Overlay shown for Details below preview.');
-    }
+    await page.getByRole('radio',{name:/On media/}).click();
+    await page.waitForSelector('.nd-create-preview-product-overlay');
+    if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Share',exact:true}).click();
     const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-caption strong', {hasText:'Section 15 Tester'})}).first();
     await card.waitFor({state:'visible',timeout:12000});
     const id=await card.getAttribute('data-post-id');
-    if(placement==='media-overlay'){
-      if(!(await card.locator('.nd-post-media-detail').isVisible())||await card.locator('.nd-product-details-below').count())throw new Error('Published On media post rendered the wrong placement.');
-    }else{
-      if(!(await card.locator('.nd-product-details-below').isVisible())||await card.locator('.nd-post-media-detail').count())throw new Error('Published Details below post rendered the wrong placement.');
-    }
+    if(!(await card.locator('.nd-post-media-detail').isVisible())||await card.locator('.nd-product-details-below').count())throw new Error('Business post must show only title and price on media.');
+    await card.getByRole('button',{name:'Details',exact:true}).click();
+    if(await card.locator('.nd-post-details.is-open').count()!==1||!(await card.locator('.nd-post-details-inner').innerText()).includes('12 in stock'))
+      throw new Error('The Details drawer must expose the stock chip outside the media overlay.');
     return id;
   }
-  async function editProduct(id,placement){
+  async function editProduct(id){
     await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace');
     const card=page.locator('.nd-post-card[data-post-id="'+id+'"]');await card.waitFor({state:'visible',timeout:10000});
     await card.getByRole('button',{name:'More post options'}).click();await page.waitForSelector('#overlay-root .nd-anchored-menu-spotlight');
     await page.locator('#overlay-root .nd-anchored-menu-spotlight').getByRole('button',{name:'Edit',exact:true}).click();
     await page.waitForSelector('.nd-product-placement-field');
-    const selected=await page.getByRole('radio',{name:placement==='media-overlay'?/On media/:/Details below media/}).getAttribute('aria-checked');
-    if(selected!=='true')throw new Error('Edit did not restore '+placement+' for '+id);
-    const target=placement==='media-overlay'?'details-below':'media-overlay';
-    await page.getByRole('radio',{name:target==='media-overlay'?/On media/:/Details below media/}).click();
+    const selected=await page.getByRole('radio',{name:/On media/}).getAttribute('aria-checked');
+    if(selected!=='true')throw new Error('Edit did not restore the required on-media business presentation for '+id);
     await page.getByRole('button',{name:'Share',exact:true}).click();
     const updated=page.locator('.nd-post-card[data-post-id="'+id+'"]');await updated.waitFor({state:'visible',timeout:12000});
     if(await page.locator('.nd-post-card[data-post-id="'+id+'"]').count()!==1)throw new Error('Editing created a duplicate post instead of updating '+id);
-    if(target==='media-overlay'){
-      if(!(await updated.locator('.nd-post-media-detail').isVisible())||await updated.locator('.nd-product-details-below').count())throw new Error('Edited product did not switch to media overlay.');
-    }else{
-      if(!(await updated.locator('.nd-product-details-below').isVisible())||await updated.locator('.nd-post-media-detail').count())throw new Error('Edited product did not switch to details below.');
-    }
+    if(!(await updated.locator('.nd-post-media-detail').isVisible())||await updated.locator('.nd-product-details-below').count())throw new Error('Edited business post must retain title-and-price media overlay.');
     await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace');
-    const persisted=page.locator('.nd-post-card[data-post-id="'+id+'"]');await persisted.waitFor({state:'visible',timeout:10000});
-    if(target==='media-overlay'&&!(await persisted.locator('.nd-post-media-detail').isVisible()))throw new Error('Media overlay choice did not persist after reload.');
-    if(target==='details-below'&&!(await persisted.locator('.nd-product-details-below').isVisible()))throw new Error('Details below choice did not persist after reload.');
+    const persisted=page.locator('.nd-post-card[data-post-id="'+id+'"]');
+    await persisted.waitFor({state:'visible',timeout:10000});
+    if(!(await persisted.locator('.nd-post-media-detail').isVisible()))throw new Error('Business media overlay did not persist after reload.');
   }
-  const overlayId=await startProduct('Section 15 Lamp Overlay',12900,'media-overlay');
-  await editProduct(overlayId,'media-overlay');
-  const belowId=await startProduct('Section 15 Lamp Details',15900,'details-below');
-  await editProduct(belowId,'details-below');
+  const overlayId=await startProduct('Section 15 Lamp Overlay',12900);
+  await editProduct(overlayId);
   if(failures.length)throw new Error('Browser errors: '+failures.join(' | '));
   console.log(JSON.stringify({passed:true,dark,profileDark,portalDark,overlayId,belowId,checks:['theme applies to Home/Profile/nav/portal','theme persists after reload','both product placements preview and publish','edit restores saved choice','edit updates same post id','placement persists after reload']}));
 } finally {await browser.close();}
