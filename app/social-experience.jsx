@@ -775,17 +775,17 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const hasDetails=!!(post.subtitle||post.description||post.detail||specs||detailChips.length||hasRating);
   const compactCaptionText=value=>normalizeSearch(String(value||"")).replace(/[^a-z0-9]/g,"");
   const titleKey=compactCaptionText(title);
-  const priceDigits=hasPrice?String(Number(post.price)).replace(/\\D/g,""):"";
-  const captionForDescription=String(post.caption||"").split(/\\r?\\n/).filter(line=>{
+  const priceDigits=hasPrice?String(Number(post.price)).replace(/\D/g,""):"";
+  const captionForDescription=String(post.caption||"").split(/\r?\n/).filter(line=>{
     const trimmed=line.trim();
     if(!trimmed)return true;
     const lineKey=compactCaptionText(trimmed);
     if(titleKey&&lineKey===titleKey)return false;
-    const digits=trimmed.replace(/\\D/g,"");
-    if(priceDigits&&digits===priceDigits&&/^[\\sA-Za-z$€£¥₹₣₩₦.,/:()\\-]*$/u.test(trimmed))return false;
+    const digits=trimmed.replace(/\D/g,"");
+    if(priceDigits&&digits===priceDigits&&/^[\sA-Za-z$€£¥₹₣₩₦.,/:()\-]*$/u.test(trimmed))return false;
     if(titleKey&&priceDigits&&lineKey.startsWith(titleKey)&&lineKey.endsWith(priceDigits))return false;
     return true;
-  }).join("\\n").trim();
+  }).join("\n").trim();
   const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
   const primaryByType={
     product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
