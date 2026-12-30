@@ -544,10 +544,15 @@ try {
     throw new Error("Edit website is visible on another user's profile.");
   }
 
-  // Checkout remains an order-request flow while payment methods are deferred.
+  // Cart is now opened from the product Order sheet, not as an inline feed action.
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
-  await page.getByRole("button", { name: "Add to cart" }).first().click();
+  const orderCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
+  await orderCard.waitFor({state:"visible",timeout:8000});
+  await orderCard.getByRole("button",{name:"Order",exact:true}).click();
+  const orderSheet=page.locator("#overlay-root .nd-bottom-sheet");
+  await orderSheet.waitFor({state:"visible",timeout:5000});
+  await orderSheet.getByRole("button",{name:/Add to cart/}).click();
   await page.waitForTimeout(300);
   await page.goto(baseURL + "/cart", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Checkout", exact: true }).waitFor({ state: "visible", timeout: 8000 });
