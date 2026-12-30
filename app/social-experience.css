@@ -4263,3 +4263,58 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-post-media-carousel>.nd-media-uploaded img,.nd-post-media-carousel>.nd-media-uploaded video {width:100%;height:100%;object-fit:cover}
 .nd-post-media-carousel .nd-post-carousel-arrow,.nd-post-media-carousel .nd-post-carousel-count,.nd-post-media-carousel .nd-post-carousel-dots {z-index:5}
 @media(max-width:390px){.nd-post-card{padding-inline:14px}.nd-post-actions>div{gap:10px}.nd-post-category-actions{gap:8px!important}}
+
+/* Shared application primitives: typography, avatar shape, navigation and flat lists. */
+.nd-app-shell,.nd-app-shell button,.nd-app-shell input,.nd-app-shell textarea,.nd-app-shell select,
+#overlay-root,.nd-bottom-sheet,.nd-dialog,.nd-modal,.nd-anchored-menu-spotlight {
+  font-family:var(--font-inter),Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+.nd-wordmark {font-size:1.375rem!important;font-weight:800!important;letter-spacing:-.025em!important}
+.nd-wordmark span,.brand-period,.brand-letter--period,.shell-brand-name .brand-letter--period {color:inherit!important}
+.nd-avatar,.nd-avatar>img,.nd-avatar-md,.nd-avatar-sm,.nd-avatar-xs,.nd-avatar-story,.nd-avatar-chat,.nd-avatar-xl,
+.nd-profile-edit-avatar,.nd-photo-edit-preview,.nd-chat-row .nd-avatar,
+.nd-notification-row>.nd-avatar,.nd-search-account-result>.nd-avatar {
+  border-radius:12px!important;
+}
+.nd-avatar-xl {border-radius:12px!important}
+.nd-profile-edit-avatar {object-fit:cover}
+.nd-unified-bottom-nav>button svg {width:24px!important;height:24px!important}
+.nd-desktop-sidebar nav>button svg,.nd-sidebar-bottom-link svg {width:20px!important;height:20px!important}
+.nd-screen-header svg,.nd-thread-head>button svg,.nd-header-action svg {width:22px;height:22px}
+.nd-top-icon svg {width:22px;height:22px}
+.nd-top-icon[aria-label*="Create"] svg {width:24px;height:24px}
+.nd-top-icon,.nd-screen-header button,.nd-thread-head>button,.nd-post-media-dots,.nd-icon-quiet,
+.nd-post-actions button,.nd-post-link-actions .nd-action-icon,.nd-sidebar-collapse,
+.nd-desktop-sidebar nav>button,.nd-sidebar-bottom-link {
+  position:relative;
+}
+.nd-top-icon::after,.nd-screen-header button::after,.nd-thread-head>button::after,
+.nd-post-media-dots::after,.nd-icon-quiet::after,.nd-post-actions button::after,
+.nd-post-link-actions .nd-action-icon::after,.nd-sidebar-collapse::after,
+.nd-desktop-sidebar nav>button::after,.nd-sidebar-bottom-link::after {
+  position:absolute;inset:0;min-width:44px;min-height:44px;content:"";
+}
+.nd-list-row,.nd-setting-row,.nd-person-row,.nd-notification-row,.nd-chat-row,.nd-feed-row,
+.nd-search-account-result,.nd-search-compact-result,.nd-follow-row,.nd-follower-row,.nd-draft-row {
+  background:transparent!important;border:0!important;border-bottom:1px solid var(--divider)!important;
+  border-radius:0!important;box-shadow:none!important;
+}
+.nd-person-row,.nd-notification-row,.nd-chat-row {padding-block:10px}
+.nd-search-account-result,.nd-search-compact-result {border-radius:0!important;padding-inline:0}
+.nd-search-account-result:hover,.nd-search-account-result.is-active,
+.nd-search-compact-result:hover {background:transparent!important}
+.nd-settings-page .nd-settings-group,.nd-notifications-page .nd-notification-panel,
+.nd-notifications-page>section,.nd-explore-search-results,.nd-search-result-section,
+.nd-saved-page .nd-saved-list,.nd-followers-page .nd-followers-list {
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+.nd-chat-list,.nd-chat-list-pane,.nd-chat-list-panel,.nd-notification-panel {
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+.nd-notification-row {background:transparent!important;border:0!important;border-bottom:1px solid var(--divider)!important;border-radius:0!important;box-shadow:none!important}
+.nd-chat-row {background:transparent!important;border:0!important;border-bottom:1px solid var(--divider)!important;border-radius:0!important;box-shadow:none!important}
+.nd-chat-row:is(:hover,:active,.is-active) {background:var(--surface-2)!important;border-radius:0!important}
+.nd-person-row {background:transparent!important}
+.nd-toast {background:var(--surface-3);border-color:var(--border);color:var(--text);font-size:0.75rem;font-weight:500}
+:root[data-theme="light"] .nd-toast {background:var(--surface-2)}
+@media(prefers-reduced-motion:reduce){.nd-toast{transition:none}}
