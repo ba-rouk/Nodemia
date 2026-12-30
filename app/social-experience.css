@@ -4373,3 +4373,15 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-chat-row.is-active {
   background: transparent !important;
 }
+
+/* A closed Details panel must not reserve layout space. */
+.nd-post-details {
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.nd-post-details.is-open {
+  height: auto !important;
+  overflow: visible !important;
+}
