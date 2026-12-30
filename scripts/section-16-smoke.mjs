@@ -52,6 +52,37 @@ try{
     return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";
   });
   if(!headerOnMedia)throw new Error("Non-business creator identity must be overlaid on the post media.");
+
+  const loadingColors=await page.evaluate(()=>{
+    const wordmark=document.createElement("div");
+    wordmark.className="loading-wordmark";
+    wordmark.innerHTML='<span class="loading-letter loading-letter--sun">o</span><span class="loading-letter loading-letter--orange">e</span>';
+    document.body.appendChild(wordmark);
+    const letters=[...wordmark.children].map(node=>getComputedStyle(node).color);
+    wordmark.remove();
+    return letters;
+  });
+  if(loadingColors[0]!=="rgb(245, 183, 0)"||loadingColors[1]!=="rgb(242, 140, 40)")
+    throw new Error("Loading wordmark o/e colors are not yellow/orange: "+JSON.stringify(loadingColors));
+
+  const composerGlyphSize=await page.evaluate(()=>{
+    const shell=document.createElement("div");
+    shell.className="nd-app-shell";
+    const thread=document.createElement("div");
+    thread.className="nd-thread-page";
+    const form=document.createElement("form");
+    form.className="nd-chat-composer";
+    const button=document.createElement("button");
+    button.className="nd-composer-icon nd-composer-attach";
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    button.appendChild(svg);form.appendChild(button);thread.appendChild(form);shell.appendChild(thread);
+    document.body.appendChild(shell);
+    const result={glyph:getComputedStyle(svg).width,target:button.getBoundingClientRect().width};
+    shell.remove();
+    return result;
+  });
+  if(composerGlyphSize.glyph!=="16px"||composerGlyphSize.target!==44)
+    throw new Error("Chat composer glyphs must render at 16px inside 44px touch targets: "+JSON.stringify(composerGlyphSize));
   if(await firstPost.getByText("See more comments",{exact:true}).count())throw new Error("Legacy inline comments link remains.");
   if(await firstPost.locator(".nd-post-likes-line").count())throw new Error("Legacy separate likes line remains.");
   const postActionsAudit=await firstPost.evaluate(card=>{
@@ -105,12 +136,15 @@ try{
       headerShadowRemoved:!!nameStyle&&nameStyle.textShadow==="none",
       nameWhite:!!nameStyle&&nameStyle.color==="rgb(255, 255, 255)"&&iconStyle?.color==="rgb(255, 255, 255)",
       bottomScrimShort:!!stage&&!!scrim&&scrim.height<stage.height*.4,
-      detailLower:!!stage&&!!detailBox&&stage.bottom-detailBox.bottom<=8
+      detailLower:!!stage&&!!detailBox&&stage.bottom-detailBox.bottom<=2,
+      detailBottom:detail?getComputedStyle(detail).bottom:null,
+      headerTop:header?getComputedStyle(header).top:null
     };
   });
   if(!businessMediaHeader.headerInMedia||!businessMediaHeader.squareAvatar||!businessMediaHeader.twoLineMenu||
      !businessMediaHeader.topScrimHidden||!businessMediaHeader.headerShadowRemoved||!businessMediaHeader.nameWhite||
-     !businessMediaHeader.bottomScrimShort||!businessMediaHeader.detailLower)
+     !businessMediaHeader.bottomScrimShort||!businessMediaHeader.detailLower||
+     businessMediaHeader.detailBottom!=="0px"||businessMediaHeader.headerTop!=="-4px")
     throw new Error("Post media header/menu/scrim/title geometry is incorrect: "+JSON.stringify(businessMediaHeader));
   const businessCaption=(await businessPost.locator(".nd-post-caption").textContent())||"";
   if(businessCaption.includes("Lake Kivu Garden Suite")||businessCaption.includes("185,000 RWF"))
@@ -239,18 +273,11 @@ try{
   const reelLayout=await firstReelItem.evaluate(node=>{
     const rail=node.querySelector(".nr-reel-action-rail")?.getBoundingClientRect();
     const content=node.querySelector(".nr-reel-content")?.getBoundingClientRect();
-    const caption=node.querySelector(".nr-reel-caption-line"),title=node.querySelector(".nr-reel-title-price");
-    return {railRight:rail?.right,contentLeft:content?.left,captionWhiteSpace:caption?getComputedStyle(caption).whiteSpace:null,titleWhiteSpace:title?getComputedStyle(title).whiteSpace:null};
+    const caption=node.querySelector(".nr-reel-content>p"),title=node.querySelector(".nr-reel-content>small");
+    return {railLeft:rail?.left,contentRight:content?.right,captionWhiteSpace:caption?getComputedStyle(caption).whiteSpace:null,titleWhiteSpace:title?getComputedStyle(title).whiteSpace:null,expandedControl:!!node.querySelector(".nr-reel-caption-more")};
   });
-  if(!(reelLayout.railRight<reelLayout.contentLeft)||reelLayout.captionWhiteSpace!=="nowrap"||reelLayout.titleWhiteSpace!=="nowrap")
-    throw new Error("Reel action rail must sit on the left and details/title/price must stay on one line: "+JSON.stringify(reelLayout));
-  const longReel=page.locator(".nr-reel-item").nth(1);
-  const expandDetails=longReel.locator(".nr-reel-caption-more");
-  if(await expandDetails.count()!==1)throw new Error("Long Reel details must expose a three-dot expansion control.");
-  await expandDetails.click();
-  await longReel.locator(".nr-reel-caption-expanded[role=dialog]").waitFor({state:"visible",timeout:3000});
-  await longReel.getByRole("button",{name:"Close reel details"}).evaluate(button=>button.click());
-  if(await longReel.locator(".nr-reel-caption-expanded").count())throw new Error("Expanded Reel details must close on demand.");
+  if(!(reelLayout.railLeft>reelLayout.contentRight)||reelLayout.captionWhiteSpace==="nowrap"||reelLayout.titleWhiteSpace==="nowrap"||reelLayout.expandedControl)
+    throw new Error("Reels must retain the PR #71 right-side action rail and original caption/title layout: "+JSON.stringify(reelLayout));
   const reelMore=firstReelItem.locator(".nr-reel-action-rail .nr-reel-more");
   if(await reelMore.count()!==1)throw new Error("Reels right rail must put three dots beneath Save.");
   const railIconSizes=await firstReelItem.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));

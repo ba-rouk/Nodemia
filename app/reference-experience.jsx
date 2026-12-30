@@ -98,7 +98,6 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const [commentDraft, setCommentDraft] = useState("");
   const [burstId, setBurstId] = useState("");
   const [actionSheet, setActionSheet] = useState(null);
-  const [expandedCaptionId, setExpandedCaptionId] = useState("");
 
   const scrollTo = (index) => {
     const next = ((index % reelItems.length) + reelItems.length) % reelItems.length;
@@ -250,24 +249,23 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   useEffect(() => {
     const item = reelItems[activeIndex];
-    if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || expandedCaptionId || (paused[item.id] ?? false)) return;
+    if (!autoScroll || !item || item.videoSrc || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     const timer = window.setTimeout(() => {
-      if (!document.hidden && !commentReel && !actionSheet && !expandedCaptionId && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
+      if (!document.hidden && !commentReel && !actionSheet && !interactionPaused && !(paused[item.id] ?? false)) scrollTo(activeIndex + 1);
     }, 8000);
     return () => window.clearTimeout(timer);
-  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, expandedCaptionId, paused]);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
     const item = reelItems[activeIndex];
-    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || expandedCaptionId || (paused[item.id] ?? false)) return;
+    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     delete endedReelsRef.current[item.id];
     scrollTo(activeIndex + 1);
-  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, expandedCaptionId, paused]);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
     const onKey = (event) => {
       if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
-      if (event.key === "Escape" && expandedCaptionId) { setExpandedCaptionId(""); return; }
       if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
       else if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
       else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
@@ -276,7 +274,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeIndex, muted, paused, expandedCaptionId]);
+  }, [activeIndex, muted, paused]);
 
   const share = item => onOpenShare?.({type:"reel",id:item.id,post:item});
   const addComment = (event) => {
@@ -398,15 +396,8 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
           <div className="nr-reel-bottom-overlay">
             <div className="nr-reel-content">
               <div className="nr-reel-account"><span className={"nr-reel-avatar nr-avatar-" + (item.type==="hotel"?"green":"orange")}>{item.initials}</span><strong>{item.account}{item.verified?<i>✓</i>:null}</strong><button type="button" aria-label={(following[resolveFollowId(item.account)]?"Unfollow ":"Follow ")+item.account} aria-pressed={!!following[resolveFollowId(item.account)]} onClick={()=>onToggleFollow(item.account)}>{following[resolveFollowId(item.account)]?"Following":"Follow"}</button></div>
-              <p className="nr-reel-caption-line">
-                <span>{item.caption}</span>
-                {String(item.caption||"").length>55?<button type="button" className="nr-reel-caption-more" aria-label={"Read full details for "+item.title} aria-expanded={expandedCaptionId===item.id} onClick={event=>{event.stopPropagation();setExpandedCaptionId(current=>current===item.id?"":item.id);}}>···</button>:null}
-              </p>
-              <small className="nr-reel-title-price">{item.category} · {item.title}{item.price?" · "+item.price:""}</small>
-              {expandedCaptionId===item.id?<div className="nr-reel-caption-expanded" role="dialog" aria-label={"Details for "+item.title}>
-                <button type="button" className="nr-reel-caption-close" aria-label="Close reel details" onClick={event=>{event.stopPropagation();setExpandedCaptionId("");}}>×</button>
-                <strong>{item.title}</strong><p>{item.caption}</p>{item.price?<b>{item.price}</b>:null}
-              </div>:null}
+              <p>{item.caption}</p>
+              <small>{item.category} · {item.title}</small>
               <div className="nr-reel-category-actions">
                 {item.type==="product" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="order" label="Order" textOnly onClick={()=>selectAction("Order",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="hotel" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="book" label="Book" textOnly onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
