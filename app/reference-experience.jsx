@@ -258,10 +258,10 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   useEffect(() => {
     const item = reelItems[activeIndex];
-    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || expandedCaptionId || (paused[item.id] ?? false)) return;
+    if (!autoScroll || !item?.videoSrc || !endedReelsRef.current[item.id] || interactionPaused || !tabVisible || commentReel || actionSheet || (paused[item.id] ?? false)) return;
     delete endedReelsRef.current[item.id];
     scrollTo(activeIndex + 1);
-  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, expandedCaptionId, paused]);
+  }, [autoScroll, activeIndex, interactionPaused, tabVisible, commentReel, actionSheet, paused]);
 
   useEffect(() => {
     const onKey = (event) => {
