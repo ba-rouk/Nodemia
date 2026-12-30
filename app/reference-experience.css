@@ -3229,7 +3229,7 @@ html[data-shell="mobile"] .nd-app-shell:not(.nd-no-sidebar) .nd-desktop-sidebar 
 }
 #overlay-root .nd-approval-block p { color:var(--nd-text-secondary) !important; }
 :root[data-theme="dark"] .nd-app-shell .nd-btn-outline,
-:root[data-theme="dark"] .nd-app-shell .nd-btn-var(--nd-literal-color-001) {
+:root[data-theme="dark"] .nd-app-shell .nd-btn-white {
   background:var(--nd-surface-secondary) !important;
   color:var(--nd-text-primary) !important;
   border-color:var(--nd-divider) !important;
@@ -4040,7 +4040,7 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reels-desktop-stage 
   --nd-ink:var(--text);
   --nd-muted:var(--text-muted);
   --nd-paper:var(--surface-2);
-  --nd-var(--nd-literal-color-001):var(--surface);
+  --nd-white:var(--surface);
   --nd-border:var(--border);
   color:var(--text)!important;
   background:color-mix(in srgb,var(--surface) 94%,var(--nd-literal-color-002))!important;
