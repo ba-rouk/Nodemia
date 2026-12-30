@@ -5253,3 +5253,48 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
   right: 14px !important;
   padding-left: 0 !important;
 }
+
+
+/* Follow-up polish: remove post separators and keep all chat surfaces on page background. */
+.nd-app-shell .nd-post-card,
+.nd-app-shell .nd-post-card + .nd-post-card,
+.nd-app-shell .nd-post-card~.nd-post-card {
+  border-top:0!important;
+  border-bottom:0!important;
+  box-shadow:none!important;
+}
+.nd-app-shell .nd-post-media-detail {left:8px!important;}
+
+.nd-app-shell .nd-messages-page,
+.nd-app-shell .nd-messages-page .nd-chat-list-pane,
+.nd-app-shell .nd-messages-page .nd-chat-list,
+.nd-app-shell .nd-messages-page .nd-chats-head,
+.nd-app-shell .nd-messages-page .nd-chat-row,
+.nd-app-shell .nd-messages-page .nd-chat-row:is(:hover,:active,.is-active),
+html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chat-list-pane,
+html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chats-head {
+  background:var(--bg)!important;
+  background-image:none!important;
+}
+.nd-app-shell .nd-messages-page .nd-chats-head {border-bottom:0!important;}
+.nd-app-shell .nd-messages-page .nd-chat-row {border-color:transparent!important;box-shadow:none!important;}
+.nd-app-shell .nd-messages-page .nd-chat-row:is(:hover,:active,.is-active) {border-radius:0!important;}
+
+.nd-app-shell .nd-unified-bottom-nav>button,
+.nd-app-shell .nd-unified-bottom-nav>button.is-active {color:var(--text-soft)!important;}
+.nd-app-shell .nd-unified-bottom-nav>button svg,
+.nd-app-shell .nd-unified-bottom-nav>button.is-active svg {
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:1.9!important;
+}
+
+/* The animated three-avatar cluster remains centered within the Chats header. */
+.nd-app-shell .nd-chats-head {position:relative!important;}
+.nd-app-shell .nd-chats-head>.nd-chat-cluster {
+  position:absolute!important;
+  top:50%!important;
+  left:50%!important;
+  transform:translate(-50%,-50%)!important;
+  margin:0!important;
+}
