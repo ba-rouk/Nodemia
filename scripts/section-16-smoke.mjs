@@ -66,16 +66,23 @@ try{
     throw new Error("Loading wordmark o/e colors are not yellow/orange: "+JSON.stringify(loadingColors));
 
   const composerGlyphSize=await page.evaluate(()=>{
+    const shell=document.createElement("div");
+    shell.className="nd-app-shell";
     const thread=document.createElement("div");
     thread.className="nd-thread-page";
-    thread.innerHTML='<form class="nd-chat-composer"><button class="nd-composer-icon"><svg></svg></button></form>';
-    document.body.appendChild(thread);
-    const size=getComputedStyle(thread.querySelector("svg")).width;
-    thread.remove();
-    return size;
+    const form=document.createElement("form");
+    form.className="nd-chat-composer";
+    const button=document.createElement("button");
+    button.className="nd-composer-icon";
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    button.appendChild(svg);form.appendChild(button);thread.appendChild(form);shell.appendChild(thread);
+    document.body.appendChild(shell);
+    const result={glyph:getComputedStyle(svg).width,target:button.getBoundingClientRect().width};
+    shell.remove();
+    return result;
   });
-  if(composerGlyphSize!=="16px")
-    throw new Error("Chat composer glyphs must render at 16px while their button targets remain 44px: "+composerGlyphSize);
+  if(composerGlyphSize.glyph!=="16px"||composerGlyphSize.target!==44)
+    throw new Error("Chat composer glyphs must render at 16px inside 44px touch targets: "+JSON.stringify(composerGlyphSize));
   if(await firstPost.getByText("See more comments",{exact:true}).count())throw new Error("Legacy inline comments link remains.");
   if(await firstPost.locator(".nd-post-likes-line").count())throw new Error("Legacy separate likes line remains.");
   const postActionsAudit=await firstPost.evaluate(card=>{
