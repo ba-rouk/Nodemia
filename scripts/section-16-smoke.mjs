@@ -90,12 +90,28 @@ try{
   await businessPost.waitFor({state:"attached",timeout:10000});
   const businessMediaHeader=await businessPost.evaluate(card=>{
     const media=card.querySelector(".nd-post-media-stage"),header=card.querySelector(".nd-post-head-overlay");
-    const avatar=header?.querySelector(".nd-avatar-post"),dots=header?.querySelector(".nd-post-media-dots");
+    const avatar=header?.querySelector(".nd-avatar-post"),menu=header?.querySelector(".nd-post-media-dots");
+    const bars=menu?.querySelectorAll(".nd-post-media-menu-mark i");
     const box=avatar?.getBoundingClientRect();
-    return {headerInMedia:!!media?.contains(header),squareAvatar:!!box&&Math.abs(box.width-box.height)<1&&box.width>=40,dots:!!dots};
+    const stage=media?.getBoundingClientRect(),scrim=media?.querySelector(".nd-post-scrim-bottom")?.getBoundingClientRect();
+    const detail=media?.querySelector(".nd-post-media-detail"),detailBox=detail?.getBoundingClientRect();
+    const topScrim=media?.querySelector(".nd-post-scrim-top");
+    const name=header?.querySelector(".nd-post-who strong"),nameStyle=name?getComputedStyle(name):null;
+    const icon=header?.querySelector(".nd-post-media-menu-mark"),iconStyle=icon?getComputedStyle(icon):null;
+    return {
+      headerInMedia:!!media?.contains(header),squareAvatar:!!box&&Math.abs(box.width-box.height)<1&&box.width>=40,
+      twoLineMenu:!!menu&&bars?.length===2&&bars[0].getBoundingClientRect().width>bars[1].getBoundingClientRect().width,
+      topScrimHidden:!topScrim||getComputedStyle(topScrim).display==="none",
+      headerShadowRemoved:!!nameStyle&&nameStyle.textShadow==="none",
+      nameWhite:!!nameStyle&&nameStyle.color==="rgb(255, 255, 255)"&&iconStyle?.color==="rgb(255, 255, 255)",
+      bottomScrimShort:!!stage&&!!scrim&&scrim.height<stage.height*.4,
+      detailLower:!!stage&&!!detailBox&&stage.bottom-detailBox.bottom<=8
+    };
   });
-  if(!businessMediaHeader.headerInMedia||!businessMediaHeader.squareAvatar||!businessMediaHeader.dots)
-    throw new Error("Priced media posts must keep the square creator avatar, name and three-dot menu in the media header: "+JSON.stringify(businessMediaHeader));
+  if(!businessMediaHeader.headerInMedia||!businessMediaHeader.squareAvatar||!businessMediaHeader.twoLineMenu||
+     !businessMediaHeader.topScrimHidden||!businessMediaHeader.headerShadowRemoved||!businessMediaHeader.nameWhite||
+     !businessMediaHeader.bottomScrimShort||!businessMediaHeader.detailLower)
+    throw new Error("Post media header/menu/scrim/title geometry is incorrect: "+JSON.stringify(businessMediaHeader));
   const businessCaption=(await businessPost.locator(".nd-post-caption").textContent())||"";
   if(businessCaption.includes("Lake Kivu Garden Suite")||businessCaption.includes("185,000 RWF"))
     throw new Error("The media title and price must not be repeated in the post caption.");
@@ -174,6 +190,31 @@ try{
   await page.waitForTimeout(100);
   if(await page.locator(".nd-story-overlay").count())await page.keyboard.press("Escape");
   await page.waitForFunction(()=>!document.querySelector(".nd-story-overlay"),{timeout:5000});
+
+  await page.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector(".nd-chats-head",{timeout:10000});
+  const chatHeaderAudit=await page.evaluate(()=>{
+    const header=document.querySelector(".nd-chats-head"),cluster=header?.querySelector(".nd-chat-cluster");
+    const title=header?.querySelector(".nd-chats-title-group"),tiles=cluster?.querySelectorAll(".nd-chat-cluster-tile");
+    const h=header?.getBoundingClientRect(),c=cluster?.getBoundingClientRect();
+    const search=header?.querySelector('[aria-label="Search chats"]');
+    const page=document.querySelector(".nd-messages-page"),row=document.querySelector(".nd-chat-row"),list=document.querySelector(".nd-chat-list");
+    return {
+      centered:!!h&&!!c&&Math.abs((c.left+c.width/2)-(h.left+h.width/2))<2,
+      threeStackedTiles:tiles?.length===3&&[...tiles].every(tile=>getComputedStyle(tile).position==="absolute"),
+      searchIconInHeader:!!search,
+      searchInitiallyHidden:!document.querySelector(".nd-messages-page .nd-search-line"),
+      pageBackground:getComputedStyle(page).backgroundColor,
+      rowBackground:row?getComputedStyle(row).backgroundColor:null,
+      listBackground:list?getComputedStyle(list).backgroundColor:null
+    };
+  });
+  if(!chatHeaderAudit.centered||!chatHeaderAudit.threeStackedTiles||!chatHeaderAudit.searchIconInHeader||
+     !chatHeaderAudit.searchInitiallyHidden||chatHeaderAudit.rowBackground!==chatHeaderAudit.pageBackground||
+     chatHeaderAudit.listBackground!==chatHeaderAudit.pageBackground)
+    throw new Error("Chats header/list layout is incorrect: "+JSON.stringify(chatHeaderAudit));
+  await page.getByRole("button",{name:"Search chats",exact:true}).click();
+  await page.locator(".nd-messages-page .nd-search-line input").waitFor({state:"visible",timeout:5000});
 
   await page.goto(baseURL+"/reels",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nr-reels-page",{timeout:10000});
