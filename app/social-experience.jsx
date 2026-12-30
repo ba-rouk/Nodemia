@@ -812,7 +812,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
   const onFollow=()=>onAction?.(post,isFollowing?"Unfollow":"Follow");
   const mediaHasOverlay=!!(title&&(hasPrice||subtitle));
-  const showHeader=!hasPrice&&!isOwn;
+  const showHeader=!hasPrice;
   const showTopScrim=showHeader||hasPrice;
   return <article className="nd-post-card" data-post-id={post.id}>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
@@ -842,7 +842,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
       </div>
       <div className="nd-post-category-actions" aria-label="Post actions">
         {!hasPrice&&post.type==="music"?<ActionIcon type="listen" label={"Listen to "+(post.song?.title||title||"song")} onClick={()=>actionClick("listen","Listen")}/>:null}
-        {hasPrice&&hasDetails?<ActionIcon type="details" label={detailsOpen?"Hide details":"Details"} textOnly onClick={()=>actionClick("details","Details")} className="is-details-action" />:null}
+        {hasPrice&&hasDetails?<button type="button" className="nd-post-action-text is-details-action" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setDetailsOpen(value=>!value)}>{detailsOpen?"Hide details":"Details"}</button>:null}
         {hasPrice&&primary?<ActionIcon type={primary[0]} label={primary[1]} textOnly onClick={()=>actionClick(primary[0],primary[1])}/>:null}
         {hasPrice?<ActionIcon type="chat" label={"Chat with "+post.account} onClick={()=>onAsk?.(post)}/>:null}
       </div>
