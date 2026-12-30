@@ -474,6 +474,17 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [savedFilter, setSavedFilter] = useState("All");
   const suggestionsTrackRef = useRef(null);
   const categoryNavRef = useRef(null);
+  const siteHeaderRef = useRef(null);
+  const [headerHeight,setHeaderHeight] = useState(68);
+  useEffect(()=>{
+    const header=siteHeaderRef.current;
+    if(!header)return;
+    const measure=()=>setHeaderHeight(Math.ceil(header.getBoundingClientRect().height));
+    measure();
+    const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(measure);
+    observer?.observe(header);
+    return ()=>observer?.disconnect();
+  },[]);
   useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
@@ -540,7 +551,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
   const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
-    <header className="nr-site-header">
+    <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
         <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={event => {
           if (window.matchMedia("(max-width: 699px)").matches) {
@@ -564,7 +575,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
-    <nav ref={categoryNavRef} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+    <nav ref={categoryNavRef} style={{"--header-h":headerHeight+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
     <div className="nr-stories-row" aria-label="Stories">
