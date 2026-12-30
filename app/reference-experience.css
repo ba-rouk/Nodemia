@@ -5324,3 +5324,5 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 
 .nd-app-shell .nd-top-icon[aria-label*="Create"] svg.icon {width:26px!important;height:26px!important;}
 .nd-app-shell .nd-post-head-overlay .nd-verified svg.icon {width:12px!important;height:12px!important;}
+
+.nd-app-shell .nd-messages-page .nd-chats-head {background:var(--bg)!important;}
