@@ -290,6 +290,16 @@ try {
     throw new Error("Reels feed does not end at the navigation edge: " + JSON.stringify(reelGeometry));
   }
 
+  await page.evaluate(() => { window.location.hash = "#/home"; });
+  await page.locator(".nd-post-social-actions button svg.icon").first().waitFor({state:"visible",timeout:8000});
+  const floatingIconAudit=await page.evaluate(()=>{
+    const nav=document.querySelector(".nd-unified-bottom-nav>button:not(.nd-unified-ai) svg.icon");
+    const action=document.querySelector(".nd-post-social-actions button svg.icon");
+    return {navWidth:nav?.getBoundingClientRect().width||0,navHeight:nav?.getBoundingClientRect().height||0,actionWidth:action?.getBoundingClientRect().width||0,navFill:nav?getComputedStyle(nav).fill:"",actionFill:action?getComputedStyle(action).fill:"",navColor:nav?getComputedStyle(nav).color:"",actionColor:action?getComputedStyle(action).color:""};
+  });
+  if(floatingIconAudit.navWidth<25.5||floatingIconAudit.navHeight<25.5||floatingIconAudit.actionWidth<21.5||floatingIconAudit.navFill!=="none"||floatingIconAudit.actionFill!=="none"||floatingIconAudit.navColor!==floatingIconAudit.actionColor)
+    throw new Error("Floating navigation icons must use the same enlarged outline style and color as post Like/Comment/Share icons: "+JSON.stringify(floatingIconAudit));
+
   // Switch the same desktop browser session to its explicit desktop shell.
   // Shell selection is locked at navigation time and must not follow viewport width.
   await page.evaluate(() => { localStorage.setItem("nodemia.shell", "desktop"); });
@@ -349,6 +359,19 @@ try {
   const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&box.width>0&&box.height>0&&Math.abs(box.width-box.height)<1;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
   if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
     throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
+  const postDetails=productCard.locator(".nd-post-details");
+  if(await postDetails.isVisible())throw new Error("Rating/specification details must be hidden before the Details action is clicked.");
+  await productCard.getByRole("button",{name:"Details",exact:true}).click();
+  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},undefined,{timeout:3000});
+  if(!(await postDetails.isVisible()))throw new Error("Post details did not become visible after clicking Details.");
+  await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
+  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
+  const postChrome=await productCard.evaluate(card=>{
+    const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
+    return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:detail?parseFloat(getComputedStyle(detail).left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
+  });
+  if(postChrome.top!=="0px"||postChrome.bottom!=="0px"||postChrome.detailLeft!==8)throw new Error("Post containers must have no top/bottom borders and title/price must sit closer to the media left edge: "+JSON.stringify(postChrome));
+  if(postChrome.caption.includes("Minimal Desk Lamp")||postChrome.caption.includes("75,000"))throw new Error("Media title/price must not be repeated in the post description: "+postChrome.caption);
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
@@ -717,8 +740,13 @@ try {
   if(!(await launcher.isVisible()))throw new Error("Launcher missing on Profile.");
   await desktopPage.locator(".nd-desktop-sidebar").hover();await desktopPage.getByRole("button",{name:"Messages",exact:true}).click();await desktopPage.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state",{timeout:8000});
   if(!(await launcher.isVisible()))throw new Error("Launcher missing on Messages.");
-  const surfaces=await desktopPage.evaluate(()=>({head:getComputedStyle(document.querySelector(".nd-chats-head")).backgroundColor,list:getComputedStyle(document.querySelector(".nd-chat-list-pane")).backgroundColor}));
-  if(surfaces.head!==surfaces.list)throw new Error("Chats header surface does not match conversation list.");
+  const surfaces=await desktopPage.evaluate(()=>{
+    const page=document.querySelector(".nd-messages-page"),head=document.querySelector(".nd-chats-head"),list=document.querySelector(".nd-chat-list-pane"),row=document.querySelector(".nd-chat-row"),cluster=head?.querySelector(".nd-chat-cluster");
+    const center=node=>{const rect=node?.getBoundingClientRect();return rect?rect.left+rect.width/2:NaN;};
+    return {page:getComputedStyle(page).backgroundColor,head:getComputedStyle(head).backgroundColor,list:getComputedStyle(list).backgroundColor,row:getComputedStyle(row).backgroundColor,headCenter:center(head),clusterCenter:center(cluster)};
+  });
+  if(surfaces.head!==surfaces.page||surfaces.list!==surfaces.page||surfaces.row!==surfaces.page)throw new Error("Chat header, list and people rows must match the page background: "+JSON.stringify(surfaces));
+  if(!Number.isFinite(surfaces.clusterCenter)||Math.abs(surfaces.clusterCenter-surfaces.headCenter)>2)throw new Error("Three story cards must stay centered within the Chats header: "+JSON.stringify(surfaces));
   const empty=await desktopPage.locator(".nd-chat-empty-state").boundingBox(),pane=await desktopPage.locator(".nd-chat-desktop-thread").boundingBox();
   if(!empty||!pane||Math.abs((empty.y+empty.height/2)-(pane.y+pane.height/2))>3)throw new Error("Messages empty state is not centered in its pane.");
   await desktopPage.locator(".nd-chat-empty-state").getByRole("button",{name:"New message",exact:true}).click();
@@ -801,7 +829,8 @@ try {
     const rowStyle=row?getComputedStyle(row):null;
     return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:rowStyle?.borderBottomWidth||"",rowBorderStyle:rowStyle?.borderBottomStyle||"",rowBackground:rowStyle?.backgroundColor||"",rowHeight:row?.getBoundingClientRect().height||0,avatarSize:row?.querySelector(".nd-avatar")?.getBoundingClientRect().width||0,nameSize:row?getComputedStyle(row.querySelector("strong")).fontSize:""};
   });
-  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="1px"||darkChatAudit.rowBorderStyle!=="solid"||darkChatAudit.rowBackground!=="rgba(0, 0, 0, 0)"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14)throw new Error("Dark chat rows must use transparent list surfaces with 1px dividers and compact sizing: "+JSON.stringify(darkChatAudit));
+  const darkPageBackground=await desktopPage.locator(".nd-messages-page").evaluate(node=>getComputedStyle(node).backgroundColor);
+  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14||darkChatAudit.rowBackground!==darkPageBackground)throw new Error("Dark chat people rows must use the page background without brighter row surfaces: "+JSON.stringify({...darkChatAudit,pageBackground:darkPageBackground}));
   await desktopPage.goto(baseURL+"/chat/mossgrove",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
   const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
