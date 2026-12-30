@@ -6,11 +6,11 @@ const aliases = {
   menu: "align-left", close: "x", back: "chevron-left", arrowLeft: "chevron-left",
   arrowRight: "chevron-right", arrowUp: "arrow-up", arrowDown: "arrow-down",
   more: "ellipsis", moreVertical: "ellipsis-vertical", edit: "square-pen",
-  pencil: "square-pen", comment: "message-circle", chat: "message-circle",
+  pencil: "square-pen", comment: "comment", chat: "chat-dots", speakerWave: "volume-2",
   message: "message-circle", cart: "shopping-cart", reels: "clapperboard",
   reelsActive: "clapperboard", heartFill: "heart", bookmarkFill: "bookmark",
   homeActive: "home", sparkle: "sparkles", refresh: "refresh-cw",
-  volume: "volume-2", volumeMute: "volume-x", arrowUpRight: "external-link", spark: "sparkles",
+  volume: "volume-2", speakerWave: "volume-2", "speaker-wave": "volume-2", volumeMute: "volume-x", arrowUpRight: "external-link", spark: "sparkles",
   calendar: "calendar-check", attach: "paperclip", fullscreen: "maximize",
   pause: "square", key: "key-round", wifi: "wifi", signal: "signal",
   battery: "battery-full", calendarSearch: "calendar-search", fileText: "file-text",
@@ -24,17 +24,17 @@ const symbols = {
   "align-left": <><path d="M4 7h16M4 17h10"/></>,
   "square-pen": <><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></>,
   "ellipsis-vertical": <><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></>,
-  "ellipsis": <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
+  "ellipsis": <><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/></>,
   "copy": <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></>,
-  "share": <><path d="M12 16V3m-5 5 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></>,
-  "volume-2": <><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></>,
+  "share": <><path d="M6 12L3.269 3.126A59.768 59.768 0 0 1 21.485 12 59.77 59.77 0 0 1 3.27 20.876L5.999 12zm0 0h7.5"/></>,
+  "volume-2": <><path d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></>,
   "volume-x": <><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="m17 9 5 6m0-6-5 6"/></>,
   "play": <><path d="m9 6 10 6-10 6Z"/></>,
   "square": <><rect x="6" y="6" width="12" height="12" rx="1"/></>,
   "thumbs-up": <><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><path d="M7 10 12 3a2 2 0 0 1 2 2l-1 5h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7"/></>,
   "thumbs-down": <><path d="M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2Z"/><path d="m7 14 5 7a2 2 0 0 0 2-2l-1-5h6a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H7"/></>,
   "refresh-cw": <><path d="M20 7v5h-5"/><path d="M4.5 11a7.5 7.5 0 0 1 13-4L20 12M4 17v-5h5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4L4 12"/></>,
-  "plus": <><path d="M12 5v14M5 12h14"/></>,
+  "plus": <><path d="M12 4.5v15m7.5-7.5h-15"/></>,
   "mic": <><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></>,
   "audio-lines": <><path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-10v6"/></>,
   "arrow-up": <><path d="M12 19V5m-7 7 7-7 7 7"/></>,
@@ -44,9 +44,11 @@ const symbols = {
   "chevron-left": <><path d="m15 18-6-6 6-6"/></>,
   "chevron-right": <><path d="m9 18 6-6-6-6"/></>,
   "chevron-down": <><path d="m6 9 6 6 6-6"/></>,
-  "search": <><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></>,
-  "heart": <><path d="M20.2 8.8c0 5.2-8.2 10.1-8.2 10.1S3.8 14 3.8 8.8A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.2 2.7Z"/></>,
-  "message-circle": <><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.8L3 21l1.8-4.4a8.5 8.5 0 1 1 15.7-5.1Z"/></>,
+  "search": <><path d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/></>,
+  "heart": <><path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></>,
+  "message-circle": <><path d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 1 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z"/></>,
+  "comment": <><path d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 1 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z"/></>,
+  "chat-dots": <><path d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0zm4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0zm4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0zM21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></>,
   "mail": <><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m5 7 7 5.5L19 7"/></>,
   "send": <><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="m10.1 13.9 5-5"/></>,
   "bookmark": <><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/></>,
@@ -106,10 +108,11 @@ const symbols = {
 export function icon(name, { size = 20, filled = false, className = "" } = {}) {
   const resolved = aliases[name] || name;
   const iconClass = ["icon", size <= 18 ? "icon--sm" : size >= 24 ? "icon--lg" : "", filled ? "icon--filled" : "", className].filter(Boolean).join(" ");
-  return <svg className={iconClass} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><use href={"#i-" + resolved}/></svg>;
+  return <svg className={iconClass} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={resolved==="plus"||resolved==="search"||resolved==="chat-dots"?2:1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><use href={"#i-" + resolved}/></svg>;
 }
 
 export function IconSprite() {
+  /* Heroicons outline paths are MIT-licensed; filled dots are custom UI affordances. */
   return <svg hidden aria-hidden="true" focusable="false" className="nd-icon-sprite">
     <defs>{Object.entries(symbols).map(([name, shape]) => <symbol key={name} id={"i-" + name} viewBox="0 0 24 24">{shape}</symbol>)}</defs>
   </svg>;

@@ -287,7 +287,21 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   };
   const chat = (item) => onChat?.(item.chatTarget);
   const selectAction = (action, item, allLinks=[]) => {
-    if (action === "Cart") { onNotify?.(item.title + " added to cart."); return; }
+    const complete=(nextAction)=>{setActionSheet(null);onCloseSheet?.();onCommerceAction?.(item,nextAction);};
+    if(action==="Cart"){complete("Add to cart");return;}
+    if(action==="Order"||action==="Book"){
+      const options=action==="Order"?[
+        {label:"Add to cart",value:"Add to cart"},
+        {label:"Buy now",value:"Buy now"}
+      ]:[
+        {label:"Check availability",value:"Check availability"},
+        {label:"Book",value:"Book"}
+      ];
+      setActionSheet({action,item});
+      onOpenSheet?.({title:action+" · "+item.title,render:()=> <><p>{item.title+" · "+(item.price||"Contact the creator for details.")}</p><div className="nr-reel-sheet-actions">{options.map(option=><button type="button" key={option.value} onClick={()=>complete(option.value)}>{option.label}</button>)}</div></>,onClose:()=>setActionSheet(null)});
+      return;
+    }
+    if(["Details","Get quote","Register","Enrol","Listen"].includes(action)){complete(action);return;}
     setActionSheet({action,item});
     onOpenSheet?.({
       title:action==="More"?"All post buttons":action+" · "+item.title,
@@ -385,12 +399,12 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
               <p>{item.caption}</p>
               <small>{item.category} · {item.title}</small>
               <div className="nr-reel-category-actions">
-                {item.type==="product" ? <><ActionIcon type="cart" label="Add to cart" onClick={()=>selectAction("Cart",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/><ActionIcon type="buy" label="Buy now" textOnly onClick={()=>selectAction("Buy",item)}/></> : null}
-                {item.type==="hotel" ? <><ActionIcon type="check" label="Check availability" textOnly onClick={()=>selectAction("Check",item)}/><ActionIcon type="book" label="Book" onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
-                {item.type==="service" ? <><ActionIcon type="quote" label="Request a quote" textOnly onClick={()=>selectAction("Quote",item)}/><ActionIcon type="appointment" label="Book appointment" onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
-                {item.type==="event" ? <><ActionIcon type="register" label="Register" textOnly onClick={()=>selectAction("Register",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
-                {item.type==="education" ? <><ActionIcon type="explore" label="Explore course" textOnly onClick={()=>selectAction("Course",item)}/><ActionIcon type="enrol" label="Enrol" textOnly onClick={()=>selectAction("Enrol",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
-                {item.type==="business" ? <><ActionIcon type="details" label="View details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="product" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="order" label="Order" textOnly onClick={()=>selectAction("Order",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="hotel" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="book" label="Book" textOnly onClick={()=>selectAction("Book",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="service" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="quote" label="Get quote" textOnly onClick={()=>selectAction("Get quote",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="event" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="register" label="Register" textOnly onClick={()=>selectAction("Register",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="education" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="enrol" label="Enrol" textOnly onClick={()=>selectAction("Enrol",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
+                {item.type==="business" ? <><ActionIcon type="details" label="Details" textOnly onClick={()=>selectAction("Details",item)}/><ActionIcon type="chat" label={"Chat with "+item.account} onClick={()=>chat(item)}/></> : null}
                 {item.type==="music" ? <ActionIcon type="listen" label={"Listen: "+item.title} onClick={()=>selectAction("Listen",item)}/> : null}
                 {(item.sourcePost?.links||item.sourcePost?.linkButtons||item.links||[]).slice(0,Math.max(0,3-({product:3,hotel:3,service:3,event:2,education:3,business:2,music:1}[item.type]||0))).map((link,index)=>{const label=String(link.label||link.title||link.type||"Open link"),href=String(link.url||link.href||"");const safe=/^https:\/\//i.test(href);const linkType=reelLinkType(link);return <ActionIcon key={link.id||index} type={linkType} label={label} textOnly={!["cart","chat","listen"].includes(linkType)} href={safe?href:undefined} disabled={!safe}/>;})}
                 
@@ -459,7 +473,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -474,6 +488,17 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const [savedFilter, setSavedFilter] = useState("All");
   const suggestionsTrackRef = useRef(null);
   const categoryNavRef = useRef(null);
+  const siteHeaderRef = useRef(null);
+  const [headerHeight,setHeaderHeight] = useState(68);
+  useEffect(()=>{
+    const header=siteHeaderRef.current;
+    if(!header)return;
+    const measure=()=>setHeaderHeight(Math.ceil(header.getBoundingClientRect().height));
+    measure();
+    const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(measure);
+    observer?.observe(header);
+    return ()=>observer?.disconnect();
+  },[]);
   useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
@@ -540,7 +565,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
   const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
-    <header className="nr-site-header">
+    <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
         <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={event => {
           if (window.matchMedia("(max-width: 699px)").matches) {
@@ -556,15 +581,15 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           } else {
             onOpenSheet?.({kind:"create"});
           }
-        }}><Icon name="plus" size={25}/></button>
+        }}><Icon name="plus" size={24}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
-          <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={24}/></button>
-          <button aria-label="Likes and notifications" onClick={() => go("/notifications")}><Icon name="heart" size={25}/></button>
+          <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={22}/></button>
+          <button aria-label="Likes and notifications" onClick={() => go("/notifications")}><Icon name="heart" size={22}/></button>
         </div>
       </div>
     </header>
-    <nav ref={categoryNavRef} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+    <nav ref={categoryNavRef} style={{"--header-h":headerHeight+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
     <div className="nr-stories-row" aria-label="Stories">

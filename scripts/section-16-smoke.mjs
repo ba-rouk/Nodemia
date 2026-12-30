@@ -45,13 +45,13 @@ try{
     layoutChecks.push(metrics);
   }
   await page.setViewportSize({width:360,height:640});
-  const firstPost=page.locator(".nd-post-card").first();
+  const firstPost=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mancity-88"]');
   await firstPost.waitFor({state:"visible",timeout:10000});
   const headerOnMedia=await firstPost.evaluate(card=>{
     const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");
     return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";
   });
-  if(!headerOnMedia)throw new Error("Post creator avatar/name/options are not overlaid on the media.");
+  if(!headerOnMedia)throw new Error("Non-business creator identity must be overlaid on the post media.");
   if(await firstPost.getByText("See more comments",{exact:true}).count())throw new Error("Legacy inline comments link remains.");
   if(await firstPost.locator(".nd-post-likes-line").count())throw new Error("Legacy separate likes line remains.");
   const postActionsAudit=await firstPost.evaluate(card=>{
@@ -201,7 +201,7 @@ try{
   }));
   if(themePersisted.preference!=="dark"||themePersisted.colorScheme!=="dark")throw new Error("Dark theme did not persist.");
 
-  const report={passed:true,mobileSizes:layoutChecks,storyChecks:["9:16 frame","4:3 contain letterbox","dynamic warm/cool/forest palettes","watermark","menu and reply controls","Escape and menu close"],postChecks:["header normal flow before media","legacy likes/comments labels absent","accessible action icon"],appearance:["actual System/Light/Dark radios","dark preference survives reload"],themePersisted};
+  const report={passed:true,mobileSizes:layoutChecks,storyChecks:["9:16 frame","4:3 contain letterbox","dynamic warm/cool/forest palettes","watermark","menu and reply controls","Escape and menu close"],postChecks:["non-business creator header over media","legacy likes/comments labels absent","accessible action icon"],appearance:["actual System/Light/Dark radios","dark preference survives reload"],themePersisted};
   if(failures.length)throw new Error("Browser errors: "+failures.join(" | "));
   console.log(JSON.stringify(report));
 } finally {

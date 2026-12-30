@@ -1,12 +1,11 @@
 import "./globals.css";
 import "./social-experience.css";
 import "./reference-experience.css";
-import { Hanken_Grotesk, IBM_Plex_Mono, Inter } from "next/font/google";
+import { IBM_Plex_Mono, Inter } from "next/font/google";
 import { IconSprite } from "./icon-system";
 
-const hankenFont = Hanken_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600", "700"], style: ["normal", "italic"], display: "swap", adjustFontFallback: true, variable: "--font-hanken" });
 const plexMonoFont = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], display: "swap", adjustFontFallback: true, variable: "--font-plex" });
-const interFont = Inter({ subsets: ["latin"], weight: ["700"], display: "swap", adjustFontFallback: true, variable: "--font-inter" });
+const interFont = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap", adjustFontFallback: true, variable: "--font-inter" });
 
 export const metadata = {
   title: "nodemia. — Social, programmed",
@@ -25,7 +24,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${hankenFont.variable} ${plexMonoFont.variable} ${interFont.variable}`}>
+    <html lang="en" className={`${plexMonoFont.variable} ${interFont.variable}`}>
       <head>
         <meta name="theme-color" content="transparent" />
         <script dangerouslySetInnerHTML={{__html:`(function () {

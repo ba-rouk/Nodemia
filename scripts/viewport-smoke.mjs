@@ -346,8 +346,9 @@ try {
   });
   if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>22||postActionAudit.socialIconSize>22||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
     throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
-  const creatorHeaderOverlay=await productCard.evaluate(card=>{const header=card.querySelector(".nd-post-head"),media=card.querySelector(".nd-post-media-stage");return !!header&&!!media&&media.contains(header)&&header.classList.contains("nd-post-head-overlay")&&getComputedStyle(header).position==="absolute";});
-  if(!creatorHeaderOverlay)throw new Error("Creator identity must float over the post media.");
+  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head"),dots:!!card.querySelector(".nd-post-media-dots-business"),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
+  if(businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.media||!businessPostChrome.overlay)
+    throw new Error("Business posts must keep creator identity out of the media header while retaining media title/price and post options: "+JSON.stringify(businessPostChrome));
   const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
   if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
@@ -543,10 +544,15 @@ try {
     throw new Error("Edit website is visible on another user's profile.");
   }
 
-  // Checkout remains an order-request flow while payment methods are deferred.
+  // Cart is now opened from the product Order sheet, not as an inline feed action.
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
-  await page.getByRole("button", { name: "Add to cart" }).first().click();
+  const orderCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
+  await orderCard.waitFor({state:"visible",timeout:8000});
+  await orderCard.getByRole("button",{name:"Order",exact:true}).click();
+  const orderSheet=page.locator("#overlay-root .nd-bottom-sheet");
+  await orderSheet.waitFor({state:"visible",timeout:5000});
+  await orderSheet.getByRole("button",{name:/Add to cart/}).click();
   await page.waitForTimeout(300);
   await page.goto(baseURL + "/cart", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Checkout", exact: true }).waitFor({ state: "visible", timeout: 8000 });
@@ -792,9 +798,10 @@ try {
   await desktopPage.waitForSelector(".nd-chats-head",{timeout:8000});
   const darkChatAudit=await desktopPage.evaluate(()=>{
     const header=document.querySelector(".nd-chats-head"),row=document.querySelector(".nd-chat-row");
-    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:row?getComputedStyle(row).borderBottomWidth:"",rowHeight:row?.getBoundingClientRect().height||0,avatarSize:row?.querySelector(".nd-avatar")?.getBoundingClientRect().width||0,nameSize:row?getComputedStyle(row.querySelector("strong")).fontSize:""};
+    const rowStyle=row?getComputedStyle(row):null;
+    return {headerColor:header?getComputedStyle(header).color:"",headerBackground:header?getComputedStyle(header).backgroundColor:"",rowBorder:rowStyle?.borderBottomWidth||"",rowBorderStyle:rowStyle?.borderBottomStyle||"",rowBackground:rowStyle?.backgroundColor||"",rowHeight:row?.getBoundingClientRect().height||0,avatarSize:row?.querySelector(".nd-avatar")?.getBoundingClientRect().width||0,nameSize:row?getComputedStyle(row.querySelector("strong")).fontSize:""};
   });
-  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="0px"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14)throw new Error("Dark chat text/dividers or compact row sizing are incorrect: "+JSON.stringify(darkChatAudit));
+  if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowBorder!=="1px"||darkChatAudit.rowBorderStyle!=="solid"||darkChatAudit.rowBackground!=="rgba(0, 0, 0, 0)"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14)throw new Error("Dark chat rows must use transparent list surfaces with 1px dividers and compact sizing: "+JSON.stringify(darkChatAudit));
   await desktopPage.goto(baseURL+"/chat/mossgrove",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
   const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
@@ -829,19 +836,19 @@ try {
   if(!(await firstDesktopReel.locator(".nr-reel-category-actions .nd-action-icon:not(.is-text-only)").count()))throw new Error("Reels must retain Cart/Chat/Listen icon actions.");
   const reelActionColorAudit=await desktopPage.evaluate(()=>{
     const inspect=tone=>{
-      const node=[...document.querySelectorAll('.nr-reel-category-actions .nd-action-icon[data-tone="'+tone+'"]')].find(item=>!item.classList.contains("is-text-only"));
+      const node=[...document.querySelectorAll('.nr-reel-category-actions .nd-action-icon[data-tone="'+tone+'"]')][0];
       if(!node)return null;
       const probe=document.createElement("span");
       probe.style.color="var(--act-"+tone+")";
       document.body.appendChild(probe);
       const expected=getComputedStyle(probe).color;
       probe.remove();
-      return {label:node.getAttribute("aria-label"),actual:getComputedStyle(node).color,expected};
+      return {label:node.getAttribute("aria-label"),textOnly:node.classList.contains("is-text-only"),actual:getComputedStyle(node).color,expected};
     };
-    return {cart:inspect("violet"),book:inspect("orange"),listen:inspect("magenta")};
+    return {details:inspect("details"),primary:inspect("primary"),chat:inspect("chat"),listen:inspect("listen")};
   });
-  if(["cart","book","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
-    throw new Error("Reels Cart/Book/Listen action colors do not match their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
+  if(["details","primary","chat","listen"].some(key=>!reelActionColorAudit[key]||reelActionColorAudit[key].actual!==reelActionColorAudit[key].expected))
+    throw new Error("Reels Details/primary/chat/listen actions must use their semantic theme tokens: "+JSON.stringify(reelActionColorAudit));
   const reelRailSizes=await desktopPage.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   if(!reelRailSizes.length||reelRailSizes.some(size=>size>22))throw new Error("Reels engagement icons do not match post icon sizing: "+JSON.stringify(reelRailSizes));
   const reelFrameAudit=await desktopPage.evaluate(()=>{
