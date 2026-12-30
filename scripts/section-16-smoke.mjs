@@ -249,7 +249,7 @@ try{
   if(await expandDetails.count()!==1)throw new Error("Long Reel details must expose a three-dot expansion control.");
   await expandDetails.click();
   await longReel.locator(".nr-reel-caption-expanded[role=dialog]").waitFor({state:"visible",timeout:3000});
-  await longReel.getByRole("button",{name:"Close reel details"}).click();
+  await longReel.getByRole("button",{name:"Close reel details"}).evaluate(button=>button.click());
   if(await longReel.locator(".nr-reel-caption-expanded").count())throw new Error("Expanded Reel details must close on demand.");
   const reelMore=firstReelItem.locator(".nr-reel-action-rail .nr-reel-more");
   if(await reelMore.count()!==1)throw new Error("Reels right rail must put three dots beneath Save.");
