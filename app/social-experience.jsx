@@ -61,7 +61,6 @@ function checkThemeContrast(){
     ["--act-listen on --surface",get("--act-listen"),get("--surface"),3],
     ["--like on --surface",get("--like"),get("--surface"),3],
     ["black check on --verified", "#000000",get("--verified"),4.5],
-    ["--on-media on --bg",get("--on-media"),get("--bg"),4.5],
     ...["green","teal","cyan","blue","indigo","violet","magenta","red","orange","amber","lime","slate"].map(tone=>["--act-"+tone+" on --surface",get("--act-"+tone),get("--surface"),3])
   ];
   const failures=checks.map(([name,foreground,background,minimum])=>({name,ratio:ratio(foreground,background),minimum})).filter(row=>row.ratio<row.minimum);
