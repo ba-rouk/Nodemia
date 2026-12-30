@@ -28,7 +28,7 @@
   --font-size-button: 0.875rem;
   --font-size-metadata: 0.75rem;
   --font-size-timestamp: 0.75rem;
-  --font-size-helper: 0.6875rem;
+  --font-size-helper: 0.75rem;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -1242,7 +1242,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-weight: 600;
   letter-spacing: -.055em;
 }
-.brand-period, .loading-wordmark span { color: var(--accent); }
+.brand-period, .loading-wordmark span { color: currentColor; }
 .auth-form { gap: 14px; }
 .field-label {
   position: absolute;
@@ -1513,7 +1513,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   line-height: 1;
 }
 .brand-letter--n, .brand-letter--sun { color: var(--gold); }
-.brand-period, .brand-letter--period, .brand-letter--orange { color: var(--tangerine); }
+.brand-period, .brand-letter--period { color: currentColor; }
+.brand-letter--orange { color: var(--tangerine); }
 .shell-brand { color: var(--emerald); gap: 0; }
 .shell-brand-name {
   width: auto;
@@ -1527,7 +1528,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   line-height: 1;
 }
 .shell-brand-name .brand-letter--n { color: var(--gold); }
-.shell-brand-name .brand-letter--period { color: var(--tangerine); }
+.shell-brand-name .brand-letter--period { color: currentColor; }
 
 /* Light canvas throughout authentication and loading */
 .auth-screen, .signed-in-screen, .loading-screen {
