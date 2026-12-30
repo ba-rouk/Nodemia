@@ -5289,12 +5289,27 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chats-head {
   stroke-width:1.9!important;
 }
 
-/* The animated three-avatar cluster remains centered within the Chats header. */
-.nd-app-shell .nd-chats-head {position:relative!important;}
-.nd-app-shell .nd-chats-head>.nd-chat-cluster {
-  position:absolute!important;
-  top:50%!important;
-  left:50%!important;
-  transform:translate(-50%,-50%)!important;
+/* Keep the animated three-avatar shortcut in a true centered grid column. */
+.nd-app-shell.nd-reference-shell .nd-chat-list-pane>.nd-chats-head {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) 8.1rem minmax(0,1fr)!important;
+  column-gap:0!important;
+}
+.nd-app-shell.nd-reference-shell .nd-chat-list-pane>.nd-chats-head>.nd-chats-title-group {
+  grid-column:1!important;
+  min-width:0!important;
+  justify-self:start!important;
+}
+.nd-app-shell.nd-reference-shell .nd-chat-list-pane>.nd-chats-head>.nd-chat-cluster {
+  position:relative!important;
+  top:auto!important;
+  left:auto!important;
+  grid-column:2!important;
+  justify-self:center!important;
+  width:8.1rem!important;
   margin:0!important;
+}
+.nd-app-shell.nd-reference-shell .nd-chat-list-pane>.nd-chats-head>.nd-header-icon-pill {
+  grid-column:3!important;
+  justify-self:end!important;
 }
