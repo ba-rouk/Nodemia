@@ -108,7 +108,7 @@ const symbols = {
 export function icon(name, { size = 20, filled = false, className = "" } = {}) {
   const resolved = aliases[name] || name;
   const iconClass = ["icon", size <= 18 ? "icon--sm" : size >= 24 ? "icon--lg" : "", filled ? "icon--filled" : "", className].filter(Boolean).join(" ");
-  return <svg className={iconClass} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={resolved==="plus"||resolved==="search"||resolved==="chat-dots"?2:1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><use href={"#i-" + resolved}/></svg>;
+  return <svg className={iconClass} width={size} height={size} style={{scale:(size+2)/size}} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={resolved==="plus"||resolved==="search"||resolved==="chat-dots"?2:1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><use href={"#i-" + resolved}/></svg>;
 }
 
 export function IconSprite() {
