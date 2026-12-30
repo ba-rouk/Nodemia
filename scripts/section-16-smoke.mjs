@@ -236,6 +236,21 @@ try{
   }));
   if(reelActionStyle.iconSize>24.5||reelActionStyle.background!=="rgba(0, 0, 0, 0)"||reelActionStyle.border!=="none"||Number(reelActionStyle.textOrder)>=Number(reelActionStyle.iconOrder))
     throw new Error("Reels action colors/sizes/order are incorrect: "+JSON.stringify(reelActionStyle));
+  const reelLayout=await firstReelItem.evaluate(node=>{
+    const rail=node.querySelector(".nr-reel-action-rail")?.getBoundingClientRect();
+    const content=node.querySelector(".nr-reel-content")?.getBoundingClientRect();
+    const caption=node.querySelector(".nr-reel-caption-line"),title=node.querySelector(".nr-reel-title-price");
+    return {railRight:rail?.right,contentLeft:content?.left,captionWhiteSpace:caption?getComputedStyle(caption).whiteSpace:null,titleWhiteSpace:title?getComputedStyle(title).whiteSpace:null};
+  });
+  if(!(reelLayout.railRight<reelLayout.contentLeft)||reelLayout.captionWhiteSpace!=="nowrap"||reelLayout.titleWhiteSpace!=="nowrap")
+    throw new Error("Reel action rail must sit on the left and details/title/price must stay on one line: "+JSON.stringify(reelLayout));
+  const longReel=page.locator(".nr-reel-item").nth(1);
+  const expandDetails=longReel.locator(".nr-reel-caption-more");
+  if(await expandDetails.count()!==1)throw new Error("Long Reel details must expose a three-dot expansion control.");
+  await expandDetails.click();
+  await longReel.locator(".nr-reel-caption-expanded[role=dialog]").waitFor({state:"visible",timeout:3000});
+  await longReel.getByRole("button",{name:"Close reel details"}).click();
+  if(await longReel.locator(".nr-reel-caption-expanded").count())throw new Error("Expanded Reel details must close on demand.");
   const reelMore=firstReelItem.locator(".nr-reel-action-rail .nr-reel-more");
   if(await reelMore.count()!==1)throw new Error("Reels right rail must put three dots beneath Save.");
   const railIconSizes=await firstReelItem.locator(".nr-reel-action-rail button svg").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
