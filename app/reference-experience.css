@@ -5246,3 +5246,10 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
   align-self: center !important;
   transform: none !important;
 }
+
+/* Align media title and price closer to the lower-left edge. */
+.nd-app-shell .nd-post-media-stage > .nd-post-media-detail {
+  left: 10px !important;
+  right: 14px !important;
+  padding-left: 0 !important;
+}
