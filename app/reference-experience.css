@@ -5320,3 +5320,7 @@ html[data-theme="light"] .nd-story-reply-form input::placeholder {
 .home-notice button svg.icon,.home-search-bar button svg.icon,.home-story-viewer-header button svg.icon {width:18px!important;height:18px!important;}
 .home-search-bar>svg.icon {width:19px!important;height:19px!important;}
 .home-post-action svg.icon {width:23px!important;height:23px!important;}
+
+
+.nd-app-shell .nd-top-icon[aria-label*="Create"] svg.icon {width:26px!important;height:26px!important;}
+.nd-app-shell .nd-post-head-overlay .nd-verified svg.icon {width:12px!important;height:12px!important;}
