@@ -4312,7 +4312,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   background:var(--nd-literal-color-002)!important;border:0!important;border-radius:0!important;box-shadow:none!important;
 }
 .nd-notification-row {background:var(--nd-literal-color-002)!important;border:0!important;border-bottom:1px solid var(--divider)!important;border-radius:0!important;box-shadow:none!important}
-.nd-chat-row {background:var(--nd-literal-color-002)!important;border:0!important;border-bottom:0!important;border-radius:0!important;box-shadow:none!important}
+.nd-chat-row {background:transparent!important;border:0!important;border-bottom:1px solid var(--divider)!important;border-radius:0!important;box-shadow:none!important}
 .nd-chat-row:is(:hover,:active,.is-active) {background:var(--surface-2)!important;border-radius:0!important}
 .nd-person-row {background:var(--nd-literal-color-002)!important}
 .nd-toast {background:var(--surface-3);border-color:var(--border);color:var(--text);font-size:0.75rem;font-weight:500}
