@@ -8,7 +8,7 @@
 .nr-status-right{display:flex;align-items:center;gap:6px;color:#101418}
 .nr-punch{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:18px;height:18px;background:#07090c;border-radius:50%;box-shadow:inset 0 0 0 2px #161b23}
 .nr-home-top{height:68px;min-height:68px;padding:0 17px;display:flex;align-items:center;justify-content:space-between;background:#fff}
-.nr-wordmark{font-size:1.625rem;font-weight:750;letter-spacing:-1.35px;color:#111;line-height:1}
+.nr-wordmark{font-size:1.375rem;font-weight:800;letter-spacing:-0.025em;color:#111;line-height:1}
 .nr-wordmark span{color:inherit}
 .nr-top-actions{display:flex;gap:8px;align-items:center}
 .nr-top-actions button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#15191b;background:none;border:0}
