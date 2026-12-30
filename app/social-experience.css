@@ -4366,3 +4366,10 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   place-items: center;
   transform: none !important;
 }
+
+/* Chat rows stay transparent so the Chats page background shows through. */
+.nd-chat-row,
+.nd-chat-row:hover,
+.nd-chat-row.is-active {
+  background: transparent !important;
+}
