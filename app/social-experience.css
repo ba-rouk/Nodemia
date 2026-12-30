@@ -668,10 +668,10 @@ button,input,textarea,select { font:inherit; }
   .nd-home-top { position:sticky; top:0; z-index:20; min-height:82px; padding:10px 30px; border-bottom:1px solid var(--nd-border); background:#ffffffed; }
   .nd-stories { padding-left:30px; padding-right:30px; }
   .nd-feed-modes { padding-left:30px; padding-right:30px; }
-  .nd-post-card { margin:0 auto 28px; max-width:780px; border:1px solid var(--nd-border); border-radius:22px; overflow:hidden; background:white; }
-  .nd-post-head { padding:16px 18px; }
-  .nd-post-actions { padding:10px 18px; }
-  .nd-post-caption { padding:0 18px 16px; }
+  .nd-post-card { width:100%; max-width:none; margin:0; padding:12px 14px 16px; border:0; border-radius:0; overflow:visible; background:transparent; box-shadow:none; }
+  .nd-post-head { padding:0; }
+  .nd-post-actions { padding:12px 2px 6px; }
+  .nd-post-caption { padding:0; }
   .nd-messages-page { max-width:1200px; padding:24px; }
   .nd-messages-layout { display:grid; min-height:calc(100dvh - 48px); grid-template-columns:minmax(340px,400px) minmax(0,1fr); gap:24px; }
   .nd-chat-list-pane { min-width:0; padding:0 8px; border-right:1px solid var(--nd-border); }
@@ -1214,25 +1214,16 @@ body { font-size: 0.875rem; }
 
 /* Give each post more vertical media space */
 .nd-media { min-height: 318px !important; }
-.nd-post-card { padding-bottom: 14px; }
+.nd-post-card { padding:12px 14px 16px; margin:0; }
 .nd-post-extra { padding-top: 15px; padding-bottom: 5px; }
 
 /* Smaller engagement icons and counters */
 .nd-post-actions { padding: 7px 14px 3px !important; }
 .nd-post-actions > div { gap: 13px !important; }
-.nd-post-actions button {
-  min-width: 26px !important;
-  min-height: 30px !important;
-  gap: 4px !important;
-  font-size: 0.625rem !important;
-}
-.nd-post-actions button svg,
-.nd-post-actions svg {
-  width: 18px !important;
-  height: 18px !important;
-}
-.nd-post-actions button span { font-size: 0.625rem !important; line-height: 1; }
-.nd-post-caption { font-size: 0.75rem !important; }
+.nd-post-actions button { min-width:44px!important; min-height:44px!important; gap:5px!important; font-size:0.8125rem!important; }
+.nd-post-actions button svg,.nd-post-actions svg { width:22px!important; height:22px!important; }
+.nd-post-actions button span { font-size:0.8125rem!important; line-height:1; font-variant-numeric:tabular-nums; }
+.nd-post-caption { font-size:0.84375rem!important; line-height:1.375!important; }
 
 /* Compact one-line commerce actions with distinct colors */
 .nd-transaction-actions {
@@ -2505,22 +2496,8 @@ body { font-size: 0.875rem; }
 
 /* Feed post alignment: media, one shared engagement/commerce row, then caption. */
 .nd-post-actions { display:flex; width:100%; min-width:0; min-height:0; align-items:center; justify-content:space-between; gap:12px; padding:12px 2px 6px; flex-wrap:wrap; overflow:visible; }
-.nd-post-actions > .nd-post-social-actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.nd-post-actions > .nd-post-social-actions button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  min-width: 30px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-}
+.nd-post-actions > .nd-post-social-actions { display:flex; flex:0 0 auto; align-items:center; gap:16px; min-width:0; }
+.nd-post-actions > .nd-post-social-actions button { display:inline-flex; flex:0 0 auto; min-width:44px; min-height:44px; align-items:center; justify-content:center; gap:5px; white-space:nowrap; }
 .nd-post-actions > .nd-transaction-actions {
   display: flex;
   flex: 1 1 auto;
@@ -2542,8 +2519,8 @@ body { font-size: 0.875rem; }
 @media (max-width: 390px) {
   .nd-post-actions { gap: 4px; padding-left: 9px; padding-right: 9px; }
   .nd-post-actions > .nd-post-social-actions { gap: 5px; }
-  .nd-post-actions > .nd-post-social-actions button { min-width: 26px; gap: 3px; }
-  .nd-post-actions > .nd-post-social-actions button svg { width: 19px; height: 19px; }
+  .nd-post-actions > .nd-post-social-actions button { min-width:44px; min-height:44px; gap:5px; }
+  .nd-post-actions > .nd-post-social-actions button svg { width:21px; height:21px; }
   .nd-post-actions > .nd-transaction-actions { gap: 4px; }
 }
 
@@ -3950,7 +3927,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-media.nd-media-uploaded img { width:100%; height:auto; max-height:min(78svh,calc(100dvh - 230px)); object-fit:contain; }
   .nd-media.nd-media-uploaded.is-video { max-height:min(78svh,calc(100dvh - 230px)); }
   .nd-product-placement-options,.nd-appearance-options { grid-template-columns:minmax(0,1fr); }
-  .nd-post-card { margin-bottom:6px; padding-bottom:8px; }
+  .nd-post-card { width:100%; max-width:100%; margin:0; padding:12px 14px 16px; border:0; border-radius:0; }
   .nd-post-head:not(.nd-post-head-overlay) { padding-inline:12px; }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -4280,3 +4257,9 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 }
 
 :root[data-theme="light"] .nd-toast {background:var(--surface-2)}
+
+.nd-post-media-carousel {position:relative;width:100%;max-width:100%;min-width:0;overflow:hidden;border-radius:16px}
+.nd-post-media-carousel>.nd-media-uploaded {width:100%;height:100%!important;min-height:0!important}
+.nd-post-media-carousel>.nd-media-uploaded img,.nd-post-media-carousel>.nd-media-uploaded video {width:100%;height:100%;object-fit:cover}
+.nd-post-media-carousel .nd-post-carousel-arrow,.nd-post-media-carousel .nd-post-carousel-count,.nd-post-media-carousel .nd-post-carousel-dots {z-index:5}
+@media(max-width:390px){.nd-post-card{padding-inline:14px}.nd-post-actions>div{gap:10px}.nd-post-category-actions{gap:8px!important}}
