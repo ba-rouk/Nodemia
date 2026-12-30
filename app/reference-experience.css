@@ -1493,7 +1493,7 @@ body.nd-reels-active{padding-bottom:0!important;margin-bottom:0!important}
     height: 100%;
     margin: 0;
     padding: 20px 24px 28px;
-    background: var(--nd-paper);
+    background: var(--bg);
   }
   .nd-app-shell.nd-reference-shell .nd-messages-layout {
     display: grid;
@@ -4317,7 +4317,7 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 .nd-post-category-actions .nd-action-icon:not(.is-text-only) svg,.nr-reel-category-actions .nd-action-icon:not(.is-text-only) svg{display:block!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important}
 
 /* One bottom overlay owns the left details and right rail in a shared grid row. */
-.nr-reel-bottom-overlay {position:absolute;inset:0 0 var(--reel-bottom,4px) 0;display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:end;column-gap:12px;padding:0;overflow:visible;pointer-events:none;}
+.nr-reel-bottom-overlay {position:absolute;inset:0 0 var(--reel-bottom,4px) 0;display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:end;column-gap:12px;padding:0;overflow:visible;pointer-events:none;color:var(--text);}
 .nr-reel-content {position:relative;left:auto;right:auto;bottom:auto;align-self:end;display:flex;flex-direction:column;gap:4px;width:100%;min-width:0;max-width:100%;margin:0;padding:0;overflow:hidden;pointer-events:auto;}
 .nr-reel-category-actions {display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;max-width:100%;height:32px;min-height:32px;max-height:32px;flex-wrap:nowrap;gap:8px;margin:0;padding:0;overflow:hidden;pointer-events:auto;}
 .nr-reel-action-rail {position:relative;z-index:20;display:flex;visibility:visible;opacity:1;align-self:end;width:32px;min-width:32px;max-width:32px;flex:0 0 32px;flex-direction:column;align-items:center;justify-content:flex-end;gap:20px;margin:0;padding:0;overflow:visible;pointer-events:auto;}
