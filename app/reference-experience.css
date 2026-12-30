@@ -4230,8 +4230,9 @@ html[data-shell="desktop"] .nd-app-shell.nd-reels-shell .nr-reel-frame {
 
 /* Mobile home: a slimmer category strip and larger story containers. */
 @media(max-width:699px) {
-  .nr-home-page .nr-chip-row.nr-sticky-chips {height:auto!important;min-height:48px!important;max-height:none!important;padding:8px 14px!important;gap:8px!important;align-items:center!important;box-sizing:border-box!important;top:var(--header-h,68px)!important}
-  .nr-home-page .nr-chip-row .nr-chip {height:36px!important;min-height:36px!important;max-height:36px!important;padding:6px 16px!important;font-size:0.8125rem!important;line-height:1!important}
+  .nr-home-page .nr-chip-row.nr-sticky-chips {height:48px!important;min-height:48px!important;max-height:48px!important;padding:8px 14px!important;gap:8px!important;align-items:center!important;box-sizing:border-box!important;top:var(--header-h,68px)!important}
+  .nr-home-page .nr-chip-row .nr-chip {height:30px!important;min-height:30px!important;max-height:30px!important;padding:6px 16px!important;font-size:0.8125rem!important;line-height:1!important;box-sizing:border-box!important}
+  .nr-home-page .nr-chip-row .nr-plus-chip {width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;max-height:32px!important;padding:0!important;border-radius:50%!important}
   .nr-home-page .nr-stories-row {min-height:114px!important;padding:12px 12px 15px!important;gap:12px!important;align-items:flex-start!important}
   .nr-home-page .nr-story-tile {width:76px!important;min-width:76px!important;flex:0 0 76px!important}
   .nr-home-page .nr-story-square {width:72px!important;height:72px!important;min-width:72px!important;border-radius:15px!important}
