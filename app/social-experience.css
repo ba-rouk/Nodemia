@@ -4575,3 +4575,12 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-audio-volume-panel header button{min-height:44px;border:0;background:transparent;color:var(--studio-text)}
 @media (min-width:700px){.nd-audio-sheet{inset:0;padding-left:max(24px,calc((100vw - 640px)/2));padding-right:max(24px,calc((100vw - 640px)/2))}.nd-audio-track-list{max-width:640px;width:100%;align-self:center}.nd-audio-search,.nd-audio-source-chips,.nd-audio-upload,.nd-audio-trim-panel{max-width:640px;width:100%;align-self:center}}
 @media (max-width:420px){.nd-audio-upload{align-items:stretch}.nd-audio-upload>button{width:100%}.nd-audio-volume-controls{grid-template-columns:1fr;gap:8px}}
+
+/* Shared audio controls in media viewers and post headers. */
+.nd-media-uploaded,.nd-story-media{position:relative}
+.nd-audio-image-toggle{position:absolute;right:10px;bottom:10px;z-index:4;display:flex;align-items:center;justify-content:center}
+.nd-audio-image-toggle button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;border:1px solid color-mix(in srgb,var(--on-media) 22%,transparent);border-radius:50%;background:var(--nd-story-control-bg);color:var(--on-media);backdrop-filter:blur(12px)}
+.nd-audio-image-toggle button:focus-visible{outline:2px solid var(--on-media);outline-offset:3px}
+.nd-post-audio-label{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;margin-top:4px;color:var(--nd-text-secondary);font-size:12px;text-decoration:none}
+.nd-post-audio-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nd-post-audio-label:hover{color:var(--nd-text-primary)}
