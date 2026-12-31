@@ -1652,25 +1652,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[route]);
 
   useEffect(()=>{
-    if(!FLAGS.aiAgent||!user?.id||!supabase?.auth?.getSession){
+    if(!FLAGS.aiAgent||!user?.id||!supabase?.functions?.invoke){
       setAssistantConversations([]);
       setAssistantMessages([]);
       setAssistantConversationId("");
       return;
     }
     let active=true;
-    assistantDirectModeRef.current=false;
+    assistantDirectModeRef.current=true;
     (async()=>{
-      const {data,error}=await supabase.auth.getSession();
-      const token=data?.session?.access_token;
-      if(error||!token)throw new Error("Sign in again to load saved AI chats.");
       const cleanupKey="nodemia.ai.demoChatsCleared.v1."+user.id;
       let cleanupDone=false;
       try{cleanupDone=window.localStorage.getItem(cleanupKey)==="true";}catch(error){}
       if(!cleanupDone){
-        const cleanupResponse=await fetch("/api/ai",{method:"DELETE",headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
-        const cleanupPayload=await cleanupResponse.json().catch(()=>({}));
-        if(!cleanupResponse.ok)throw new Error(cleanupPayload.error||"Demo AI chats could not be cleared.");
+        const clearRequestId=window.crypto?.randomUUID?.()||("clear-"+Date.now());
+        const {data:cleared,error:clearError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"clear_history"},
+          headers:{"X-Request-Id":clearRequestId}
+        });
+        if(clearError){
+          let details="";
+          try{details=await clearError.context?.clone?.().json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
+          throw new Error((details||clearError.message||"Demo AI chats could not be cleared.")+" (Request ID: "+clearRequestId.slice(0,8)+")");
+        }
         if(!active)return;
         try{
           window.localStorage.setItem(cleanupKey,"true");
@@ -1680,60 +1684,36 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setAssistantConversationId("");
         setAssistantConversations([]);
       }
-      const response=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
-      if(!active)return;
-      const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
-      setAssistantConversations(conversations);
       let savedId="";
       try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
-      if(!savedId||!conversations.some(item=>item.id===savedId))return;
-      const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
-        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      const historyRequestId=window.crypto?.randomUUID?.()||("history-"+Date.now());
+      const {data:payload,error}=await supabase.functions.invoke("nodemia-ai",{
+        body:{action:"history",conversationId:savedId},
+        headers:{"X-Request-Id":historyRequestId}
       });
-      const historyPayload=await historyResponse.json().catch(()=>({}));
-      if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
-      if(!active)return;
-      setAssistantConversationId(savedId);
-      setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
-        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
-      })));
-    })().catch(async error=>{
-      if(!active)return;
-      try{
-        let savedId="";
-        try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
-        const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
-          body:{action:"history",conversationId:savedId}
-        });
-        if(directError){
-          let details="";
-          try{details=await directError.context?.json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
-          throw new Error(details||directError.message||"Direct AI history is unavailable.");
-        }
-        if(!active)return;
-        assistantDirectModeRef.current=true;
-        setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
-        if(directData?.conversation){
-          setAssistantConversationId(directData.conversation.id);
-          setAssistantMessages((Array.isArray(directData.messages)?directData.messages:[]).map(item=>({
-            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
-          })));
-        }else{
-          setAssistantConversationId("");
-          setAssistantMessages([]);
-        }
-      }catch(directError){
-        if(active){
-          const rawError=String(directError?.message||error?.message||"");
-          const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-            ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
-            :(rawError||"Saved AI chats could not be loaded.");
-          notify(safeError);
-        }
+      if(error){
+        let details="";
+        try{details=await error.context?.clone?.().json?.().then(result=>result?.error||"").catch(()=> "");}catch(parseError){}
+        throw new Error((details||error.message||"Saved AI chats could not be loaded.")+" (Request ID: "+historyRequestId.slice(0,8)+")");
       }
-    }).finally(()=>{
+      if(!active)return;
+      setAssistantConversations(Array.isArray(payload?.conversations)?payload.conversations:[]);
+      if(payload?.conversation){
+        setAssistantConversationId(payload.conversation.id);
+        setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
+          id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+        })));
+      }else{
+        setAssistantConversationId("");
+        setAssistantMessages([]);
+      }
+    })().catch(error=>{
+      if(!active)return;
+      const rawError=String(error?.message||"");
+      const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
+        ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
+        :(rawError||"Saved AI chats could not be loaded.");
+      notify(safeError);
     });
     return()=>{active=false;};
   },[FLAGS.aiAgent,user?.id,supabase]);
@@ -2218,45 +2198,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   async function restoreAssistantConversation(conversationId){
     if(!conversationId||assistantBusy)return;
+    const requestId=window.crypto?.randomUUID?.()||("restore-"+Date.now());
     try{
-      let payload=null;
-      let useDirectFunction=false;
-      try{
-        const {data,error}=await supabase?.auth?.getSession?.()||{};
-        const token=data?.session?.access_token;
-        if(error||!token)throw new Error("Sign in again to open this conversation.");
-        const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
-          cache:"no-store",
-          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
-        });
-        const serverPayload=await response.json().catch(()=>({}));
-        if(response.ok){
-          payload=serverPayload;
-          assistantDirectModeRef.current=false;
-        }else if(response.status>=500){
-          useDirectFunction=true;
-        }else{
-          throw new Error(serverPayload.error||"This conversation could not be opened.");
-        }
-      }catch(error){
-        if(/sign in again/i.test(String(error?.message||"")))throw error;
-        useDirectFunction=true;
+      const {data:payload,error}=await supabase.functions.invoke("nodemia-ai",{
+        body:{action:"history",conversationId},
+        headers:{"X-Request-Id":requestId}
+      });
+      if(error){
+        let details="";
+        try{details=await error.context?.clone?.().json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+        throw new Error((details||error.message||"The conversation could not be loaded.")+" (Request ID: "+requestId.slice(0,8)+")");
       }
-
-      if(useDirectFunction||assistantDirectModeRef.current){
-        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
-          body:{action:"history",conversationId}
-        });
-        if(directError){
-          let details="";
-          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
-          throw new Error(details||directError.message||"The conversation could not be loaded directly.");
-        }
-        payload=directPayload;
-        assistantDirectModeRef.current=true;
-      }
-
-      if(!payload?.conversation)throw new Error("Conversation not found.");
+      if(!payload?.conversation)throw new Error("Conversation not found. (Request ID: "+requestId.slice(0,8)+")");
+      assistantDirectModeRef.current=true;
       setAssistantConversationId(conversationId);
       setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
@@ -2265,7 +2219,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMenu(false);
       go("/assistant");
     }catch(error){
-      notify(error?.message||"This conversation could not be opened.");
+      notify(error?.message||("This conversation could not be opened. (Request ID: "+requestId.slice(0,8)+")"));
     }
   }
 
@@ -2273,6 +2227,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const prompt=String(text||"").trim().slice(0,4000);
     if(!prompt||assistantRequestRef.current)return;
     const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
+    const requestId=clientMessageId;
+    const shortRequestId=requestId.slice(0,8);
+    const requestError=(code,message,status=0)=>Object.assign(new Error(message+" (Request ID: "+shortRequestId+")"),{code,status,requestId});
     const userMessage={id:clientMessageId,role:"user",text:prompt};
     if(retryMessageId){
       setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
@@ -2280,90 +2237,155 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMessages(current=>[...current,userMessage]);
     }
     if(!FLAGS.aiAgent){
-      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is currently unavailable. Please try again shortly."}]);
+      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is currently unavailable. Please try again shortly. (Request ID: "+shortRequestId+")",retryPrompt:prompt,retryId:clientMessageId}]);
       return;
     }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
+    let requestPath="supabase-edge";
     try{
-      const {data,error}=await supabase?.auth?.getSession?.()||{};
-      const token=data?.session?.access_token;
-      if(error||!token)throw new Error("Sign in again before using nodemia AI.");
-
-      const requestOptions={
-        method:"POST",
-        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json","X-Request-Id":clientMessageId},
-        body:JSON.stringify({
-          message:prompt,
-          conversationId:assistantConversationId||null,
-          clientMessageId
-        }),
-        cache:"no-store"
-      };
-      let payload=null;
-      let lastNetworkError=null;
-      for(let attempt=0;attempt<2;attempt++){
-        let response;
+      if(typeof navigator!=="undefined"&&navigator.onLine===false){
+        throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
+      }
+      const history=(assistantMessages||[])
+        .filter(item=>!item.isError&&item.id!==clientMessageId&&String(item.text||"").trim())
+        .map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.text||"").trim()}));
+      const messages=[...history,{role:"user",content:prompt}].slice(-12);
+      const invokeDirect=()=>supabase.functions.invoke("nodemia-ai",{
+        body:{
+          messages,
+          provider:"groq",
+          persist:true,
+          clientMessageId,
+          conversationId:assistantConversationId||null
+        },
+        headers:{"X-Request-Id":requestId}
+      });
+      let directResult=await invokeDirect();
+      let invokeError=directResult.error;
+      let errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
+      if(invokeError&&errorStatus===401){
+        const {data:refreshData,error:refreshError}=await supabase.auth.refreshSession();
+        if(refreshError||!refreshData?.session?.access_token){
+          throw requestError("AI_SESSION_EXPIRED","Your session expired. Sign in again, then retry.",401);
+        }
+        directResult=await invokeDirect();
+        invokeError=directResult.error;
+        errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
+      }
+      let payload=directResult.data;
+      if(invokeError){
+        let errorBody={};
         try{
-          response=await fetch("/api/ai",{...requestOptions,signal:AbortSignal.timeout(120000)});
-        }catch(error){
-          lastNetworkError=error;
-          if(attempt===0){
-            await new Promise(resolve=>window.setTimeout(resolve,700));
-            continue;
+          const context=invokeError.context;
+          if(context&&typeof context.clone==="function")errorBody=await context.clone().json().catch(()=>({}));
+          else if(context&&typeof context.json==="function")errorBody=await context.json().catch(()=>({}));
+        }catch(parseError){}
+        const errorCode=String(errorBody?.code||invokeError?.code||"").toUpperCase();
+        const invokeErrorText=String(invokeError?.message||"");
+        const directTimedOut=invokeError?.name==="TimeoutError"||/timed out|timeout/i.test(invokeErrorText);
+        const networkFailure=!directTimedOut&&(invokeError?.name==="FunctionsFetchError"
+          ||invokeError?.context instanceof TypeError
+          ||/failed to send a request|failed to fetch|network error/i.test(invokeErrorText));
+        if(directTimedOut)throw requestError("AI_TIMEOUT","Nodemia AI timed out before the function returned a response.");
+        if(networkFailure&&typeof navigator!=="undefined"&&navigator.onLine===false){
+          throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
+        }
+        if(networkFailure&&process.env.NEXT_PUBLIC_NODEMIA_AI_RENDER_FALLBACK==="true"){
+          console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:"render-network-fallback"});
+          const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+          const token=sessionData?.session?.access_token;
+          if(sessionError||!token)throw requestError("AI_SESSION_EXPIRED","Your session expired. Sign in again, then retry.",401);
+          let fallbackResponse;
+          try{
+            fallbackResponse=await fetch("/api/ai",{
+              method:"POST",
+              cache:"no-store",
+              headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json","X-Request-Id":requestId},
+              body:JSON.stringify({message:prompt,conversationId:assistantConversationId||null,clientMessageId}),
+              signal:AbortSignal.timeout(120000)
+            });
+          }catch(fallbackNetworkError){
+            const code=fallbackNetworkError?.name==="TimeoutError"?"AI_TIMEOUT":"AI_FUNCTION_UNREACHABLE";
+            throw requestError(code,code==="AI_TIMEOUT"?"Nodemia AI timed out while using its temporary fallback.":"Neither Supabase AI nor the temporary fallback could be reached.");
           }
-          throw new Error("Nodemia AI took too long to respond. Your message is safe to retry.");
+          const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
+          if(!fallbackResponse.ok){
+            const fallbackStatus=Number(fallbackResponse.status)||0;
+            const code=fallbackStatus===429?"AI_RATE_LIMITED":fallbackStatus===504?"AI_TIMEOUT":fallbackStatus>=500?"AI_PROVIDER_UNAVAILABLE":"AI_REQUEST_REJECTED";
+            const message=fallbackStatus===429?"Nodemia AI is receiving too many requests. Wait a moment and retry."
+              :fallbackStatus===504?"Nodemia AI timed out. Retry the same message."
+              :fallbackStatus>=500?"The AI provider is temporarily unavailable."
+              :String(fallbackPayload?.error||"Nodemia AI rejected the message.");
+            throw requestError(code,message,fallbackStatus);
+          }
+          payload=fallbackPayload;
+          requestPath="render-network-fallback";
+          console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath});
+        }else{
+          const code=errorCode||"";
+          const message=errorStatus===401?"Your session expired. Sign in again, then retry."
+            :errorStatus===429||code==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
+            :errorStatus===504||code==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
+            :errorStatus>=500||code==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
+            :networkFailure?"The Nodemia AI function could not be reached. Check your connection and retry."
+            :String(errorBody?.error||invokeError?.message||"Nodemia AI rejected the message.");
+          const mappedCode=errorStatus===401?"AI_SESSION_EXPIRED"
+            :errorStatus===429?"AI_RATE_LIMITED"
+            :errorStatus===504?"AI_TIMEOUT"
+            :errorStatus>=500?"AI_PROVIDER_UNAVAILABLE"
+            :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
+          throw requestError(mappedCode,message,errorStatus);
         }
-        const serverPayload=await response.json().catch(()=>({}));
-        if(response.ok){
-          payload=serverPayload;
-          break;
-        }
-        if(attempt===0&&[429,502,503,504].includes(response.status)){
-          await new Promise(resolve=>window.setTimeout(resolve,700));
-          continue;
-        }
-        throw new Error(serverPayload.error||("Nodemia AI could not process this message (HTTP "+response.status+")."));
+      }else{
+        console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath});
       }
-      if(!payload){
-        if(lastNetworkError)throw new Error("Nodemia AI took too long to respond. Your message is safe to retry.");
-        throw new Error("Nodemia AI is temporarily unavailable. Please try again.");
-      }
-
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
-      if(!reply)throw new Error("Nodemia AI did not return a usable response. Try again.");
+      if(!reply)throw requestError("AI_EMPTY_RESPONSE","Nodemia AI did not return a usable response. Retry the same message.");
       const conversationId=String(payload?.conversationId||"");
       if(conversationId){
         setAssistantConversationId(conversationId);
         try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
       }
-      assistantDirectModeRef.current=false;
+      assistantDirectModeRef.current=true;
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
         {id:payload?.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload?.proposal||payload?.assistantMessage?.proposal||null}
       ]);
-      try{
-        const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
-        const listPayload=await listResponse.json().catch(()=>({}));
-        if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
-      }catch(historyError){
-        console.warn("[Nodemia AI] Reply was saved, but conversation list refresh failed.");
-      }
+      const {data:historyPayload,error:historyError}=await supabase.functions.invoke("nodemia-ai",{
+        body:{action:"history"},
+        headers:{"X-Request-Id":requestId}
+      });
+      if(!historyError&&Array.isArray(historyPayload?.conversations))setAssistantConversations(historyPayload.conversations);
+      else if(historyError)console.warn("[Nodemia AI] Reply saved; history refresh failed.",{requestId,code:historyError.name||"history_error"});
     }catch(error){
+      const errorCode=String(error?.code||"").toUpperCase();
       const rawError=String(error?.message||"");
-      const safeError=/failed to fetch|fetch failed|network|load failed|timeout|timed out/i.test(rawError)
-        ?"Nodemia AI could not reach its server. Your message is safe to retry."
-        :(rawError||"Nodemia AI is temporarily unavailable. Try again.");
+      const message=errorCode==="AI_OFFLINE"?"You're offline. Reconnect and retry your message."
+        :errorCode==="AI_SESSION_EXPIRED"?"Your session expired. Sign in again, then retry."
+        :errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
+        :errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
+        :errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
+        :errorCode==="AI_FUNCTION_UNREACHABLE"?"The Nodemia AI function could not be reached. Check your connection and retry."
+        :errorCode==="AI_REQUEST_REJECTED"||errorCode==="AI_EMPTY_RESPONSE"?rawError
+        :typeof navigator!=="undefined"&&navigator.onLine===false?"You're offline. Reconnect and retry your message."
+        :/timeout|timed out/i.test(rawError)?"Nodemia AI timed out. Retry the same message."
+        :/401|session expired|sign in again/i.test(rawError)?"Your session expired. Sign in again, then retry."
+        :/429|rate limit/i.test(rawError)?"Nodemia AI is receiving too many requests. Wait a moment and retry."
+        :/provider.*unavailable|temporarily unavailable/i.test(rawError)?"The AI provider is temporarily unavailable. Retry the same message."
+        :/failed to fetch|fetch failed|network|load failed/i.test(rawError)?"The Nodemia AI function could not be reached. Check your connection and retry."
+        :(rawError||"Nodemia AI is temporarily unavailable. Retry the same message.");
+      const errorWithId=message+" (Request ID: "+shortRequestId+")";
+      console.error("[Nodemia AI] Client request failed:",{requestId,shortRequestId,path:requestPath,code:errorCode||"AI_REQUEST_FAILED"});
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
-        {id:"error-"+clientMessageId,role:"assistant",isError:true,text:safeError,retryPrompt:prompt,retryId:clientMessageId}
+        {id:"error-"+clientMessageId,role:"assistant",isError:true,text:errorWithId,retryPrompt:prompt,retryId:clientMessageId}
       ]);
     }finally{
       assistantRequestRef.current=false;
       setAssistantBusy(false);
     }
   }
-
   async function inspectVideoFile(file){
     const sourceUrl=URL.createObjectURL(file);
     try{
