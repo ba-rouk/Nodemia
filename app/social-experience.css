@@ -4763,6 +4763,9 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 }
 
 
+.nd-create-details-header-row { display:flex;align-items:center;gap:8px;min-width:0; }
+.nd-create-details-header-row .nd-screen-header { flex:1;min-width:0; }
+.nd-create-details-close { min-height:40px;flex:0 0 auto;padding:0 13px;border:1px solid var(--nd-divider);border-radius:999px;background:var(--nd-surface);color:var(--nd-text-primary);font-size:12px;font-weight:700; }
 /* Native Create flow: editor controls, compact details preview and per-file upload states. */
 .nd-studio-format-inline {
   width:min(360px,calc(100% - 28px));
