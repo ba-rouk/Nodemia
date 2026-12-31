@@ -7,6 +7,10 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const route = read("app/api/ai/route.js");
 const app = read("app/social-experience.jsx");
 const env = read(".env.example");
+const provider = read("supabase/functions/nodemia-ai/index.ts");
+const feed = read("app/reference-experience.jsx");
+const feedStyles = read("app/reference-experience.css");
+const chatStyles = read("app/social-experience.css");
 const agent = read("lib/ai/agent.js");
 
 const valid = normalizeAiMessages([
@@ -31,6 +35,10 @@ assert.match(SYSTEM_INSTRUCTIONS, /Never publish posts or websites/);
 assert.match(route, /FEATURE_AI_AGENT/);
 assert.match(route, /requireUser\(request, "ai\.chat", 12, 60\)/);
 assert.match(route, /jsonBody\(request, 64 \* 1024\)/);
+assert.match(route, /functions\\/v1\\/nodemia-ai/);
+assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+assert.match(route, /GEMINI_API_KEY|GROQ_API_KEY/);
+assert.match(route, /AbortSignal\.timeout\(50000\)/);
 assert.match(route, /OPENAI_API_KEY/);
 assert.match(route, /api\.openai\.com\/v1\/responses/);
 assert.match(route, /store: false/);
@@ -39,7 +47,19 @@ assert.match(route, /Cache-Control": "no-store"/);
 assert.doesNotMatch(app, /OPENAI_API_KEY/);
 assert.match(app, /fetch\("\/api\/ai"/);
 assert.match(env, /^OPENAI_API_KEY=/m);
-assert.match(env, /^OPENAI_MODEL=/m);
+assert.match(env, /^GEMINI_API_KEY|^GROQ_API_KEY/m);
+assert.match(provider, /GEMINI_API_KEY/);
+assert.match(provider, /GROQ_API_KEY/);
+assert.match(provider, /generativelanguage\\.googleapis\\.com/);
+assert.match(provider, /api\\.groq\\.com\\/openai\\/v1\\/chat\\/completions/);
+assert.match(provider, /verify/);
+assert.match(feed, /requestAnimationFrame/);
+assert.match(feed, /addEventListener\("scroll",onScroll,\{passive:true\}\)/);
+assert.match(feed, /accumulated>=9/);
+assert.match(feedStyles, /nr-home-sticky-stack\.is-header-hidden/);
+assert.match(feedStyles, /prefers-reduced-motion:reduce/);
+assert.match(chatStyles, /nd-ai-thinking-pulse/);
+assert.match(chatStyles, /nd-assistant-page-message\.is-assistant/);
 
 const classifier = read("lib/ai/classifier.js");
 const classifierRoute = read("app/api/ai/classify-post/route.js");
