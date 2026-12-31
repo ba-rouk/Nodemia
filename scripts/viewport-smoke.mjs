@@ -830,7 +830,7 @@ try {
   await profileWebsiteField.fill("nodemia.example");
   await desktopPage.locator(".nd-profile-edit-save").click();
   await desktopPage.waitForFunction(()=>localStorage.getItem("nodemia.profileName")==="Nodemia Preview Test"&&localStorage.getItem("nodemia.profileBio")==="Design and product builder"&&localStorage.getItem("nodemia.profileWebsite")==="nodemia.example"&&localStorage.getItem("nodemia.profileShadowIntensity")==="100"&&localStorage.getItem("nodemia.profileShadowBlur")==="60");
-  await desktopPage.goto(baseURL+"/profile",{waitUntil:"domcontentloaded"});
+  await desktopPage.evaluate(()=>{window.location.hash="#/profile";});
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
   const syncedProfile=await desktopPage.evaluate(()=>{
     const images=[...document.querySelectorAll(".nr-profile-avatar img,.nr-profile-header-photo img")],stats=[...document.querySelectorAll(".nr-profile-stat")];
