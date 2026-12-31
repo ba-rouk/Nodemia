@@ -261,7 +261,7 @@ function normalizeDirectProposal(call: any) {
   let values: any;
   try { values = JSON.parse(call.arguments); } catch { return null; }
   if (!values || typeof values !== "object" || Array.isArray(values)) return null;
-  const clean = (value: any, max: number) => String(value ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, max);
+  const clean = (value: any, max: number) => String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
 
   if (call.name === "propose_post_draft") {
     const kinds = ["ordinary", "product", "hotel", "event", "service", "education", "music"];
