@@ -2815,7 +2815,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const uploadedItem={...metadata,mediaId:metadata.id,type:metadata.mime,url,thumb:thumb||url,large:url,duration:Number(metadata.durationSec)||0,localDraftId:localId};
       setMediaItems(rows=>[uploadedItem,...rows.filter(row=>row.id!==localId&&row.id!==uploadedItem.id)]);
       setSelectedMedia(rows=>rows.map(id=>id===localId?uploadedItem.id:id));
-      setCreateDraft(current=>({...current,items:(current.items||[]).map(row=>(String(row.id)===localId||String(row.mediaRef)===localId)?{...row,id:uploadedItem.id,mediaRef:uploadedItem.id,kind:isVideo?"video":"image",width:dimensions.width,height:dimensions.height,durationSec:uploadedItem.duration}:row),updatedAt:Date.now()}));
+      setCreateDraft(current=>({...current,items:(current.items||[]).map(row=>(String(row.id)===localId||String(row.mediaRef)===localId)?{...row,id:uploadedItem.id,mediaRef:uploadedItem.id,kind:isVideo?"video":"image",width:dimensions.width,height:dimensions.height,durationSec:uploadedItem.duration,edit:isVideo?row.edit:null}:row),updatedAt:Date.now()}));
       revokeLocalPreview(localId);
       deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
       setProgress({stage:"Done",progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
@@ -3822,7 +3822,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
       catch(error){setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
       const now=Date.now();
-      const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000,audio:createDraft.audio||null}));
+      const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:String(item.type||"").startsWith("video/")?(createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null):null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000,audio:createDraft.audio||null}));
       setUserStories(rows=>[...rows,...storyItems]);
       if(addStoryToMood){const ids=storyMedia.map(item=>item.id);setMoodMediaIds(rows=>Array.from(new Set([...rows,...ids])));const boardId=moodBoards[0]?.id;if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:Array.from(new Set([...(rows[boardId]||[]),...ids]))}));}
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,...storyItems]:[...userStories,...storyItems];
@@ -3882,7 +3882,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           width:item.width,
           height:item.height,
           durationSec:Number(item.duration)||0,
-          edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,
+          edit:String(item.type||"").startsWith("video/")?(createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null):null,
           fit:"contain"
         }))
       }:{})
