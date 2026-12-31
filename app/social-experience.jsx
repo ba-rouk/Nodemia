@@ -1645,7 +1645,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{active=false;};
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
   useEffect(()=>()=>{
     for(const urls of localPreviewUrlsRef.current.values()){
       for(const url of Array.isArray(urls)?urls:[urls])if(String(url||"").startsWith("blob:"))URL.revokeObjectURL(url);
@@ -2143,6 +2143,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddOrigin(origin);
+    setStoryAddMode(false);
     setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});
     setCreateDraft({...createEmptyDraft("story",false),step:"edit"});
     openPicker("photos",files=>{setStoryAddMode(true);void importMediaFiles(files,{replaceSelection:true});});
@@ -3040,7 +3041,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){
-    if(kind==="create"&&FLAGS.createFlow&&DESKTOP_MODE){beginCreateFlow("post");return;}
+    if(kind==="create"&&FLAGS.createFlow){beginCreateFlow("post");return;}
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
   }
@@ -3765,7 +3766,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         mediaHeight:media.height,
         mediaDuration:media.duration||0,
         durationSec:media.duration||0,
-        fit:cropFill?"cover":"contain"
+        fit:"contain"
       }:media?{
         mediaUrl:media.url,
         mediaType:media.type,
@@ -4127,37 +4128,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
     function Sheet(){if(!sheet)return null;const p=sheet.post||{};let title=sheet.title||"Details",body=null;
-    if(sheet.kind==="create"){
-      title="Create new post";
-      if(FLAGS.createFlow && DESKTOP_MODE){
-        title="Create";
-        body=createDraft.step==="details"?Create():<CreateStudioSteps step={createDraft.step==="format"?"format":createDraft.step==="edit"?"edit":"select"} draft={{...createDraft,dialogMode:true}} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onRetryUpload={retryMediaUpload} onSaveDraft={()=>saveCreateDraft(storageAccountId,createDraft).then(()=>notify("Draft saved.")).catch(error=>notify(error.message||"Draft could not be saved."))} onClose={requestCloseSheet} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
-      } else if(DESKTOP_MODE){
-        body=<div className="nd-create-dialog">
-          <div className="nd-create-dialog-modes">{["Post","Story","Reel"].map(item=><button type="button" key={item} className={(createType===(item==="Post"?"ordinary":item.toLowerCase()))?"is-active":""} onClick={()=>setCreateType(item==="Post"?"ordinary":item.toLowerCase())}>{item}</button>)}</div>
-          <div className={"nd-create-dropzone"+(multiSelect?" is-dragging":"")} onDragOver={event=>{event.preventDefault();event.currentTarget.classList.add("is-dragging");}} onDragLeave={event=>event.currentTarget.classList.remove("is-dragging")} onDrop={event=>{event.preventDefault();event.currentTarget.classList.remove("is-dragging");importMedia({target:{files:event.dataTransfer.files,value:""}});}}>
-            <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
-            <strong>Drag photos and videos here</strong>
-            <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
-            {selectedMedia.length?<div className="nd-create-selected-strip" aria-label="Selected media, drag to reorder">
-              {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <div className="nd-create-selected-item" key={id} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;setSelectedMedia(rows=>{const next=[...rows],value=next.splice(from,1)[0];next.splice(index,0,value);return next;});}}>
-                {item?.thumb?<img src={item.thumb} alt={item.name||"Selected media"}/>:<span>{item?.name||"Media"}</span>}
-                <small>{index+1}</small>
-                <div><button type="button" aria-label={"Move item "+(index+1)+" earlier"} disabled={index===0} onClick={()=>setSelectedMedia(rows=>{const next=[...rows];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}><Icon name="arrowLeft" size={14}/></button><button type="button" aria-label={"Remove item "+(index+1)} onClick={()=>setSelectedMedia(rows=>rows.filter(value=>value!==id))}><Icon name="close" size={14}/></button></div>
-              </div>;})}
-            </div>:null}
-            <button type="button" onClick={()=>document.getElementById("nd-create-desktop-file")?.click()}>Select from computer</button>
-            <input id="nd-create-desktop-file" hidden type="file" multiple accept="image/*,video/*" onChange={importMedia}/>
-          </div>
-          {Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}
-          <div className="nd-create-dialog-footer"><span>{selectedMedia.length} selected</span><Button disabled={!selectedMedia.length||(createType==="reel"&&(selectedMedia.length!==1||!String(mediaItems.find(item=>item.id===selectedMedia[0])?.type||"").startsWith("video/")))} onClick={()=>{setSheet({kind:"create-details",title:"Post details"});}}>Next</Button></div>
-        </div>;
-      }else{
-        body=FLAGS.createFlow?<div className="nd-create-menu">{[["Post","post","image"],["Reel","reel","reels"],["Story","story","image"]].map(([label,format,icon])=><button type="button" key={format} onClick={()=>beginCreateFlow(format)}><span><Icon name={icon} size={18}/></span><strong>{label}</strong><b>›</b></button>)}</div>:<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
-      }
-    }
-    else if(sheet.kind==="create-details"){title="Create new post";body=Create();}
-    else if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} replyTag={sheet.replyTag||""} onNotify={notify} onAdd={text=>{const taggedText=sheet.replyTag?"Reply to prompt: "+sheet.replyTag+" — "+text:text;setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text:taggedText,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
+    if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} replyTag={sheet.replyTag||""} onNotify={notify} onAdd={text=>{const taggedText=sheet.replyTag?"Reply to prompt: "+sheet.replyTag+" — "+text:text;setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text:taggedText,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
     else if(sheet.kind==="share"){
       title="Share";
       const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
@@ -4174,7 +4145,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Nodemia AI is thinking</span><i/><i/><i/></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Nodemia AI is thinking</span><i/><i/><i/></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/media")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
@@ -4196,7 +4167,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="catalogue"){title="Product catalogue";body=productItems.filter(item=>item.status==="Published").map(item=><button className="nd-collection-row" key={item.id} onClick={()=>{setSheet(null);askPost({id:item.id,type:"product",account:profileName,title:item.title,description:item.description,price:item.price});}}>{item.title}<span><Money value={item.price}/></span></button>);if(!productItems.some(item=>item.status==="Published"))body=<Empty title="No published products yet" text="Publish a product from Business Studio to show it here."/>;}
     else if(sheet.kind==="custom-request"){title="Custom product request";body=<><Callout warning>Concept only — not confirmed by the seller. This design is not an order.</Callout><Field label="Size" value={customSize} onChange={setCustomSize}/><Field label="Quantity" value={customQuantity} onChange={setCustomQuantity}/><Field label="Graphic text" value={customGraphic} onChange={setCustomGraphic}/><div className="nd-setting-row"><b>Colour</b><span>Black</span></div><div className="nd-setting-row"><b>Graphic placement</b><span>Front centre</span></div><Card><b>Quotation preview</b><p>Black hoodie · {customSize} · Qty {customQuantity} · Gold graphic “{customGraphic}”</p><strong>Estimated: 38,000 RWF · 5–7 working days</strong><small>Delivery quoted separately by seller.</small></Card><div className="nd-inline-actions"><Button onClick={()=>{setSheet(null);notify("Custom concept shared with seller for review.");}}>Send concept</Button><Button variant="outline" onClick={()=>setSheet(null)}>Cancel</Button></div></>;}
     else if(sheet.kind==="crop-photo"){title=cropData?.kind==="profile"?"Crop profile photo":"Crop cover photo";body=cropData?<CropEditor crop={cropData} onChange={setCropData} onSave={saveCroppedPhoto} onCancel={()=>{setSheet(null);setCropData(null);}}/>:null;}
-    else if(sheet.kind==="media-albums"){title="Choose album";body=["Recents","Photos","Videos","Favourites"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{setMediaAlbum(x);setSheet(null);}}>{x}</button> );}
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
@@ -4714,7 +4684,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const closeCreate=()=>{
       const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt);
       if(!dirty){go("/home");return;}
-      openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});go("/home");}}]});
+      openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");setCreateDraft(createEmptyDraft());setMediaUploadProgress({});for(const id of mediaUploadControllersRef.current.keys())mediaUploadControllersRef.current.get(id)?.abort();for(const id of localPreviewUrlsRef.current.keys())revokeLocalPreview(id);clearCreateDraft(storageAccountId).catch(()=>{});go("/home");}}]});
     };
     const toggleTagged=contact=>{
       const key=contact.handle||contact.id;
