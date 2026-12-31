@@ -1464,7 +1464,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHandle=storedHandle||metadata.username||user.email?.split("@")[0]||"";
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
-    if(!storedPhotoId&&metadata.avatar_url)setProfilePhoto(metadata.avatar_url);
+    if(metadata.avatar_url)setProfilePhoto(metadata.avatar_url);
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.avatar_url]);
   const searchRealProfiles=useCallback(async query=>{
     const needle=normalizeSearch(query).slice(0,24);
