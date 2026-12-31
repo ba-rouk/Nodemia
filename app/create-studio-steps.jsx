@@ -1,8 +1,12 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { icon as Icon } from "./icon-system";
+import { icon as renderIcon } from "./icon-system";
 import { getCreateDraftBlob, saveCreateDraftBlob } from "../lib/create-draft-store";
 import { LIMITS } from "../lib/media/limits";
+
+function Icon({ name, size = 21, filled = false, className = "" }) {
+  return renderIcon(name, { size, filled, className });
+}
 
 const FILTERS = ["Original","Warm","Cool","Fade","Mono","Noir","Vivid","Matte","Sunset","Forest","Dusk","Film"];
 const RATIOS = ["original","1:1","4:5","9:16","16:9"];
@@ -118,7 +122,7 @@ export default function CreateStudioSteps({
   const overlayInput=useRef(null);
   const active=mediaItems.find(item=>item.id===focusedId)||mediaItems.find(item=>selectedMedia.includes(item.id))||null;
   const selected=useMemo(()=>selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean),[selectedMedia,mediaItems]);
-  const itemDraft=draft?.items?.find(item=>String(item.mediaRef||item.id)===String(active?.id));
+  const itemDraft=draft?.items?.find(item=>String(item.id)===String(active?.id)||String(item.mediaRef)===String(active?.id));
   const edit=itemDraft?.edit||EMPTY_EDIT();
   const isVideo=String(active?.type||"").startsWith("video/");
   const matrix=matrixFor(edit);
@@ -138,7 +142,7 @@ export default function CreateStudioSteps({
     if(!active)return()=>{cancelled=true;};
     (async()=>{
       try{
-        const blob=await getCreateDraftBlob(ownerId,active.id).catch(()=>null);
+        const blob=await getCreateDraftBlob(ownerId,itemDraft?.mediaRef||active.id).catch(()=>null);
         const result=await renderEdited({...active,edit},{mode:"preview",blob});
         if(cancelled){if(result.url)URL.revokeObjectURL(result.url);return;}
         outputUrl=result.url||"";setPreview(result);
@@ -150,7 +154,8 @@ export default function CreateStudioSteps({
   function setDraft(update){onDraftChange(current=>({...((typeof update==="function")?update(current):update),updatedAt:Date.now()}));}
   function syncItems(ids){
     setDraft(current=>{
-      const old=new Map((current.items||[]).map(item=>[String(item.mediaRef||item.id),item]));
+      const old=new Map();
+      (current.items||[]).forEach(item=>{old.set(String(item.id),item);old.set(String(item.mediaRef||item.id),item);});
       const items=ids.map(id=>{
         const previous=old.get(String(id));if(previous)return previous;
         const media=mediaItems.find(item=>item.id===id);
@@ -170,19 +175,19 @@ export default function CreateStudioSteps({
   function updateEdit(updater,record=true){
     if(!active)return;
     if(record)snapshot();
-    setDraft(current=>({...current,items:(current.items||[]).map(item=>String(item.mediaRef||item.id)===String(active.id)?{...item,edit:typeof updater==="function"?updater(JSON.parse(JSON.stringify(item.edit||EMPTY_EDIT()))):updater}:item)}));
+    setDraft(current=>({...current,items:(current.items||[]).map(item=>(String(item.id)===String(active.id)||String(item.mediaRef)===String(active.id))?{...item,edit:typeof updater==="function"?updater(JSON.parse(JSON.stringify(item.edit||EMPTY_EDIT()))):updater}:item)}));
   }
   function undo(){
     const row=history[active?.id]||{past:[],future:[]};if(!row.past.length)return;
     const prior=row.past[row.past.length-1];
     setHistory(current=>({...current,[active.id]:{past:row.past.slice(0,-1),future:[edit,...row.future].slice(0,30)}}));
-    setDraft(current=>({...current,items:current.items.map(item=>String(item.mediaRef||item.id)===String(active.id)?{...item,edit:prior}:item)}));
+    setDraft(current=>({...current,items:current.items.map(item=>(String(item.id)===String(active.id)||String(item.mediaRef)===String(active.id))?{...item,edit:prior}:item)}));
   }
   function redo(){
     const row=history[active?.id]||{past:[],future:[]};if(!row.future.length)return;
     const next=row.future[0];
     setHistory(current=>({...current,[active.id]:{past:[...row.past,edit].slice(-30),future:row.future.slice(1)}}));
-    setDraft(current=>({...current,items:current.items.map(item=>String(item.mediaRef||item.id)===String(active.id)?{...item,edit:next}:item)}));
+    setDraft(current=>({...current,items:current.items.map(item=>(String(item.id)===String(active.id)||String(item.mediaRef)===String(active.id))?{...item,edit:next}:item)}));
   }
   function changeEdit(updater){updateEdit(updater,true);}
   function changeFormat(format){
@@ -215,7 +220,7 @@ export default function CreateStudioSteps({
     catch(error){setValidation(error?.message||"Overlay upload failed.");}
   }
   function cancelTool(){
-    if(active&&toolOriginal)setDraft(current=>({...current,items:current.items.map(item=>String(item.mediaRef||item.id)===String(active.id)?{...item,edit:toolOriginal}:item)}));
+    if(active&&toolOriginal)setDraft(current=>({...current,items:current.items.map(item=>(String(item.id)===String(active.id)||String(item.mediaRef)===String(active.id))?{...item,edit:toolOriginal}:item)}));
     setTool("");setToolOriginal(null);
   }
   function openTool(id){
@@ -230,9 +235,11 @@ export default function CreateStudioSteps({
     <header className="nd-studio-header">
       <button type="button" aria-label={step==="select"?"Close create flow":"Go back"} onClick={()=>step==="select"?onClose():onBack(step==="edit"?"format":"select")}><Icon name={step==="select"?"close":"back"} size={22}/></button>
       <strong>{step==="select"?"Create":step==="format"?"Choose type":"Edit"}</strong>
-      {step==="select"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next ({selected.length})</button>:
-       step==="format"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={nextFormat}>Next</button>:
-       <button type="button" aria-label="Save draft" className="nd-studio-save" onClick={onSaveDraft}><Icon name="more" size={20}/></button>}
+      <div className="nd-studio-header-actions">
+        <button type="button" aria-label="Save draft" className="nd-studio-save" onClick={onSaveDraft}><Icon name="more" size={20}/></button>
+        {step==="select"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next ({selected.length})</button>:
+         step==="format"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={nextFormat}>Next</button>:null}
+      </div>
     </header>
 
     {step==="select"?<>
