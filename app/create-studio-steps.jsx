@@ -302,7 +302,7 @@ export default function CreateStudioSteps({
         const blob=await getCreateDraftBlob(ownerId,itemDraft?.mediaRef||active.id).catch(()=>null);
         const result=await renderEdited({...active,edit},{mode:"preview",blob});
         if(cancelled){if(result.ownsUrl&&result.url)URL.revokeObjectURL(result.url);return;}
-        outputUrl=result.ownsUrl?result.url||:"";setPreview(result);
+        outputUrl=result.ownsUrl?(result.url||""):"";setPreview(result);
       }catch(error){if(!cancelled)setPreviewError(error?.message||"Preview unavailable.");}
     })();
     return()=>{cancelled=true;if(outputUrl)URL.revokeObjectURL(outputUrl);};
