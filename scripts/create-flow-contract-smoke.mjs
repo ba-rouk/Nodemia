@@ -60,7 +60,7 @@ assert.match(app, /await publishMock\(\)/);
 assert.match(app, /Upload story/);
 assert.match(app, /"Upload"/);
 
-const publish = section(app, "async function publishMock()", "function getHomeRoute(");
+const publish = section(app, "async function publishMock()", "function openPhotoPicker(");
 assert.match(publish, /uploadStagedMedia/);
 assert.ok(publish.indexOf("uploadStagedMedia") < publish.indexOf("const media=selected[0]"),
   "A post must not be created before all staged media has uploaded.");
