@@ -2540,14 +2540,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         uploadStage="reserving storage space";
         const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
         metadata.id=String(reservation.id||metadata.id);
+        const reusableReservation=reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
+        if(!reusableReservation&&reservation.status!=="failed"){
+          reservedMediaId=metadata.id;
+          markReservationFailed=true;
+        }
+        uploadStage="saving a local recovery copy";
         await saveCreateDraftBlob(storageAccountId,metadata.id,file);
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
-        if(reservation.duplicate&&["ready","uploaded"].includes(reservation.status)){
+        if(reusableReservation){
           metadata.status=reservation.status;
         }else{
           if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
-          reservedMediaId=metadata.id;
-          markReservationFailed=true;
           uploadStage="uploading to Supabase Storage";
           for(const object of storedObjects){
             await putObject(object.key,object.blob,{
