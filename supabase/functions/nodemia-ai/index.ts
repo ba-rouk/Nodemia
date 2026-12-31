@@ -581,6 +581,16 @@ Deno.serve(async (req: Request) => {
       const history = await directHistory(supabaseUrl, serviceRoleKey, user.id, String(body?.conversationId || ""));
       return json(history);
     }
+    if (body?.action === "clear_history") {
+      if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
+      const deleted = await adminRest(
+        supabaseUrl,
+        serviceRoleKey,
+        "ai_conversations?owner_id=eq." + encodeURIComponent(user.id),
+        { method: "DELETE", headers: { Prefer: "return=representation" } },
+      );
+      return json({ cleared: true, deletedCount: Array.isArray(deleted) ? deleted.length : 0 });
+    }
 
     const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
     const messages = rawMessages.slice(-12).map((item: any) => ({
