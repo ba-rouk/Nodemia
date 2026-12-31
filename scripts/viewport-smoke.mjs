@@ -86,29 +86,8 @@ async function assertProfileThemeContrast(page, expectedTheme) {
     throw new Error("Profile content/theme styling does not follow "+expectedTheme+" theme: "+JSON.stringify(audit));
 }
 
-async function mockProfileApi(context) {
-  await context.route("**/api/profiles/content", async route => {
-    const payload = route.request().method() === "GET"
-      ? { posts: [], products: [] }
-      : { ok: true, posts: 0, products: 0 };
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(payload)
-    });
-  });
-  await context.route("**/api/profiles/not-a-registered-account", route =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ profile: null })
-    })
-  );
-}
-
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: widths[0] });
-  await mockProfileApi(context);
 await context.addInitScript(({ savedSession }) => {
   localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
   if (!localStorage.getItem("nodemia.shell")) localStorage.setItem("nodemia.shell", "mobile");
@@ -130,7 +109,12 @@ async function installProfileApiMocks(browserContext) {
     }
     const username=decodeURIComponent(path.split("/").filter(Boolean).at(-1)||"").toLowerCase();
     if(username==="not-a-registered-account"){
-      return route.fulfill({status:404,contentType:"application/json",body:JSON.stringify({error:"Profile not found."})});
+      return route.fulfill({
+        status:200,
+        contentType:"application/json",
+        headers:{"cache-control":"no-store"},
+        body:JSON.stringify({profile:null})
+      });
     }
     return route.fulfill({
       status:200,
@@ -745,7 +729,6 @@ try {
 
   // A desktop device remains desktop when the browser is narrowed or resized.
   const desktopContext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
-  await mockProfileApi(desktopContext);
   await installProfileApiMocks(desktopContext);
   await desktopContext.addInitScript(({ savedSession }) => {
     localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
@@ -1046,7 +1029,6 @@ try {
 
   // A real touch/mobile context at tablet width must keep the mobile shell.
   const tabletContext = await browser.newContext({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
-  await mockProfileApi(tabletContext);
   await installProfileApiMocks(tabletContext);
   await tabletContext.addInitScript(({ savedSession }) => {
     localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
