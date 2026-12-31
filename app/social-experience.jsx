@@ -324,29 +324,6 @@ function ChatComposer({ value = "", focusAtEnd = false, canSend = false, menuOpe
     {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={16}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={16}/></button>:null}
   </form>;
 }
-function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = false, followers = "0", following = "0", posts = "0", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
-  const cover = coverPhoto || profilePhoto;
-  return <section className="nd-profile-hero">
-    <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
-    <div className="nd-profile-mobile-layout">
-      <div className="nd-profile-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></>:<span>@{handle}</span>}</div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
-      <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label="Choose profile photo">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"} onError={e=>{e.currentTarget.style.display="none";}}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","gallery")} aria-label="Change profile photo">⌖</button>:null}</div>
-      <h1>{name} {verified?<Verified/>:null}</h1>
-      <p className="nd-profile-bio nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p>
-      <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
-      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
-    </div>
-    <div className="nd-profile-desktop-layout">
-      <div className="nd-profile-desktop-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button></>:<span>@{handle}</span>}</div>
-      <div className="nd-profile-desktop-row">
-        <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
-        <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p className="nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p></div>
-        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
-      </div>
-      {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
-    </div>
-  </section>;
-}
 function CropEditor({ crop, onChange, onSave, onCancel }) {
   const drag = useRef(null);
   const ratio = crop.kind==="profile" ? "1 / 1" : "16 / 10";
@@ -1360,8 +1337,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
   useEffect(()=>{
-    const isCreateDetails=route.startsWith("/create")||
-      (DESKTOP_MODE&&(sheet?.kind==="create"||sheet?.kind==="create-details")&&createDraft.step==="details");
+    const isCreateDetails=route==="/create/details";
     const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
     const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
     const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
@@ -1397,7 +1373,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }catch(error){}
     },700);
     return()=>{window.clearTimeout(timer);controller.abort();};
-  },[FLAGS.aiAgent,route,sheet?.kind,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase,DESKTOP_MODE]);
+  },[FLAGS.aiAgent,route,createUploadStarted,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase]);
 
   async function uploadAudioFromCreate(file,options={}){
     const uploaded=await uploadAudioFile(file,user?.id||storageAccountId,options);
@@ -3491,7 +3467,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         mediaHeight:media.height,
         mediaDuration:media.duration||0,
         durationSec:media.duration||0,
-        fit:cropFill?"cover":"contain"
+        fit:"contain"
       }:media?{
         mediaUrl:media.url,
         mediaType:media.type,
@@ -3892,7 +3868,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="catalogue"){title="Product catalogue";body=productItems.filter(item=>item.status==="Published").map(item=><button className="nd-collection-row" key={item.id} onClick={()=>{setSheet(null);askPost({id:item.id,type:"product",account:profileName,title:item.title,description:item.description,price:item.price});}}>{item.title}<span><Money value={item.price}/></span></button>);if(!productItems.some(item=>item.status==="Published"))body=<Empty title="No published products yet" text="Publish a product from Business Studio to show it here."/>;}
     else if(sheet.kind==="custom-request"){title="Custom product request";body=<><Callout warning>Concept only — not confirmed by the seller. This design is not an order.</Callout><Field label="Size" value={customSize} onChange={setCustomSize}/><Field label="Quantity" value={customQuantity} onChange={setCustomQuantity}/><Field label="Graphic text" value={customGraphic} onChange={setCustomGraphic}/><div className="nd-setting-row"><b>Colour</b><span>Black</span></div><div className="nd-setting-row"><b>Graphic placement</b><span>Front centre</span></div><Card><b>Quotation preview</b><p>Black hoodie · {customSize} · Qty {customQuantity} · Gold graphic “{customGraphic}”</p><strong>Estimated: 38,000 RWF · 5–7 working days</strong><small>Delivery quoted separately by seller.</small></Card><div className="nd-inline-actions"><Button onClick={()=>{setSheet(null);notify("Custom concept shared with seller for review.");}}>Send concept</Button><Button variant="outline" onClick={()=>setSheet(null)}>Cancel</Button></div></>;}
     else if(sheet.kind==="crop-photo"){title=cropData?.kind==="profile"?"Crop profile photo":"Crop cover photo";body=cropData?<CropEditor crop={cropData} onChange={setCropData} onSave={saveCroppedPhoto} onCancel={()=>{setSheet(null);setCropData(null);}}/>:null;}
-    else if(sheet.kind==="media-albums"){title="Choose album";body=["Recents","Photos","Videos","Favourites"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{setMediaAlbum(x);setSheet(null);}}>{x}</button> );}
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
