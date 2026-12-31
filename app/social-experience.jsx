@@ -2674,14 +2674,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const editRow=(createDraft.items||[]).find(row=>String(row.id)===localId||String(row.mediaRef)===localId);
           const hasEdit=editRow?.edit&&(
             Number(editRow.edit.rotate)||editRow.edit.flipX||
-            (editRow.edit.crop&&((Number(editRow.edit.crop.x)||0)!==0||(Number(editRow.edit.crop.y)||0)!==0||(Number(editRow.edit.crop.w)||1)!==1||(Number(editRow.edit.crop.h)||1)!==1))||
+            (editRow.edit.crop&&(
+              (editRow.edit.crop.ratio&&editRow.edit.crop.ratio!=="original")||
+              (Number(editRow.edit.crop.x)||0)!==0||
+              (Number(editRow.edit.crop.y)||0)!==0||
+              (Number(editRow.edit.crop.w)||1)!==1||
+              (Number(editRow.edit.crop.h)||1)!==1
+            ))||
             (editRow.edit.filter?.id&&editRow.edit.filter.id!=="original")||
-            Object.values(editRow.edit.adjust||{}).some(value=>Number(value)!==0)
+            Object.values(editRow.edit.adjust||{}).some(value=>Number(value)!==0)||
+            (Array.isArray(editRow.edit.texts)&&editRow.edit.texts.length>0)||
+            (Array.isArray(editRow.edit.overlays)&&editRow.edit.overlays.length>0)
           );
           if(hasEdit){
             try{
               const edited=await renderEdited({...localItem,edit:editRow.edit},{mode:"upload",blob:uploadBlob});
-              if(edited?.blob instanceof Blob&&edited.blob.size<=uploadBlob.size){
+              if(edited?.blob instanceof Blob&&edited.blob.size<=source.size){
                 uploadBlob=edited.blob;
                 dimensions={width:Number(edited.width)||dimensions.width,height:Number(edited.height)||dimensions.height};
               }
