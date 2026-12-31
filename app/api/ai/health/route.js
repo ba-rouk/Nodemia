@@ -66,7 +66,7 @@ export async function GET(request) {
     console.error("[Nodemia AI] Health API failed:", {
       status,
       code: String(error?.code || "").slice(0, 60),
-      detail: String(error?.message || "unknown error").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 180)
+      detail: String(error?.message || "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180)
     });
     const message = error?.extra?.publicMessage || (status === 401
       ? "Sign in again to check Nodemia AI."
