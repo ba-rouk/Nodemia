@@ -228,7 +228,7 @@ export async function POST(request) {
       ...(previousMessages || []).reverse().map(item => ({ role: item.role, content: item.content })),
       { role: "user", content: message }
     ];
-    const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+    const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/+$/, "");
     const publishableKey = String(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "").trim();
     const authorization = request.headers.get("authorization") || "";
     if (!supabaseUrl || !publishableKey || !authorization.startsWith("Bearer ")) {
