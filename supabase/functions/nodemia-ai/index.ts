@@ -736,17 +736,21 @@ Deno.serve(async (req: Request) => {
         ];
 
     let providerResult: any = null;
+    const providerFailures: Array<{ provider: string; timedOut: boolean }> = [];
     for (const attempt of attempts) {
       try {
         providerResult = await attempt.run();
         console.info("[Nodemia AI] Provider succeeded:", { requestId, stage, provider: providerResult.provider, model: providerResult.model, elapsedMs: Date.now() - startedAt });
         break;
       } catch (error) {
+        const timedOut = error?.name === "TimeoutError" || /timed out|timeout/i.test(String(error?.message || ""));
+        providerFailures.push({ provider: attempt.provider, timedOut });
         console.warn("[Nodemia AI] Provider attempt failed:", {
           requestId,
           stage,
           provider: attempt.provider,
           errorName: String(error?.name || "Error").slice(0, 40),
+          timedOut,
           error: String(error instanceof Error ? error.message : "unknown error").slice(0, 120),
           elapsedMs: Date.now() - startedAt,
         });
@@ -754,16 +758,20 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!providerResult) {
+      const allTimedOut = providerFailures.length > 0 && providerFailures.every(failure => failure.timedOut);
+      const configured = geminiKey || groqKey;
+      const code = allTimedOut ? "AI_TIMEOUT" : "AI_PROVIDER_UNAVAILABLE";
+      const publicMessage = allTimedOut
+        ? "Nodemia AI timed out while contacting its providers. Please retry."
+        : configured
+          ? "The AI provider is temporarily unavailable. Please retry shortly."
+          : "Nodemia AI is not configured. Check the provider API keys and models in Supabase Edge Function secrets.";
+      const status = allTimedOut ? 504 : 503;
       console.error("[Nodemia AI] All configured providers failed.", {
-        requestId, stage, geminiConfigured: !!geminiKey, groqConfigured: !!groqKey,
+        requestId, stage, code, providerFailures, geminiConfigured: !!geminiKey, groqConfigured: !!groqKey,
         elapsedMs: Date.now() - startedAt,
       });
-      return respond({
-        error: geminiKey || groqKey
-          ? "The AI provider is temporarily unavailable. Please retry shortly."
-          : "Nodemia AI is not configured. Check the provider API keys and models in Supabase Edge Function secrets.",
-        code: "AI_PROVIDER_UNAVAILABLE",
-      }, 503);
+      return respond({ error: publicMessage, code }, status);
     }
 
     if (directMessage) {
