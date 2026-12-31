@@ -17,6 +17,8 @@ import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
 import CreateStudioSteps from "./create-studio-steps";
+import { uploadAudioFile } from "../lib/audio/upload";
+import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted } from "../lib/audio/shared-player";
 import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -484,7 +486,7 @@ function syncHomeVideoPlayback() {
   winner.play();
 }
 
-function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
+function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
   const videoRef = useRef(null);
   const wrapRef = useRef(null);
   const recordRef = useRef(null);
@@ -661,9 +663,18 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
 
   useEffect(() => {
     const video = videoRef.current;
-    if (video) video.muted = muted;
+    if (video) {
+      video.muted = muted;
+      if (audio) video.volume = Math.max(0,Math.min(1,Number(audio.volumeOriginal ?? 100)/100));
+    }
     if (recordRef.current) recordRef.current.autoplayAllowed = autoplayAllowed;
-  }, [muted,autoplayAllowed]);
+  }, [muted,autoplayAllowed,audio?.volumeOriginal]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!audio || !playing || !video) return;
+    return syncAudioWithVideo(video,audio,muted);
+  }, [url,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted,playing]);
 
   useEffect(() => {
     scheduleHide();
@@ -690,11 +701,38 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
           onTouchStart={()=>{setSeeking(true);revealControls();}} onTouchEnd={()=>{setSeeking(false);scheduleHide();}}
           onChange={e=>{const time=Number(e.target.value);setCurrentTime(time);if(videoRef.current)videoRef.current.currentTime=time;}}/>
         <span className="nd-home-video-time">{formatTime(duration)}</span>
-        <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();onMutedChange(!muted);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
+        <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
         <button type="button" className="nd-home-video-control" aria-label="Toggle fullscreen" onClick={toggleFullscreen}><Icon name="fullscreen" size={19}/></button>
       </div>
     </div>
   </div>;
+}
+
+function AudioImagePlayer({ audio, muted=true, onMutedChange=()=>{}, candidateId="" }) {
+  const rootRef=useRef(null);
+  useEffect(()=>{
+    const node=rootRef.current;
+    if(!node||!audio)return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries)updateVisibleAudioCandidate(candidateId,audio,muted,entry.intersectionRatio);
+    },{root:node.closest(".nd-app-viewport")||null,threshold:[0,.2,.4,.6,.8,1]});
+    observer.observe(node);
+    return()=>{observer.disconnect();removeVisibleAudioCandidate(candidateId);};
+  },[candidateId,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted]);
+  return <div ref={rootRef} className="nd-audio-image-toggle">
+    <button type="button" aria-label={muted?"Unmute audio":"Mute audio"} onClick={event=>{event.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);}}>
+      <Icon name={muted?"volumeMute":"volume"} size={18}/>
+    </button>
+  </div>;
+}
+
+function StoryVideoAudioBridge({ videoRef, audio, muted=true, active=true }) {
+  useEffect(()=>{
+    const video=videoRef?.current;
+    if(!active||!audio||!video)return;
+    return syncAudioWithVideo(video,audio,muted);
+  },[videoRef,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted,active]);
+  return null;
 }
 
 function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, onMediaDimensions=()=>{} }) {
@@ -713,7 +751,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const style=ratio?{"--nd-media-aspect":ratio}:isVideo?{"--nd-media-aspect":"4 / 5"}:undefined;
   if(url){
     const uploaded=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")+(isCover?" is-media-cover":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>}
+      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} audio={post.audio||null} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<><img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>{post.audio?<AudioImagePlayer audio={post.audio} muted={videoMuted} onMutedChange={onVideoMute} candidateId={"post-"+String(post.id)+"-"+activeIndex}/>:null}</>}
     </div>;
     return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
       {uploaded}
@@ -879,6 +917,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         {hasPrice?<ActionIcon type="chat" label={"Chat with "+post.account} onClick={()=>onAsk?.(post)}/>:null}
       </div>
     </div>
+    {post.audio?<a className="nd-post-audio-label" href={"#/audio/"+encodeURIComponent(post.audio.id||post.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/><span>{post.audio.title||"Original audio"} · {post.audio.artist||"Original audio"}</span></a>:null}
     {caption?<p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={caption}/></p>:null}
     {caption.length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
     {links.length?<div className="nd-post-link-actions" aria-label="Post links">{links.map((link,index)=>{
