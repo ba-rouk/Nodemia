@@ -2588,9 +2588,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             width:0,height:0,bytesOriginal:file.size,
             bytesStored:file.size,sha256,
             variants:[
-              {name:"original",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
-              {name:"feed",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
-              {name:"thumb",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size}
+              {name:"original",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size,sourceOriginal:true},
+              {name:"feed",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size,sourceOriginal:true},
+              {name:"thumb",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size,sourceOriginal:true}
             ],
             posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase",sourceOriginal:true
           };
@@ -3730,7 +3730,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function finalizeEditedImagesForPublish(items){
     const replacements=new Map();
     for(const item of items){
-      if(item?.kind!=="image"||item.sourceOriginal!==true)continue;
+      if(item?.kind!=="image"&&!(Array.isArray(item?.variants)&&item.variants.some(variant=>variant?.sourceOriginal===true)))continue;
+      if(item.sourceOriginal!==true&&!(Array.isArray(item?.variants)&&item.variants.some(variant=>variant?.sourceOriginal===true)))continue;
       const finalItem=await uploadEditedImageForPublish(item);
       if(finalItem.id!==item.id)replacements.set(String(item.id),finalItem);
     }
@@ -3762,6 +3763,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     let selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
+    if(selected.some(item=>item.status==="uploading"))errors.media="Wait for selected media to finish uploading before publishing.";
     if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
     if(createDraft.format==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
     if(createDraft.format==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
