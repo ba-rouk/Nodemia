@@ -2280,7 +2280,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           headers:{Authorization:"Bearer "+token},
           body:{
             messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
-            provider:"gemini",
+            provider:"groq",
             persist:true,
             conversationId:assistantConversationId||null,
             clientMessageId
@@ -2295,11 +2295,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(directError){
         const status=Number(directError?.context?.status||directError?.status||0);
         let detail="";
+        let providerDiagnostics="";
         try{
           const response=directError?.context;
           if(response&&typeof response.clone==="function"){
             const payload=await response.clone().json().catch(()=>({}));
             detail=String(payload?.error||payload?.message||"");
+            const failures=Array.isArray(payload?.failures)?payload.failures.slice(0,3).map(item=>
+              String(item?.provider||"provider")+": "+String(item?.error||"failed").slice(0,120)
+            ): [];
+            const providers=payload?.providers;
+            providerDiagnostics=[
+              providers&&typeof providers==="object"
+                ?("Configured keys — Groq: "+(providers.groqConfigured?"yes":"no")+", Gemini: "+(providers.geminiConfigured?"yes":"no"))
+                :"",
+              failures.length?"Provider errors — "+failures.join("; "):""
+            ].filter(Boolean).join(". ");
           }
         }catch(parseError){}
         const isTransportFailure=!status||directError?.name==="FunctionsFetchError";
@@ -2325,7 +2336,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }else{
           const diagnostic=detail||directError?.message||"Supabase rejected the Nodemia AI request.";
           console.error("[Nodemia AI] Edge Function returned an error:",{status,detail:diagnostic.slice(0,180)});
-          throw new Error((status?"Edge Function HTTP "+status+": ":"")+diagnostic);
+          throw new Error((status?"Edge Function HTTP "+status+": ":"")+diagnostic+(providerDiagnostics?". "+providerDiagnostics:""));
         }
       }else{
         assistantDirectModeRef.current=true;
