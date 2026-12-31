@@ -507,7 +507,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     if(route!=="/home"){setFeedHeaderHidden(false);return;}
     const scrollRoot=document.querySelector(".nd-app-viewport");
     const rootStyle=scrollRoot?window.getComputedStyle(scrollRoot):null;
-    const rootScrolls=!!scrollRoot&&/(auto|scroll)/.test(rootStyle?.overflowY||"");
+    const rootScrolls=!!scrollRoot&&/(auto|scroll)/.test(rootStyle?.overflowY||"")&&scrollRoot.scrollHeight>scrollRoot.clientHeight+1;
     const target=rootScrolls?scrollRoot:window;
     const readScroll=()=>target===window?(window.scrollY||document.documentElement.scrollTop||0):(target.scrollTop||0);
     let lastY=readScroll();
