@@ -4531,7 +4531,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-audio-search input::placeholder{color:var(--studio-muted)}
 .nd-audio-source-chips{display:flex;flex:0 0 auto;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
 .nd-audio-source-chips::-webkit-scrollbar{display:none}
-.nd-audio-source-chips button{flex:0 0 auto;min-height:40px;padding:0 14px;border:1px solid color-mix(in srgb,var(--studio-muted) 24%,transparent);border-radius:999px;background:var(--studio-surface);color:var(--studio-text)}
+.nd-audio-source-chips button{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid color-mix(in srgb,var(--studio-muted) 24%,transparent);border-radius:999px;background:var(--studio-surface);color:var(--studio-text)}
 .nd-audio-source-chips button.is-active{border-color:var(--studio-text);background:var(--studio-text);color:var(--studio-bg)}
 .nd-audio-track-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .nd-audio-track-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;gap:4px;min-height:68px;border-bottom:1px solid color-mix(in srgb,var(--studio-muted) 16%,transparent)}
