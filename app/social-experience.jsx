@@ -2547,7 +2547,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           markReservationFailed=true;
         }
         uploadStage="saving a local recovery copy";
-        await saveCreateDraftBlob(storageAccountId,metadata.id,file);
+        try{
+          await saveCreateDraftBlob(storageAccountId,metadata.id,file);
+        }catch(recoveryError){
+          console.warn("[Nodemia media] Local recovery copy unavailable; continuing with cloud upload.",{
+            code:String(recoveryError?.code||"").slice(0,60),
+            message:String(recoveryError?.message||"").slice(0,120)
+          });
+        }
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         if(reusableReservation){
           metadata.status=reservation.status;
