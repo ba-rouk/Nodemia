@@ -3387,6 +3387,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Reels(){
+    const activeReel=postsAdded.find(post=>post.format==="reel"&&canSeePost(post)&&(post.mediaUrl||post.videoUrl||post.mediaItems?.length))||null;
+    const reelAccount=activeReel?.account||"tristanj22";
+    const reelCaption=activeReel?.caption||"Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia";
     return <div className="nd-page nd-reels-page">
       <header className="nd-reels-top">
         <div className="nd-reels-heading">
@@ -3397,7 +3400,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       </header>
       <section className="nd-reels-layout">
         <div className="nd-reel-stage">
-          <div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
+          {activeReel?<div className="nd-reel-media"><Media post={activeReel} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onOpenReels={()=>{}}/></div>:<div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
             <span>n.</span>
             <div className="nd-reel-copy">
               <small>NODEMIA ORIGINAL</small>
@@ -3405,30 +3408,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               <p>Ideas in motion.</p>
             </div>
             <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
-          </div>
+          </div>}
           <div className="nd-reel-rail">
-            <button type="button" onClick={()=>notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>223K</b></button>
-            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>531</b></button>
-            <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
-            <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
-            <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
-            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu({...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
+            <button type="button" onClick={()=>activeReel?toggleLike(activeReel):notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>{activeReel?activeReel.likes||"0":"223K"}</b></button>
+            <button type="button" onClick={()=>activeReel?openPostComments(activeReel):openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>{activeReel?activeReel.comments||"0":"531"}</b></button>
+            <button type="button" onClick={()=>activeReel?openShare(activeReel):notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
+            <button type="button" onClick={()=>activeReel?openShare(activeReel):openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
+            <button type="button" onClick={()=>activeReel?toggleSaved(activeReel):notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu(activeReel||{...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
           </div>
         </div>
         <div className="nd-reel-footer">
           <div className="nd-reel-author">
-            <Avatar initials="TJ" tone="sunset"/>
-            <strong>tristanj22 <Verified/></strong>
-            <button type="button" aria-pressed={!!following[resolveFollowId("tristanj22")]} onClick={()=>toggleFollow("tristanj22")}>{following[resolveFollowId("tristanj22")]?"Following":"Follow"}</button>
+            <Avatar initials={activeReel?.initials||"TJ"} tone={activeReel?.tone||"sunset"}/>
+            <strong>{reelAccount}{activeReel?.verified?<Verified/>:null}</strong>
+            <button type="button" aria-pressed={!!following[resolveFollowId(reelAccount)]} onClick={()=>toggleFollow(reelAccount)}>{following[resolveFollowId(reelAccount)]?"Following":"Follow"}</button>
           </div>
-          <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
-          <small>♫ Original audio · tristanj22</small>
-          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>
+          <p>{reelCaption}</p>
+          {activeReel?.audio?<a className="nd-reel-audio-label" href={"#/audio/"+encodeURIComponent(activeReel.audio.id||activeReel.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/>{activeReel.audio.title||"Original audio"} · {activeReel.audio.artist||reelAccount}</a>:<small>♫ Original audio · {reelAccount}</small>}
+          {activeReel?.kind==="product"?<button type="button" className="nd-reel-shop" onClick={()=>askPost(activeReel)} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>:null}
         </div>
       </section>
     </div>;
   }
-
   function Messages({listOnly=false}={}){
     const showStoryTray=chatStoryVisible;
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
