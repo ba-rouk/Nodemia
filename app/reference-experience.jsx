@@ -88,6 +88,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const [actionSheet, setActionSheet] = useState(null);
 
   const scrollTo = (index) => {
+    if(!reelItems.length)return;
     const next = ((index % reelItems.length) + reelItems.length) % reelItems.length;
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
@@ -253,7 +254,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
+      if (!reelItems.length || event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
       if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
       else if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
       else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
