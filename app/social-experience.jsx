@@ -1623,7 +1623,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{active=false;};
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]),[assistantHistoryBusy,setAssistantHistoryBusy]=useState(false);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
   useEffect(()=>{
     const current=normalizeRoutePath(route).split("?")[0];
     if(current!=="/home"){setFeedHeaderHidden(false);return;}
@@ -1656,11 +1656,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantConversations([]);
       setAssistantMessages([]);
       setAssistantConversationId("");
-      setAssistantHistoryBusy(false);
       return;
     }
     let active=true;
-    setAssistantHistoryBusy(true);
     assistantDirectModeRef.current=false;
     (async()=>{
       const {data,error}=await supabase.auth.getSession();
@@ -1736,7 +1734,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
       }
     }).finally(()=>{
-      if(active)setAssistantHistoryBusy(false);
     });
     return()=>{active=false;};
   },[FLAGS.aiAgent,user?.id,supabase]);
@@ -2207,7 +2204,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(current==="/publish")return;
       setAssistantMenu(false);
       if(DESKTOP_MODE){if(current!=="/assistant")assistantReturnRoute.current=current;setAssistantMinimized(false);setSheet(null);go("/assistant");return;}
-      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)} busy={assistantBusy||assistantHistoryBusy}/>});
+      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)} busy={assistantBusy}/>});
     }
   function minimizeAssistant(){
     if(!DESKTOP_MODE)return;
@@ -2274,7 +2271,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   async function submitAssistant(text,retryMessageId=""){
     const prompt=String(text||"").trim().slice(0,4000);
-    if(!prompt||assistantRequestRef.current||assistantHistoryBusy)return;
+    if(!prompt||assistantRequestRef.current)return;
     const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
     const userMessage={id:clientMessageId,role:"user",text:prompt};
     if(retryMessageId){
@@ -2283,7 +2280,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMessages(current=>[...current,userMessage]);
     }
     if(!FLAGS.aiAgent){
-      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable the Nodemia AI feature and configure its server-side provider to connect it."}]);
+      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is currently unavailable. Please try again shortly."}]);
       return;
     }
     assistantRequestRef.current=true;
@@ -2474,7 +2471,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
-  async function importMediaFiles(files,{replaceSelection=false}={}){
+  async function importMediaFiles(files,{replaceSelection=false,existingSelection=null}={}){
     const inputFiles=Array.from(files||[]);
     if(replaceSelection){
       setSelectedMedia([]);
@@ -2482,7 +2479,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     setMediaFileErrors([]);
     setCreateErrors(rows=>({...rows,media:""}));
-    const existingCount=replaceSelection?0:selectedMedia.length;
+    const existingCount=Array.isArray(existingSelection)?existingSelection.length:(replaceSelection?0:selectedMedia.length);
     const addedIds=[];
     const ownerId=String(user?.id||storageAccountId||"local-owner");
     const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
@@ -2516,7 +2513,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(isImage){
           localPreviewId="local-preview-"+batchId+"-"+addedIds.length;
           localPreviewUrl=URL.createObjectURL(file);
-          const preview={id:localPreviewId,mediaId:localPreviewId,type:file.type,mime:file.type,kind:"image",status:"uploading",name:file.name,url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl};
+          const preview={id:localPreviewId,mediaId:localPreviewId,type:file.type,mime:file.type,kind:"image",status:"uploading",name:file.name,url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl,sourceFile:file};
           setMediaItems(rows=>[preview,...rows.filter(row=>row.id!==localPreviewId)]);
           setSelectedMedia(rows=>rows.length<LIMITS.itemsPerPost?[...rows,localPreviewId]:rows);
         }
@@ -2625,11 +2622,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         });
         if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
       }catch(error){
-        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
-        if(localPreviewId){
-          setMediaItems(rows=>rows.filter(row=>row.id!==localPreviewId));
-          setSelectedMedia(rows=>rows.filter(id=>id!==localPreviewId));
-        }
         if(reservedMediaId&&markReservationFailed){
           try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
         }
@@ -2657,11 +2649,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           rawError?"Could not complete media upload while "+uploadStage+". "+rawError:
           "Could not complete media upload while "+uploadStage+".";
         setCreateErrors(rows=>({...rows,media:message}));
+        if(localPreviewId){
+          setMediaItems(rows=>rows.map(item=>item.id===localPreviewId?{...item,status:"failed",sourceFile:file,uploadError:message}:item));
+        }
         selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name||"Selected file",message}]);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),mediaId:localPreviewId||"",name:file.name||"Selected file",message}]);
       }
     }
     return addedIds;
+  }
+
+  function retryMediaUpload(mediaId){
+    const item=mediaItems.find(row=>row.id===mediaId);
+    const file=item?.sourceFile;
+    if(!(file instanceof File)){
+      notify("Choose the photo again to retry this upload.");
+      return;
+    }
+    const duplicateKey=[String(file.name||""),Number(file.size)||0,Number(file.lastModified)||0].join(":");
+    selectedUploadKeysRef.current.delete(duplicateKey);
+    const nextSelection=selectedMedia.filter(id=>id!==mediaId);
+    setSelectedMedia(nextSelection);
+    setMediaItems(rows=>rows.filter(row=>row.id!==mediaId));
+    if(String(item.url||"").startsWith("blob:"))URL.revokeObjectURL(item.url);
+    void importMediaFiles([file],{existingSelection:nextSelection});
   }
 
   function importMedia(event){
@@ -4010,7 +4021,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       title="Create new post";
       if(FLAGS.createFlow && DESKTOP_MODE){
         title="Create";
-        body=createDraft.step==="details"?Create():<CreateStudioSteps step={createDraft.step==="format"?"format":createDraft.step==="edit"?"edit":"select"} draft={{...createDraft,dialogMode:true}} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onSaveDraft={()=>saveCreateDraft(storageAccountId,createDraft).then(()=>notify("Draft saved.")).catch(error=>notify(error.message||"Draft could not be saved."))} onClose={requestCloseSheet} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
+        body=createDraft.step==="details"?Create():<CreateStudioSteps step={createDraft.step==="format"?"format":createDraft.step==="edit"?"edit":"select"} draft={{...createDraft,dialogMode:true}} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onRetryUpload={retryMediaUpload} onSaveDraft={()=>saveCreateDraft(storageAccountId,createDraft).then(()=>notify("Draft saved.")).catch(error=>notify(error.message||"Draft could not be saved."))} onClose={requestCloseSheet} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
       } else if(DESKTOP_MODE){
         body=<div className="nd-create-dialog">
           <div className="nd-create-dialog-modes">{["Post","Story","Reel"].map(item=><button type="button" key={item} className={(createType===(item==="Post"?"ordinary":item.toLowerCase()))?"is-active":""} onClick={()=>setCreateType(item==="Post"?"ordinary":item.toLowerCase())}>{item}</button>)}</div>
@@ -4018,7 +4029,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
             <strong>Drag photos and videos here</strong>
             <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
-            <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
             {selectedMedia.length?<div className="nd-create-selected-strip" aria-label="Selected media, drag to reorder">
               {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <div className="nd-create-selected-item" key={id} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;setSelectedMedia(rows=>{const next=[...rows],value=next.splice(from,1)[0];next.splice(index,0,value);return next;});}}>
                 {item?.thumb?<img src={item.thumb} alt={item.name||"Selected media"}/>:<span>{item?.name||"Media"}</span>}
@@ -4556,7 +4566,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <p className="nd-assistant-page-notice t-note">AI replies may be inaccurate. Review drafts before sharing. Nodemia AI cannot publish or change account data.</p>
       {assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Nodemia AI is thinking</span><i/><i/><i/></div>:null}
       {assistantMenu?<div className="nd-assistant-page-menu">{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
-      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)} busy={assistantBusy||assistantHistoryBusy}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
+      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)} busy={assistantBusy}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
     </div>;
   }
 
@@ -4641,12 +4651,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(FLAGS.createFlow&&["/create/media","/create/format","/create/edit"].includes(route))return <CreateStudioSteps step={route==="/create/media"?"select":route==="/create/format"?"format":"edit"} draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onSaveDraft={saveDraft} onClose={closeCreate} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
-    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next ({selectedMedia.length})</button></header>
+    if(FLAGS.createFlow&&["/create/media","/create/format","/create/edit"].includes(route))return <CreateStudioSteps step={route==="/create/media"?"select":route==="/create/format"?"format":"edit"} draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onRetryUpload={retryMediaUpload} onSaveDraft={saveDraft} onClose={closeCreate} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
+    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length||selectedMedia.some(id=>{const item=mediaItems.find(media=>media.id===id);return !item||!["ready","uploaded"].includes(item.status);})}>Next ({selectedMedia.length})</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
-      <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
-      {mediaFileErrors.length?<div className="nd-picker-file-errors" role="status">{mediaFileErrors.map(item=><div key={item.id}>{item.name?<strong>{item.name}</strong>:null}<span>{item.message}</span></div>)}</div>:null}
+      {mediaFileErrors.length?<div className="nd-picker-file-errors" role="status">{mediaFileErrors.map(item=><div key={item.id}>{item.name?<strong>{item.name}</strong>:null}<span>{item.message}</span>{item.mediaId?<button type="button" onClick={()=>retryMediaUpload(item.mediaId)}>Retry upload</button>:null}</div>)}</div>:null}
       <input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/>
       <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}

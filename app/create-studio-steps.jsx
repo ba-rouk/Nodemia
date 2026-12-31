@@ -225,7 +225,7 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
 }
 export default function CreateStudioSteps({
   step="select",draft,onDraftChange,selectedMedia=[],onSelectedChange,mediaItems=[],onImportFiles,
-  mediaFileErrors=[],onSaveDraft,onClose,onBack,onNext,onFormatChange=()=>{},
+  mediaFileErrors=[],onRetryUpload,onSaveDraft,onClose,onBack,onNext,onFormatChange=()=>{},
   mediaAlbum="Recents",setMediaAlbum=()=>{},multiSelect=false,setMultiSelect=()=>{},
   ownerId="local-owner",flags={audio:false},onUploadAudio,onReportAudio,audioSources=[]
 }) {
@@ -248,6 +248,7 @@ export default function CreateStudioSteps({
   const overlayInput=useRef(null);
   const active=mediaItems.find(item=>item.id===focusedId)||mediaItems.find(item=>selectedMedia.includes(item.id))||null;
   const selected=useMemo(()=>selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean),[selectedMedia,mediaItems]);
+  const canContinue=selected.length>0&&selected.every(item=>["ready","uploaded"].includes(item.status));
   const itemDraft=draft?.items?.find(item=>String(item.id)===String(active?.id)||String(item.mediaRef)===String(active?.id));
   const edit=itemDraft?.edit||EMPTY_EDIT();
   const audioTracks=useMemo(()=>mediaItems.filter(item=>item.kind==="audio"&&!item.audioTakedown).map(audioTrackFromMedia),[mediaItems]);
@@ -373,7 +374,7 @@ export default function CreateStudioSteps({
       <>{step==="edit"&&flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button>{(audioTracks.length||audioSources.length)?<small>Suggested audio</small>:null}{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>{step==="select"?"Create":step==="format"?"Choose type":"Edit"}</strong>}</>
       <div className="nd-studio-header-actions">
         <button type="button" aria-label="Save draft" className="nd-studio-save" onClick={onSaveDraft}><Icon name="more" size={20}/></button>
-        {step==="select"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next ({selected.length})</button>:
+        {step==="select"?<button type="button" className="nd-studio-primary" disabled={!canContinue} onClick={()=>nextStep("format")}>Next ({selected.length})</button>:
          step==="format"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={nextFormat}>Next</button>:null}
       </div>
     </header>
@@ -387,8 +388,8 @@ export default function CreateStudioSteps({
       </div>
       <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
       <input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
-      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p><p>Re-encoding images removes EXIF metadata, including GPS location.</p>{mediaFileErrors.map(row=><small key={row.id}>{row.name}: {row.message}</small>)}</div>
-      <footer className="nd-create-dialog-footer nd-studio-step-footer"><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next</button></footer>
+      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p>{mediaFileErrors.map(row=><div className="nd-studio-upload-error" key={row.id}><small>{row.name}: {row.message}</small>{row.mediaId?<button type="button" onClick={()=>onRetryUpload?.(row.mediaId)}>Retry upload</button>:null}</div>)}</div>
+      <footer className="nd-create-dialog-footer nd-studio-step-footer"><button type="button" className="nd-studio-primary" disabled={!canContinue} onClick={()=>nextStep("format")}>Next</button></footer>
     </>:null}
 
     {step==="format"?<>
