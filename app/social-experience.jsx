@@ -1460,7 +1460,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(nextHandle)setHandle(nextHandle);
     if(Object.prototype.hasOwnProperty.call(metadata,"bio"))setProfileBio(String(metadata.bio||""));
     if(Object.prototype.hasOwnProperty.call(metadata,"website"))setDomainName(String(metadata.website||""));
-    if(metadata.avatar_url)setProfilePhoto(metadata.avatar_url);
+    setProfilePhoto(String(metadata.avatar_url||""));
     setAccountType(metadata.account_type==="Business"?"Business":"Individual");
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.bio,user?.user_metadata?.website,user?.user_metadata?.avatar_url,user?.user_metadata?.account_type]);
   const searchRealProfiles=useCallback(async query=>{
@@ -2455,7 +2455,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     loadMediaLibrary();
     return()=>{cancelled=true;};
   },[user?.id,storageAccountId]);
-  useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[]);
+  useEffect(()=>{try{const schema=window.localStorage.getItem("nodemia.profile.schema");if(schema!=="2"){["nodemia.profilePhoto","nodemia.coverPhoto","nodemia.coverBlur"].forEach(k=>window.localStorage.removeItem(k));window.localStorage.setItem("nodemia.profile.schema","2");}const p=window.localStorage.getItem("nodemia.profilePhoto"),cover=window.localStorage.getItem("nodemia.coverPhoto"),blur=window.localStorage.getItem("nodemia.coverBlur");if(!user?.id){if(p)setProfilePhoto(p);if(cover)setCoverPhoto(cover);if(blur!==null)setCoverBlur(Number(blur)||0);}else{setCoverPhoto(null);setCoverBlur(16);}}catch(e){console.warn("Profile storage reset to defaults.",e);setProfilePhoto(PROFILE_PHOTO_SEED);setCoverPhoto(null);setCoverBlur(16);}},[user?.id]);
   useEffect(()=>{
     try{
       const profileId=window.localStorage.getItem("nodemia.profilePhotoId");
