@@ -2816,6 +2816,9 @@ function revokeLocalPreview(mediaId){
       setCreateErrors(rows=>({...rows,media:""}));
     }catch(error){
       if(error?.name==="AbortError")notify("Upload cancelled.");
+    }finally{
+      setCreateSaveBusy(false);
+      createPublishLockRef.current=false;
     }
   }
 
