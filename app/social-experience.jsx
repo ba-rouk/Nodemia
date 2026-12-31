@@ -12,7 +12,7 @@ import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
-import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { compressCreateImage } from "../lib/media/create-image-compression";
 import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
@@ -1799,7 +1799,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const items=selectedMedia.map(id=>{
         const previous=known.get(String(id));if(previous)return previous;
         const media=mediaItems.find(row=>String(row.id)===String(id));
-        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
+        return media?{id:media.id,mediaRef:media.mediaId||media.id,name:media.name||"Selected media",kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
       }).filter(Boolean);
       const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
       if(same)return current;
@@ -1812,6 +1812,33 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false,tags:createTags,song:createSong,poll:createPoll,prompt:createPrompt,variants:createVariants,amenities:createAmenities,eventDate:createEventDate,ticketPrice:createTicketPrice,artist:createArtist,startingPrice:createStartingPrice,options:createOptions,closeFriends:createCloseFriends,shareDestinations:createShareDestinations,productDisplayPlacement:createProductDisplayPlacement};
     setCreateDraft(current=>JSON.stringify(current.details||{})===JSON.stringify(details)?current:{...current,details,updatedAt:Date.now()});
   },[createDraftReady,createType,createCaption,createTitle,createLocation,createPrice,createStock,createAudience,createAiLabel,createOptions,createTags,createSong,createPoll,createPrompt,createVariants,createAmenities,createEventDate,createTicketPrice,createArtist,createStartingPrice,createCloseFriends,createShareDestinations,createProductDisplayPlacement]);
+  useEffect(()=>{
+    if(!createDraftReady||!Array.isArray(createDraft.items)||!createDraft.items.length)return;
+    let active=true;
+    (async()=>{
+      const restored=[];
+      for(const row of createDraft.items){
+        const localId=String(row.mediaRef||row.id||"");
+        if(!localId.startsWith("local-preview-")||mediaItems.some(item=>item.id===localId))continue;
+        const blob=await getCreateDraftBlob(storageAccountId,localId).catch(()=>null);
+        if(!active) return;
+        if(!(blob instanceof Blob))continue;
+        const url=URL.createObjectURL(blob);
+        let thumb=url,width=Number(row.width)||0,height=Number(row.height)||0,duration=Number(row.durationSec)||0;
+        if(String(blob.type||"").startsWith("video/")){
+          try{
+            const inspection=await inspectVideoFile(blob);
+            width=inspection.width;height=inspection.height;duration=inspection.duration;
+            if(inspection.poster)thumb=URL.createObjectURL(inspection.poster);
+          }catch(error){}
+        }
+        localPreviewUrlsRef.current.set(localId,[url,thumb!==url?thumb:""].filter(Boolean));
+        restored.push({id:localId,mediaId:localId,type:blob.type,mime:blob.type,kind:String(blob.type||"").startsWith("video/")?"video":"image",status:"local",name:row.name||"Selected media",url,thumb,large:url,width,height,duration,sourceFile:blob});
+      }
+      if(active&&restored.length)setMediaItems(rows=>[...restored,...rows.filter(item=>!restored.some(restoredItem=>restoredItem.id===item.id))]);
+    })();
+    return()=>{active=false;};
+  },[createDraftReady,createDraft.items,storageAccountId]);
   useEffect(()=>{
     if(typeof window==="undefined")return;
     const audit=()=>auditMediaStorage();
