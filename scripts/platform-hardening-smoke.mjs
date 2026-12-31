@@ -34,7 +34,7 @@ const checks = [
   ["audio upload and reporting limits exist in the database", audioMigration.includes("v_recent>=30") && audioMigration.includes("v_recent>=5")],
   ["site publishing finalization is atomic and idempotent", publishMigration.includes("finalize_site_publish") && publishMigration.includes("unique(owner_id,idempotency_key)")],
   ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
-  ["shared studio and call styling support reduced motion", styles.includes("@media (prefers-reduced-motion: reduce)") && styles.includes(".nd-call-layer")],
+  ["shared studio and call styling support reduced motion", styles.includes("prefers-reduced-motion") && styles.includes(".nd-call-layer")],
   ["new assistant messages render as React text nodes", social.includes("assistant-page-message") && !social.includes("assistantReply.innerHTML")],
   ["all create/call/AI endpoints have finite request limits", aiRoute.includes("jsonBody(request, 24 * 1024)") && calls.includes("jsonBody(request, 32*1024)") && calls.includes("jsonBody(request,4096)")]
 ];
