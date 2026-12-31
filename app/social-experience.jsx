@@ -1666,6 +1666,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const {data,error}=await supabase.auth.getSession();
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again to load saved AI chats.");
+      const {data:providerHealth,error:healthError}=await supabase.functions.invoke("nodemia-ai",{
+        headers:{Authorization:"Bearer "+token},
+        body:{action:"health"}
+      });
+      if(healthError){
+        const status=Number(healthError?.context?.status||healthError?.status||0);
+        throw new Error((status?"Nodemia AI Edge Function HTTP "+status+": ":"")+(healthError.message||"The AI Edge Function health check failed."));
+      }
+      const providers=providerHealth?.providers||{};
+      console.info("[Nodemia AI] Edge Function health:",{
+        groqConfigured:!!providers.groqConfigured,
+        geminiConfigured:!!providers.geminiConfigured,
+        historyStorageConfigured:!!providerHealth?.historyStorageConfigured
+      });
+      if(!providers.groqConfigured&&!providers.geminiConfigured){
+        throw new Error("Nodemia AI reached Supabase, but neither GROQ_API_KEY nor GEMINI_API_KEY is configured in Edge Function secrets.");
+      }
+      assistantDirectModeRef.current=!!providerHealth?.historyStorageConfigured;
 
       const cleanupKey="nodemia.ai.demoChatsCleared.v1."+user.id;
       let cleanupDone=false;
@@ -1690,34 +1708,55 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
       let savedId="";
       try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
-      const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
-        headers:{Authorization:"Bearer "+token},
-        body:{action:"history",conversationId:savedId}
-      });
-      if(directError){
-        let detail="";
-        let status=Number(directError?.context?.status||directError?.status||0);
-        try{
-          const response=directError?.context;
-          if(response&&typeof response.clone==="function"){
-            const payload=await response.clone().json().catch(()=>({}));
-            detail=String(payload?.error||payload?.message||"");
-          }
-        }catch(parseError){}
-        throw new Error((status?"Edge Function HTTP "+status+": ":"")+(detail||directError.message||"AI history could not be loaded."));
-      }
-      if(!active)return;
-      setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
-      if(directData?.conversation){
-        setAssistantConversationId(directData.conversation.id);
-        setAssistantMessages((Array.isArray(directData.messages)?directData.messages:[]).map(item=>({
-          id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
-        })));
+      if(assistantDirectModeRef.current){
+        const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          headers:{Authorization:"Bearer "+token},
+          body:{action:"history",conversationId:savedId}
+        });
+        if(directError){
+          const status=Number(directError?.context?.status||directError?.status||0);
+          let detail="";
+          try{
+            const response=directError?.context;
+            if(response&&typeof response.clone==="function"){
+              const payload=await response.clone().json().catch(()=>({}));
+              detail=String(payload?.error||payload?.message||"");
+            }
+          }catch(parseError){}
+          throw new Error((status?"Edge Function HTTP "+status+": ":"")+(detail||directError.message||"AI history could not be loaded."));
+        }
+        if(!active)return;
+        setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
+        if(directData?.conversation){
+          setAssistantConversationId(directData.conversation.id);
+          setAssistantMessages((Array.isArray(directData.messages)?directData.messages:[]).map(item=>({
+            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+          })));
+        }else{
+          setAssistantConversationId("");
+          setAssistantMessages([]);
+        }
       }else{
-        setAssistantConversationId("");
-        setAssistantMessages([]);
+        const response=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
+        if(!active)return;
+        const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
+        setAssistantConversations(conversations);
+        if(savedId&&conversations.some(item=>item.id===savedId)){
+          const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
+            headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"
+          });
+          const historyPayload=await historyResponse.json().catch(()=>({}));
+          if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
+          if(!active)return;
+          setAssistantConversationId(savedId);
+          setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
+            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+          })));
+        }
       }
-      assistantDirectModeRef.current=true;
+
     })().catch(error=>{
       if(active){
         const rawError=String(error?.message||"");
@@ -2248,11 +2287,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!prompt||assistantRequestRef.current||assistantHistoryBusy)return;
     const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
     const userMessage={id:clientMessageId,role:"user",text:prompt};
-    if(retryMessageId){
-      setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
-    }else{
-      setAssistantMessages(current=>[...current,userMessage]);
-    }
+    if(retryMessageId)setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
+    else setAssistantMessages(current=>[...current,userMessage]);
     if(!FLAGS.aiAgent){
       setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable the Nodemia AI feature and configure its server-side provider to connect it."}]);
       return;
@@ -2269,14 +2305,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         .map(item=>({id:item.id,role:item.role==="assistant"?"assistant":"user",content:String(item.text||"")}))
         .filter(item=>item.content);
       const lastMessage=directHistory[directHistory.length-1];
-      if(!lastMessage||lastMessage.id!==clientMessageId){
-        directHistory.push({id:clientMessageId,role:"user",content:prompt});
-      }
+      if(!lastMessage||lastMessage.id!==clientMessageId)directHistory.push({id:clientMessageId,role:"user",content:prompt});
 
-      let directPayload=null;
-      let directError=null;
-      try{
-        const result=await supabase.functions.invoke("nodemia-ai",{
+      let payload=null;
+      if(assistantDirectModeRef.current){
+        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
           headers:{Authorization:"Bearer "+token},
           body:{
             messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
@@ -2286,66 +2319,43 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             clientMessageId
           }
         });
-        directPayload=result.data;
-        directError=result.error;
-      }catch(error){
-        directError=error;
-      }
-
-      if(directError){
-        const status=Number(directError?.context?.status||directError?.status||0);
-        let detail="";
-        let providerDiagnostics="";
-        try{
-          const response=directError?.context;
-          if(response&&typeof response.clone==="function"){
-            const payload=await response.clone().json().catch(()=>({}));
-            detail=String(payload?.error||payload?.message||"");
-            const failures=Array.isArray(payload?.failures)?payload.failures.slice(0,3).map(item=>
-              String(item?.provider||"provider")+": "+String(item?.error||"failed").slice(0,120)
-            ): [];
-            const providers=payload?.providers;
-            providerDiagnostics=[
-              providers&&typeof providers==="object"
-                ?("Configured keys — Groq: "+(providers.groqConfigured?"yes":"no")+", Gemini: "+(providers.geminiConfigured?"yes":"no"))
-                :"",
-              failures.length?"Provider errors — "+failures.join("; "):""
-            ].filter(Boolean).join(". ");
-          }
-        }catch(parseError){}
-        const isTransportFailure=!status||directError?.name==="FunctionsFetchError";
-        if(isTransportFailure){
-          console.warn("[Nodemia AI] Edge Function transport failed; trying the authenticated Render route.",{
-            name:String(directError?.name||"Error").slice(0,80),
-            status
-          });
-          const response=await fetch("/api/ai",{
-            method:"POST",
-            headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
-            body:JSON.stringify({
-              message:prompt,
-              conversationId:assistantConversationId||null,
-              clientMessageId
-            }),
-            cache:"no-store"
-          });
-          const serverPayload=await response.json().catch(()=>({}));
-          if(!response.ok)throw new Error(serverPayload.error||"Nodemia AI could not process this message.");
-          directPayload=serverPayload;
-          assistantDirectModeRef.current=false;
-        }else{
+        if(directError){
+          const status=Number(directError?.context?.status||directError?.status||0);
+          let detail="",providerDiagnostics="";
+          try{
+            const response=directError?.context;
+            if(response&&typeof response.clone==="function"){
+              const result=await response.clone().json().catch(()=>({}));
+              detail=String(result?.error||result?.message||"");
+              const failures=Array.isArray(result?.failures)?result.failures.slice(0,3).map(item=>
+                String(item?.provider||"provider")+": "+String(item?.error||"failed").slice(0,120)
+              ): [];
+              const providers=result?.providers;
+              providerDiagnostics=[
+                providers&&typeof providers==="object"
+                  ?("Configured keys — Groq: "+(providers.groqConfigured?"yes":"no")+", Gemini: "+(providers.geminiConfigured?"yes":"no"))
+                  :"",
+                failures.length?"Provider errors — "+failures.join("; "):""
+              ].filter(Boolean).join(". ");
+            }
+          }catch(parseError){}
           const diagnostic=detail||directError?.message||"Supabase rejected the Nodemia AI request.";
           console.error("[Nodemia AI] Edge Function returned an error:",{status,detail:diagnostic.slice(0,180)});
           throw new Error((status?"Edge Function HTTP "+status+": ":"")+diagnostic+(providerDiagnostics?". "+providerDiagnostics:""));
         }
+        payload=directPayload;
       }else{
-        assistantDirectModeRef.current=true;
+        const response=await fetch("/api/ai",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+          body:JSON.stringify({message:prompt,conversationId:assistantConversationId||null,clientMessageId}),
+          cache:"no-store"
+        });
+        const serverPayload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(serverPayload.error||"Nodemia AI could not process this message.");
+        payload=serverPayload;
       }
 
-      const payload={
-        ...directPayload,
-        proposal:normalizeAiProposal(directPayload?.proposalCall)||directPayload?.proposal||directPayload?.assistantMessage?.proposal||null
-      };
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw new Error("Nodemia AI returned an empty response. Check the Edge Function provider logs.");
       const conversationId=String(payload?.conversationId||"");
@@ -2355,11 +2365,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
-        {id:payload?.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload?.proposal||null}
+        {id:payload?.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:normalizeAiProposal(payload?.proposalCall)||payload?.proposal||payload?.assistantMessage?.proposal||null}
       ]);
-      if(Array.isArray(payload?.conversations)){
-        setAssistantConversations(payload.conversations);
-      }else if(conversationId){
+      if(Array.isArray(payload?.conversations))setAssistantConversations(payload.conversations);
+      else if(conversationId){
         setAssistantConversations(current=>{
           const existing=current.find(item=>item.id===conversationId);
           const updated={...(existing||{}),id:conversationId,title:existing?.title||prompt.slice(0,80),updated_at:new Date().toISOString()};
@@ -3636,6 +3645,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return finalized;
   }
 
+  async function cleanupReplacedOriginalImages(items){
+    for(const item of items){
+      if(!item?.originalMediaId)continue;
+      try{await deleteMediaRecord(item.originalMediaId);}
+      catch(error){
+        console.warn("[Nodemia media] The original source photo was retained:",String(error?.message||error).slice(0,120));
+      }
+    }
+  }
+
   async function publishMock(){
     if(createPublishLockRef.current)return;
     createPublishLockRef.current=true;
@@ -3675,6 +3694,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const storyMedia=selected.length?selected:[media].filter(Boolean);
       try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
       catch(error){setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+      await cleanupReplacedOriginalImages(storyMedia);
       const now=Date.now();
       const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000,audio:createDraft.audio||null}));
       setUserStories(rows=>[...rows,...storyItems]);
@@ -3750,6 +3770,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
     try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
     catch(error){setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+    await cleanupReplacedOriginalImages(selected);
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
