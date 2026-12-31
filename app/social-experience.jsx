@@ -4139,30 +4139,40 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const followers=own?followerHandles.length:Number(publicProfileData?.followers)||0;
     const sayHi=()=>openChat({id:publicProfileData?.id||profileHandle,name,handle:profileHandle,initials:profileInitials,tone:"forest",kind:"person",preview:"Start a conversation",time:"Now",unread:0,messages:[]});
     const openProfileGridPost=post=>(String(post.mediaType||"").startsWith("video/")||post.videoUrl)?openReelsFromPost(post,0):openSheet("details",{post});
-    if(publicProfile&&publicProfileLoading)return <div className="nd-page nd-profile-page"><div className="nd-profile-loading" role="status">Loading profile…</div></div>;
-    if(publicProfile&&!publicProfileData)return <div className="nd-page nd-profile-page"><Empty title="Profile not found" text="This account is not available." action="Explore" onAction={()=>go("/explore")}/></div>;
-    return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
-      <ProfileHeader handle={profileHandle} name={name} bio={bio} location={location} initials={profileInitials} profilePhoto={photo} coverPhoto={own?coverPhoto:(publicProfileData?.coverUrl||photo)} coverBlur={own?coverBlur:16} own={own} verified={!!(own?aiProfileBadge:publicProfileData?.verified)} followers={String(followers)} following={String(follows)} posts={String(visiblePosts.length)} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhotoPicker} onEdit={()=>go("/settings/profile")} onCustomize={()=>go("/customize")} isFollowing={!!following[resolveFollowId(profileHandle)]} onFollow={()=>toggleFollow(profileHandle)} onSayHi={sayHi}/>
-      <div className="nd-profile-links">{own?<><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button><button type="button" onClick={()=>go("/customize")}>Edit website</button><button onClick={()=>go("/studio")}>Business Studio</button><button onClick={()=>go("/publish")}>Publish ↗</button></>:website?<button type="button" onClick={()=>window.open(website,"_blank","noopener,noreferrer")}><Icon name="globe"/> {website.replace(/^https:\/\//,"")}</button>:null}</div>
-      <section className="nd-content-section">
-        <Title title="Mood boards" action={own?"New":undefined} onAction={own?()=>openSheet({title:"Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);notify(board.name+" selected.");}}>{board.name}</button>)}</div>}):undefined}/>
-        {boards.length?<div className="nd-mood-scroll nd-profile-mood-grid">{boards.map((board,index)=><div key={board.id||board.name||index} className={"nd-mood "+["mood-one","mood-two","mood-three","mood-four"][index%4]}>{board.name||"Mood board"}</div>)}</div>:<p className="nd-profile-section-empty">No mood boards yet.</p>}
-      </section>
-      <section className="nd-content-section">
-        <Title title="Highlights" action={own?"New":undefined} onAction={own?()=>go("/create/media"):undefined}/>
-        {highlights.length?<div className="nd-highlight-row">{(own?[{id:"new",name:"New",icon:"＋"},...highlights]:highlights).map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?openSheet("create"):null}>{item.icon||"✦"}<small>{item.name}</small></button>)}</div>:<p className="nd-profile-section-empty">No highlights yet.</p>}
-      </section>
-      <div className="nd-tabs nd-profile-tabs">{["Posts","Reels","Saved","Products"].map(tab=><button key={tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/> Saved</>:tab}</button>)}</div>
-      {profileTab==="Products"?<div className="nd-product-grid">{products.map(product=><Card key={product.id}><div className="nd-product-thumb">{product.imageUrl?<img src={product.imageUrl} alt=""/>:<Icon name="package" size={26}/>}</div><b>{product.title}</b><span><Money value={product.price}/></span>{!own?<button type="button" className="nd-product-chat-button" aria-label={"Chat about "+product.title} onClick={()=>askPost({id:"profile-product-"+product.id,type:"product",category:"Local business",account:name,initials:profileInitials,tone:"forest",title:product.title,description:product.description,price:product.price,stock:product.stock,imageUrl:product.imageUrl||""})}><Icon name="chat" size={18}/></button>:null}</Card>)}</div>:<section className="nd-profile-collection">
-        {profileTab==="Saved"?<p className="nd-saved-privacy">{own?"Only you can see what you’ve saved.":"Saved posts are private to this account."}</p>:null}
-        <div className="nd-profile-grid">{profileRows.map(post=><button key={post.id} type="button" className="nd-profile-tile nd-profile-collection-tile" onClick={()=>openProfileGridPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Post"}/>:<span>{post.title||post.headline||post.caption||post.account}</span>}{(post.type==="reel"||post.format==="reel"||String(post.mediaType||"").startsWith("video/")||post.videoUrl)?<span className="nd-saved-badge"><Icon name="play" size={15}/></span>:null}</button>)}</div>
-        {!profileRows.length?<Empty title={profileTab==="Saved"?"Nothing saved yet":profileTab==="Reels"?"No Reels yet":"No posts yet"} text={profileTab==="Saved"?(own?"Save posts and reels to find them here.":"Only the account owner can view saved items."):profileTab==="Reels"?"New Reels from this account will appear here.":"Published posts will appear here."} action={own&&profileTab!=="Saved"?"Create post":undefined} onAction={own?()=>openSheet("create"):undefined}/>:null}
-      </section>}</main>{own?<aside className="nd-profile-aside"><Card><Title title="About"/><p>{bio}{location?" · "+location:""}</p>{location?<div className="nd-list-row">Location <b>{location}</b></div>:null}{website?<div className="nd-list-row">Website <b>{website}</b></div>:null}<Button className="nd-full" onClick={()=>go("/site/"+profileHandle)}>Visit storefront</Button></Card><Card><Title title="Links"/><div className="nd-list-row">Portfolio <b>{website||"Not set"}</b></div><div className="nd-list-row">Contact <b>Say hi</b></div></Card></aside>:null}</div>
-    {own?<><input id="nd-photo-profile-camera" className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>handlePhotoFile("profile",e)}/>
-    <input id="nd-photo-profile-gallery" className="nd-hidden-file" type="file" accept="image/*" onChange={e=>handlePhotoFile("profile",e)}/>
-    <input id="nd-photo-cover-camera" className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>handlePhotoFile("cover",e)}/>
-    <input id="nd-photo-cover-gallery" className="nd-hidden-file" type="file" accept="image/*" onChange={e=>handlePhotoFile("cover",e)}/></>:null}
-    </div>;
+    if(publicProfile&&publicProfileLoading)return <div className="nr-profile-page"><div className="nr-profile-empty">Loading profile…</div></div>;
+    if(publicProfile&&!publicProfileData)return <div className="nr-profile-page"><div className="nr-profile-empty">This account is not available.</div></div>;
+    return <ReferenceExperience
+      route={routePath}
+      onNavigate={go}
+      onOpenAI={openAssistant}
+      onNotify={notify}
+      onOpenSheet={ui.openSheet}
+      onOpenDialog={ui.openDialog}
+      onOpenMenu={ui.openMenu}
+      onOpenShare={openShareSheet}
+      profileName={name}
+      profileBio={bio}
+      profileHandle={profileHandle}
+      profilePhoto={photo}
+      profileWebsite={website}
+      publicProfile={publicProfile}
+      publicProfileData={publicProfileData}
+      profileProducts={products}
+      onSayHi={sayHi}
+      onOpenProduct={product=>askPost({id:"profile-product-"+product.id,type:"product",category:"Local business",account:name,initials:profileInitials,tone:"forest",title:product.title,description:product.description,price:product.price,stock:product.stock,imageUrl:product.imageUrl||""})}
+      following={following}
+      onToggleFollow={onFollow}
+      moodBoards={boards}
+      moodBoardMedia={moodBoardMedia}
+      mediaItems={mediaItems}
+      posts={visiblePosts}
+      profilePostCount={visiblePosts.length}
+      savedPostItems={own?savedProfilePosts:[]}
+      taggedPostItems={own?taggedProfilePosts:[]}
+      onOpenSavedPost={openProfileGridPost}
+      onOpenTaggedPost={openProfileGridPost}
+      studioLinkLabel={own?"Business Studio":""}
+    />;
   }
 
   async function regenerateBusinessReply(activeChat,message,messageIndex,accountId){
@@ -5365,6 +5375,7 @@ function PublicSite({handle:publicHandle,onChat}){
       profileHandle={username}
       profilePhoto={profilePhoto}
       profileWebsite={domainName}
+      profileProducts={productItems.filter(item=>item.status==="Published")}
       following={following}
       onToggleFollow={toggleFollow}
       followSuggestions={followSuggestions}
