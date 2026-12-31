@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { AiInputError, normalizeAiMessages, normalizeAiProposal } from "../../../lib/ai/agent.js";
+import { AI_PROPOSAL_TOOLS, SYSTEM_INSTRUCTIONS, AiInputError, normalizeAiMessages, normalizeAiProposal } from "../../../lib/ai/agent.js";
 import { SiteError, jsonBody, requireUser } from "../../../lib/sites/server.js";
 
 export const runtime = "nodejs";
@@ -235,9 +235,9 @@ export async function POST(request) {
       throw new SiteError("Nodemia AI is not connected to its provider service.", 503);
     }
 
-    let upstream;
+    let providerPayload = null;
     try {
-      upstream = await fetch(supabaseUrl + "/functions/v1/nodemia-ai", {
+      const upstream = await fetch(supabaseUrl + "/functions/v1/nodemia-ai", {
         method: "POST",
         headers: {
           Authorization: authorization,
@@ -249,31 +249,97 @@ export async function POST(request) {
           messages,
           provider: process.env.NODEMIA_AI_PROVIDER === "groq" ? "groq" : "gemini"
         }),
-        signal: AbortSignal.timeout(55000)
+        signal: AbortSignal.timeout(41000),
+        cache: "no-store"
       });
+      const payload = await upstream.json().catch(() => null);
+      if (upstream.ok) {
+        providerPayload = payload;
+      } else {
+        console.error("[Nodemia AI] Supabase provider chain failed:", {
+          status: upstream.status,
+          error: String(payload?.error || "Unknown provider error").slice(0, 180)
+        });
+      }
     } catch (error) {
       console.error("[Nodemia AI] Supabase provider request failed:", error?.name || "network error");
-      throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
     }
 
-    const providerPayload = await upstream.json().catch(() => null);
-    if (!upstream.ok) {
-      console.error("[Nodemia AI] Provider rejected the request:", {
-        status: upstream.status,
-        error: String(providerPayload?.error || "Unknown provider error").slice(0, 160)
-      });
-      throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
-    }
-    const proposal = normalizeAiProposal(providerPayload?.proposalCall);
-    const reply = String(providerPayload?.reply || "").trim()
-      || (proposal ? "I prepared a proposal for you to review. Nothing has been changed." : "");
-    if (!reply) throw new SiteError("Nodemia AI did not return a usable response. Try again.", 502);
-
-    const model = String(
-      [providerPayload?.provider, providerPayload?.model].filter(Boolean).join(":") || "supabase-nodemia-ai"
+    let proposal = normalizeAiProposal(providerPayload?.proposalCall);
+    let reply = String(providerPayload?.reply || "").trim();
+    let model = String(
+      [providerPayload?.provider, providerPayload?.model].filter(Boolean).join(":") || ""
     ).slice(0, 120);
-    const inputTokens = Math.max(0, Number(providerPayload?.usage?.input_tokens) || 0);
-    const outputTokens = Math.max(0, Number(providerPayload?.usage?.output_tokens) || 0);
+    let inputTokens = Math.max(0, Number(providerPayload?.usage?.input_tokens) || 0);
+    let outputTokens = Math.max(0, Number(providerPayload?.usage?.output_tokens) || 0);
+
+    if (!reply && process.env.NODEMIA_OPENAI_FALLBACK === "true" && String(process.env.OPENAI_API_KEY || "").trim()) {
+      const openAiModel = String(process.env.NODEMIA_OPENAI_MODEL || "gpt-6-luna").trim();
+      try {
+        const openAiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + String(process.env.OPENAI_API_KEY).trim(),
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+          body: JSON.stringify({
+            model: openAiModel,
+            messages: [
+              { role: "system", content: SYSTEM_INSTRUCTIONS },
+              ...messages.map(item => ({ role: item.role, content: item.content }))
+            ],
+            tools: AI_PROPOSAL_TOOLS.map(tool => ({
+              type: "function",
+              function: { name: tool.name, description: tool.description, parameters: tool.parameters }
+            })),
+            tool_choice: "auto",
+            parallel_tool_calls: false,
+            reasoning_effort: "none",
+            max_completion_tokens: 900
+          }),
+          signal: AbortSignal.timeout(14000),
+          cache: "no-store"
+        });
+        const openAiPayload = await openAiResponse.json().catch(() => null);
+        if (openAiResponse.ok) {
+          const message = openAiPayload?.choices?.[0]?.message;
+          const toolCall = Array.isArray(message?.tool_calls)
+            ? message.tool_calls.find(call => call?.type === "function" && AI_PROPOSAL_TOOLS.some(tool => tool.name === call?.function?.name))
+            : null;
+          providerPayload = {
+            provider: "openai",
+            model: String(openAiPayload?.model || openAiModel),
+            reply: typeof message?.content === "string" ? message.content.trim() : "",
+            proposalCall: toolCall && typeof toolCall.function?.arguments === "string"
+              ? { name: toolCall.function.name, arguments: toolCall.function.arguments }
+              : null,
+            usage: {
+              input_tokens: openAiPayload?.usage?.prompt_tokens || 0,
+              output_tokens: openAiPayload?.usage?.completion_tokens || 0
+            }
+          };
+          proposal = normalizeAiProposal(providerPayload.proposalCall);
+          reply = providerPayload.reply || (proposal ? "I prepared a proposal for you to review. Nothing has been changed." : "");
+          model = String([providerPayload.provider, providerPayload.model].filter(Boolean).join(":")).slice(0, 120);
+          inputTokens = Math.max(0, Number(providerPayload.usage.input_tokens) || 0);
+          outputTokens = Math.max(0, Number(providerPayload.usage.output_tokens) || 0);
+        } else {
+          console.error("[Nodemia AI] OpenAI fallback failed:", {
+            status: openAiResponse.status,
+            error: String(openAiPayload?.error?.code || openAiPayload?.error?.type || "provider_error").slice(0, 120)
+          });
+        }
+      } catch (error) {
+        console.error("[Nodemia AI] OpenAI fallback request failed:", error?.name || "network error");
+      }
+    }
+
+    if (!reply) {
+      if (proposal) reply = "I prepared a proposal for you to review. Nothing has been changed.";
+      else throw new SiteError("Nodemia AI providers are unavailable. Please retry shortly.", 503);
+    }
+    if (!model) model = "supabase-nodemia-ai";
     const assistantId = randomUUID();
     const assistantInsert = await client
       .from("ai_messages")
