@@ -3800,7 +3800,12 @@ function revokeLocalPreview(mediaId){
     const price=config.priceRequired||config.priceOptional?Number(createPrice||0):config.ticketPrice?Number(createTicketPrice||0):config.startingPrice?Number(createStartingPrice||0):0;
     const song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
     const poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
-    const post={
+    let post;
+    let destinationSnapshot;
+    let previousMediaIds;
+    let nextMediaIds;
+    try {
+      post={
       id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",isReel:createDraft.format==="reel",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
@@ -3851,15 +3856,24 @@ function revokeLocalPreview(mediaId){
         }))
       }:{})
     };
-    console.info("[Create Submit] post object built",post.id,Array.isArray(post.mediaItems)?post.mediaItems.length:0);
-    const destinationSnapshot=[...createShareDestinations];
-    const previousPost=editingPostId?postsAdded.find(item=>item.id===editingPostId):null;
-    const previousMediaIds=(previousPost?.mediaItems||[])
-      .map(item=>String(item.mediaId||item.id||""))
-      .filter(Boolean);
-    if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
-    const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
-    console.info("[Create Submit] media reference IDs prepared",nextMediaIds.length);
+
+      };
+      console.info("[Create Submit] post object built",post.id,Array.isArray(post.mediaItems)?post.mediaItems.length:0);
+      destinationSnapshot=[...createShareDestinations];
+      const previousPost=editingPostId?postsAdded.find(item=>item.id===editingPostId):null;
+      previousMediaIds=(previousPost?.mediaItems||[])
+        .map(item=>String(item.mediaId||item.id||""))
+        .filter(Boolean);
+      if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
+      nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
+      console.info("[Create Submit] media reference IDs prepared",nextMediaIds.length);
+    } catch(error) {
+      console.error("[Create Submit] post payload preparation failed",error);
+      setCreateErrors({media:"Post details could not be prepared. Your draft is still saved. Try Upload again."});
+      setCreateSaveBusy(false);
+      createPublishLockRef.current=false;
+      return;
+    }
     console.info("[Create Submit] reference update start",nextMediaIds.length);
     try{await syncMediaReferences(previousMediaIds,nextMediaIds);console.info("[Create Submit] reference update done");}
     catch(error){console.error("[Create Submit] reference update failed",error);setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
