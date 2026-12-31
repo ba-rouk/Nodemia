@@ -4705,6 +4705,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 }
 .nd-main-page .nd-home-top .nd-wordmark { font-size:1.3rem; }
 .nd-main-page .nd-feed-modes {
+  position:sticky;
   top:calc(66px + env(safe-area-inset-top));
   z-index:24;
   gap:8px;
