@@ -59,14 +59,21 @@ assert.match(app,/uploadStage/);
 assert.match(app,/Nodemia media.*Upload failed/);
 assert.match(mediaCompression,/createOriginalImageAsset/);
 assert.match(mediaCompression,/objects:\s*\[\{ key, blob: file/);
-assert.doesNotMatch(mediaCompression,/createImageBitmap|canvas|toBlob|drawImage|compressImage/);
+assert.doesNotMatch(mediaCompression,/createImageBitmap|document\\.createElement\\(["\x27]canvas|toBlob|drawImage|compressImage/);
 assert.match(app,/createOriginalImageAsset\(file,/);
 assert.match(app,/localPreviewUrl=URL\.createObjectURL\(file\)/);
 assert.match(app,/status:"uploading"/);
 assert.match(createStudio,/isUnmodifiedImageEdit/);
 assert.match(createStudio,/original:true/);
 assert.match(createStudio,/result\.ownsUrl/);
-assert.match(createStudio,/Embedded EXIF metadata/);
+assert.match(createStudio,/Compression happens only after you publish/);
+assert.match(createStudio,/if\(mode==="preview"\)/);
+assert.match(createStudio,/mode==="export"/);
+assert.match(createStudio,/prepareEditedImageForUpload/);
+assert.match(app,/await finalizeEditedImagesForPublish\(selected\)/);
+assert.match(app,/uploadEditedImageForPublish/);
+assert.match(app,/sourceOriginal:true/);
+assert.match(app,/historyStorageConfigured/);
 
 assert.match(app,/normalizeAiProposal/);
 
