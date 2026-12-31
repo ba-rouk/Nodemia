@@ -3778,6 +3778,7 @@ function revokeLocalPreview(mediaId){
       setCreateErrors(rows=>({...rows,media:String(error?.message||"Media upload failed. Retry the failed item.")}));
       setCreateSaveBusy(false);createPublishLockRef.current=false;return;
     }
+    console.info("[Create Submit] uploaded media prepared",selected.length,selected.map(item=>({id:item.id,status:item.status,kind:item.kind})));
     const media=selected[0]||editingPostMedia||null;
     if(createDraft.format==="story"){
       const storyMedia=selected.length?selected:[media].filter(Boolean);
@@ -3856,16 +3857,19 @@ function revokeLocalPreview(mediaId){
       .filter(Boolean);
     if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
     const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
-    try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
-    catch(error){setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+    console.info("[Create Submit] reference update start",nextMediaIds.length);
+    try{await syncMediaReferences(previousMediaIds,nextMediaIds);console.info("[Create Submit] reference update done");}
+    catch(error){console.error("[Create Submit] reference update failed",error);setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
       notify("Your post is scheduled. It will publish when the scheduled time arrives.");
     }else{
       const nextPosts=editingPostId?postsAdded.map(item=>item.id===editingPostId?{...item,...post,id:editingPostId,updatedAt:now}:item):[post,...postsAdded];
+      console.info("[Create Submit] shared post save start",nextPosts.length);
       saveSharedPosts(storageAccountId,nextPosts);
       setPostsAdded(nextPosts);
+      console.info("[Create Submit] shared post save done");
       const taggedNotifications=createTags.map((tag,index)=>({id:"tag-"+now+"-"+index,kind:"tagged",title:"You were tagged in a post",detail:profileName+" tagged you in a post.",postId:post.id,handle:tag.handle,createdAt:now,unread:true}));
       if(taggedNotifications.length){setNotificationRows(rows=>[...taggedNotifications,...rows].slice(0,200));setUnread(rows=>[...taggedNotifications.map(item=>item.id),...rows]);}
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
@@ -3875,6 +3879,7 @@ function revokeLocalPreview(mediaId){
     setSheet(null);
     createPublishLockRef.current=false;
     clearCreateDraft(storageAccountId).catch(()=>{});
+    console.info("[Create Submit] navigate Home");
     go("/home");
     if(destinationSnapshot.length&&!createOptions.scheduleAt){
       const url=buildShareLink("post",post.id);
