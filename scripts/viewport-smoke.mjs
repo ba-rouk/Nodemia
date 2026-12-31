@@ -42,7 +42,7 @@ const session = {
     role: "authenticated",
     email: "viewport-smoke@nodemia.invalid",
     app_metadata: { provider: "email", providers: ["email"] },
-    user_metadata: { username: "viewporttester", full_name: "Viewport Tester", bio: "Profile test bio" },
+    user_metadata: { username: "viewporttester", full_name: "Viewport Tester", bio: "Profile test bio", avatar_url: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%2080%22%3E%3Crect%20width%3D%2280%22%20height%3D%2280%22%20fill%3D%22%230d9488%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%2230%22%20r%3D%2214%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M12%2078c2-18%2016-28%2028-28s26%2010%2028%2028%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" },
     created_at: new Date().toISOString()
   }
 };
