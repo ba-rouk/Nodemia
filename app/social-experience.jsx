@@ -16,6 +16,8 @@ import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image
 import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
+import CreateStudioSteps from "./create-studio-steps";
+import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
@@ -32,6 +34,10 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
+const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
+function createEmptyDraft(format = "post", dialogMode = false) {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
+}
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
   "image/jpeg","image/png","image/webp","image/gif","image/avif","image/svg+xml","image/heic","image/heif",
@@ -92,14 +98,14 @@ const PROFILE_PHOTO_SEED = "data:image/svg+xml;charset=UTF-8," + encodeURICompon
 const OTHER_PROFILE_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1F7A5C"/><stop offset="1" stop-color="#0A2A1E"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="90" cy="120" r="110" fill="#E8F0EC" opacity=".14"/><path d="M80 640c24-160 110-226 240-226s216 66 240 226" fill="#F28C28"/><ellipse cx="320" cy="272" rx="135" ry="158" fill="#9b6549"/><path d="M180 268c-9-124 49-207 151-207 107 0 152 81 129 218-36-66-85-96-151-96-48 0-91 26-129 85Z" fill="#17251e"/><circle cx="271" cy="270" r="10" fill="#17251e"/><circle cx="370" cy="270" r="10" fill="#17251e"/><path d="M278 367c25 22 58 22 84 0" stroke="#542f25" stroke-width="12" fill="none" stroke-linecap="round"/></svg>');
 
 const POST_TYPES = Object.freeze({
-  ordinary: { label: "Ordinary", title: false, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true },
+  ordinary: { label: "Just sharing", title: false, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true },
   story: { label: "Story", title: false, song: true, songRequired: false, tags: true, poll: false, prompt: false, location: true, expiresHours: 24 },
   product: { label: "Product", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: false, priceRequired: true, stockRequired: true, variants: true },
-  hotel: { label: "Hotel", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, locationRequired: true, priceRequired: true, amenities: true },
+  hotel: { label: "Stay", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, locationRequired: true, priceRequired: true, amenities: true },
   music: { label: "Music", title: true, titleRequired: false, song: true, songRequired: true, tags: true, poll: true, prompt: true, artist: true },
   event: { label: "Event", title: true, titleRequired: true, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true, locationRequired: true, dateTime: true, ticketPrice: true },
   service: { label: "Service", title: true, titleRequired: false, song: false, tags: false, poll: false, prompt: false, location: true, startingPrice: true },
-  education: { label: "Education", title: true, titleRequired: true, song: false, tags: true, poll: true, prompt: true, priceOptional: true }
+  education: { label: "Course", title: true, titleRequired: true, song: false, tags: true, poll: true, prompt: true, priceOptional: true }
 });
 const RWANDA_PLACES = ["Kigali","Rubavu","Musanze","Huye","Rusizi","Nyungwe","Akagera","Kayonza","Rwamagana","Nyagatare","Nyanza","Gisenyi","Kibuye","Lake Kivu","Kigali Convention Centre","Kigali Innovation City"];
 const HOTEL_AMENITIES = ["Wi-Fi","Breakfast","Lake view","Parking","Pool","Restaurant","Airport pickup"];
@@ -994,6 +1000,13 @@ function DevTypographyPage() {
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
+  const [remoteFlags, setRemoteFlags] = useState(DEFAULT_FLAGS);
+  const FLAGS = { ...DEFAULT_FLAGS, ...remoteFlags };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health", { headers: { accept: "application/json" } }).then(response => response.ok ? response.json() : null).then(payload => { if (active && payload?.flags) setRemoteFlags({ ...DEFAULT_FLAGS, ...payload.flags }); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
@@ -1202,6 +1215,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
+  const [createDraft,setCreateDraft]=useState(()=>createEmptyDraft());
+  const [createDraftReady,setCreateDraftReady]=useState(false);
+  const createPublishLockRef=useRef(false);
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
@@ -1211,6 +1227,41 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{writeSocialBucket(storageAccountId,"media-dimensions",mediaDimensions);},[mediaDimensions,storageAccountId]);
   useEffect(()=>{saveSavedPostIds(storageAccountId,Object.keys(saved).filter(id=>saved[id]));},[saved,storageAccountId]);
   useEffect(()=>{savePostDrafts(storageAccountId,postDrafts);},[postDrafts,storageAccountId]);
+  useEffect(()=>{
+    let active=true;
+    setCreateDraftReady(false);
+    loadCreateDraft(storageAccountId).then(saved=>{
+      if(!active)return;
+      if(saved&&Array.isArray(saved.items)){
+        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+        setSelectedMedia(saved.items.map(item=>String(item.mediaRef||item.id)).filter(Boolean));
+        setCreateType(saved.format==="reel"?"reel":saved.format==="story"?"story":"ordinary");
+      }else setCreateDraft(createEmptyDraft());
+      setCreateDraftReady(true);
+    }).catch(error=>{console.warn("Could not restore create draft:",error);if(active)setCreateDraftReady(true);});
+    return()=>{active=false;};
+  },[storageAccountId]);
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const timer=window.setTimeout(()=>saveCreateDraft(storageAccountId,createDraft).catch(error=>console.warn("Create draft autosave failed:",error)),500);
+    return()=>window.clearTimeout(timer);
+  },[createDraft,createDraftReady,storageAccountId]);
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const format=createType==="ordinary"?"post":createType;
+    setCreateDraft(current=>{
+      const known=new Map((current.items||[]).map(item=>[String(item.mediaRef||item.id),item]));
+      const items=selectedMedia.map(id=>{
+        const previous=known.get(String(id));if(previous)return previous;
+        const media=mediaItems.find(row=>String(row.id)===String(id));
+        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
+      }).filter(Boolean);
+      const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
+      if(same&&current.format===format)return current;
+      return {...current,format,items,updatedAt:Date.now()};
+    });
+  },[selectedMedia,mediaItems,createType,createDraftReady]);
+
   useEffect(()=>{saveScheduledPosts(storageAccountId,scheduledPosts);},[scheduledPosts,storageAccountId]);
   useEffect(()=>{saveHiddenPostIds(storageAccountId,hiddenPostIds);},[hiddenPostIds,storageAccountId]);
   useEffect(()=>{saveMutedTopics(storageAccountId,mutedTopics);},[mutedTopics,storageAccountId]);
@@ -1551,8 +1602,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType("story");setSelectedMedia([]);setMultiSelect(false);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
-    go("/create/media");
+    setCreateType("story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
+    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
+    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
   }
   function closeStoryMenu(restoreFocus=true){
     setStoryMenuOpen(false);
@@ -1631,6 +1683,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
+  function beginCreateFlow(format="post"){
+    const normalized=format==="ordinary"?"post":format;
+    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
+    setCreateType(normalized==="post"?"ordinary":normalized);
+    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
+    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+  }
+  function changeCreateFlowStep(nextStep){
+    setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
+    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+  }
+
     function openAssistant(){
       const current=normalizeRoutePath(route).split("?")[0];
       if(current==="/publish")return;
@@ -1783,6 +1847,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
         const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
         metadata.id=String(reservation.id||metadata.id);
+        await saveCreateDraftBlob(storageAccountId,metadata.id,file);
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         if(reservation.duplicate&&["ready","uploaded"].includes(reservation.status)){
           metadata.status=reservation.status;
@@ -1849,6 +1914,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function handleHomeMediaPicked(files){
+    setCreateDraft(createEmptyDraft("post",false));
     setStoryAddMode(false);
     setStoryDialog("");
     setCreateType("ordinary");
@@ -2091,6 +2157,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){
+    if(kind==="create"&&FLAGS.createFlow&&DESKTOP_MODE){beginCreateFlow("post");return;}
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
   }
@@ -2639,6 +2706,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
   }
   async function publishMock(){
+    if(createPublishLockRef.current)return;
+    createPublishLockRef.current=true;
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
@@ -2655,31 +2724,31 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(config.song&&createSong.url&&!songService)errors.song="Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.";
     if(config.poll&&createPoll.question&&(!createPoll.question.trim()||createPoll.options.filter(value=>value.trim()).length<2))errors.poll="Add a question and at least two poll options.";
     if(createOptions.scheduleAt&&new Date(createOptions.scheduleAt).getTime()<=Date.now())errors.schedule="Choose a future date and time.";
-    if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);return;}
+    if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     setCreateErrors({});
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
     if(createType==="story"){
-      try{await syncMediaReferences([], [media.mediaId||media.id]);}
-      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);return;}
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.mediaId||media.id,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaDuration:media.duration||0,fit:cropFill?"cover":"contain",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
-      setUserStories(rows=>[...rows,storyItem]);
-      if(addStoryToMood){
-        setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
-        const boardId=moodBoards[0]?.id;
-        if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:(rows[boardId]||[]).includes(media.id)?rows[boardId]:[...(rows[boardId]||[]),media.id]}));
-      }
-      const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,storyItem]:[...userStories,storyItem];
+      const storyMedia=selected.length?selected:[media].filter(Boolean);
+      try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
+      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+      const now=Date.now();
+      const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.mediaRef||row.id)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000}));
+      setUserStories(rows=>[...rows,...storyItems]);
+      if(addStoryToMood){const ids=storyMedia.map(item=>item.id);setMoodMediaIds(rows=>Array.from(new Set([...rows,...ids])));const boardId=moodBoards[0]?.id;if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:Array.from(new Set([...(rows[boardId]||[]),...ids]))}));}
+      const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,...storyItems]:[...userStories,...storyItems];
       if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
-      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);announceStory("Your new story is ready.");go("/home");return;
+      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
     }
     const now=Date.now();
+    const idempotencyKey=String(editingPostId||createDraft.id);
+    if(postsAdded.some(item=>item.idempotencyKey===idempotencyKey)){setCreateSaveBusy(false);createPublishLockRef.current=false;setSheet(null);go("/home");return;}
     const category=createType==="music"?"Music":createType==="event"||createType==="education"?"Tech":["product","hotel","service"].includes(createType)?"Local business":"For you";
     const price=config.priceRequired||config.priceOptional?Number(createPrice||0):config.ticketPrice?Number(createTicketPrice||0):config.startingPrice?Number(createStartingPrice||0):0;
     const song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
     const poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
     const post={
-      id:editingPostId||("local-"+now),type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
+      id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
       caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
@@ -2724,7 +2793,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           width:item.width,
           height:item.height,
           durationSec:Number(item.duration)||0,
-          fit:cropFill?"cover":"contain"
+          edit:createDraft.items?.find(row=>String(row.mediaRef||row.id)===String(item.id))?.edit||null,
+          fit:"contain"
         }))
       }:{})
     };
@@ -2736,7 +2806,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
     const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
     try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
-    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);return;}
+    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
@@ -2748,8 +2818,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
       notify("Your post is now on Home and your profile.");
     }
-    setSelectedMedia([]);setEditingPostMedia(null);setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSelectedMedia([]);setEditingPostMedia(null);setCreateDraft(createEmptyDraft());setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
     setSheet(null);
+    createPublishLockRef.current=false;
+    clearCreateDraft(storageAccountId).catch(()=>{});
     go("/home");
     if(destinationSnapshot.length&&!createOptions.scheduleAt){
       const url=buildShareLink("post",post.id);
@@ -3008,7 +3080,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
     if(sheet.kind==="create"){
       title="Create new post";
-      if(DESKTOP_MODE){
+      if(FLAGS.createFlow && DESKTOP_MODE){
+        title="Create";
+        body=createDraft.step==="details"?Create():<CreateStudioSteps step={createDraft.step==="format"?"format":createDraft.step==="edit"?"edit":"select"} draft={{...createDraft,dialogMode:true}} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onSaveDraft={()=>saveCreateDraft(storageAccountId,createDraft).then(()=>notify("Draft saved.")).catch(error=>notify(error.message||"Draft could not be saved."))} onClose={requestCloseSheet} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={format=>setCreateType(format==="post"?"ordinary":format)} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS}/>;
+      } else if(DESKTOP_MODE){
         body=<div className="nd-create-dialog">
           <div className="nd-create-dialog-modes">{["Post","Story","Reel"].map(item=><button type="button" key={item} className={(createType===(item==="Post"?"ordinary":item.toLowerCase()))?"is-active":""} onClick={()=>setCreateType(item==="Post"?"ordinary":item.toLowerCase())}>{item}</button>)}</div>
           <div className={"nd-create-dropzone"+(multiSelect?" is-dragging":"")} onDragOver={event=>{event.preventDefault();event.currentTarget.classList.add("is-dragging");}} onDragLeave={event=>event.currentTarget.classList.remove("is-dragging")} onDrop={event=>{event.preventDefault();event.currentTarget.classList.remove("is-dragging");importMedia({target:{files:event.dataTransfer.files,value:""}});}}>
@@ -3030,7 +3105,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div className="nd-create-dialog-footer"><span>{selectedMedia.length} selected</span><Button disabled={!selectedMedia.length||(createType==="reel"&&(selectedMedia.length!==1||!String(mediaItems.find(item=>item.id===selectedMedia[0])?.type||"").startsWith("video/")))} onClick={()=>{setSheet({kind:"create-details",title:"Post details"});}}>Next</Button></div>
         </div>;
       }else{
-        body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
+        body=FLAGS.createFlow?<div className="nd-create-menu">{[["Post","post","image"],["Reel","reel","reels"],["Story","story","image"]].map(([label,format,icon])=><button type="button" key={format} onClick={()=>beginCreateFlow(format)}><span><Icon name={icon} size={18}/></span><strong>{label}</strong><b>›</b></button>)}</div>:<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
       }
     }
     else if(sheet.kind==="create-details"){title="Create new post";body=Create();}
@@ -3529,7 +3604,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>});
     const updatePollOption=(index,value)=>setCreatePoll(current=>({...current,options:current.options.map((item,i)=>i===index?cleanPostText(value,40):item)}));
     const saveDraft=()=>{
-      const draft={id:editingDraftId||"draft-"+Date.now(),type:createType,productDisplayPlacement:createProductDisplayPlacement,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,mediaIds:selectedMedia,song:createSong,tags:createTags,poll:createPoll,prompt:createPrompt,variants:createVariants,amenities:createAmenities,eventDate:createEventDate,ticketPrice:createTicketPrice,artist:createArtist,startingPrice:createStartingPrice,aiAssisted:createAiLabel,audience:createAudience,options:createOptions,updatedAt:Date.now()};
+      const draft={id:editingDraftId||createDraft.id,type:createType,format:createDraft.format||"post",items:createDraft.items||[],productDisplayPlacement:createProductDisplayPlacement,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,mediaIds:selectedMedia,song:createSong,tags:createTags,poll:createPoll,prompt:createPrompt,variants:createVariants,amenities:createAmenities,eventDate:createEventDate,ticketPrice:createTicketPrice,artist:createArtist,startingPrice:createStartingPrice,aiAssisted:createAiLabel,audience:createAudience,options:createOptions,updatedAt:Date.now()};
       setPostDrafts(rows=>[draft,...rows.filter(item=>item.id!==draft.id)]);
       setEditingDraftId(draft.id);
       notify("Draft saved.");
@@ -3544,6 +3619,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
+    if(FLAGS.createFlow&&["/create/media","/create/format","/create/edit"].includes(route))return <CreateStudioSteps step={route==="/create/media"?"select":route==="/create/format"?"format":"edit"} draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onSaveDraft={saveDraft} onClose={closeCreate} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={format=>setCreateType(format==="post"?"ordinary":format)} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS}/>;
     if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next ({selectedMedia.length})</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
@@ -3554,8 +3630,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
     </div>;
     return <div className="nd-page nd-create-details-page">
-      <Header title="Post details" subtitle="Prepare your post before sharing." onBack={sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
-      <div className="nd-create-type-chips">{Object.entries(POST_TYPES).map(([type,item])=><Chip key={type} active={createType===type} onClick={()=>setCreateType(type)}>{item.label}</Chip>)}</div>
+      <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={createDraft.dialogMode?()=>changeCreateFlowStep("edit"):sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
+      <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=><Chip key={type} active={createType===type} onClick={()=>setCreateType(type)}>{item.label}</Chip>)}</div>
       <div className="nd-create-layout">
         <section className="nd-create-fields">
           <label className="nd-field"><span>Caption</span><textarea value={createCaption} maxLength={2200} onChange={event=>setCreateCaption(cleanPostText(event.target.value,2200))} rows={4} placeholder="Write a caption…"/></label>
