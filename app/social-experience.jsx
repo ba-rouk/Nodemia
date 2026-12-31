@@ -1700,7 +1700,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
       })));
     })().catch(error=>{
-      if(active)notify(error?.message||"Saved AI chats could not be loaded.");
+      if(active){
+        const rawError=String(error?.message||"");
+        const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
+          ?"Could not load saved AI chats. Check your connection and try again."
+          :(rawError||"Saved AI chats could not be loaded.");
+        notify(safeError);
+      }
     }).finally(()=>{
       if(active)setAssistantHistoryBusy(false);
     });
