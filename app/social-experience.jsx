@@ -2221,14 +2221,44 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function restoreAssistantConversation(conversationId){
     if(!conversationId||assistantBusy)return;
     try{
-      const {data,error}=await supabase?.auth?.getSession?.()||{};
-      const token=data?.session?.access_token;
-      if(error||!token)throw new Error("Sign in again to open this conversation.");
-      const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
-        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
-      });
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"This conversation could not be opened.");
+      let payload=null;
+      let useDirectFunction=false;
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Sign in again to open this conversation.");
+        const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
+          cache:"no-store",
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+        });
+        const serverPayload=await response.json().catch(()=>({}));
+        if(response.ok){
+          payload=serverPayload;
+          assistantDirectModeRef.current=false;
+        }else if(response.status>=500){
+          useDirectFunction=true;
+        }else{
+          throw new Error(serverPayload.error||"This conversation could not be opened.");
+        }
+      }catch(error){
+        if(/sign in again/i.test(String(error?.message||"")))throw error;
+        useDirectFunction=true;
+      }
+
+      if(useDirectFunction||assistantDirectModeRef.current){
+        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"history",conversationId}
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"The conversation could not be loaded directly.");
+        }
+        payload=directPayload;
+        assistantDirectModeRef.current=true;
+      }
+
+      if(!payload?.conversation)throw new Error("Conversation not found.");
       setAssistantConversationId(conversationId);
       setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
