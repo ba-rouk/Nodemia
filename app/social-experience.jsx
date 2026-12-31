@@ -2782,7 +2782,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
       catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
       const now=Date.now();
-      const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000}));
+      const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000,audio:createDraft.audio||null}));
       setUserStories(rows=>[...rows,...storyItems]);
       if(addStoryToMood){const ids=storyMedia.map(item=>item.id);setMoodMediaIds(rows=>Array.from(new Set([...rows,...ids])));const boardId=moodBoards[0]?.id;if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:Array.from(new Set([...(rows[boardId]||[]),...ids]))}));}
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,...storyItems]:[...userStories,...storyItems];
@@ -2800,7 +2800,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",isReel:createDraft.format==="reel",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
-      caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
+      caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,audio:createDraft.audio||null,audioReuseAllowed,
       ...(createType==="product"?{productDisplayPlacement:createProductDisplayPlacement==="details-below"?"details-below":"media-overlay"}:{}),
       ...(createAudience==="Close friends"?{closeFriends:[...createCloseFriends]}:{}),
       ...(config.title&&createTitle.trim()?{title:createTitle.trim()}:{}),
@@ -2817,7 +2817,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ...(config.tags&&createTags.length?{tags:createTags.map(item=>({id:item.id,handle:item.handle,name:item.name}))}:{}),
       ...(poll?{poll}:{}),
       ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
-      postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,allowReplies:createOptions.commentsOn!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
+      postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,allowReplies:createOptions.commentsOn!==false,allowAudioReuse:audioReuseAllowed,altText:createOptions.altText||[],pinned:!!createOptions.pin},
       ...(media?.id||media?.mediaId?{
         mediaId:media.mediaId||media.id,
         mediaType:media.type,
