@@ -2758,7 +2758,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
     const poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
     const post={
-      id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
+      id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",isReel:createDraft.format==="reel",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
       caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
@@ -3637,7 +3637,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       notify("Draft saved.");
     };
     const shareDestinationsNow=(post)=>{
-      const url=buildShareLink("post",post.id);
+      const url=buildShareLink(post.isReel?"reel":"post",post.id);
       const text=post.title||post.caption||"A post on Nodemia";
       openSheet("custom",{title:"Share now",render:()=> <div className="nd-share-now-list">
         {selected.includes("whatsapp")?<button type="button" onClick={()=>window.open("https://wa.me/?text="+encodeURIComponent(text+" "+url),"_blank","noopener,noreferrer")}>Share on WhatsApp</button>:null}
@@ -3685,7 +3685,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
           <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>publishMock()} disabled={createSaveBusy}>{createSaveBusy?"Saving…":createOptions.scheduleAt?"Schedule":"Share"}</Button></div>
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>publishMock()} disabled={createSaveBusy}>{createSaveBusy?"Saving…":createOptions.scheduleAt?"Schedule":createDraft.format==="reel"?"Share reel":createDraft.format==="story"?"Add to story":"Share"}</Button></div>
           <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <aside className="nd-create-preview">
