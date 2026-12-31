@@ -340,7 +340,7 @@ export default function CreateStudioSteps({
   }
   const supportsVideoMatrix=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
 
-  return <div className={"nd-create-flow nd-create-flow--edit"+(draft?.dialogMode?" nd-create-flow--dialog":"")}>
+  return <div className="nd-create-flow nd-create-flow--edit">
     <header className="nd-studio-header">
       <button type="button" aria-label="Close create flow" onClick={onClose}><Icon name="close" size={22}/></button>
       {flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button>{(audioTracks.length||audioSources.length)?<small>Suggested audio</small>:null}{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>Edit</strong>}
