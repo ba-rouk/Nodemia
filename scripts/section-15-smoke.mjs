@@ -62,9 +62,12 @@ try{
   async function prepareCreateDetails({navigate=true}={}) {
     if(navigate)await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.nr-home-workspace');
-    await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
-    await page.waitForSelector('#overlay-root .nd-create-dialog');
-    await page.locator('#nd-create-desktop-file').setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
+    await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();
+    const nativePicker=page.locator('input[type="file"]').last();
+    await nativePicker.waitFor({state:'attached',timeout:5000});
+    const pickerConfig=await nativePicker.evaluate(input=>({accept:input.accept,multiple:input.multiple}));
+    if(pickerConfig.accept!=="image/*,video/*"||!pickerConfig.multiple)throw new Error('Native multi-file picker configuration is incorrect: '+JSON.stringify(pickerConfig));
+    await nativePicker.setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
     try {
       await page.waitForSelector('.nd-create-selected-item', { timeout: 8000 });
     } catch (error) {
