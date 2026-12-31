@@ -4908,3 +4908,14 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-create-video-compression-note { max-width:760px; margin-right:auto; margin-left:auto; }
   .nd-create-settings-preview-strip>div { width:72px; height:72px; flex-basis:72px; }
 }
+
+.nd-studio-strip-item { position:relative;flex:0 0 48px;width:48px;height:64px; }
+.nd-studio-strip-item>button:first-child { width:48px;height:64px;display:block; }
+.nd-studio-strip-item.is-active>button:first-child { border-color:var(--studio-text); }
+.nd-studio-strip-item>button.nd-studio-remove-item {
+  position:absolute;top:-2px;right:-2px;z-index:2;
+  display:grid;place-items:center;width:20px;height:20px;min-width:20px;
+  padding:0;border:1px solid var(--studio-bg);border-radius:50%;
+  background:var(--studio-surface-2);color:var(--studio-text);
+  font-size:15px;line-height:1;
+}
