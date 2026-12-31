@@ -237,6 +237,7 @@ async function renderEdited(item,{mode="preview",blob=null,ownerId="local-owner"
       data[p+3]=clamp(out[3]);
     }
     context.putImageData(imageData,0,0);
+    context.setTransform(1,0,0,1,0,0);
 
     for(const overlay of Array.isArray(edit.overlays)?edit.overlays:[]){
       const overlayBlob=await getCreateDraftBlob(ownerId,overlay.mediaId);
