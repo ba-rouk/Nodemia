@@ -78,7 +78,7 @@ try{
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
     await page.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
-    await page.getByRole('radio',{name:/On media/}).click();
+    await page.getByRole('radio',{name:/On the image/}).click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Share',exact:true}).click();
@@ -97,7 +97,7 @@ try{
     await card.getByRole('button',{name:'More post options'}).click();await page.waitForSelector('#overlay-root .nd-anchored-menu-spotlight');
     await page.locator('#overlay-root .nd-anchored-menu-spotlight').getByRole('button',{name:'Edit',exact:true}).click();
     await page.waitForSelector('.nd-product-placement-field');
-    const selected=await page.getByRole('radio',{name:/On media/}).getAttribute('aria-checked');
+    const selected=await page.getByRole('radio',{name:/On the image/}).getAttribute('aria-checked');
     if(selected!=='true')throw new Error('Edit did not restore the required on-media business presentation for '+id);
     await page.getByRole('button',{name:'Share',exact:true}).click();
     const updated=page.locator('.nd-post-card[data-post-id="'+id+'"]');await updated.waitFor({state:'visible',timeout:12000});
