@@ -51,7 +51,7 @@ try{
   await page.waitForSelector('.nd-create-flow--edit');
   const portalDark=await page.locator('.nd-create-flow--edit').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
   if(portalDark.bg==='rgb(255, 255, 255)')throw new Error('Create editor did not inherit dark theme: '+JSON.stringify(portalDark));
-  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Close create flow'}).click();
   const discardDialog=page.getByRole('dialog',{name:'Discard post?'});
   await discardDialog.waitFor({state:'visible',timeout:5000});
   await discardDialog.getByRole('button',{name:'Discard',exact:true}).click();
