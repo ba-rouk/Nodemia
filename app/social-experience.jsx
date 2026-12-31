@@ -31,8 +31,8 @@ import {
   getOrders, saveOrders, getBookings, saveBookings, getCartItems, saveCartItems, getFollowerHandles, saveFollowerHandles, mediaSafeMetadata
 } from "../lib/social-store";
 import {
-  CHATS, COMMENTS, CONNECTIONS, DEMO_USER, FEED_MODES, INTEGRATION_TABS,
-  INTERESTS, NOTIFICATIONS, ORDER_STATUSES, PEOPLE, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
+  CHATS, COMMENTS, CONNECTIONS, DEFAULT_PROFILE, FEED_MODES, INTEGRATION_TABS,
+  INTERESTS, NOTIFICATIONS, ORDER_STATUSES, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
@@ -96,8 +96,8 @@ function formatPostRelativeTime(createdAt, now) {
   return delta > 0 ? "in " + amount + unit : amount + unit;
 }
 
-const PROFILE_PHOTO_SEED = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F28C28"/><stop offset="1" stop-color="#F5B50A"/></linearGradient><linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F5C42"/><stop offset="1" stop-color="#1F7A5C"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="500" cy="130" r="95" fill="#ffffff" opacity=".18"/><path d="M92 640c18-154 112-228 228-228s210 74 228 228" fill="url(#shirt)"/><ellipse cx="320" cy="278" rx="136" ry="160" fill="#8A5438"/><path d="M184 281c-28-152 51-219 148-219 104 0 158 76 129 223-28-47-58-82-117-94-66-14-106 18-160 90Z" fill="#17251e"/><path d="M268 309c15 12 30 18 52 18 22 0 38-6 53-18" fill="none" stroke="#542f25" stroke-width="12" stroke-linecap="round"/><circle cx="270" cy="261" r="10" fill="#17251e"/><circle cx="369" cy="261" r="10" fill="#17251e"/><path d="M278 368c24 26 64 28 88 0" fill="none" stroke="#fff1e3" stroke-width="12" stroke-linecap="round"/></svg>');
-const OTHER_PROFILE_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1F7A5C"/><stop offset="1" stop-color="#0A2A1E"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="90" cy="120" r="110" fill="#E8F0EC" opacity=".14"/><path d="M80 640c24-160 110-226 240-226s216 66 240 226" fill="#F28C28"/><ellipse cx="320" cy="272" rx="135" ry="158" fill="#9b6549"/><path d="M180 268c-9-124 49-207 151-207 107 0 152 81 129 218-36-66-85-96-151-96-48 0-91 26-129 85Z" fill="#17251e"/><circle cx="271" cy="270" r="10" fill="#17251e"/><circle cx="370" cy="270" r="10" fill="#17251e"/><path d="M278 367c25 22 58 22 84 0" stroke="#542f25" stroke-width="12" fill="none" stroke-linecap="round"/></svg>');
+const PROFILE_PHOTO_SEED = "";
+const OTHER_PROFILE_PHOTO = "";
 
 const POST_TYPES = Object.freeze({
   ordinary: { label: "Just sharing", title: false, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true },
@@ -301,12 +301,12 @@ function ChatComposer({ value = "", focusAtEnd = false, canSend = false, menuOpe
     {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={16}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={16}/></button>:null}
   </form>;
 }
-function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = true, followers = "536", following = "965", posts = "24", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = false, followers = "0", following = "0", posts = "0", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
   const cover = coverPhoto || profilePhoto;
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
     <div className="nd-profile-mobile-layout">
-      <div className="nd-profile-top"><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
+      <div className="nd-profile-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></>:<span>@{handle}</span>}</div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
       <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label="Choose profile photo">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"} onError={e=>{e.currentTarget.style.display="none";}}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","gallery")} aria-label="Change profile photo">⌖</button>:null}</div>
       <h1>{name} {verified?<Verified/>:null}</h1>
       <p className="nd-profile-bio nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p>
@@ -314,7 +314,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
       <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
     </div>
     <div className="nd-profile-desktop-layout">
-      <div className="nd-profile-desktop-top"><button onClick={onAccount}>@{handle} ▾</button>{own?<button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button>:null}</div>
+      <div className="nd-profile-desktop-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button></>:<span>@{handle}</span>}</div>
       <div className="nd-profile-desktop-row">
         <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
         <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p className="nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p></div>
@@ -1044,7 +1044,7 @@ function DevTypographyPage() {
 }
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
-  const storageAccountId = String(user?.id || user?.email || "demo-account");
+  const storageAccountId = String(user?.id || user?.email || "guest");
   const [remoteFlags, setRemoteFlags] = useState(DEFAULT_FLAGS);
   const FLAGS = { ...DEFAULT_FLAGS, ...remoteFlags };
   useEffect(() => {
@@ -1435,7 +1435,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
-  const [accountType,setAccountType]=useState(()=>{try{return localStorage.getItem("nodemia.accountType")==="Business"?"Business":"Individual";}catch(e){return "Individual";}}),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
+  const [accountType,setAccountType]=useState(()=>{try{return localStorage.getItem("nodemia.accountType")==="Business"?"Business":"Individual";}catch(e){return "Individual";}}),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEFAULT_PROFILE.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEFAULT_PROFILE.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEFAULT_PROFILE.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEFAULT_PROFILE.bio;}catch(e){return user?.user_metadata?.bio||DEFAULT_PROFILE.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
   useEffect(()=>{
     if(!user?.id)return;
     const metadata=user.user_metadata||{};
@@ -1449,6 +1449,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username]);
+  const [directoryPeople,setDirectoryPeople]=useState([]);
+  useEffect(()=>{
+    const query=normalizeSearch(exploreQuery);
+    if(!user?.id||query.length<2){setDirectoryPeople([]);return;}
+    const controller=new AbortController();
+    const timer=window.setTimeout(async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token||controller.signal.aborted)return;
+        const response=await fetch("/api/profiles?q="+encodeURIComponent(query),{
+          method:"GET",
+          signal:controller.signal,
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok||controller.signal.aborted)return;
+        setDirectoryPeople(Array.isArray(payload.profiles)?payload.profiles:[]);
+      }catch(error){
+        if(!controller.signal.aborted)setDirectoryPeople([]);
+      }
+    },250);
+    return()=>{window.clearTimeout(timer);controller.abort();};
+  },[exploreQuery,user?.id,supabase]);
   useEffect(()=>{try{localStorage.setItem("nodemia.accountType",accountType);}catch(e){}},[accountType]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
@@ -1666,7 +1690,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,businessOverlayOpen]);
 
-  const initials=(profileName||"Ba Rouk").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  const initials=(profileName||username||"N").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2200);}
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
   function showStoryHeartBurst(id){
@@ -2260,16 +2284,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             console.warn("Could not clean up a failed media upload:",cleanupError);
           })));
         }
-        console.error("Nodemia media selection failed:",error);
+        console.warn("Nodemia media selection failed.");
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
           error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
-          error?.message||"Can't read this file";
+          "Failed to upload media.";
         setCreateErrors(rows=>({...rows,media:message}));
         selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name||"Selected file",message}]);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:message==="Failed to upload media."?"":file.name||"Selected file",message}]);
       }
     }
     return addedIds;
@@ -2411,7 +2435,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(mutedTopics.includes(post.category)||mutedTopics.includes(post.account))return false;
       return true;
     });
-    return activeFeed==="For you"?visible.filter(p=>p.id.startsWith("local-")||["mancity-88","mossgrove-lamp"].includes(p.id)||p.suggested):visible.filter(p=>p.category===activeFeed);
+    return activeFeed==="For you"?visible.filter(p=>p.id.startsWith("local-")||p.suggested):visible.filter(p=>p.category===activeFeed);
   },[allPosts,activeFeed,hiddenPostIds,mutedTopics,following,username,createCloseFriends]);
   useEffect(()=>{
     if(route.split("?")[0]!=="/explore"||normalizeSearch(exploreQuery))return;
@@ -2752,9 +2776,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function saveCollection(name){if(sheet?.post)setSaved(v=>({...v,[sheet.post.id]:true}));setSheet(null);notify("Saved to "+name+".");}
   function businessAccountId(name) {
-    const value=String(name||"").toLowerCase();
-    if(value.includes("mossgrove"))return "mossgrove-studio";
-    if(value.includes("kivu view"))return "kivu-view-lodge";
     return String(name||"business").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"business";
   }
   function isOwnPost(post) {
@@ -3669,17 +3690,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="save"){title="Add to collection";body=["Saved","coding","gospel","Design inspiration"].map(x=><button className="nd-collection-row t-row" key={x} onClick={()=>saveCollection(x)}>▣ {x}<b>›</b></button>);}
     else if(sheet.kind==="order-options"){title="Order";body=<><Card><b>{p?.title||"Selected item"}</b><p>{p?.account||"Seller"}</p>{p?.price?<strong><Money value={p.price}/></strong>:null}</Card><Button className="nd-full" onClick={()=>postAction(p,"Add to cart")}><Icon name="shopping-cart" size={18}/>Add to cart</Button><Button variant="outline" className="nd-full" onClick={()=>setSheet({kind:"checkout",post:p})}>Buy now</Button></>;}
     else if(sheet.kind==="booking-options"){title="Book";body=<><Card><b>{p?.title||"Booking"}</b><p>{p?.account||"Business"}</p>{p?.price?<strong><Money value={p.price}/> / night</strong>:null}</Card><Button className="nd-full" onClick={()=>setSheet({kind:"booking",post:p,intent:"check"})}>Check availability</Button><Button variant="outline" className="nd-full" onClick={()=>setSheet({kind:"booking",post:p,intent:"book"})}>Book</Button></>;}
-    else if(sheet.kind==="checkout"){title="Checkout";body=<><Card><b>{p?.title||"Selected item"}</b><p>{p?.account||"Mossgrove Studio"}</p><strong><Money value={sheet.total||p?.price||75000}/></strong></Card><Field label="Customer name" value={profileName} onChange={setProfileName}/><Field label="Delivery area" value={createLocation} onChange={setCreateLocation}/><Button className="nd-full" onClick={()=>{const order={id:"order-"+Date.now(),reference:"ND-"+String(Date.now()).slice(-6),postId:p?.id||"",title:p?.title||p?.headline||"Selected item",account:p?.account||"Seller",amount:Number(sheet.total||p?.price||75000),customer:profileName,deliveryArea:createLocation,status:"Awaiting seller confirmation",createdAt:Date.now()};setOrders(rows=>[order,...rows]);setNotificationRows(rows=>[{id:"order-notice-"+order.id,kind:"order",title:"Order request saved",detail:order.reference+" is awaiting seller confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["order-notice-"+order.id,...rows]);setCart(rows=>rows.filter(item=>item.id!==p?.id));setSheet({kind:"confirmation",order});}}>Review order</Button></>;}
+    else if(sheet.kind==="checkout"){title="Checkout";body=<><Card><b>{p?.title||"Selected item"}</b><p>{p?.account||"Seller"}</p><strong><Money value={sheet.total||p?.price||75000}/></strong></Card><Field label="Customer name" value={profileName} onChange={setProfileName}/><Field label="Delivery area" value={createLocation} onChange={setCreateLocation}/><Button className="nd-full" onClick={()=>{const order={id:"order-"+Date.now(),reference:"ND-"+String(Date.now()).slice(-6),postId:p?.id||"",title:p?.title||p?.headline||"Selected item",account:p?.account||"Seller",amount:Number(sheet.total||p?.price||75000),customer:profileName,deliveryArea:createLocation,status:"Awaiting seller confirmation",createdAt:Date.now()};setOrders(rows=>[order,...rows]);setNotificationRows(rows=>[{id:"order-notice-"+order.id,kind:"order",title:"Order request saved",detail:order.reference+" is awaiting seller confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["order-notice-"+order.id,...rows]);setCart(rows=>rows.filter(item=>item.id!==p?.id));setSheet({kind:"confirmation",order});}}>Review order</Button></>;}
     else if(sheet.kind==="confirmation"){title="Order request saved";body=<div className="nd-order-confirmation"><Icon name="check" size={32}/><strong>{sheet.order?.reference||"Request received"}</strong><p>Your order request is stored in Orders. The seller must confirm availability and delivery. Payment setup will be added in a later release.</p><Button className="nd-full" onClick={()=>{setSheet(null);go("/orders");}}>View orders</Button><Button variant="outline" className="nd-full" onClick={()=>setSheet(null)}>Done</Button></div>;}
     else if(sheet.kind==="booking"){title=sheet.intent==="book"?"Book stay":"Check availability";body=<><Field label="Check-in" type="date" value={bookingCheckIn} onChange={setBookingCheckIn}/><Field label="Check-out" type="date" value={bookingCheckOut} onChange={setBookingCheckOut}/><Field label="Guests" value={bookingGuests} onChange={setBookingGuests}/><Button className="nd-full" onClick={()=>{if(!bookingCheckIn||!bookingCheckOut||new Date(bookingCheckOut)<=new Date(bookingCheckIn)){notify("Choose a valid check-in and check-out range.");return;}const booking={id:"booking-"+Date.now(),postId:p?.id||"",title:p?.title||p?.headline||"Booking request",account:p?.account||"Business",checkIn:bookingCheckIn,checkOut:bookingCheckOut,guests:Number(bookingGuests)||1,status:"Pending",createdAt:Date.now()};setBookings(rows=>[booking,...rows]);setNotificationRows(rows=>[{id:"booking-notice-"+booking.id,kind:"booking",title:sheet.intent==="book"?"Booking request saved":"Availability request sent",detail:booking.title+" is pending confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["booking-notice-"+booking.id,...rows]);setSheet(null);go("/bookings");}}>{sheet.intent==="book"?"Send booking request":"Request availability"}</Button></>;}
     else if(sheet.kind==="details"){title=p.title||"Post details";body=<><Media post={p} mediaItems={mediaItems}/><p>{p.description||p.caption}</p>{p.price?<b><Money value={p.price}/></b>:null}<div className="nd-inline-actions"><Button onClick={()=>postAction(p,"Buy")}>Continue</Button><Button variant="outline" onClick={()=>{setSheet(null);askPost(p);}}>Ask seller</Button></div></>;}
     else if(sheet.kind==="new-feed"){title="Create saved feed";body=<><Field label="Describe your feed" value={aiPrompt} onChange={setAiPrompt} placeholder="Premier League and gospel music"/><Button className="nd-full" onClick={()=>{const x=aiPrompt.trim()||"My custom feed";setFeedModes(v=>v.includes(x)?v:[...v,x]);setActiveFeed(x);setSheet(null);notify("Saved feed created.");}}>Create feed</Button></>;}
     else if(sheet.kind==="approval"){title=sheet.title||"Review proposal";body=<><div className="nd-approval-block"><small>WHAT WILL CHANGE</small><RichText source={"Before: "+(sheet.before||"Current configuration")} className="nd-approval-rich-text"/><RichText source={"After: "+(sheet.after||"Requested configuration")} className="nd-approval-rich-text"/></div><div className="nd-approval-block"><small>ACTOR</small><p>nodemia AI proposal · You remain in control</p></div><Callout warning><RichText source={sheet.risk||"Review impact before approving. You can discard or adjust this proposal."} className="nd-approval-rich-text"/></Callout><AIReplyActions messageId={"approval-"+String(sheet.title||"proposal")} sourceText={["Before: "+(sheet.before||"Current configuration"),"After: "+(sheet.after||"Requested configuration"),sheet.risk||"Review impact before approving."].join("\n\n")}/><div className="nd-inline-actions"><Button onClick={approve}>Implement</Button><Button variant="outline" onClick={()=>setSheet(null)}>Edit</Button><Button variant="ghost" onClick={()=>{setSheet(null);notify("Proposal discarded.");}}>Discard</Button></div></>;}
     else if(sheet.kind==="product-editor"){title=sheet.product?"Edit product":"Add product";body=<><Field label="Title" value={productForm.title||sheet.product?.title||""} onChange={v=>setProductForm(f=>({...f,title:v}))}/><Field label="Description" value={productForm.description||sheet.product?.description||""} onChange={v=>setProductForm(f=>({...f,description:v}))}/><Field label="Price (RWF)" value={productForm.price||String(sheet.product?.price||"")} onChange={v=>setProductForm(f=>({...f,price:v}))}/><Field label="Stock" value={productForm.stock||"1"} onChange={v=>setProductForm(f=>({...f,stock:v}))}/><div className="nd-setting-row"><b>Publish / Draft</b><Toggle checked onChange={()=>notify("Product publish status changed.")}/></div><Button className="nd-full" onClick={()=>{setProductItems(v=>[...v,{id:"new-"+Date.now(),title:productForm.title||"New product",description:productForm.description,price:Number(productForm.price)||0,stock:Number(productForm.stock)||1,status:"Draft",category:"New"}]);setProductForm({title:"",description:"",price:"",stock:"1"});setSheet(null);notify("Product saved as draft.");}}>Save draft</Button></>;}
-    else if(sheet.kind==="accounts"){title="Account switcher";body=<>{["Ba Rouk · Personal","Mossgrove Studio · Business"].map(x=><button key={x} className="nd-collection-row" onClick={()=>{setAccountType(x.includes("Business")?"Business":"Individual");setSheet(sheet.returnToCreate?{kind:"create",title:"Create"}:null);notify("Account switched locally.");}}>{x}<b>›</b></button>)}<Button onClick={()=>go("/onboarding/type")}>Add business account</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Go to account settings</button></>;}
+    else if(sheet.kind==="accounts"){title="Account";body=<><div className="nd-collection-row"><span>{profileName||username}</span><b>@{username}</b></div><Button onClick={()=>go("/onboarding/type")}>Add business profile</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Account settings</button></>;} 
     else if(sheet.kind==="edit-profile"){title="Edit profile";body=<><div className="nd-photo-edit-row nd-profile-identity-edit"><div className="nd-photo-edit-preview">{profilePhoto?<img src={profilePhoto} alt="Current profile photo"/>:<Avatar initials={initials}/>}</div><div><b>{profileName}</b><small>@{handle}</small><Button variant="soft" onClick={()=>openPhotoPicker("profile","gallery")}>Change photo</Button></div></div><Field label="Website" value={domainName} onChange={setDomainName} hint="Your website or portfolio link."/><label className="nd-profile-gender-field">Gender<select value={profileGender} onChange={e=>{setProfileGender(e.target.value);try{localStorage.setItem("nodemia.profileGender",e.target.value);}catch(err){}}}><option>Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option></select></label><label className="nd-setting-row"><b>Show account suggestions on profiles</b><input type="checkbox" checked={showAccountSuggestions} onChange={e=>{setShowAccountSuggestions(e.target.checked);try{localStorage.setItem("nodemia.showAccountSuggestions",String(e.target.checked));}catch(err){}}}/></label><Button className="nd-full" onClick={()=>{try{localStorage.setItem("nodemia.profileGender",profileGender);localStorage.setItem("nodemia.showCommunityBadge",String(showCommunityBadge));localStorage.setItem("nodemia.aiProfileBadge",String(aiProfileBadge));localStorage.setItem("nodemia.showAccountSuggestions",String(showAccountSuggestions));}catch(e){}const before=profileName+" · @"+username;setSheet(null);openSheet("approval",{title:"Save profile changes",action:"profile",before,after:profileName+" · @"+handle,risk:"These changes update your account profile metadata."});}}>Save changes</Button></>;}
     else if(sheet.kind==="share-profile"){title="Share profile";body=<><p>{handle}.nodemia.com</p><Button className="nd-full" onClick={()=>notify("Profile link copied in the demo.")}>Copy profile link</Button><Button variant="outline" className="nd-full" onClick={()=>go("/site/"+handle)}>Open public site</Button></>;}
-    else if(sheet.kind==="catalogue"){title="Mossgrove catalogue";body=PRODUCTS.map(x=><button className="nd-collection-row" key={x.id} onClick={()=>{setSheet(null);askPost(POSTS[1]);}}>{x.title}<span><Money value={x.price}/></span></button>);}
+    else if(sheet.kind==="catalogue"){title="Product catalogue";body=productItems.filter(item=>item.status==="Published").map(item=><button className="nd-collection-row" key={item.id} onClick={()=>{setSheet(null);askPost({id:item.id,type:"product",account:profileName,title:item.title,description:item.description,price:item.price});}}>{item.title}<span><Money value={item.price}/></span></button>);if(!productItems.some(item=>item.status==="Published"))body=<Empty title="No published products yet" text="Publish a product from Business Studio to show it here."/>;}
     else if(sheet.kind==="custom-request"){title="Custom product request";body=<><Callout warning>Concept only — not confirmed by the seller. This design is not an order.</Callout><Field label="Size" value={customSize} onChange={setCustomSize}/><Field label="Quantity" value={customQuantity} onChange={setCustomQuantity}/><Field label="Graphic text" value={customGraphic} onChange={setCustomGraphic}/><div className="nd-setting-row"><b>Colour</b><span>Black</span></div><div className="nd-setting-row"><b>Graphic placement</b><span>Front centre</span></div><Card><b>Quotation preview</b><p>Black hoodie · {customSize} · Qty {customQuantity} · Gold graphic “{customGraphic}”</p><strong>Estimated: 38,000 RWF · 5–7 working days</strong><small>Delivery quoted separately by seller.</small></Card><div className="nd-inline-actions"><Button onClick={()=>{setSheet(null);notify("Custom concept shared with seller for review.");}}>Send concept</Button><Button variant="outline" onClick={()=>setSheet(null)}>Cancel</Button></div></>;}
     else if(sheet.kind==="crop-photo"){title=cropData?.kind==="profile"?"Crop profile photo":"Crop cover photo";body=cropData?<CropEditor crop={cropData} onChange={setCropData} onSave={saveCroppedPhoto} onCancel={()=>{setSheet(null);setCropData(null);}}/>:null;}
     else if(sheet.kind==="media-albums"){title="Choose album";body=["Recents","Photos","Videos","Favourites"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{setMediaAlbum(x);setSheet(null);}}>{x}</button> );}
@@ -3740,13 +3761,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         };
         return score(b)-score(a);
       });
-    const peopleMatches=q?PEOPLE.map(person=>{
-      const handle=normalizeSearch(person.handle),name=normalizeSearch(person.name||person.handle.replace(/[._]/g," "));
+    const peopleMatches=q?directoryPeople.map(person=>{
+      const handle=normalizeSearch(person.handle),name=normalizeSearch(person.displayName||person.handle.replace(/[._]/g," "));
       const wordMatch=name.split(/\s+/).some(word=>word.startsWith(q));
       const quality=handle.startsWith(q)?0:wordMatch?1:(handle.includes(q)||name.includes(q))?2:99;
-      const mutuals=(person.mutuals||[]).filter(handle=>following[resolveFollowId(handle)]);
-      return {...person,displayName:person.name||person.handle,quality,mutuals,followed:!!following[resolveFollowId(person.handle)]};
-    }).filter(person=>person.quality<99).sort((a,b)=>a.quality-b.quality||Number(b.followed)-Number(a.followed)||b.mutuals.length-a.mutuals.length||Number(b.verified)-Number(a.verified)||numberValue(b.followers)-numberValue(a.followers)):[];
+      return {...person,quality,mutuals:[],followed:!!following[resolveFollowId(person.handle)]};
+    }).filter(person=>person.quality<99).sort((a,b)=>a.quality-b.quality||Number(b.followed)-Number(a.followed)):[];
     const placeMatches=q?[...new Set([...RWANDA_PLACES,...allPosts.map(post=>post.location||post.venue).filter(Boolean)])].filter(place=>normalizeSearch(place).includes(q)).slice(0,5):[];
     const productMatches=q?allPosts.filter(post=>["product","hotel","service","education"].includes(post.type)&&normalizeSearch((post.title||"")+" "+(post.account||"")).includes(q)).slice(0,5):[];
     const hashtagMatches=q?[...new Set(allPosts.flatMap(post=>[post.caption||"",post.title||"",post.headline||""].join(" ").match(/#[\p{L}\p{N}_]+/gu)||[]))].filter(tag=>normalizeSearch(tag.slice(1)).includes(q)).slice(0,5):[];
@@ -3807,47 +3827,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function Reels(){
     const activeReel=postsAdded.find(post=>post.format==="reel"&&canSeePost(post)&&(post.mediaUrl||post.videoUrl||post.mediaItems?.length))||null;
-    const reelAccount=activeReel?.account||"tristanj22";
-    const reelCaption=activeReel?.caption||"Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia";
     return <div className="nd-page nd-reels-page">
       <header className="nd-reels-top">
-        <div className="nd-reels-heading">
-          <h1>Reels</h1>
-          <span>Discover · Create · Share</span>
-        </div>
+        <div className="nd-reels-heading"><h1>Reels</h1><span>Discover · Create · Share</span></div>
         <button type="button" onClick={()=>go("/create/media")} aria-label="Create a reel"><Icon name="plus"/></button>
       </header>
-      <section className="nd-reels-layout">
+      {activeReel?<section className="nd-reels-layout">
         <div className="nd-reel-stage">
-          {activeReel?<div className="nd-reel-media"><Media post={activeReel} mediaItems={mediaItems} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onOpenReels={()=>{}}/></div>:<div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
-            <span>n.</span>
-            <div className="nd-reel-copy">
-              <small>NODEMIA ORIGINAL</small>
-              <strong>CREATE<br/>WITHOUT<br/>LIMITS</strong>
-              <p>Ideas in motion.</p>
-            </div>
-            <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
-          </div>}
+          <div className="nd-reel-media"><Media post={activeReel} mediaItems={mediaItems} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onOpenReels={()=>{}}/></div>
           <div className="nd-reel-rail">
-            <button type="button" onClick={()=>activeReel?toggleLike(activeReel.id):notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>{activeReel?activeReel.likes||"0":"223K"}</b></button>
-            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>{activeReel?activeReel.comments||"0":"531"}</b></button>
-            <button type="button" onClick={()=>activeReel?notify("Reel reposted."):notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
-            <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
-            <button type="button" onClick={()=>activeReel?savePost(activeReel):notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
-            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu(activeReel||{...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
+            <button type="button" onClick={()=>toggleLike(activeReel.id)} aria-label="Like reel"><Icon name="heart" size={25}/><b>{activeReel.likes||"0"}</b></button>
+            <button type="button" onClick={()=>openSheet("comments",{post:activeReel})} aria-label="Comments"><Icon name="comment" size={24}/><b>{activeReel.comments||"0"}</b></button>
+            <button type="button" onClick={()=>notify("Reel reposted.")} aria-label="Repost">⟳</button>
+            <button type="button" onClick={()=>openShareSheet({type:"post",id:activeReel.id,post:activeReel})} aria-label="Share reel"><Icon name="send" size={24}/></button>
+            <button type="button" onClick={()=>savePost(activeReel)} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu(activeReel)}><Icon name="ellipsis" size={24}/></button>
           </div>
         </div>
         <div className="nd-reel-footer">
-          <div className="nd-reel-author">
-            <Avatar initials={activeReel?.initials||"TJ"} tone={activeReel?.tone||"sunset"}/>
-            <strong>{reelAccount}{activeReel?.verified?<Verified/>:null}</strong>
-            <button type="button" aria-pressed={!!following[resolveFollowId(reelAccount)]} onClick={()=>toggleFollow(reelAccount)}>{following[resolveFollowId(reelAccount)]?"Following":"Follow"}</button>
-          </div>
-          <p>{reelCaption}</p>
-          {activeReel?.audio?<a className="nd-reel-audio-label" href={"#/audio/"+encodeURIComponent(activeReel.audio.id||activeReel.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/>{activeReel.audio.title||"Original audio"} · {activeReel.audio.artist||reelAccount}</a>:<small>♫ Original audio · {reelAccount}</small>}
+          <div className="nd-reel-author"><Avatar initials={activeReel.initials||"N"} tone={activeReel.tone||"forest"}/><strong>{activeReel.account||username}{activeReel.verified?<Verified/>:null}</strong></div>
+          {activeReel.caption?<p>{activeReel.caption}</p>:null}
+          {activeReel.audio?<a className="nd-reel-audio-label" href={"#/audio/"+encodeURIComponent(activeReel.audio.id||activeReel.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/>{activeReel.audio.title||"Original audio"} · {activeReel.audio.artist||activeReel.account||username}</a>:null}
           {activeReel?.kind==="product"?<button type="button" className="nd-reel-shop" onClick={()=>askPost(activeReel)} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>:null}
         </div>
-      </section>
+      </section>:<Empty title="No Reels yet" text="Create a reel to see it here." action="Create reel" onAction={()=>go("/create/media")}/>}
     </div>;
   }
   function Messages({listOnly=false}={}){
@@ -4001,33 +4004,77 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function Profile({publicProfile=false,publicHandle=""}) {
     const own=!publicProfile;
-    const profileHandle=publicProfile?publicHandle:username;
-    const name=publicProfile?"Mugambi N.":(accountType==="Business"?"Mossgrove Studio":profileName);
-    const photo=publicProfile?OTHER_PROFILE_PHOTO:profilePhoto;
-    const profileInitials=publicProfile?"MN":initials;
-    const profileBio=publicProfile?"Creator & photographer":(accountType==="Business"?"Independent objects and considered design from Kigali.":"Creator & Builder");
-    const openPhoto=(kind,mode)=>openPhotoPicker(kind,mode);
+    const profileHandle=own?username:String(publicHandle||"").replace(/^@/,"").toLowerCase();
+    const [publicProfileData,setPublicProfileData]=useState(null);
+    const [publicProfileLoading,setPublicProfileLoading]=useState(publicProfile);
+    useEffect(()=>{
+      if(!publicProfile){setPublicProfileLoading(false);return;}
+      let active=true;
+      const controller=new AbortController();
+      (async()=>{
+        try{
+          const {data,error}=await supabase?.auth?.getSession?.()||{};
+          const token=data?.session?.access_token;
+          if(error||!token)throw new Error("Profile unavailable.");
+          const response=await fetch("/api/profiles/"+encodeURIComponent(profileHandle),{
+            method:"GET",
+            signal:controller.signal,
+            headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+          });
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error("Profile unavailable.");
+          if(active)setPublicProfileData(payload.profile||null);
+        }catch(error){
+          if(active&&!controller.signal.aborted)setPublicProfileData(null);
+        }finally{
+          if(active)setPublicProfileLoading(false);
+        }
+      })();
+      return()=>{active=false;controller.abort();};
+    },[publicProfile,profileHandle,user?.id,supabase]);
+    const name=own?(profileName||profileHandle):(publicProfileData?.displayName||profileHandle);
+    const photo=own?profilePhoto:(publicProfileData?.avatarUrl||"");
+    const profileInitials=own?initials:String(name||profileHandle||"N").split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
+    const bio=own?profileBio:(publicProfileData?.bio||"");
+    const location=own?String(user?.user_metadata?.location||""):(publicProfileData?.location||"");
+    const website=own?domainName:(publicProfileData?.website||"");
     const ownPosts=allPosts.filter(post=>isOwnPost(post));
-    const savedProfilePosts=allPosts.filter(post=>!!saved[post.id]);
-    const taggedProfilePosts=allPosts.filter(post=>canSeePost(post)&&(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username)));
-    const profileRows=profileTab==="Saved"?savedProfilePosts:profileTab==="Reels"?ownPosts.filter(post=>post.type==="reel"||String(post.mediaType||"").startsWith("video/")||!!post.videoUrl):profileTab==="Tagged"?taggedProfilePosts:ownPosts;
+    const visiblePosts=own?ownPosts:(Array.isArray(publicProfileData?.posts)?publicProfileData.posts:[]);
+    const savedProfilePosts=own?allPosts.filter(post=>!!saved[post.id]):[];
+    const taggedProfilePosts=own?allPosts.filter(post=>canSeePost(post)&&(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username))):[];
+    const profileRows=profileTab==="Saved"?savedProfilePosts:
+      profileTab==="Reels"?visiblePosts.filter(post=>post.type==="reel"||post.format==="reel"||String(post.mediaType||"").startsWith("video/")||!!post.videoUrl):
+      profileTab==="Products"?[]:visiblePosts;
+    const boards=own?moodBoards:(Array.isArray(publicProfileData?.moodBoards)?publicProfileData.moodBoards:[]);
+    const highlights=own?[{id:"work",name:"Work",icon:"✦"},{id:"music",name:"Music",icon:"♫"}]:(Array.isArray(publicProfileData?.highlights)?publicProfileData.highlights:[]);
+    const products=own?productItems.filter(item=>item.status==="Published"):(Array.isArray(publicProfileData?.products)?publicProfileData.products:[]);
+    const follows=own?Object.values(following).filter(Boolean).length:Number(publicProfileData?.following)||0;
+    const followers=own?followerHandles.length:Number(publicProfileData?.followers)||0;
+    const sayHi=()=>openChat({id:publicProfileData?.id||profileHandle,name,handle:profileHandle,initials:profileInitials,tone:"forest",kind:"person",preview:"Start a conversation",time:"Now",unread:0,messages:[]});
     const openProfileGridPost=post=>(String(post.mediaType||"").startsWith("video/")||post.videoUrl)?openReelsFromPost(post,0):openSheet("details",{post});
+    if(publicProfile&&publicProfileLoading)return <div className="nd-page nd-profile-page"><div className="nd-profile-loading" role="status">Loading profile…</div></div>;
+    if(publicProfile&&!publicProfileData)return <div className="nd-page nd-profile-page"><Empty title="Profile not found" text="This account is not available." action="Explore" onAction={()=>go("/explore")}/></div>;
     return <div className="nd-page nd-profile-page"><div className="nd-profile-layout"><main className="nd-profile-main">
-      <ProfileHeader handle={profileHandle} name={name} bio={profileBio} location="Kigali, Rwanda" initials={profileInitials} profilePhoto={photo} coverPhoto={publicProfile?OTHER_PROFILE_PHOTO:coverPhoto} coverBlur={coverBlur} own={own} followers={publicProfile?"12.4K":"536"} following={publicProfile?"321":String(965+followCount)} posts={publicProfile?"86":"24"} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhoto} onEdit={()=>go("/settings/profile")} onCustomize={()=>go("/customize")} isFollowing={!!following[resolveFollowId(profileHandle)]} onFollow={()=>toggleFollow(profileHandle)} onSayHi={()=>openChat(chatItems[0])}/>
-      <div className="nd-profile-links"><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button>{own?<><button type="button" onClick={()=>go("/customize")}>Edit website</button><button onClick={()=>go("/studio")}>AI Business Studio</button><button onClick={()=>go("/publish")}>Publish ↗</button></>:null}</div>
-      
-      {own?<section className="nd-content-section"><Title title="Highlights" action="New" onAction={()=>go("/create/media")}/><div className="nd-highlight-row"><button onClick={()=>openSheet("create")}>＋<small>New</small></button><button>✦<small>Work</small></button><button>♫<small>Music</small></button></div></section>:null}
-      <div className="nd-tabs nd-profile-tabs">{["Posts","Reels","Tagged",...(own?["Saved"]:[]),...(accountType==="Business"||!own?["Storefront"]:[])].map(tab=><button key={tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/> Saved</>:tab}</button>)}</div>
-      {profileTab==="Storefront"?<div className="nd-product-grid">{PRODUCTS.map(p=><Card key={p.id}><div className="nd-product-thumb">▧</div><b>{p.title}</b><span><Money value={p.price}/></span>{!own?<button type="button" className="nd-product-chat-button" aria-label={"Chat about "+p.title} onClick={()=>askPost({id:"profile-product-"+p.id,type:"product",category:"Local business",account:name,initials:profileInitials,tone:"forest",title:p.title,description:p.description,price:p.price,stock:p.stock,imageUrl:p.imageUrl||""})}><Icon name="chat" size={18}/></button>:null}</Card>)}</div>:<section className="nd-profile-collection">
-        {profileTab==="Saved"?<p className="nd-saved-privacy">Only you can see what you’ve saved.</p>:null}
-        {profileTab==="Tagged"?<p className="nd-profile-collection-intro">Posts where your account is tagged.</p>:null}
-        <div className="nd-profile-grid">{profileRows.map(post=><button key={post.id} type="button" className="nd-profile-tile nd-profile-collection-tile" onClick={()=>openProfileGridPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Post"}/>:<span>{post.title||post.headline||post.caption||post.account}</span>}{(post.type==="reel"||String(post.mediaType||"").startsWith("video/")||post.videoUrl)?<span className="nd-saved-badge"><Icon name="play" size={15}/></span>:null}</button>)}</div>
-        {!profileRows.length?<Empty title={profileTab==="Saved"?"Nothing saved yet":profileTab==="Tagged"?"No tagged posts yet":profileTab==="Reels"?"No Reels yet":"No posts yet"} text={profileTab==="Saved"?"Save posts and reels to find them here.":profileTab==="Tagged"?"Posts that tag your account will appear here.":"Your published posts will appear here."} action={profileTab==="Saved"||profileTab==="Tagged"?"Explore":"Create post"} onAction={()=>profileTab==="Saved"||profileTab==="Tagged"?go("/explore"):openSheet("create")}/>:null}
-      </section>}</main>{!publicProfile?<aside className="nd-profile-aside"><Card><Title title="About"/><p>{profileBio} · Kigali, Rwanda</p><div className="nd-list-row">Location <b>Kigali, Rwanda</b></div><div className="nd-list-row">Website <b>{profileHandle}.nodemia.com</b></div><Button className="nd-full" onClick={()=>go("/site/"+profileHandle)}>Visit storefront</Button></Card><Card><Title title="Links"/><div className="nd-list-row">Portfolio <b>barouk.nodemia.com</b></div><div className="nd-list-row">Contact <b>Say hi</b></div></Card></aside>:null}</div>
-    <input id="nd-photo-profile-camera" className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>handlePhotoFile("profile",e)}/>
+      <ProfileHeader handle={profileHandle} name={name} bio={bio} location={location} initials={profileInitials} profilePhoto={photo} coverPhoto={own?coverPhoto:(publicProfileData?.coverUrl||photo)} coverBlur={own?coverBlur:16} own={own} verified={!!(own?aiProfileBadge:publicProfileData?.verified)} followers={String(followers)} following={String(follows)} posts={String(visiblePosts.length)} onAccount={()=>openSheet("accounts")} onMenu={()=>go("/settings")} onPhoto={openPhotoPicker} onEdit={()=>go("/settings/profile")} onCustomize={()=>go("/customize")} isFollowing={!!following[resolveFollowId(profileHandle)]} onFollow={()=>toggleFollow(profileHandle)} onSayHi={sayHi}/>
+      <div className="nd-profile-links">{own?<><button onClick={()=>go("/site/"+profileHandle)}><Icon name="globe"/> {profileHandle}.nodemia.com</button><button type="button" onClick={()=>go("/customize")}>Edit website</button><button onClick={()=>go("/studio")}>Business Studio</button><button onClick={()=>go("/publish")}>Publish ↗</button></>:website?<button type="button" onClick={()=>window.open(website,"_blank","noopener,noreferrer")}><Icon name="globe"/> {website.replace(/^https:\/\//,"")}</button>:null}</div>
+      <section className="nd-content-section">
+        <Title title="Mood boards" action={own?"New":undefined} onAction={own?()=>openSheet({title:"Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);notify(board.name+" selected.");}}>{board.name}</button>)}</div>}):undefined}/>
+        {boards.length?<div className="nd-mood-scroll nd-profile-mood-grid">{boards.map((board,index)=><div key={board.id||board.name||index} className={"nd-mood "+["mood-one","mood-two","mood-three","mood-four"][index%4]}>{board.name||"Mood board"}</div>)}</div>:<p className="nd-profile-section-empty">No mood boards yet.</p>}
+      </section>
+      <section className="nd-content-section">
+        <Title title="Highlights" action={own?"New":undefined} onAction={own?()=>go("/create/media"):undefined}/>
+        {highlights.length?<div className="nd-highlight-row">{(own?[{id:"new",name:"New",icon:"＋"},...highlights]:highlights).map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?openSheet("create"):null}>{item.icon||"✦"}<small>{item.name}</small></button>)}</div>:<p className="nd-profile-section-empty">No highlights yet.</p>}
+      </section>
+      <div className="nd-tabs nd-profile-tabs">{["Posts","Reels","Saved","Products"].map(tab=><button key={tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/> Saved</>:tab}</button>)}</div>
+      {profileTab==="Products"?<div className="nd-product-grid">{products.map(product=><Card key={product.id}><div className="nd-product-thumb">{product.imageUrl?<img src={product.imageUrl} alt=""/>:<Icon name="package" size={26}/>}</div><b>{product.title}</b><span><Money value={product.price}/></span>{!own?<button type="button" className="nd-product-chat-button" aria-label={"Chat about "+product.title} onClick={()=>askPost({id:"profile-product-"+product.id,type:"product",category:"Local business",account:name,initials:profileInitials,tone:"forest",title:product.title,description:product.description,price:product.price,stock:product.stock,imageUrl:product.imageUrl||""})}><Icon name="chat" size={18}/></button>:null}</Card>)}</div>:<section className="nd-profile-collection">
+        {profileTab==="Saved"?<p className="nd-saved-privacy">{own?"Only you can see what you’ve saved.":"Saved posts are private to this account."}</p>:null}
+        <div className="nd-profile-grid">{profileRows.map(post=><button key={post.id} type="button" className="nd-profile-tile nd-profile-collection-tile" onClick={()=>openProfileGridPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Post"}/>:<span>{post.title||post.headline||post.caption||post.account}</span>}{(post.type==="reel"||post.format==="reel"||String(post.mediaType||"").startsWith("video/")||post.videoUrl)?<span className="nd-saved-badge"><Icon name="play" size={15}/></span>:null}</button>)}</div>
+        {!profileRows.length?<Empty title={profileTab==="Saved"?"Nothing saved yet":profileTab==="Reels"?"No Reels yet":"No posts yet"} text={profileTab==="Saved"?(own?"Save posts and reels to find them here.":"Only the account owner can view saved items."):profileTab==="Reels"?"New Reels from this account will appear here.":"Published posts will appear here."} action={own&&profileTab!=="Saved"?"Create post":undefined} onAction={own?()=>openSheet("create"):undefined}/>:null}
+      </section>}</main>{own?<aside className="nd-profile-aside"><Card><Title title="About"/><p>{bio}{location?" · "+location:""}</p>{location?<div className="nd-list-row">Location <b>{location}</b></div>:null}{website?<div className="nd-list-row">Website <b>{website}</b></div>:null}<Button className="nd-full" onClick={()=>go("/site/"+profileHandle)}>Visit storefront</Button></Card><Card><Title title="Links"/><div className="nd-list-row">Portfolio <b>{website||"Not set"}</b></div><div className="nd-list-row">Contact <b>Say hi</b></div></Card></aside>:null}</div>
+    {own?<><input id="nd-photo-profile-camera" className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>handlePhotoFile("profile",e)}/>
     <input id="nd-photo-profile-gallery" className="nd-hidden-file" type="file" accept="image/*" onChange={e=>handlePhotoFile("profile",e)}/>
     <input id="nd-photo-cover-camera" className="nd-hidden-file" type="file" accept="image/*" capture="environment" onChange={e=>handlePhotoFile("cover",e)}/>
-    <input id="nd-photo-cover-gallery" className="nd-hidden-file" type="file" accept="image/*" onChange={e=>handlePhotoFile("cover",e)}/>
+    <input id="nd-photo-cover-gallery" className="nd-hidden-file" type="file" accept="image/*" onChange={e=>handlePhotoFile("cover",e)}/></>:null}
     </div>;
   }
 
@@ -4213,7 +4260,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
       <small>Re-encoding images removes EXIF metadata, including GPS location.</small>
-      {mediaFileErrors.length?<div className="nd-picker-file-errors" role="status">{mediaFileErrors.map(item=><div key={item.id}><strong>{item.name}</strong><span>{item.message}</span></div>)}</div>:null}
+      {mediaFileErrors.length?<div className="nd-picker-file-errors" role="status">{mediaFileErrors.map(item=><div key={item.id}>{item.name?<strong>{item.name}</strong>:null}<span>{item.message}</span></div>)}</div>:null}
       <input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/>
       <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
@@ -4902,17 +4949,26 @@ function PublicSite({handle:publicHandle,onChat}){
     try{
       const {error}=await supabase.auth.updateUser({data:{
         full_name:cleanName,
+        username:String(handle||"").trim().toLowerCase(),
         bio:String(profileBio||"").trim().slice(0,60),
         website:cleanWebsite,
         avatar_url:profilePhoto,
         gender:profileGender,
+        account_type:accountType,
+        mood_boards:moodBoards.slice(0,12).map(board=>({id:String(board.id||"").slice(0,60),name:String(board.name||"").trim().slice(0,40)})).filter(board=>board.name),
+        highlights:[{id:"work",name:"Work",icon:"✦"},{id:"music",name:"Music",icon:"♫"}],
         show_community_badge:showCommunityBadge,
         ai_generated_profile_badge:aiProfileBadge,
         show_account_suggestions:showAccountSuggestions,
         profile_shadow_intensity:profileShadowIntensity,
         profile_shadow_blur:profileShadowBlur
       }});
-      if(error){notify("Saved on this device. Account sync failed: "+error.message);return;}
+      if(error){notify("Saved on this device. Account sync failed.");return;}
+      const normalizedHandle=String(handle||"").trim().toLowerCase();
+      if(user?.id&&supabase?.from&&/^[a-z0-9_]{3,24}$/.test(normalizedHandle)){
+        const {error:profileError}=await supabase.from("profiles").update({username:normalizedHandle}).eq("id",user.id);
+        if(profileError){notify("Profile saved, but its username could not be published.");return;}
+      }
       notify("Profile settings updated.");
     }catch(error){
       notify("Saved on this device. Account sync failed.");
@@ -5002,33 +5058,17 @@ function PublicSite({handle:publicHandle,onChat}){
     const segment=decodeURIComponent(path.split("/").slice(2).join("/")||"");
     const goBack=()=>go("/settings");
     const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} mediaItems={mediaItems} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>);
-    const personList=PEOPLE.filter(person=>!search||normalizeSearch((person.handle||"")+" "+(person.name||"")).includes(normalizeSearch(search)));
+    const personList=directoryPeople.filter(person=>!search||normalizeSearch((person.handle||"")+" "+(person.displayName||"")).includes(normalizeSearch(search)));
     if(path==="/followers"||path==="/following"){
-      const list=path==="/followers"?PEOPLE.filter(person=>followerHandles.includes(person.handle)):PEOPLE.filter(person=>!!following[resolveFollowId(person.handle)]);
+      const list=path==="/followers"?directoryPeople.filter(person=>followerHandles.includes(person.handle)):directoryPeople.filter(person=>!!following[resolveFollowId(person.handle)]);
       const rows=list.filter(person=>!search||normalizeSearch(person.handle+" "+(person.name||"")).includes(normalizeSearch(search)));
       return <div className="nd-page nd-relationship-page"><Header title={path==="/followers"?"Followers":"Following"} onBack={()=>go("/profile")}/>
         <SearchBar value={search} onChange={setSearch} placeholder="Search people…" showClear={!!search} onClear={()=>setSearch("")}/>
-        {rows.map(person=><div className="nd-person-list-row" key={person.handle}><Avatar initials={person.initials} tone={person.tone} size="md"/><button type="button" className="nd-person-list-copy" onClick={()=>go("/u/"+encodeURIComponent(person.handle))}><b>@{person.handle}</b><small>{person.name||person.handle}</small></button><Button variant={following[resolveFollowId(person.handle)]?"outline":"soft"} onClick={()=>toggleFollow(person.handle)}>{following[resolveFollowId(person.handle)]?"Following":"Follow"}</Button></div>)}
+        {rows.map(person=><div className="nd-person-list-row" key={person.handle}><Avatar initials={person.initials} tone={person.tone} size="md"/><button type="button" className="nd-person-list-copy" onClick={()=>go("/u/"+encodeURIComponent(person.handle))}><b>@{person.handle}</b><small>{person.displayName||person.handle}</small></button><Button variant={following[resolveFollowId(person.handle)]?"outline":"soft"} onClick={()=>toggleFollow(person.handle)}>{following[resolveFollowId(person.handle)]?"Following":"Follow"}</Button></div>)}
         {!rows.length?<Empty title={search?"No matches":"No people here yet"} text={path==="/followers"?"People who follow you will appear here.":"Accounts you follow will appear here."} action="Explore" onAction={()=>go("/explore")}/>:null}
       </div>;
     }
-    if(path.startsWith("/u/")){
-      const handle=segment.replace(/^@/,"").toLowerCase();
-      const person=PEOPLE.find(item=>String(item.handle).toLowerCase()===handle);
-      if(!person)return <div className="nd-page"><Header title="Profile not found" onBack={()=>go("/explore")}/><Empty title="This account isn’t available" text="The account may have changed its username or been removed." action="Explore" onAction={()=>go("/explore")}/></div>;
-      const personPosts=allPosts.filter(post=>String(post.account||"").toLowerCase()===String(person.name||person.handle).toLowerCase()||String(post.ownerHandle||"").toLowerCase()===handle);
-      const followed=!!following[resolveFollowId(person.handle)];
-      return <div className="nd-page nd-public-profile-page">
-        <Header title={person.name||person.handle} subtitle={"@"+person.handle} onBack={()=>go("/explore")}/>
-        <div className="nd-public-profile-hero">
-          <Avatar initials={person.initials} tone={person.tone} size="xl"/>
-          <div><h2>{person.name||person.handle} {person.verified?<Verified/>:null}</h2><small>@{person.handle} · {person.followers||"New"} followers</small></div>
-          <Button variant={followed?"outline":"soft"} onClick={()=>toggleFollow(person.handle)}>{followed?"Following":"Follow"}</Button>
-        </div>
-        <div className="nd-profile-grid">{personPosts.map(post=><button key={post.id} className="nd-grid-tile" onClick={()=>openSheet("details",{post})}>{post.mediaThumb||post.mediaUrl||post.imageUrl?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||"Post"}/>:<span>{post.title||post.caption}</span>}</button>)}</div>
-        {!personPosts.length?<Empty title="No public posts yet" text="New public posts from this account will appear here." action="Explore" onAction={()=>go("/explore")}/>:null}
-      </div>;
-    }
+    if(path.startsWith("/u/"))return <Profile key={path} publicProfile publicHandle={segment.replace(/^@/,"")}/>;
     if(path==="/tagged"){
       const tagged=allPosts.filter(post=>canSeePost(post)&&(post.tags||[]).some(tag=>normalizeSearch(tag.handle||tag.id||tag)===normalizeSearch(username)||normalizeSearch(tag.id)===normalizeSearch(user?.id)));
       return <div className="nd-page"><Header title="Tagged" onBack={()=>go("/profile")}/>{tagged.length?renderPosts(tagged):<Empty title="No tagged posts yet" text="Posts that mention your Nodemia account will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
