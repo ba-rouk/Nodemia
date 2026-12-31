@@ -50,7 +50,7 @@ assert.ok(compressAt >= 0 && reserveAt > compressAt && putAt > reserveAt && comp
 assert.match(upload, /AbortController|signal\?\.aborted/);
 assert.match(upload, /requestId/);
 assert.match(upload, /stage:'done'/);
-assert.match(upload, /stage:'error'/);
+assert.match(upload, /cancelled.*error/);
 assert.match(upload, /failMediaUpload/);
 assert.match(upload, /deleteObject/);
 assert.match(upload, /compressedBytes/);
