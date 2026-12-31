@@ -175,7 +175,7 @@ page.on("requestfailed", request => {
   failures.push("request failed: " + request.url() + " " + errorText);
 });
 page.on("response", response => {
-  if (response.status() >= 500) {
+  if (response.status() >= 400) {
     failures.push("HTTP " + response.status() + ": " + response.url());
   }
 });
