@@ -56,7 +56,7 @@ function statusForError(error) {
 function redact(value) {
   return safeText(value, 240)
     .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
-    .replace(/(api[_-]?key|secret|token|password)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[redacted]");
+    .replace(/(api[_-]?key|secret|token|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]");
 }
 
 function errorResponse(error, action, requestId) {
