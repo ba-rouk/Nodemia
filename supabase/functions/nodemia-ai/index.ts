@@ -256,6 +256,51 @@ async function prepareDirectMessage(
   };
 }
 
+function normalizeDirectProposal(call: any) {
+  if (!call || typeof call.name !== "string" || typeof call.arguments !== "string") return null;
+  let values: any;
+  try { values = JSON.parse(call.arguments); } catch { return null; }
+  if (!values || typeof values !== "object" || Array.isArray(values)) return null;
+  const clean = (value: any, max: number) => String(value ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, max);
+
+  if (call.name === "propose_post_draft") {
+    const kinds = ["ordinary", "product", "hotel", "event", "service", "education", "music"];
+    if (!kinds.includes(values.kind)) return null;
+    return {
+      type: "post_draft",
+      kind: values.kind,
+      caption: clean(values.caption, 2200),
+      title: clean(values.title, 80),
+      price: clean(values.price, 32),
+      currency: ["RWF", "USD", "EUR"].includes(values.currency) ? values.currency : "RWF",
+      unit: clean(values.unit, 40),
+      location: clean(values.location, 160),
+      eventDate: clean(values.eventDate, 80),
+      venue: clean(values.venue, 160),
+      artist: clean(values.artist, 100),
+    };
+  }
+  if (call.name === "propose_feed_preferences") {
+    const formats = ["Reels", "Photos", "Text", "Products"];
+    const discovery = Number(values.discovery);
+    if (!Number.isFinite(discovery)) return null;
+    return {
+      type: "feed_preferences",
+      excludedTopics: (Array.isArray(values.excludedTopics) ? values.excludedTopics : []).slice(0, 10).map((value: any) => clean(value, 60)).filter(Boolean),
+      discovery: Math.max(0, Math.min(100, Math.round(discovery))),
+      formats: (Array.isArray(values.formats) ? values.formats : []).filter((value: any) => formats.includes(value)).slice(0, 4),
+    };
+  }
+  if (call.name === "propose_profile_copy") {
+    return {
+      type: "profile_copy",
+      displayName: clean(values.displayName, 80),
+      bio: clean(values.bio, 160),
+    };
+  }
+  return null;
+}
+
 async function persistDirectReply(
   supabaseUrl: string,
   serviceKey: string,
@@ -265,7 +310,7 @@ async function persistDirectReply(
   result: any
 ) {
   const assistantId = crypto.randomUUID();
-  const proposal = result.proposalCall || null;
+  const proposal = normalizeDirectProposal(result.proposalCall);
   let assistantMessage: any;
   try {
     const rows = await adminRest(supabaseUrl, serviceKey, "ai_messages", {
