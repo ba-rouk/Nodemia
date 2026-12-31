@@ -492,7 +492,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const suggestionsTrackRef = useRef(null);
   const categoryNavRef = useRef(null);
   const siteHeaderRef = useRef(null);
-  const [headerHeight,setHeaderHeight] = useState(68);
+  const [headerHeight,setHeaderHeight] = useState(56);
+  const [feedHeaderHidden,setFeedHeaderHidden] = useState(false);
   useEffect(()=>{
     const header=siteHeaderRef.current;
     if(!header)return;
@@ -502,6 +503,52 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     observer?.observe(header);
     return ()=>observer?.disconnect();
   },[]);
+  useEffect(()=>{
+    if(route!=="/home"){
+      setFeedHeaderHidden(false);
+      return;
+    }
+    const viewport=document.querySelector(".nd-app-viewport");
+    if(!viewport)return;
+    let thresholdTop=viewport.scrollTop;
+    let latestTop=thresholdTop;
+    let frame=0;
+    const handleScroll=()=>{
+      latestTop=viewport.scrollTop;
+      if(frame)return;
+      frame=window.requestAnimationFrame(()=>{
+        frame=0;
+        const currentTop=latestTop;
+        if(currentTop<=8){
+          setFeedHeaderHidden(false);
+          thresholdTop=currentTop;
+          return;
+        }
+        const delta=currentTop-thresholdTop;
+        if(delta>=9){
+          setFeedHeaderHidden(true);
+          thresholdTop=currentTop;
+        }else if(delta<=-9){
+          setFeedHeaderHidden(false);
+          thresholdTop=currentTop;
+        }
+      });
+    };
+    const handleFocusIn=event=>{
+      const target=event.target;
+      if(target instanceof HTMLElement&&target.closest(".nr-home-page")&&target.matches("input,textarea,[contenteditable='true']")){
+        setFeedHeaderHidden(true);
+      }
+    };
+    viewport.addEventListener("scroll",handleScroll,{passive:true});
+    viewport.addEventListener("focusin",handleFocusIn);
+    if(viewport.scrollTop<=8)setFeedHeaderHidden(false);
+    return()=>{
+      viewport.removeEventListener("scroll",handleScroll);
+      viewport.removeEventListener("focusin",handleFocusIn);
+      if(frame)window.cancelAnimationFrame(frame);
+    };
+  },[route]);
   useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
@@ -567,7 +614,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
 
-  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
+  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page" data-header-hidden={feedHeaderHidden?"true":"false"}>
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
         <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={event => {
