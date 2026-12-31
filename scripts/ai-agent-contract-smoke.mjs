@@ -55,7 +55,7 @@ assert.match(mediaStorage,/uploadDataDuringCreation: true/);
 assert.match(app,/uploadStage/);
 assert.match(app,/blob:file/);
 assert.match(app,/name:"original"/);
-assert.match(app,/URL\\.createObjectURL\\(file\\)/);
+assert.ok(app.includes("URL.createObjectURL(file)"));
 const mediaImportStart = app.indexOf("async function importMediaFiles(");
 const mediaImportEnd = app.indexOf("function importMedia(", mediaImportStart);
 assert.ok(mediaImportStart >= 0 && mediaImportEnd > mediaImportStart);
