@@ -1665,11 +1665,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       let cleanupDone=false;
       try{cleanupDone=window.localStorage.getItem(cleanupKey)==="true";}catch(error){}
       if(!cleanupDone){
-        const {data:cleared,error:clearError}=await supabase.functions.invoke("nodemia-ai",{body:{action:"clear_history"}});
+        const clearRequestId=window.crypto?.randomUUID?.()||("clear-"+Date.now());
+        const {data:cleared,error:clearError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"clear_history"},
+          headers:{"X-Request-Id":clearRequestId}
+        });
         if(clearError){
           let details="";
-          try{details=await clearError.context?.json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
-          throw new Error(details||clearError.message||"Demo AI chats could not be cleared.");
+          try{details=await clearError.context?.clone?.().json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
+          throw new Error((details||clearError.message||"Demo AI chats could not be cleared.")+" (Request ID: "+clearRequestId.slice(0,8)+")");
         }
         if(!active)return;
         try{
@@ -1682,13 +1686,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }
       let savedId="";
       try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
+      const historyRequestId=window.crypto?.randomUUID?.()||("history-"+Date.now());
       const {data:payload,error}=await supabase.functions.invoke("nodemia-ai",{
-        body:{action:"history",conversationId:savedId}
+        body:{action:"history",conversationId:savedId},
+        headers:{"X-Request-Id":historyRequestId}
       });
       if(error){
         let details="";
-        try{details=await error.context?.json?.().then(result=>result?.error||"").catch(()=> "");}catch(parseError){}
-        throw new Error(details||error.message||"Saved AI chats could not be loaded.");
+        try{details=await error.context?.clone?.().json?.().then(result=>result?.error||"").catch(()=> "");}catch(parseError){}
+        throw new Error((details||error.message||"Saved AI chats could not be loaded.")+" (Request ID: "+historyRequestId.slice(0,8)+")");
       }
       if(!active)return;
       setAssistantConversations(Array.isArray(payload?.conversations)?payload.conversations:[]);
@@ -2192,16 +2198,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   async function restoreAssistantConversation(conversationId){
     if(!conversationId||assistantBusy)return;
+    const requestId=window.crypto?.randomUUID?.()||("restore-"+Date.now());
     try{
       const {data:payload,error}=await supabase.functions.invoke("nodemia-ai",{
-        body:{action:"history",conversationId}
+        body:{action:"history",conversationId},
+        headers:{"X-Request-Id":requestId}
       });
       if(error){
         let details="";
-        try{details=await error.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
-        throw new Error(details||error.message||"The conversation could not be loaded.");
+        try{details=await error.context?.clone?.().json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+        throw new Error((details||error.message||"The conversation could not be loaded.")+" (Request ID: "+requestId.slice(0,8)+")");
       }
-      if(!payload?.conversation)throw new Error("Conversation not found.");
+      if(!payload?.conversation)throw new Error("Conversation not found. (Request ID: "+requestId.slice(0,8)+")");
       assistantDirectModeRef.current=true;
       setAssistantConversationId(conversationId);
       setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
@@ -2211,7 +2219,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMenu(false);
       go("/assistant");
     }catch(error){
-      notify(error?.message||"This conversation could not be opened.");
+      notify(error?.message||("This conversation could not be opened. (Request ID: "+requestId.slice(0,8)+")"));
     }
   }
 
