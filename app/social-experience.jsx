@@ -2452,6 +2452,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       selectedUploadKeysRef.current.add(duplicateKey);
       let reservedMediaId="";
       let markReservationFailed=false;
+      let uploadStage="validating the file";
       const uploadedKeys=[];
       try{
         const mime=String(file.type||"").toLowerCase();
@@ -2468,6 +2469,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
 
         let metadata,storedObjects=[];
+        uploadStage=isImage?"preparing your photo":"preparing your video";
         if(isImage){
           const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
           storedObjects=prepared.objects;
@@ -2505,6 +2507,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           }));
         }
         const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
+        uploadStage="reserving storage space";
         const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
         metadata.id=String(reservation.id||metadata.id);
         await saveCreateDraftBlob(storageAccountId,metadata.id,file);
@@ -2515,6 +2518,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
           reservedMediaId=metadata.id;
           markReservationFailed=true;
+          uploadStage="uploading to Supabase Storage";
           for(const object of storedObjects){
             await putObject(object.key,object.blob,{
               contentType:object.contentType,
@@ -2522,12 +2526,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             });
             uploadedKeys.push(object.key);
           }
+          uploadStage="saving the media record";
           await putMediaRecord(metadata);
           reservedMediaId="";
           markReservationFailed=false;
           uploadedKeys.length=0;
         }
 
+        uploadStage="verifying the uploaded media";
         const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
         const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
         const thumbVariant=variantByName.thumb;
@@ -2552,16 +2558,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             console.warn("Could not clean up a failed media upload:",cleanupError);
           })));
         }
-        console.warn("Nodemia media selection failed.");
+        const rawError=String(error?.message||"").replace(/\\s+/g," ").trim().slice(0,180);
+        console.error("[Nodemia media] Upload failed:",{
+          stage:uploadStage,
+          name:String(error?.name||"Error").slice(0,60),
+          code:String(error?.code||"").slice(0,60),
+          statusCode:String(error?.statusCode||error?.status||"").slice(0,20),
+          message:rawError
+        });
+        const networkFailure=/failed to fetch|fetch failed|network|load failed|timed out|timeout/i.test(rawError);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
           error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
+          error?.code==="MEDIA_IMAGE_DECODE_FAILED"?(rawError||"This image format could not be read. Choose a JPEG or PNG photo."):
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
-          "Failed to upload media.";
+          networkFailure?"Connection to media storage failed during "+uploadStage+". Check your connection and retry.":
+          rawError?"Could not complete media upload while "+uploadStage+". "+rawError:
+          "Could not complete media upload while "+uploadStage+".";
         setCreateErrors(rows=>({...rows,media:message}));
         selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:message==="Failed to upload media."?"":file.name||"Selected file",message}]);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name||"Selected file",message}]);
       }
     }
     return addedIds;
