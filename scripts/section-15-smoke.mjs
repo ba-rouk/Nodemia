@@ -40,11 +40,21 @@ try{
   await page.goto(baseURL+'/ai',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-card');
   const aiDark=await page.locator('.nd-card').first().evaluate(n=>getComputedStyle(n).backgroundColor);
   if(aiDark==='rgb(255, 255, 255)')throw new Error('Dark AI card remained white.');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace');
-  await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
-  const portalDark=await page.locator('#overlay-root .nd-bottom-sheet').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
-  if(portalDark.bg==='rgb(255, 255, 255)')throw new Error('Portal sheet did not inherit dark theme: '+JSON.stringify(portalDark));
-  await page.locator('.nd-studio-header button[aria-label="Close create flow"]').click();
+  const createChooserPromise=page.waitForEvent('filechooser');
+  await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();
+  const createChooser=await createChooserPromise;
+  if(!createChooser.isMultiple()||await createChooser.element().getAttribute('accept')!=='image/*,video/*')
+    throw new Error('Desktop Create did not open the native multiple-media picker.');
+  await createChooser.setFiles({name:'section-15-theme.png',mimeType:'image/png',buffer:png});
+  await page.waitForSelector('.nd-create-flow--edit');
+  const portalDark=await page.locator('.nd-create-flow--edit').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
+  if(portalDark.bg==='rgb(255, 255, 255)')throw new Error('Create editor did not inherit dark theme: '+JSON.stringify(portalDark));
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  const discardDialog=page.getByRole('dialog',{name:'Discard post?'});
+  await discardDialog.waitFor({state:'visible',timeout:5000});
+  await discardDialog.getByRole('button',{name:'Discard',exact:true}).click();
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options');
   await page.getByRole('radio',{name:/Light/}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -58,27 +68,13 @@ try{
   await commentAction.click();await page.getByRole('dialog',{name:'Comments'}).waitFor({state:'visible',timeout:8000});
   await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
 
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
   async function prepareCreateDetails({navigate=true}={}) {
     if(navigate)await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.nr-home-workspace');
-    await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
-    await page.waitForSelector('#overlay-root .nd-create-dialog');
-    await page.locator('#nd-create-desktop-file').setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
-    try {
-      await page.waitForSelector('.nd-create-selected-item', { timeout: 8000 });
-    } catch (error) {
-      const state = await page.evaluate(() => ({
-        errors: [...document.querySelectorAll('.nd-create-dialog .nd-field-error')].map(node => node.textContent),
-        selected: document.querySelectorAll('.nd-create-selected-item').length,
-        dialog: document.querySelector('.nd-create-dialog')?.innerText.slice(-500) || ''
-      }));
-      throw new Error('Selected media did not appear: ' + JSON.stringify(state));
-    }
-    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).first().click();
-    await page.waitForSelector('.nd-studio-formats');
-    await page.getByRole('group',{name:'Choose post type'}).getByRole('button',{name:'Post'}).click();
-    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).click();
+    const chooserPromise=page.waitForEvent('filechooser');
+    await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();
+    const chooser=await chooserPromise;
+    await chooser.setFiles({name:'product.png',mimeType:'image/png',buffer:png});
     await page.waitForSelector('.nd-create-flow--edit');
     await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
@@ -111,7 +107,7 @@ try{
     await page.getByRole('radio',{name:/On the image/}).click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
-    await page.getByRole('button',{name:'Share',exact:true}).click();
+    await page.getByRole('button',{name:'Upload',exact:true}).click();
     const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-head-overlay .nd-post-who strong', {hasText:'Section 15 Tester'})}).first();
     try {
       await card.waitFor({state:'visible',timeout:12000});
