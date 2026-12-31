@@ -76,7 +76,7 @@ export async function renderCreateEditedMedia(item,{mode="preview",blob=null}={}
     const sy=Math.round(Math.max(0,Math.min(.999,Number(crop.y)||0))*sh);
     const cw=Math.max(1,Math.round(Math.max(.001,Math.min(1-sx/sw,Number(crop.w)||1))*sw));
     const ch=Math.max(1,Math.round(Math.max(.001,Math.min(1-sy/sh,Number(crop.h)||1))*sh));
-    const scale=mode==="preview"?Math.min(1,1440/Math.max(cw,ch)):1;
+    const scale=mode==="preview"?Math.min(1,1440/Math.max(cw,ch)):Math.min(1,2048/Math.max(cw,ch));
     const rotated=angle%180!==0;
     const width=Math.max(1,Math.round((rotated?ch:cw)*scale));
     const height=Math.max(1,Math.round((rotated?cw:ch)*scale));
