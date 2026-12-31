@@ -3792,6 +3792,7 @@ function revokeLocalPreview(mediaId){
       if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
       setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateDraft(createEmptyDraft());setMediaUploadProgress({});setCreateSaveBusy(false);createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
     }
+    console.info("[Create Submit] post object build start",createType,createDraft.format,selected.length);
     const now=Date.now();
     const idempotencyKey=String(editingPostId||createDraft.id);
     if(postsAdded.some(item=>item.idempotencyKey===idempotencyKey)){setCreateSaveBusy(false);createPublishLockRef.current=false;setSheet(null);go("/home");return;}
@@ -3850,6 +3851,7 @@ function revokeLocalPreview(mediaId){
         }))
       }:{})
     };
+    console.info("[Create Submit] post object built",post.id,Array.isArray(post.mediaItems)?post.mediaItems.length:0);
     const destinationSnapshot=[...createShareDestinations];
     const previousPost=editingPostId?postsAdded.find(item=>item.id===editingPostId):null;
     const previousMediaIds=(previousPost?.mediaItems||[])
@@ -3857,6 +3859,7 @@ function revokeLocalPreview(mediaId){
       .filter(Boolean);
     if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
     const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
+    console.info("[Create Submit] media reference IDs prepared",nextMediaIds.length);
     console.info("[Create Submit] reference update start",nextMediaIds.length);
     try{await syncMediaReferences(previousMediaIds,nextMediaIds);console.info("[Create Submit] reference update done");}
     catch(error){console.error("[Create Submit] reference update failed",error);setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
