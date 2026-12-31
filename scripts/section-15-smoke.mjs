@@ -67,7 +67,12 @@ try{
     await page.waitForSelector('.nd-create-flow--edit');
     await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
-    await page.locator('.nd-create-type-chips button').filter({hasText:'Product'}).click();
+    const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
+    if(!(await productKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
+    await page.getByRole('button',{name:'Switch to a business profile'}).click();
+    await page.getByRole('button',{name:/Mossgrove Studio · Business/}).click();
+    if(await productKind.isDisabled())throw new Error('Product kind must unlock after switching to a business profile.');
+    await productKind.click();
     await page.waitForSelector('.nd-product-placement-field');
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
