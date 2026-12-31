@@ -29,19 +29,7 @@ function ProductCard({ title, price, slot, kind, onAsk, onShare }) {
 }
 
 
-const REEL_ITEMS = [
-  {id:"mossgrove",account:"Mossgrove Studio",initials:"MS",verified:true,title:"Minimal Desk Lamp",caption:"A considered light for focused work. Warm emerald anodized finish.",category:"Product",type:"product",likes:2230,comments:86,shares:42,scene:"lamp",price:"75,000 RWF",videoSrc:"",chatTarget:"product"},
-  {id:"kivu",account:"Kivu View Lodge",initials:"KV",verified:true,title:"Escape to the water",caption:"A quiet stay on the shores of Lake Kivu. Your view is waiting.",category:"Hotel",type:"hotel",likes:1204,comments:26,shares:19,scene:"lake",price:"185,000 RWF / night",videoSrc:"",chatTarget:"hotel"},
-  {id:"umurava-service",account:"Umurava Creative",initials:"UC",verified:false,title:"Brand identity package",caption:"Logo, visual system and launch kit. Build a brand system that stays consistent.",category:"Service",type:"service",likes:318,comments:9,shares:5,scene:"design",price:"350,000 RWF",videoSrc:"",chatTarget:"service"},
-  {id:"kigali-design-week",account:"Kigali Design Week",initials:"KD",verified:true,title:"Design Systems Kigali",caption:"A practical day of design systems talks at Kigali Innovation City.",category:"Event",type:"event",likes:622,comments:14,shares:7,scene:"design",price:"5,000 RWF",videoSrc:"",chatTarget:"event"},
-  {id:"design-lab-course",account:"Design Lab Rwanda",initials:"DL",verified:false,title:"Product Design Foundations",caption:"Beginner-friendly product design course · 6 weeks.",category:"Education",type:"education",likes:744,comments:22,shares:8,scene:"design",price:"90,000 RWF",videoSrc:"",chatTarget:"education"},
-  {id:"kigali-makers",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"business",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"},
-  {id:"nodemia",account:"nodemia creator",initials:"BR",verified:false,title:"UI | UX process",caption:"From the first sketch to a clear, connected digital experience.",category:"Design",type:"ordinary",likes:846,comments:32,shares:14,scene:"design",price:"",videoSrc:"",chatTarget:"creator"},
-  {id:"music",account:"Aline K.",initials:"AK",verified:false,title:"A little music for the day",caption:"A sound, a moment and a reason to create.",category:"Music",type:"music",likes:532,comments:21,shares:8,scene:"music",price:"",videoSrc:"",chatTarget:"music"},
-  {id:"local",account:"Kigali Makers",initials:"KM",verified:true,title:"Made locally, made with care",caption:"Meet the independent makers building something meaningful in Kigali.",category:"Local business",type:"ordinary",likes:391,comments:17,shares:6,scene:"local",price:"",videoSrc:"",chatTarget:"local"},
-  {id:"video-demo",account:"nodemia sample",initials:"N",verified:false,title:"Video playback test",caption:"A sample clip for checking reel playback, pause controls and sound settings.",category:"Video demo",type:"ordinary",likes:28,comments:4,shares:2,scene:"local",price:"",videoSrc:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",videoPoster:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"},
-  {id:"sintel-demo",account:"Blender Foundation sample",initials:"BF",verified:false,title:"Sintel trailer sample",caption:"A public Blender Foundation trailer clip used for video testing. © Blender Foundation · CC BY 3.0.",category:"Animation",type:"ordinary",likes:14,comments:2,shares:1,scene:"design",price:"",videoSrc:"https://media.w3.org/2010/05/sintel/trailer.mp4",videoPoster:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
-];
+const REEL_ITEMS = [];
 
 const formatReelCount = value => {
   const amount = Math.max(0, Number(value) || 0);
@@ -423,6 +411,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
+      {!reelItems.length?<div className="nr-reel-empty-state"><Icon name="video" size={30}/><strong>No Reels yet</strong><p>Reels shared by real accounts will appear here.</p><button type="button" onClick={()=>onNavigate?.("/create/media")}>Create a Reel</button></div>:null}
     </main>
       <aside className="nr-reels-neighbor-column nr-reels-neighbor-right">{nextNeighbors.map((item,index)=>neighborCard(item,index,"right"))}</aside>
     </div>
