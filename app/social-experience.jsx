@@ -4167,6 +4167,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       mediaItems={mediaItems}
       posts={visiblePosts}
       profilePostCount={visiblePosts.length}
+      profileFollowerCount={own?followerHandles.length:Number(publicProfileData?.followers)||0}
+      profileFollowingCount={own?Object.values(following).filter(Boolean).length:Number(publicProfileData?.following)||0}
       savedPostItems={own?savedProfilePosts:[]}
       taggedPostItems={own?taggedProfilePosts:[]}
       onOpenSavedPost={openProfileGridPost}
