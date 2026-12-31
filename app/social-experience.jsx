@@ -3740,6 +3740,7 @@ function revokeLocalPreview(mediaId){
     if(createPublishLockRef.current)return;
     createPublishLockRef.current=true;
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
+    const validatedSongService=detectSongService(createSong.url);
     let selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
@@ -3751,8 +3752,8 @@ function revokeLocalPreview(mediaId){
     if(config.stockRequired&&(!createStock.trim()||!Number.isFinite(Number(createStock))||Number(createStock)<0))errors.stock="Enter a valid stock quantity.";
     if(config.locationRequired&&!createLocation.trim())errors.location="A venue or location is required.";
     if(config.dateTime&&(!createEventDate||new Date(createEventDate).getTime()<=Date.now()))errors.dateTime="Choose a future event date and time.";
-    if(config.songRequired&&!songService)errors.song="A valid song link is required for Music posts.";
-    if(config.song&&createSong.url&&!songService)errors.song="Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.";
+    if(config.songRequired&&!validatedSongService)errors.song="A valid song link is required for Music posts.";
+    if(config.song&&createSong.url&&!validatedSongService)errors.song="Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.";
     if(config.poll&&createPoll.question&&(!createPoll.question.trim()||createPoll.options.filter(value=>value.trim()).length<2))errors.poll="Add a question and at least two poll options.";
     if(createOptions.scheduleAt&&new Date(createOptions.scheduleAt).getTime()<=Date.now())errors.schedule="Choose a future date and time.";
     if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
@@ -3800,7 +3801,7 @@ function revokeLocalPreview(mediaId){
       if(postsAdded.some(item=>item.idempotencyKey===idempotencyKey)){setCreateSaveBusy(false);createPublishLockRef.current=false;setSheet(null);go("/home");return;}
       category=createType==="music"?"Music":createType==="event"||createType==="education"?"Tech":["product","hotel","service"].includes(createType)?"Local business":"For you";
       price=config.priceRequired||config.priceOptional?Number(createPrice||0):config.ticketPrice?Number(createTicketPrice||0):config.startingPrice?Number(createStartingPrice||0):0;
-      song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
+      song=config.song&&validatedSongService?{title:createSong.title.trim(),url:createSong.url.trim(),service:validatedSongService,label:"Listen"}:null;
       poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
       post={
       id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",isReel:createDraft.format==="reel",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
