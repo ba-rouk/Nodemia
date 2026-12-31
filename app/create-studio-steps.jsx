@@ -151,7 +151,7 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
     if(timeout>0)previewTimer.current=window.setTimeout(stopPreview,timeout);
   }
   function selectTrack(track){
-    if(track.takedown||track.audioTakedown||!["demo","user-owned","licensed","reuse"].includes(track.license)){setError("This audio is unavailable for reuse.");return;}
+    if(track.takedown||track.audioTakedown||!["demo","user-owned","licensed","royalty-free","reuse"].includes(track.license)){setError("This audio is unavailable for reuse.");return;}
     setSelectedTrack(track);setStartSec(0);setClipSec(Math.min(30,Number(track.durationSec)||30,90,Number(mediaDuration)||90));setTrimOpen(true);setError("");playPreview(track,0,10,10000);
   }
   function beginWaveDrag(event){const rect=waveRef.current?.getBoundingClientRect();if(!rect||!selectedTrack)return;waveDragging.current={x:event.clientX,start:startSec,width:Math.max(1,rect.width)};event.currentTarget.setPointerCapture?.(event.pointerId);}

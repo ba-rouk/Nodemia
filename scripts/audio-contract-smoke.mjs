@@ -17,6 +17,7 @@ const checks = [
   ["four original demo tracks", (catalog.match(/key:"(?:warm-circles|soft-motion|open-sky|night-transit)"/g) || []).length === 4],
   ["offline synthesis exported as WAV", catalog.includes("OfflineAudioContext") && catalog.includes('type:"audio/wav"')],
   ["typed Track contract includes licensing", types.includes("export interface Track") && types.includes("license: AudioLicense")],
+  ["royalty-free catalog tracks are accepted by picker and player", types.includes("royalty-free") && studio.includes('"royalty-free"') && player.includes('"royalty-free"')],
   ["device upload capped at 20 MB and 10 minutes", upload.includes("maxBytes:20*1024*1024") && upload.includes("maxDurationSeconds:600") && upload.includes("decodeAudioData")],
   ["server enforces audio byte and duration limits", migration.includes("p_bytes_original > 20971520") && migration.includes("p_duration_sec>600")],
   ["audio registration has a server rate limit", migration.includes("Audio upload rate limit exceeded") && migration.includes("v_recent>=30")],
