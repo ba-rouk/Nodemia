@@ -31,6 +31,24 @@ const FILTERS_MATRICES = {
   film:[.95,.02,0,0,7,.02,.95,.02,0,4,0,.02,.91,0,2,0,0,0,1,0]
 };
 
+function isUnmodifiedImageEdit(edit) {
+  const crop=edit?.crop||{};
+  const filter=edit?.filter||{};
+  const adjustment=edit?.adjust||{};
+  return (Number(edit?.rotate)||0)%360===0
+    && edit?.flipX!==true
+    && (crop.ratio||"original")==="original"
+    && Number(crop.x||0)===0
+    && Number(crop.y||0)===0
+    && Number(crop.w??1)===1
+    && Number(crop.h??1)===1
+    && (filter.id||"original")==="original"
+    && Number(filter.amount??100)===100
+    && ["brightness","contrast","saturation","warmth","fade","vignette"].every(key=>Number(adjustment[key]||0)===0)
+    && !(Array.isArray(edit?.texts)&&edit.texts.length)
+    && !(Array.isArray(edit?.overlays)&&edit.overlays.length);
+}
+
 function matrixFor(edit) {
   const adjustment=edit?.adjust||{};
   const brightness=Number(adjustment.brightness||0)*2.55;
@@ -67,6 +85,18 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
   }
   const source=blob||item?.url||item?.thumb;
   if(!source)throw new Error("The original image is unavailable.");
+  if(mode==="preview"&&isUnmodifiedImageEdit(edit)){
+    const ownsUrl=source instanceof Blob;
+    return {
+      kind:"image",
+      url:ownsUrl?URL.createObjectURL(source):String(source),
+      width:Number(item?.width)||0,
+      height:Number(item?.height)||0,
+      matrix,
+      ownsUrl,
+      original:true
+    };
+  }
   const objectUrl=source instanceof Blob?URL.createObjectURL(source):"";
   try {
     const image=await new Promise((resolve,reject)=>{const node=new Image();node.onload=()=>resolve(node);node.onerror=()=>reject(new Error("The image preview could not be rendered."));if(typeof source==="string")node.crossOrigin="anonymous";node.src=objectUrl||source;});
@@ -101,7 +131,7 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
     }
     context.putImageData(imageData,0,0);
     const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",.92));
-    return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix};
+    return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix,ownsUrl:true,original:false};
   } finally { if(objectUrl)URL.revokeObjectURL(objectUrl); }
 }
 
@@ -271,8 +301,8 @@ export default function CreateStudioSteps({
       try{
         const blob=await getCreateDraftBlob(ownerId,itemDraft?.mediaRef||active.id).catch(()=>null);
         const result=await renderEdited({...active,edit},{mode:"preview",blob});
-        if(cancelled){if(result.url)URL.revokeObjectURL(result.url);return;}
-        outputUrl=result.url||"";setPreview(result);
+        if(cancelled){if(result.ownsUrl&&result.url)URL.revokeObjectURL(result.url);return;}
+        outputUrl=result.ownsUrl?result.url||:"";setPreview(result);
       }catch(error){if(!cancelled)setPreviewError(error?.message||"Preview unavailable.");}
     })();
     return()=>{cancelled=true;if(outputUrl)URL.revokeObjectURL(outputUrl);};
@@ -387,7 +417,7 @@ export default function CreateStudioSteps({
       </div>
       <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
       <input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
-      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p><p>Re-encoding images removes EXIF metadata, including GPS location.</p>{mediaFileErrors.map(row=><small key={row.id}>{row.name}: {row.message}</small>)}</div>
+      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p><p>Original photos are uploaded without re-encoding. Embedded EXIF metadata, including GPS location if present, is retained.</p>{mediaFileErrors.map(row=><small key={row.id}>{row.name}: {row.message}</small>)}</div>
       <footer className="nd-create-dialog-footer nd-studio-step-footer"><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next</button></footer>
     </>:null}
 
