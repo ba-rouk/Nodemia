@@ -1250,21 +1250,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const timer=window.setTimeout(()=>saveCreateDraft(storageAccountId,createDraft).catch(error=>console.warn("Create draft autosave failed:",error)),500);
     return()=>window.clearTimeout(timer);
   },[createDraft,createDraftReady,storageAccountId]);
-  useEffect(()=>{
-    if(!createDraftReady)return;
-    setCreateDraft(current=>{
-      const known=new Map();
-      (current.items||[]).forEach(item=>{known.set(String(item.id),item);known.set(String(item.mediaRef||item.id),item);});
-      const items=selectedMedia.map(id=>{
-        const previous=known.get(String(id));if(previous)return previous;
-        const media=mediaItems.find(row=>String(row.id)===String(id));
-        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
-      }).filter(Boolean);
-      const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
-      if(same)return current;
-      return {...current,items,updatedAt:Date.now()};
-    });
-  },[selectedMedia,mediaItems,createType,createDraftReady]);
 
   useEffect(()=>{saveScheduledPosts(storageAccountId,scheduledPosts);},[scheduledPosts,storageAccountId]);
   useEffect(()=>{saveHiddenPostIds(storageAccountId,hiddenPostIds);},[hiddenPostIds,storageAccountId]);
@@ -1303,7 +1288,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    setCreateDraft(current=>{
+      const known=new Map();
+      (current.items||[]).forEach(item=>{known.set(String(item.id),item);known.set(String(item.mediaRef||item.id),item);});
+      const items=selectedMedia.map(id=>{
+        const previous=known.get(String(id));if(previous)return previous;
+        const media=mediaItems.find(row=>String(row.id)===String(id));
+        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
+      }).filter(Boolean);
+      const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
+      if(same)return current;
+      return {...current,items,updatedAt:Date.now()};
+    });
+  },[selectedMedia,mediaItems,createType,createDraftReady]);
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set());
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false};
+    setCreateDraft(current=>JSON.stringify(current.details||{})===JSON.stringify(details)?current:{...current,details,updatedAt:Date.now()});
+  },[createDraftReady,createType,createCaption,createTitle,createLocation,createPrice,createStock,createAudience,createAiLabel,createOptions]);
   useEffect(()=>{
     if(typeof window==="undefined")return;
     const audit=()=>auditMediaStorage();
@@ -1606,7 +1611,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType("story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
+    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
     setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
     if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
   }
@@ -1690,7 +1695,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function beginCreateFlow(format="post"){
     const normalized=format==="ordinary"?"post":format;
     setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
-    setCreateType(normalized==="post"?"ordinary":normalized);
+    setCreateType("ordinary");
     setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
     if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
   }
@@ -2718,7 +2723,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
     if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
-    if(createType==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
+    if(createDraft.format==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
     if(createDraft.format==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
     if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
     if(config.priceRequired&&(!createPrice.trim()||!Number.isFinite(Number(createPrice))||Number(createPrice)<=0))errors.price="Enter a valid price in RWF.";
