@@ -3855,8 +3855,6 @@ function revokeLocalPreview(mediaId){
           fit:"contain"
         }))
       }:{})
-    };
-
       };
       console.info("[Create Submit] post object built",post.id,Array.isArray(post.mediaItems)?post.mediaItems.length:0);
       destinationSnapshot=[...createShareDestinations];
