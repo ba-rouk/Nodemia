@@ -1454,11 +1454,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{
     if(!user?.id)return;
     const metadata=user.user_metadata||{};
-    let storedName="",storedHandle="",storedPhotoId="";
+    let storedName="",storedHandle="";
     try{
       storedName=window.localStorage.getItem("nodemia.profileName")||"";
       storedHandle=window.localStorage.getItem("nodemia.handle")||"";
-      storedPhotoId=window.localStorage.getItem("nodemia.profilePhotoId")||"";
     }catch(error){}
     const nextName=storedName||metadata.full_name||metadata.name||"";
     const nextHandle=storedHandle||metadata.username||user.email?.split("@")[0]||"";
