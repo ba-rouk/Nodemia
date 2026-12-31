@@ -468,7 +468,12 @@ try {
   await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
   await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
   await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
-  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" }).click();
+  const productKind = page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" });
+  if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
+  await page.getByRole("button", { name: "Switch to a business profile" }).click();
+  await page.getByRole("button", { name: /Mossgrove Studio · Business/ }).click();
+  if (await productKind.isDisabled()) throw new Error("Product kind should unlock after switching to a business profile.");
+  await productKind.click();
   if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Price" }).isVisible())) {
     throw new Error("Product creation does not show its price field.");
   }
