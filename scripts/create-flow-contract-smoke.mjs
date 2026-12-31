@@ -74,7 +74,7 @@ assert.match(worker, /OffscreenCanvas/);
 assert.match(worker, /image\/webp/);
 assert.match(worker, /image\/jpeg/);
 assert.match(worker, /quality/);
-assert.match(compression, /output\.size >= file\.size/);
+assert.match(compression, /blob\.size >= file\.size/);
 assert.match(compression, /blob: file/);
 assert.match(storage, /async function callMediaMutation\(action, payload = \{\}, \{ requestId: suppliedRequestId = "", signal \} = \{\}\)/);
 assert.match(storage, /signal: signal \|\| AbortSignal\.timeout\(120000\)/);
