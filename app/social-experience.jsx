@@ -2505,16 +2505,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const sha256=await sha256Blob(file);
           const id=await makeMediaId(ownerId,sha256);
           const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
-          const dimensions=await inspectImageDimensions(file);
           storedObjects=[{key:originalKey,blob:file,contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}];
           metadata={
             id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
-            width:dimensions.width,height:dimensions.height,bytesOriginal:file.size,
+            width:0,height:0,bytesOriginal:file.size,
             bytesStored:file.size,sha256,
             variants:[
-              {name:"original",key:originalKey,mime:file.type,width:dimensions.width,height:dimensions.height,bytes:file.size},
-              {name:"feed",key:originalKey,mime:file.type,width:dimensions.width,height:dimensions.height,bytes:file.size},
-              {name:"thumb",key:originalKey,mime:file.type,width:dimensions.width,height:dimensions.height,bytes:file.size}
+              {name:"original",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
+              {name:"feed",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
+              {name:"thumb",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size}
             ],
             posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
           };
