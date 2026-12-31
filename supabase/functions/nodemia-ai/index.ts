@@ -455,6 +455,62 @@ async function callGroq(apiKey: string, model: string, messages: any[], timeoutM
   return { reply, proposalCall: proposalCallResult, provider: "groq", model };
 }
 
+
+async function checkGroqProvider(apiKey: string, model: string) {
+  if (!apiKey) return { configured: false, reachable: false, modelAvailable: false };
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+      signal: AbortSignal.timeout(7000),
+    });
+    const payload = await response.json().catch(() => ({}));
+    const models = Array.isArray(payload?.data) ? payload.data : [];
+    return {
+      configured: true,
+      reachable: response.ok,
+      modelAvailable: response.ok && models.some((item: any) => String(item?.id || "") === model),
+      statusCode: response.ok ? 200 : response.status,
+      errorCode: response.ok ? "" : String(payload?.error?.code || payload?.error?.type || "provider_error").slice(0, 80),
+    };
+  } catch (error) {
+    return {
+      configured: true,
+      reachable: false,
+      modelAvailable: false,
+      errorCode: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network_error",
+    };
+  }
+}
+
+async function checkGeminiProvider(apiKey: string, model: string) {
+  if (!apiKey) return { configured: false, reachable: false, modelAvailable: false };
+  try {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+      headers: { "x-goog-api-key": apiKey, Accept: "application/json" },
+      signal: AbortSignal.timeout(7000),
+    });
+    const payload = await response.json().catch(() => ({}));
+    const models = Array.isArray(payload?.models) ? payload.models : [];
+    const expected = model.startsWith("models/") ? model : "models/" + model;
+    return {
+      configured: true,
+      reachable: response.ok,
+      modelAvailable: response.ok && models.some((item: any) => String(item?.name || "") === expected
+        && Array.isArray(item?.supportedGenerationMethods)
+        && item.supportedGenerationMethods.includes("generateContent")),
+      statusCode: response.ok ? 200 : response.status,
+      errorCode: response.ok ? "" : String(payload?.error?.status || payload?.error?.code || "provider_error").slice(0, 80),
+    };
+  } catch (error) {
+    return {
+      configured: true,
+      reachable: false,
+      modelAvailable: false,
+      errorCode: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network_error",
+    };
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST for assistant messages." }, 405);
@@ -482,6 +538,44 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     requestBody = body;
     const serviceRoleKey = getServiceRoleCredential();
+    if (body?.action === "health") {
+      const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
+      const groqKey = String(Deno.env.get("GROQ_API_KEY") || "").trim();
+      const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash").trim();
+      const geminiFallbackModel = String(Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite").trim();
+      const groqModel = String(Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b").trim();
+      const requestedProvider = body?.provider === "groq" ? "groq" : "gemini";
+      const checks = await Promise.all([
+        checkGroqProvider(groqKey, groqModel),
+        checkGeminiProvider(geminiKey, geminiModel),
+        checkGeminiProvider(geminiKey, geminiFallbackModel),
+      ]);
+      const providers = {
+        groq: checks[0],
+        gemini: checks[1],
+        geminiFallback: checks[2],
+      };
+      const ordered = requestedProvider === "groq"
+        ? [providers.groq, providers.gemini, providers.geminiFallback]
+        : [providers.gemini, providers.geminiFallback, providers.groq];
+      const ready = ordered.some(item => item.configured && item.reachable && item.modelAvailable);
+      console.info("[Nodemia AI] Health check:", {
+        requestedProvider,
+        groqConfigured: !!groqKey,
+        geminiConfigured: !!geminiKey,
+        ready,
+        groqReachable: providers.groq.reachable,
+        groqModelAvailable: providers.groq.modelAvailable,
+        geminiReachable: providers.gemini.reachable,
+        geminiModelAvailable: providers.gemini.modelAvailable,
+        geminiFallbackModelAvailable: providers.geminiFallback.modelAvailable,
+      });
+      return json({
+        ready,
+        requestedProvider,
+        providers,
+      }, ready ? 200 : 503);
+    }
     if (body?.action === "history") {
       if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
       const history = await directHistory(supabaseUrl, serviceRoleKey, user.id, String(body?.conversationId || ""));
