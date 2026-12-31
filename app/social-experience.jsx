@@ -3410,11 +3410,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
           </div>}
           <div className="nd-reel-rail">
-            <button type="button" onClick={()=>activeReel?toggleLike(activeReel):notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>{activeReel?activeReel.likes||"0":"223K"}</b></button>
-            <button type="button" onClick={()=>activeReel?openPostComments(activeReel):openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>{activeReel?activeReel.comments||"0":"531"}</b></button>
-            <button type="button" onClick={()=>activeReel?openShare(activeReel):notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
-            <button type="button" onClick={()=>activeReel?openShare(activeReel):openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
-            <button type="button" onClick={()=>activeReel?toggleSaved(activeReel):notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" onClick={()=>activeReel?toggleLike(activeReel.id):notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>{activeReel?activeReel.likes||"0":"223K"}</b></button>
+            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>{activeReel?activeReel.comments||"0":"531"}</b></button>
+            <button type="button" onClick={()=>activeReel?notify("Reel reposted."):notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
+            <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
+            <button type="button" onClick={()=>activeReel?savePost(activeReel):notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
             <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu(activeReel||{...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
           </div>
         </div>
