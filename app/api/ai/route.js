@@ -22,7 +22,7 @@ export async function POST(request) {
 
   try {
     await requireUser(request, "ai.chat", 12, 60);
-    const body = await jsonBody(request, 24 * 1024);
+    const body = await jsonBody(request, 64 * 1024);
     const messages = normalizeAiMessages(body.messages);
     const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
     if (!apiKey) {
