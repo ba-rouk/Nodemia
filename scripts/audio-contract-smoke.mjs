@@ -30,6 +30,8 @@ const checks = [
   ["picker requires upload rights confirmation", studio.includes("I have the right to use this audio")],
   ["trim clip length is constrained by media duration", studio.includes("Math.min(clipSec,maxDuration)") && studio.includes("function cycleClip")],
   ["audio is integrated into story and post viewers", social.includes("StoryVideoAudioBridge") && social.includes("AudioImagePlayer") && social.includes("syncAudioWithVideo")],
+  ["published reels use the shared media and audio player", social.includes("<Media post={activeReel}") && social.includes("function Reels(){")],
+  ["own original video audio follows the reuse preference", social.includes("if(audioReuseAllowed)for(const item of mediaItems)")],
   ["audio sheet has immersive token-based styling and 44 px controls", css.includes(".nd-audio-sheet{position:fixed") && css.includes("height:44px") && css.includes("background:var(--studio-bg)")],
 ];
 

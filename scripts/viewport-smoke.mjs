@@ -94,6 +94,11 @@ await context.addInitScript(({ savedSession }) => {
 }, { savedSession: session });
 
 const page = await context.newPage();
+await context.route("https://build-check.supabase.co/rest/v1/profiles**", route => route.fulfill({
+  status: 200,
+  contentType: "application/json",
+  body: "[]"
+}));
 const failures = [];
 page.on("pageerror", error => failures.push("pageerror: " + error.stack));
 page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
