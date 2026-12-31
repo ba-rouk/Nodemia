@@ -61,4 +61,34 @@ assert.equal(hasExplicitPostPriceContext(["soft morning light","portrait in a ga
 assert.equal(hasExplicitPostPriceContext(["A handmade lamp for RWF 24,000"]),true);
 assert.equal(hasExplicitPostPriceContext(["Tickets cost EUR 10"]),true);
 assert.equal(hasExplicitPostPriceContext(["#music","original audio"]),false);
-process.stdout.write("AI agent and post classifier contract smoke passed.\n");
+
+const migration = read("supabase/migrations/20261231180000_nodemia_ai.sql");
+assert.match(route,/export async function GET/);
+assert.match(route,/export async function POST/);
+assert.match(route,/requireUser\\(request, "ai\\.chat", 12, 60\\)/);
+assert.match(route,/requireUser\\(request, "ai\\.history", 30, 60\\)/);
+assert.match(route,/jsonBody\\(request, 64 \\* 1024\\)/);
+assert.match(route,/clientMessageId/);
+assert.match(route,/reply_to_message_id/);
+assert.match(route,/normalizeAiProposal/);
+assert.match(route,/AI_PROPOSAL_TOOLS/);
+assert.match(route,/ai_usage_events/);
+assert.match(route,/store: false/);
+assert.match(agent,/propose_post_draft/);
+assert.match(agent,/propose_feed_preferences/);
+assert.match(agent,/propose_profile_copy/);
+assert.match(agent,/calling one does not apply the proposal/);
+assert.match(migration,/create table if not exists public\\.ai_conversations/);
+assert.match(migration,/create table if not exists public\\.ai_messages/);
+assert.match(migration,/create table if not exists public\\.ai_usage_events/);
+assert.match(migration,/enable row level security/);
+assert.match(migration,/owner_id = auth\\.uid\\(\\)/);
+assert.match(migration,/ai_messages_one_assistant_reply_idx/);
+assert.match(app,/assistantConversationId/);
+assert.match(app,/restoreAssistantConversation/);
+assert.match(app,/nodemia\\.ai\\.active/);
+assert.match(app,/Review proposal/);
+assert.match(app,/retryPrompt/);
+assert.match(app,/action:"ai-proposal"/);
+
+process.stdout.write("AI agent, persistent conversation, proposal and classifier contract smoke passed.\\n");
