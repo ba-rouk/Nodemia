@@ -2670,7 +2670,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           uploadBlob=source;
           note="Image compression failed; the original file will be uploaded. "+String(error?.message||"").slice(0,120);
         }
-        if(uploadBlob!==source&&!/^(?:image\/gif|image\/svg\+xml)$/i.test(String(source.type||""))){
+        if(!/^(?:image\/gif|image\/svg\+xml)$/i.test(String(source.type||""))){
           const editRow=(createDraft.items||[]).find(row=>String(row.id)===localId||String(row.mediaRef)===localId);
           const hasEdit=editRow?.edit&&(
             Number(editRow.edit.rotate)||editRow.edit.flipX||
@@ -2692,6 +2692,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               if(edited?.blob instanceof Blob&&edited.blob.size<=source.size){
                 uploadBlob=edited.blob;
                 dimensions={width:Number(edited.width)||dimensions.width,height:Number(edited.height)||dimensions.height};
+              }else if(edited?.blob instanceof Blob){
+                note=(note?note+" ":"")+"Edited export exceeded the original size; the original/compressed file was kept.";
               }
               if(edited?.url)URL.revokeObjectURL(edited.url);
             }catch(error){
