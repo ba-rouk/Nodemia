@@ -2558,7 +2558,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             console.warn("Could not clean up a failed media upload:",cleanupError);
           })));
         }
-        const rawError=String(error?.message||"").replace(/\\s+/g," ").trim().slice(0,180);
+        const rawError=String(error?.message||"").replace(/\s+/g," ").trim().slice(0,180);
         console.error("[Nodemia media] Upload failed:",{
           stage:uploadStage,
           name:String(error?.name||"Error").slice(0,60),
