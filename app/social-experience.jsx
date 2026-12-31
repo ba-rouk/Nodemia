@@ -2451,7 +2451,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const editRow=(createDraft.items||[]).find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id));const edit=editRow?.edit||null;
           const changed=!!(edit&&(Number(edit.rotate)||edit.flipX||(edit.crop&&((edit.crop.ratio&&edit.crop.ratio!=='original')||Number(edit.crop.x)||Number(edit.crop.y)||Number(edit.crop.w)!==1||Number(edit.crop.h)!==1))||(edit.filter&&edit.filter.id!=='original')||(edit.adjust&&Object.values(edit.adjust).some(value=>Number(value)!==0)));
           if(changed&&!/image\/(gif|svg\+xml)/i.test(source.type||'')){try{const rendered=await renderEdited({...item,edit},{mode:'upload',blob:source});if(rendered?.blob instanceof Blob)uploadBlob=rendered.blob;if(rendered?.url)URL.revokeObjectURL(rendered.url);}catch(error){if(signal?.aborted)throw error;throw new Error('Edited image could not be rendered: '+(error?.message||'unsupported image format'));}}
-          let compressed;try{compressed=await compressImageOnDevice(uploadBlob,{maxEdge:2048,quality:0.8,signal,onProgress:value=>progress({stage:'compressing',percent:Math.max(1,Math.min(35,Math.round(value*0.35)))})});uploadBlob=compressed.blob||uploadBlob;}catch(error){if(signal?.aborted||error?.name==='AbortError')throw error;progress({stage:'compressing',percent:35,message:'Compression failed; keeping the original file.'});}
+          if(/image\\/(gif|svg\\+xml)/i.test(source.type||'')){uploadBlob=source;progress({stage:'compressing',percent:35,message:'This format is kept original to preserve its content.'});}
+          else{let compressed;try{compressed=await compressImageOnDevice(uploadBlob,{maxEdge:2048,quality:0.8,signal,onProgress:value=>progress({stage:'compressing',percent:Math.max(1,Math.min(35,Math.round(value*0.35)))})});uploadBlob=compressed.blob||uploadBlob;}catch(error){if(signal?.aborted||error?.name==='AbortError')throw error;progress({stage:'compressing',percent:35,message:'Compression failed; keeping the original file.'});}}
           try{
             const fileForVariants=new File([uploadBlob],item.name||'upload-image',{type:uploadBlob.type||source.type||'image/jpeg',lastModified:Date.now()});
             prepared=await createImageVariants(fileForVariants,{ownerId,quality:'standard'});
@@ -2503,10 +2504,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!files.length)return;
     if(start){
       const format=start.format==='ordinary'?'post':(start.format||'post');
+      for(const oldItem of mediaItems.filter(row=>row.status==='local'||String(row.id||'').startsWith('local-draft-'))){
+        if(oldItem.url?.startsWith('blob:'))URL.revokeObjectURL(oldItem.url);
+        if(oldItem.thumb?.startsWith('blob:')&&oldItem.thumb!==oldItem.url)URL.revokeObjectURL(oldItem.thumb);
+        const oldId=oldItem.localDraftId||oldItem.id;
+        deleteCreateDraftBlob(storageAccountId,oldId).catch(()=>{});
+        deleteCreateDraftBlob(storageAccountId,oldId+':poster').catch(()=>{});
+      }
+      setMediaItems(rows=>rows.filter(row=>row.status!=='local'&&!String(row.id||'').startsWith('local-draft-')));
       setStoryAddMode(!!start.story);setStoryAddOrigin(start.origin||'home');setStoryDialog('');
       setAddStoryToMood(!!start.story?false:true);setSelectedMedia([]);setCreateCaption('');setCreateTitle('');
       setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});selectedUploadKeysRef.current.clear();
-      setCreateType('ordinary');setCreateDraft(createEmptyDraft(format,false));setCreateUploadStarted(false);
+      setCreateType('ordinary');setCreateDraft(createEmptyDraft(format));setCreateUploadStarted(false);
       setEditingPostId('');setEditingDraftId('');setEditingPostMedia(null);setCreateShareDestinations([]);
       setCreateTags([]);setCreateSong({title:'',url:''});setCreatePoll({question:'',options:['',''],duration:'1 day'});setCreatePrompt('');
       setCreateVariants('');setCreateAmenities(['Wi-Fi','Breakfast','Lake view']);setCreateEventDate('');setCreateTicketPrice('');
@@ -4443,9 +4452,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       };
       return <div className="nd-page nd-create-details-page nd-story-create-details" data-create-format={createDraft.format}>
         <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")} onAction={closeCreate} action="Close"/>
-        {previewMedia.length?<section className="nd-create-settings-preview" aria-label="Selected story media"><div><b>Selected media</b><small>{previewMedia.length} item{previewMedia.length===1?"":"s"}</small></div><div className="nd-create-settings-preview-strip">{previewMedia.map((item,index)=><div key={item.id||index}>{String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb||undefined} muted playsInline/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}</div>)}</div></section>:null}
+        {previewMedia.length?<section className="nd-create-settings-preview" aria-label="Selected story media"><div><b>Selected media</b><small>{previewMedia.length} item{previewMedia.length===1?"":"s"}</small></div><div className="nd-create-settings-preview-strip">{previewMedia.map((item,index)=><div key={item.id||index}>{String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb||undefined} muted playsInline preload="none"/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}</div>)}</div></section>:null}
         {mediaUploadProgressView()}
-        {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-compression-note">Video transcoding is not enabled in this browser. The original video will upload as selected; maximum size is 50 MB per video.</p>:null}
+        {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-compression-note">Video transcoding is not enabled in this browser. Export to 720p–1080p on your device before selecting for a smaller upload; original videos are limited to 50 MB.</p>:null}
         <section className="nd-story-details-options">
           <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
           <div className="nd-setting-row"><div><b>Allow replies</b><small>Let people reply to your story.</small></div><Toggle checked={createOptions.commentsOn!==false} onChange={value=>setCreateOptions(current=>({...current,commentsOn:value}))}/></div>
