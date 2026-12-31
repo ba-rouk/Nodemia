@@ -80,7 +80,7 @@ assert.match(storage, /async function callMediaMutation\(action, payload = \{\},
 assert.match(storage, /createRequestAbortContext\(signal, 120000\)/);
 assert.match(storage, /signal: abortContext\.signal/);
 assert.match(storage, /clearTimeout\(timeoutId\)/);
-assert.match(storage, /signal: signal \|\| AbortSignal\.timeout\(120000\)/);
+assert.match(storage, /The media request timed out/);
 assert.match(storage, /export async function reserveMediaRecord/);
 assert.match(storage, /export async function putMediaRecord/);
 
