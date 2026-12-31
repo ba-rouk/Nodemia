@@ -2474,7 +2474,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setCreateDraft(current=>({...current,items:(current.items||[]).map(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id)?{...row,id:saved.id,mediaRef:saved.id,kind:saved.kind,width:saved.width,height:saved.height,durationSec:saved.duration||0}:row),updatedAt:Date.now()}));
         if(item.url?.startsWith('blob:'))URL.revokeObjectURL(item.url);if(item.thumb?.startsWith('blob:')&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
         await deleteCreateDraftBlob(storageAccountId,item.localDraftId||item.id).catch(()=>{});await deleteCreateDraftBlob(storageAccountId,(item.localDraftId||item.id)+':poster').catch(()=>{});
-        progress({stage:'done',percent:100,compressedBytes:metadata.bytesStored||0,message:'Done'});
+        progress({stage:'done',percent:100,compressedBytes:isImage?uploadBlob.size:source.size,storedBytes:metadata.bytesStored||0,message:'Done'});
       }catch(error){
         if(reservationStarted&&reservedId&&!signal?.aborted){try{await failMediaUpload(reservedId,error?.message||'Media upload failed.');}catch(cleanupError){}}if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
         const cancelled=signal?.aborted||error?.name==='AbortError',message=cancelled?'Upload cancelled.':String(error?.message||'Media upload failed.').slice(0,200);progress({stage:cancelled?'cancelled':'error',error:message,message:'Request '+shortId,requestId:shortId});
@@ -3400,7 +3400,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(createPublishLockRef.current)return;
     createPublishLockRef.current=true;
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
-    const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
+    let selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
     if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
@@ -3418,6 +3418,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     setCreateErrors({});
     setCreateSaveBusy(true);
+    setCreateUploadStarted(true);
+    if(selected.some(item=>item.status==="local"||item.status==="failed"||!item.mediaId)){
+      const controller=new AbortController();
+      createUploadControllerRef.current=controller;
+      const uploaded=await uploadStagedMedia(selected,controller.signal);
+      createUploadControllerRef.current=null;
+      if(!uploaded){
+        setCreateUploadStarted(false);setCreateSaveBusy(false);createPublishLockRef.current=false;return;
+      }
+      selected=uploaded;
+    }
+    setCreateUploadStarted(false);
     const media=selected[0]||editingPostMedia||null;
     if(createDraft.format==="story"){
       const storyMedia=selected.length?selected:[media].filter(Boolean);
@@ -3429,7 +3441,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(addStoryToMood){const ids=storyMedia.map(item=>item.id);setMoodMediaIds(rows=>Array.from(new Set([...rows,...ids])));const boardId=moodBoards[0]?.id;if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:Array.from(new Set([...(rows[boardId]||[]),...ids]))}));}
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,...storyItems]:[...userStories,...storyItems];
       if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
-      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
+      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);setCreateUploadStarted(false);setMediaUploadProgress({});createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
     }
     const now=Date.now();
     const idempotencyKey=String(editingPostId||createDraft.id);
@@ -3511,7 +3523,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
       notify("Your post is now on Home and your profile.");
     }
-    setSelectedMedia([]);setEditingPostMedia(null);setCreateDraft(createEmptyDraft());setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSelectedMedia([]);setEditingPostMedia(null);setCreateDraft(createEmptyDraft());setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);setCreateUploadStarted(false);setMediaUploadProgress({});
     setSheet(null);
     createPublishLockRef.current=false;
     clearCreateDraft(storageAccountId).catch(()=>{});
