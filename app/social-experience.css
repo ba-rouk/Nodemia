@@ -4595,3 +4595,5 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 /* Business-only post kinds remain locked on individual accounts. */
 .nd-create-type-chips .nd-chip.is-locked{opacity:.55;cursor:not-allowed}
 .nd-create-business-lock{min-height:40px;padding:0 12px;border:1px solid var(--nd-divider);border-radius:999px;background:var(--nd-surface);color:var(--nd-text-primary);font-weight:650}
+
+.nd-audio-playhead{position:relative;flex:1;height:2px;margin:0 12px;border-radius:999px;background:var(--studio-muted)}.nd-audio-playhead i{position:absolute;top:50%;width:8px;height:8px;border-radius:50%;background:var(--studio-text);transform:translate(-50%,-50%)}
