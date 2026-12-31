@@ -22,7 +22,12 @@ await context.route("**/api/profiles/content", async route => {
 
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
-const failures=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
+const failures=[];
+const createUploadRequests=[];
+page.on('request',request=>{
+  if(request.url().includes('/api/media')||request.url().includes('/storage/v1/object/'))createUploadRequests.push(request.url());
+});
+page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
 page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
@@ -67,11 +72,19 @@ try{
     await nativePicker.waitFor({state:'attached',timeout:5000});
     const pickerConfig=await nativePicker.evaluate(input=>({accept:input.accept,multiple:input.multiple}));
     if(pickerConfig.accept!=="image/*,video/*"||!pickerConfig.multiple)throw new Error('Native multi-file picker configuration is incorrect: '+JSON.stringify(pickerConfig));
-    await nativePicker.setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
+    await nativePicker.evaluate(input=>input.dispatchEvent(new Event('cancel')));
+    await page.waitForTimeout(50);
+    if(!page.url().includes('#/home')||await page.locator('.nd-create-flow--edit').count())throw new Error('Cancelling the native picker must leave the origin page unchanged.');
+    if(createUploadRequests.length)throw new Error('Picker cancel triggered media upload network activity.');
+    await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();
+    const reopenedPicker=page.locator('input[type="file"]').last();
+    await reopenedPicker.setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
     await page.waitForSelector('.nd-create-flow--edit',{timeout:8000});
     await page.waitForSelector('.nd-studio-canvas');
+    if(createUploadRequests.length)throw new Error('Picking media triggered media upload network activity.');
     await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
+    if(createUploadRequests.length)throw new Error('Opening settings triggered media upload network activity.');
   }
   async function startProduct(title,price){
     await prepareCreateDetails();
