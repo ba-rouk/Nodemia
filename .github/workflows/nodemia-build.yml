@@ -71,3 +71,7 @@ jobs:
 
       - name: Check calls contracts
         run: npm run test:calls
+      - name: Check Nodemia AI contracts
+        run: npm run test:ai
+      - name: Check platform hardening contracts
+        run: npm run test:hardening
