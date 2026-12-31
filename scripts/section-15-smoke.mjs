@@ -9,6 +9,7 @@ const context=await browser.newContext({viewport:{width:1280,height:800}});
 await context.addInitScript(({session})=>{localStorage.setItem('sb-build-check-auth-token',JSON.stringify(session));localStorage.setItem('nodemia.shell','desktop');if(!localStorage.getItem('nodemia.appearance'))localStorage.setItem('nodemia.appearance','light');},{session});
 const page=await context.newPage();
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
 const failures=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
