@@ -15,6 +15,11 @@ const publishMigration = read("supabase/migrations/20261231150000_publish_sites.
 const social = read("app/social-experience.jsx");
 const styles = read("app/social-experience.css");
 const flags = read("app/api/health/route.js");
+const mediaStorage = read("lib/media/client-storage.js");
+const mockData = read("lib/mock-data.js");
+const profileApi = read("app/api/profiles/[username]/route.js");
+const profileDirectoryApi = read("app/api/profiles/route.js");
+const profileUi = read("app/social-experience.jsx");
 const callRoutes = [
   "app/api/calls/route.js",
   "app/api/calls/[callId]/route.js",
@@ -28,6 +33,11 @@ const checks = [
   ["call start serializes participant conflicts", callMigration.includes("pg_advisory_xact_lock")],
   ["call signaling validates SDP and ICE payload limits", calls.includes("sdp.length>24000") && calls.includes("candidate.length>2048")],
   ["TURN credentials are fetched from Metered only on the server", calls.includes("METERED_TURN_API_KEY") && calls.includes("/api/v1/turn/credentials") && !social.includes("METERED_TURN_API_KEY")],
+  ["media uploads retry transient network failures and use resumable fallback", mediaStorage.includes("retryNetworkRequest") && mediaStorage.includes("isTransientNetworkFailure") && mediaStorage.includes("uploadWithTus(normalized, body")],
+  ["media picker hides raw fetch errors", profileUi.includes('"Failed to upload media."') && !profileUi.includes('error?.message||"Can\'t read this file"')],
+  ["profile endpoints authenticate viewers and look up real accounts", profileApi.includes('requireUser(request,"profiles.read"') && profileApi.includes("getUserById") && profileDirectoryApi.includes('requireUser(request,"profiles.search"')],
+  ["seeded demo profiles, posts, chats and products are removed", mockData.includes("export const PEOPLE = [];") && mockData.includes("export const POSTS = [];") && mockData.includes("export const CHATS = [];") && mockData.includes("export const PRODUCTS = [];")],
+  ["visitor profiles use owner-equivalent sections without exposing saved posts", profileUi.includes('["Posts","Reels","Saved","Products"]') && profileUi.includes('Saved posts are private to this account.')],
   ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
   ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
