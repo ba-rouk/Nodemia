@@ -83,7 +83,25 @@ try{
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Share',exact:true}).click();
     const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-head-overlay .nd-post-who strong', {hasText:'Section 15 Tester'})}).first();
-    await card.waitFor({state:'visible',timeout:12000});
+    try {
+      await card.waitFor({state:'visible',timeout:12000});
+    } catch (error) {
+      const state = await page.evaluate(() => ({
+        url: location.href,
+        posts: [...document.querySelectorAll('.nd-post-card')].map(node => ({
+          id: node.getAttribute('data-post-id'),
+          author: node.querySelector('.nd-post-head-overlay .nd-post-who strong')?.textContent?.trim() || '',
+          text: (node.innerText || '').slice(0, 220)
+        })),
+        dialogs: [...document.querySelectorAll('#overlay-root [role="dialog"]')].map(node => (node.innerText || '').slice(0, 500)),
+        notices: [...document.querySelectorAll('[role="status"], .nd-toast')].map(node => (node.textContent || '').trim()).filter(Boolean),
+        accountType: localStorage.getItem('nodemia.accountType'),
+        profileName: localStorage.getItem('nodemia.profileName'),
+        storageBuckets: Object.keys(localStorage).filter(key=>key.startsWith('nodemia.social-store.v1:')).map(key=>({key,value:localStorage.getItem(key)?.slice(0,1400)})),
+        feed: document.querySelector('.nd-home-feed-column')?.innerText.slice(0,1000) || ''
+      }));
+      throw new Error('Shared product post did not appear: ' + JSON.stringify(state) + ' | ' + error.message + ' | browser errors: ' + JSON.stringify(failures));
+    }
     const id=await card.getAttribute('data-post-id');
     if(!(await card.locator('.nd-post-media-detail').isVisible())||await card.locator('.nd-product-details-below').count())throw new Error('Business post must show only title and price on media.');
     await card.getByRole('button',{name:'Details',exact:true}).click();

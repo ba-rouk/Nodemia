@@ -4653,3 +4653,26 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-call-layer button:focus-visible,.nd-call-incoming button:focus-visible{outline:2px solid var(--studio-text);outline-offset:3px}
 @media(max-width:520px){.nd-call-layer{padding:0}.nd-call-stage{width:100%;height:100%;min-height:0;border:0;border-radius:0}.nd-call-controls{gap:7px;padding:12px 8px calc(14px + env(safe-area-inset-bottom))}.nd-call-controls button{min-width:0;flex:1;padding:7px 5px}.nd-call-avatar{width:88px;height:88px}}
 @media(prefers-reduced-motion:reduce){.nd-call-layer *,.nd-call-incoming-backdrop *{animation:none!important;transition:none!important}}
+
+
+/* nodemia AI post-kind suggestion: shown only after an explicit confidence threshold. */
+.nd-create-ai-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 14px;padding:11px 13px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);color:var(--text)}
+.nd-create-ai-suggestion>span{font-weight:750}
+.nd-create-ai-suggestion>small{flex:1 1 100%;color:var(--text-muted);line-height:1.4}
+.nd-create-ai-suggestion>div{display:flex;gap:8px;margin-left:auto}
+.nd-create-ai-suggestion button{min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:999px;background:var(--primary);color:var(--on-primary);font-weight:700}
+.nd-create-ai-suggestion button:last-child{background:transparent;color:var(--text)}
+.nd-create-ai-suggestion button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.nd-create-ai-suggestion *{animation:none!important;transition:none!important}}
+
+/* Persistent AI chat history and human-reviewed proposal affordances. */
+.nd-assistant-recent-chats{display:grid;gap:6px;padding:8px 10px 12px;border-bottom:1px solid var(--border)}
+.nd-assistant-recent-chats>b{padding:4px 6px;color:var(--text-muted);font-size:12px;font-weight:750}
+.nd-assistant-recent-chats>button{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-assistant-page-proposal{display:grid;gap:7px;margin:12px 0 4px;padding:12px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2)}
+.nd-assistant-page-proposal>b{font-size:12px;letter-spacing:.02em}
+.nd-assistant-page-proposal>p{margin:0;color:var(--text-muted);font-size:13px;overflow-wrap:anywhere}
+.nd-assistant-page-proposal>button,.nd-assistant-page-retry{min-height:44px;padding:9px 14px;border:1px solid var(--border);border-radius:999px;background:var(--primary);color:var(--on-primary);font-weight:750}
+.nd-assistant-page-retry{margin-top:8px;background:transparent;color:var(--text)}
+.nd-assistant-page-proposal button:focus-visible,.nd-assistant-page-retry:focus-visible,.nd-assistant-recent-chats button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.nd-assistant-page-proposal *,.nd-assistant-page-retry,.nd-assistant-recent-chats *{animation:none!important;transition:none!important}}
