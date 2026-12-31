@@ -2105,10 +2105,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(storyVideoRef.current)storyVideoRef.current.muted=next;
   }
   function startStoryPicker(origin="home"){
-    setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
-    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
+    setStoryMenuOpen(false);setStoryDialog("");
+    beginCreateFlow("story",{story:true,origin});
   }
   function closeStoryMenu(restoreFocus=true){
     setStoryMenuOpen(false);
@@ -2187,16 +2185,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-  function beginCreateFlow(format="post"){
+  function beginCreateFlow(format="post",options={}){
     const normalized=format==="ordinary"?"post":format;
-    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
-    setCreateType("ordinary");
-    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+    createPendingStartRef.current={format:normalized,story:!!options.story||normalized==="story",origin:options.origin||"home"};
+    const input=createPickerInputRef.current;
+    if(input){input.value="";input.click();}
   }
   function changeCreateFlowStep(nextStep){
     setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
-    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+    go(nextStep==="details"?"/create/details":"/create/edit");
+  }
+  function removeStagedMedia(mediaId){
+    const item=mediaItems.find(row=>String(row.id)===String(mediaId));
+    if(item?.url?.startsWith("blob:"))URL.revokeObjectURL(item.url);
+    if(item?.thumb?.startsWith("blob:")&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
+    const localId=item?.localDraftId||item?.id;
+    if(localId){deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});deleteCreateDraftBlob(storageAccountId,localId+":poster").catch(()=>{});}
+    if(item?.sourceFile){selectedUploadKeysRef.current.delete([String(item.sourceFile.name||""),Number(item.sourceFile.size)||0,Number(item.sourceFile.lastModified)||0].join(":"));}
+    setSelectedMedia(rows=>rows.filter(id=>String(id)!==String(mediaId)));
+    setMediaItems(rows=>rows.filter(row=>String(row.id)!==String(mediaId)));
+    setCreateDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==String(mediaId)&&String(row.mediaRef)!==String(mediaId)),updatedAt:Date.now()}));
   }
 
     function openAssistant(){
