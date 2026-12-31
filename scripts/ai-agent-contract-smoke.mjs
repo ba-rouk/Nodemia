@@ -28,7 +28,7 @@ assert.match(SYSTEM_INSTRUCTIONS, /You have no tools/);
 assert.match(SYSTEM_INSTRUCTIONS, /Never publish posts or websites/);
 assert.match(route, /FEATURE_AI_AGENT/);
 assert.match(route, /requireUser\(request, "ai\.chat", 12, 60\)/);
-assert.match(route, /jsonBody\(request, 24 \* 1024\)/);
+assert.match(route, /jsonBody\(request, 64 \* 1024\)/);
 assert.match(route, /OPENAI_API_KEY/);
 assert.match(route, /api\.openai\.com\/v1\/responses/);
 assert.match(route, /store: false/);
