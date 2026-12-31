@@ -4791,7 +4791,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
           <div className="nd-setting-row"><div><b>Allow replies</b><small>Let people reply to your story.</small></div><Toggle checked={createOptions.commentsOn!==false} onChange={value=>setCreateOptions(current=>({...current,commentsOn:value}))}/></div>
         </section>
-        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy||!selectedMedia.length} onClick={()=>void publishMock()}>{createSaveBusy?"Uploading…":"Upload"}</Button></div>
+        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)} onClick={()=>void publishMock()}>{createSaveBusy?"Uploading…":"Upload"}</Button></div>
       </div>;
     }
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
