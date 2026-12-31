@@ -1914,7 +1914,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const userMessage={id:"user-"+now,role:"user",text:prompt};
     setAssistantMessages(current=>[...current,userMessage]);
     if(!FLAGS.aiAgent){
-      setAssistantMessages(current=>[...current,{id:"disabled-"+now,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable FEATURE_AI_AGENT and configure OPENAI_API_KEY on the server to connect it."}]);
+      setAssistantMessages(current=>[...current,{id:"disabled-"+now,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable the Nodemia AI feature and configure its server-side provider to connect it."}]);
       return;
     }
     assistantRequestRef.current=true;
