@@ -2461,6 +2461,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             try{
               compressed=await compressImageOnDevice(uploadBlob,{maxEdge:2048,quality:0.8,signal,onProgress:value=>progress({stage:'compressing',percent:Math.max(1,Math.min(35,Math.round(value*0.35)))})});
               uploadBlob=compressed.blob||uploadBlob;
+              if(compressed.skipped)progress({stage:'compressing',percent:35,message:'Keeping the original file because compression was unavailable or produced a larger image.'});
             }catch(error){
               if(signal?.aborted||error?.name==='AbortError')throw error;
               progress({stage:'compressing',percent:35,message:'Compression failed; keeping the original file.'});
@@ -4429,7 +4430,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {row.stage==="error"||row.stage==="cancelled"?<button type="button" onClick={()=>retryMediaUpload(row.mediaId||item.localDraftId||item.id)} disabled={createSaveBusy}>Retry this file</button>:null}
           </article>;
         })}
-        {mediaFileErrors.map(error=><article className="nd-create-upload-row is-error" key={error.id}><div className="nd-create-upload-row-top"><strong>{error.name||"Media item"}</strong><span>Failed</span></div><small className="nd-field-error">{error.message}</small>{error.requestId?<small>Ref {error.requestId}</small>:null}{error.mediaId?<button type="button" onClick={()=>retryMediaUpload(error.mediaId)} disabled={createSaveBusy}>Retry this file</button>:null}</article>)}
+        {mediaFileErrors.filter(error=>!error.mediaId||!mediaUploadProgress[error.mediaId]).map(error=><article className="nd-create-upload-row is-error" key={error.id}><div className="nd-create-upload-row-top"><strong>{error.name||"Media item"}</strong><span>Failed</span></div><small className="nd-field-error">{error.message}</small>{error.requestId?<small>Ref {error.requestId}</small>:null}{error.mediaId?<button type="button" onClick={()=>retryMediaUpload(error.mediaId)} disabled={createSaveBusy}>Retry this file</button>:null}</article>)}
       </section>;
     };
     const closeCreate=()=>{
