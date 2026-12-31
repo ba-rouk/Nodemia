@@ -878,9 +878,15 @@ try {
   const darkPageBackground=await desktopPage.locator(".nd-messages-page").evaluate(node=>getComputedStyle(node).backgroundColor);
   if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14||darkChatAudit.rowBackground!==darkPageBackground)throw new Error("Dark chat people rows must use the page background without brighter row surfaces: "+JSON.stringify({...darkChatAudit,pageBackground:darkPageBackground}));
   await desktopPage.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
-  await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
-  const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
-  if(darkThreadAudit.text!=="rgb(245, 245, 245)"||darkThreadAudit.heading!=="rgb(245, 245, 245)")throw new Error("Dark conversation header text is not white: "+JSON.stringify(darkThreadAudit));
+  const thread=desktopPage.locator(".nd-thread-head");
+  if(await thread.count()){
+    const darkThreadAudit=await thread.first().evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
+    if(darkThreadAudit.text!=="rgb(245, 245, 245)"||darkThreadAudit.heading!=="rgb(245, 245, 245)")throw new Error("Dark conversation header text is not white: "+JSON.stringify(darkThreadAudit));
+  }else{
+    const emptyState=desktopPage.locator(".nd-chat-empty-state");
+    await emptyState.waitFor({state:"visible",timeout:5000});
+    if(!(await emptyState.innerText()).includes("Select a chat to start messaging"))throw new Error("Empty inbox should show its new-conversation prompt.");
+  }
   await desktopPage.goto(baseURL+"/studio",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-business-attention-row",{timeout:8000});
   const studioRowBorder=await desktopPage.locator(".nd-business-attention-row").first().evaluate(node=>getComputedStyle(node).borderBottomWidth);
