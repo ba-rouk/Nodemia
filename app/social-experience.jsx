@@ -3557,6 +3557,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           window.localStorage.setItem("nodemia.coverBlur",String(cropData.blur));
           setCoverPhoto(photoUrl);
           setCoverBlur(cropData.blur);
+          if(supabase?.auth?.updateUser){
+            const {error:metadataError}=await supabase.auth.updateUser({data:{cover_photo_url:photoUrl}});
+            if(metadataError)console.warn("Could not sync profile cover metadata.");
+          }
         }
         setSheet(null);
         setCropData(null);
@@ -5087,6 +5091,7 @@ function PublicSite({handle:publicHandle,onChat}){
         bio:String(profileBio||"").trim().slice(0,60),
         website:cleanWebsite,
         avatar_url:profilePhoto,
+        cover_photo_url:coverPhoto,
         gender:profileGender,
         account_type:accountType,
         mood_boards:moodBoards.slice(0,12).map(board=>({id:String(board.id||"").slice(0,60),name:String(board.name||"").trim().slice(0,40)})).filter(board=>board.name),
