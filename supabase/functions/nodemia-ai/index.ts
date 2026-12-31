@@ -128,8 +128,8 @@ Deno.serve(async (req: Request) => {
 
     const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
     const groqKey = String(Deno.env.get("GROQ_API_KEY") || "").trim();
-    const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash").trim();
-    const groqModel = String(Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile").trim();
+    const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-4-hydrogen").trim();
+    const groqModel = String(Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b").trim();
     const requestedProvider = body?.provider === "groq" ? "groq" : "gemini";
 
     if (requestedProvider === "groq" && groqKey) {
