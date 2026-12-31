@@ -20,6 +20,7 @@ const mockData = read("lib/mock-data.js");
 const profileApi = read("app/api/profiles/[username]/route.js");
 const profileDirectoryApi = read("app/api/profiles/route.js");
 const profileUi = read("app/social-experience.jsx");
+const referenceProfileUi = read("app/reference-experience.jsx");
 const callRoutes = [
   "app/api/calls/route.js",
   "app/api/calls/[callId]/route.js",
@@ -37,7 +38,7 @@ const checks = [
   ["media picker hides raw fetch errors", profileUi.includes('"Failed to upload media."') && !profileUi.includes('error?.message||"Can\'t read this file"')],
   ["profile endpoints authenticate viewers and look up real accounts", profileApi.includes('requireUser(request,"profiles.read"') && profileApi.includes("getUserById") && profileDirectoryApi.includes('requireUser(request,"profiles.search"')],
   ["seeded demo profiles, posts, chats and products are removed", mockData.includes("export const PEOPLE = [];") && mockData.includes("export const POSTS = [];") && mockData.includes("export const CHATS = [];") && mockData.includes("export const PRODUCTS = [];")],
-  ["visitor profiles use owner-equivalent sections without exposing saved posts", profileUi.includes('["Posts","Reels","Saved","Products"]') && profileUi.includes('Saved posts are private to this account.')],
+  ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
   ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
   ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
