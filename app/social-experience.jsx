@@ -2232,9 +2232,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function beginCreateFlow(format="post",type="ordinary"){
     const normalized=format==="ordinary"?"post":format;
-    setStoryAddMode(false);setSelectedMedia([]);setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});selectedUploadKeysRef.current.clear();
+    for(const id of selectedMedia){
+      const previous=mediaItems.find(row=>row.id===id);
+      if(previous?.status==="local"){revokeLocalPreview(id);deleteCreateDraftBlob(storageAccountId,id).catch(()=>{});}
+    }
+    setMediaItems(rows=>rows.filter(row=>!selectedMedia.includes(row.id)||row.status!=="local"));
+    setStoryAddMode(false);setSelectedMedia([]);setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});
+    for(const controller of mediaUploadControllersRef.current.values())controller.abort();
+    selectedUploadKeysRef.current.clear();
     setCreateType(type||"ordinary");
-    setCreateDraft({...createEmptyDraft(normalized,false),step:"edit"});
+    setCreateCaption("");setCreateTitle("");setCreateLocation("Kigali, Rwanda");setCreatePrice("75000");setCreateStock("8");setCreateAudience("Everyone");setCreateAiLabel(false);
+    setCreateTags([]);setCreateSong({title:"",url:""});setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateAmenities(["Wi-Fi","Breakfast","Lake view"]);setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateCloseFriends([]);setCreateShareDestinations([]);setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false});setCreateProductDisplayPlacement("media-overlay");
+    setEditingDraftId("");setEditingPostId("");setCreateDraft({...createEmptyDraft(normalized,false),step:"edit"});
     setSheet(null);
     openPicker("photos",files=>{void importMediaFiles(files,{replaceSelection:true});});
   }
@@ -2706,7 +2715,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
            {name:"thumb",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size}],
         posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
       };
-      const reservation=await reserveMediaRecord(metadata,{batchId:String(createDraft.id||requestId),reservedBytes:bytesStored,requestId});
+      if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+      const reservation=await reserveMediaRecord(metadata,{batchId:String(createDraft.id||requestId),reservedBytes:bytesStored,requestId,signal:controller.signal});
       metadata.id=String(reservation.id||metadata.id);
       const reusable=!!reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
       if(reservation.status==="failed")throw new Error("The previous storage reservation failed. Tap Retry to reserve a new upload.");
@@ -2722,7 +2732,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           });
           uploadedKeys.push(object.key);
         }
-        await putMediaRecord(metadata);
+        await putMediaRecord(metadata,{signal:controller.signal});
         reservedMediaId="";
         reservationPending=false;
         uploadedKeys.length=0;
@@ -3052,7 +3062,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const dirty=!!(selectedMedia.length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length);
     if(createActive&&dirty){
       const discard=()=>{
-        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");setCreateDraft(createEmptyDraft());
+        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");setCreateDraft(createEmptyDraft());setMediaUploadProgress({});
+        for(const controller of mediaUploadControllersRef.current.values())controller.abort();
+        for(const id of localPreviewUrlsRef.current.keys())revokeLocalPreview(id);
         clearCreateDraft(storageAccountId).catch(()=>{});
         setSheet(null);go("/home");
       };
@@ -4713,7 +4725,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     })}</section>;
 
     const closeCreate=()=>{
-      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt);
+      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length||createType!=="ordinary"||createDraft.format!=="post"||createAudience!=="Everyone"||createLocation!=="Kigali, Rwanda"||createPrice!=="75000"||createStock!=="8"||createOptions.scheduleAt);
       if(!dirty){go("/home");return;}
       openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");setCreateDraft(createEmptyDraft());setMediaUploadProgress({});for(const id of mediaUploadControllersRef.current.keys())mediaUploadControllersRef.current.get(id)?.abort();for(const id of localPreviewUrlsRef.current.keys())revokeLocalPreview(id);clearCreateDraft(storageAccountId).catch(()=>{});go("/home");}}]});
     };
@@ -4814,7 +4826,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
           <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||!selectedMedia.length}>{createSaveBusy?"Uploading…":"Upload"}</Button></div>
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{createSaveBusy?"Uploading…":"Upload"}</Button></div>
           <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <aside className="nd-create-preview">
