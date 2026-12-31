@@ -110,7 +110,9 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const body = await response.arrayBuffer();
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
   } catch (error) {
     if (controller.signal.aborted) {
       throw Object.assign(new Error("Provider request timed out."), { name: "TimeoutError" });
@@ -566,20 +568,16 @@ Deno.serve(async (req: Request) => {
       headers: { apikey: publicKey, Authorization: "Bearer " + token },
     });
     if (!authResponse.ok) return respond({ error: "Your session has expired. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
-    const user = await authResponse.respond().catch(() => null);
+    const user = await authResponse.json().catch(() => null);
     if (!user?.id) return respond({ error: "Your session is not valid. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
 
     setStage("validate_request");
-    const body = await req.respond().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
     requestBody = body;
     const serviceRoleKey = getServiceRoleCredential();
     if (body?.action === "health") {
       setStage("provider_health");
-      if (directMessage) {
-      console.info("[Nodemia AI] User message saved:", { requestId, stage, elapsedMs: Date.now() - startedAt, userMessageId: directMessage.userMessage?.id });
-    }
-    setStage("provider");
-    const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
+      const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
       const groqKey = String(Deno.env.get("GROQ_API_KEY") || "").trim();
       const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash").trim();
       const geminiFallbackModel = String(Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite").trim();
@@ -700,6 +698,15 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (directMessage) {
+      console.info("[Nodemia AI] User message saved:", {
+        requestId,
+        stage,
+        elapsedMs: Date.now() - startedAt,
+        userMessageId: directMessage.userMessage?.id,
+      });
+    }
+    setStage("provider");
     const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
     const groqKey = String(Deno.env.get("GROQ_API_KEY") || "").trim();
     const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash").trim();
@@ -793,7 +800,7 @@ Deno.serve(async (req: Request) => {
     console.info("[Nodemia AI] Request completed:", { requestId, stage, provider: providerResult.provider, model: providerResult.model, elapsedMs: Date.now() - startedAt });
     return respond(providerResult);
   } catch (error) {
-    const detail = String(error instanceof Error ? error.message : "unknown error").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 180);
+    const detail = String(error instanceof Error ? error.message : "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
     const status = Number(error?.status) || 503;
     const code = status === 401 ? "AI_SESSION_EXPIRED"
       : status === 429 ? "AI_RATE_LIMITED"
