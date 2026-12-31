@@ -56,7 +56,7 @@ function matrixFor(edit) {
   return base.map((value,index)=>value*(1-amount)+selected[index]*amount);
 }
 
-async function renderEdited(item,{mode="preview",blob=null}={}) {
+export async function renderEdited(item,{mode="preview",blob=null}={}) {
   const edit=item?.edit||EMPTY_EDIT();
   const isVideo=String(item?.type||"").startsWith("video/");
   const angle=((Number(edit.rotate)||0)%360+360)%360;
@@ -340,7 +340,7 @@ export default function CreateStudioSteps({
   }
   const supportsVideoMatrix=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
 
-  return <div className={"nd-create-flow"+(step==="edit"?" nd-create-flow--edit":"")+(draft?.dialogMode?" nd-create-flow--dialog":"")}>
+  return <div className={"nd-create-flow nd-create-flow--edit"+(draft?.dialogMode?" nd-create-flow--dialog":"")}>
     <header className="nd-studio-header">
       <button type="button" aria-label="Close create flow" onClick={onClose}><Icon name="close" size={22}/></button>
       {flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button>{(audioTracks.length||audioSources.length)?<small>Suggested audio</small>:null}{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>Edit</strong>}
@@ -349,7 +349,7 @@ export default function CreateStudioSteps({
       </div>
     </header>
 
-    {step==="edit"?<>
+    <>
       <div className="nd-studio-canvas-region">
         {active?<div className="nd-studio-canvas"
           onPointerDown={()=>setHeld(true)} onPointerUp={()=>setHeld(false)} onPointerLeave={()=>setHeld(false)}
@@ -378,7 +378,8 @@ export default function CreateStudioSteps({
       <footer className="nd-studio-bottom nd-create-dialog-footer"><div className="nd-studio-strip">{selected.map((item,index)=><div className={"nd-studio-strip-item"+(active?.id===item.id?" is-active":"")} key={item.id}><button type="button" aria-label={"Edit "+(item.name||"media item")} onClick={()=>setFocusedId(item.id)}><img src={item.thumb||item.url} alt={item.name||"Media item"}/><small>{index+1}</small></button><button type="button" className="nd-studio-remove-item" aria-label={"Remove "+(item.name||"media item")} onClick={()=>onRemoveMedia?.(item.id)}>×</button></div>)}</div><button type="button" className="nd-studio-add-item" aria-label="Add media" disabled={selectedMedia.length>=LIMITS.itemsPerPost} onClick={()=>fileInput.current?.click()}>+</button><input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("details")}>Next</button></footer>
       {audioVolumeOpen&&draft?.audio?<section className="nd-studio-tool-panel nd-audio-volume-panel"><header><b>Audio volume</b><button type="button" onClick={()=>setAudioVolumeOpen(false)}>Done</button></header><label>Original sound <input type="range" min="0" max="100" value={volumeOriginal} onChange={event=>{const value=Number(event.target.value);setVolumeOriginal(value);setDraft(current=>({...current,audio:{...current.audio,volumeOriginal:value}}));}}/></label><label>Added audio <input type="range" min="0" max="100" value={volumeAdded} onChange={event=>{const value=Number(event.target.value);setVolumeAdded(value);setDraft(current=>({...current,audio:{...current.audio,volumeAdded:value}}));}}/></label></section>:null}
       <svg className="nd-studio-svg"><filter id="nodemia-studio-filter"><feColorMatrix type="matrix" values={matrix.join(" ")}/></filter></svg>
-    </>    {audioOpen&&flags.audio?<AudioPicker visible tracks={[...audioTracks,...audioSources]} originalTracks={audioSources} initialTrack={audioMode==="trim"?draft?.audio:null} trimOnly={audioMode==="trim"} mediaDuration={isVideo?Number(active?.duration||active?.durationSec)||90:90} ownerId={ownerId} onUploadAudio={onUploadAudio} onReportAudio={onReportAudio} onCancel={()=>setAudioOpen(false)} onDone={saveSelectedAudio}/>:null}
+    </>}
+    {audioOpen&&flags.audio?<AudioPicker visible tracks={[...audioTracks,...audioSources]} originalTracks={audioSources} initialTrack={audioMode==="trim"?draft?.audio:null} trimOnly={audioMode==="trim"} mediaDuration={isVideo?Number(active?.duration||active?.durationSec)||90:90} ownerId={ownerId} onUploadAudio={onUploadAudio} onReportAudio={onReportAudio} onCancel={()=>setAudioOpen(false)} onDone={saveSelectedAudio}/>:null}
     {validation?<p className="nd-studio-validation" role="alert">{validation}</p>:null}
   </div>;
 }
