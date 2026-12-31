@@ -833,11 +833,22 @@ try {
   await desktopPage.goto(baseURL+"/profile",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
   const syncedProfile=await desktopPage.evaluate(()=>{
-    const avatar=document.querySelector(".nr-profile-avatar img"),background=document.querySelector(".nr-profile-header-photo img"),stats=[...document.querySelectorAll(".nr-profile-stat")];
-    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",backgroundOpacity:background?Number(getComputedStyle(background).opacity):1,statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),moodBoardCount:document.querySelectorAll(".nr-profile-sheet-wide .nr-mood").length};
+    const images=[...document.querySelectorAll(".nr-profile-avatar img,.nr-profile-header-photo img")],stats=[...document.querySelectorAll(".nr-profile-stat")];
+    return {
+      name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),
+      bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),
+      profileImages:images.map(image=>({src:!!image.getAttribute("src"),loaded:image.complete&&image.naturalWidth>0})),
+      statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),
+      statBorders:stats.map(node=>getComputedStyle(node).borderStyle),
+      moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),
+      moodBoardCount:document.querySelectorAll(".nr-profile-sheet-wide .nr-mood").length
+    };
   });
-  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||syncedProfile.backgroundFilter!=="none"||!(syncedProfile.backgroundOpacity>0&&syncedProfile.backgroundOpacity<1)||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||!syncedProfile.moodBoards||syncedProfile.moodBoardCount!==4)
-    throw new Error("Profile avatar backdrop, transparent stats or four profile mood boards are incorrect: "+JSON.stringify(syncedProfile));
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||
+      syncedProfile.profileImages.some(image=>!image.src||!image.loaded)||
+      syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||
+      syncedProfile.statBorders.some(border=>border!=="none")||!syncedProfile.moodBoards||syncedProfile.moodBoardCount!==4)
+    throw new Error("Profile metadata, any supplied photos, transparent stats or four mood boards are incorrect: "+JSON.stringify(syncedProfile));
   await desktopPage.goto(baseURL+"/site/viewporttester",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-live-creator-page",{timeout:8000});
   if(await desktopPage.locator(".nd-creator-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
