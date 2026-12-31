@@ -28,7 +28,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4n
 page.on('request',request=>{
   if(request.url().includes('/api/media')||request.url().includes('/storage/v1/object/'))createUploadRequests.push(request.url());
 });
-page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
+const createSubmitLogs=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());if(m.text().includes('[Create Submit]'))createSubmitLogs.push(m.text());});
 page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
@@ -237,7 +237,7 @@ try{
       }));
       await page.getByRole('button',{name:'Upload',exact:true}).click();
       await page.waitForTimeout(12000);
-      if(!await page.locator('.nr-home-workspace').count())throw new Error('Upload did not navigate Home. Current page: '+(await page.locator('.nd-create-details-page').innerText()).slice(0,1200));
+      if(!await page.locator('.nr-home-workspace').count())throw new Error('Upload did not navigate Home. Checkpoints: '+JSON.stringify(createSubmitLogs)+' Current page: '+(await page.locator('.nd-create-details-page').innerText()).slice(0,1200));
       const createdPost=page.locator('.nd-post-card').filter({hasText:'Deep create smoke test caption'}).first();
       await createdPost.waitFor({state:'visible',timeout:12000});
       if(!(await createdPost.locator('.nd-post-media-carousel').count()))
