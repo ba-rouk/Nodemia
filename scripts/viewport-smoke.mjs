@@ -888,9 +888,11 @@ try {
     if(!(await emptyState.innerText()).includes("Select a chat to start messaging"))throw new Error("Empty inbox should show its new-conversation prompt.");
   }
   await desktopPage.goto(baseURL+"/studio",{waitUntil:"domcontentloaded"});
-  await desktopPage.waitForSelector(".nd-business-attention-row",{timeout:8000});
-  const studioRowBorder=await desktopPage.locator(".nd-business-attention-row").first().evaluate(node=>getComputedStyle(node).borderBottomWidth);
-  if(studioRowBorder!=="0px")throw new Error("Business Studio attention rows still show divider lines.");
+  await desktopPage.waitForSelector(".nd-business-studio-page .nd-module-grid",{timeout:8000});
+  const studioEmptyActivity=desktopPage.locator(".nd-business-studio-page .nd-profile-section-empty");
+  await studioEmptyActivity.waitFor({state:"visible",timeout:5000});
+  if(!(await studioEmptyActivity.innerText()).includes("No pending activity yet"))
+    throw new Error("An account with no demo orders or bookings should show the empty activity state.");
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
   await desktopPage.getByRole("radio", { name: /Light/ }).click();
