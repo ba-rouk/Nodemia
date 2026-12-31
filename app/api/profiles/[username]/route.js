@@ -56,7 +56,7 @@ export async function GET(request,{params}) {
       }
     }
     const posts=postRows.map(row=>{
-      const post={...plainObject(row.content),id:row.id,account:clean(plainObject(row.content).account||metadata.full_name||data.username,80)};
+      const post={...plainObject(row.content),id:row.id,ownerId:data.id,accountId:data.id,account:clean(plainObject(row.content).account||metadata.full_name||data.username,80)};
       const items=Array.isArray(post.mediaItems)?post.mediaItems.map(item=>mediaById.get(String(item?.mediaId||item?.id||""))).filter(Boolean):[];
       if(items.length){post.mediaItems=items;post.mediaUrl=items[0].url;post.mediaThumb=items[0].thumb;if(String(items[0].type).startsWith("video/"))post.videoUrl=items[0].url;}
       else if(post.mediaId&&mediaById.has(String(post.mediaId))){
