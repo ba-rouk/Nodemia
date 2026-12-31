@@ -2620,7 +2620,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           setMediaItems(rows=>rows.map(item=>item.id===localPreviewId?{...item,status:"failed",sourceFile:file,uploadError:message}:item));
         }
         selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),mediaId:localPreviewId||"",name:file.name||"Selected file",message}]);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),mediaId:localPreviewId||"",name:file.name||"Selected file",message,sourceFile:file}]);
       }
     }
     return addedIds;
@@ -2631,7 +2631,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const failedUpload=mediaFileErrors.find(row=>row.mediaId===mediaId);
     const originalName=item?.name||failedUpload?.name||"media-upload";
     const originalMime=item?.mime||"";
-    let file=item?.sourceFile;
+    let file=item?.sourceFile||failedUpload?.sourceFile;
     if(!(file instanceof File)){
       try{
         const recovered=await getCreateDraftBlob(storageAccountId,mediaId);
