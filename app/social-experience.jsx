@@ -2449,7 +2449,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         let uploadBlob=source,prepared=null,poster=null;const isImage=String(item.type||source.type||'').startsWith('image/'),isVideo=String(item.type||source.type||'').startsWith('video/');
         if(isImage){
           const editRow=(createDraft.items||[]).find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id));const edit=editRow?.edit||null;
-          const changed=!!(edit&&(Number(edit.rotate)||edit.flipX||(edit.crop&&((edit.crop.ratio&&edit.crop.ratio!=='original')||Number(edit.crop.x)||Number(edit.crop.y)||Number(edit.crop.w)!==1||Number(edit.crop.h)!==1))||(edit.filter&&edit.filter.id!=='original')||(edit.adjust&&Object.values(edit.adjust).some(value=>Number(value)!==0)));
+          const hasCropEdit=!!(edit?.crop&&((edit.crop.ratio&&edit.crop.ratio!=='original')||Number(edit.crop.x)||Number(edit.crop.y)||Number(edit.crop.w)!==1||Number(edit.crop.h)!==1));
+          const hasAdjustments=!!(edit?.adjust&&Object.values(edit.adjust).some(value=>Number(value)!==0));
+          const changed=!!(edit&&(Number(edit.rotate)!==0||!!edit.flipX||hasCropEdit||(edit.filter&&edit.filter.id!=='original')||hasAdjustments));
           if(changed&&!/image\/(gif|svg\+xml)/i.test(source.type||'')){try{const rendered=await renderEdited({...item,edit},{mode:'upload',blob:source});if(rendered?.blob instanceof Blob)uploadBlob=rendered.blob;if(rendered?.url)URL.revokeObjectURL(rendered.url);}catch(error){if(signal?.aborted)throw error;throw new Error('Edited image could not be rendered: '+(error?.message||'unsupported image format'));}}
           let compressed=null;
           if(/image\/(gif|svg\+xml)/i.test(source.type||'')){
