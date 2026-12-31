@@ -468,6 +468,15 @@ try {
   await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
   await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
   await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
+  const detailsAudit = await page.locator(".nd-create-details-page").first().evaluate(node => ({
+    format: node.getAttribute("data-create-format"),
+    storyOnly: node.classList.contains("nd-story-create-details"),
+    hasTypeChips: !!node.querySelector(".nd-create-type-chips"),
+    text: (node.innerText || "").slice(0, 900)
+  }));
+  if (detailsAudit.format !== "post" || !detailsAudit.hasTypeChips) {
+    throw new Error("Create flow did not preserve Post details after Edit: " + JSON.stringify(detailsAudit));
+  }
   const productKind = page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" });
   if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
   await page.getByRole("button", { name: "Switch to a business profile" }).click();
