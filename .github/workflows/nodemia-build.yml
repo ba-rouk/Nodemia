@@ -60,6 +60,8 @@ jobs:
         run: npm run test:calls
       - name: Check Nodemia AI contracts
         run: npm run test:ai
+      - name: Check native Create media flow
+        run: npm run test:create
       - name: Check platform hardening contracts
         run: npm run test:hardening
       - name: Check responsive layout and core overlays
