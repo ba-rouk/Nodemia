@@ -2881,20 +2881,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setMediaUploadProgress(rows=>{const nextRows={...rows};delete nextRows[localId];delete nextRows[id];return nextRows;});
   }
 
-  async function handleHomeMediaPicked(files){
-    setCreateDraft({...createEmptyDraft("post",false),step:"edit"});
-    setStoryAddMode(false);
-    setStoryDialog("");
-    setCreateType("ordinary");
-    setCreateCaption("");
-    setCreateTitle("");
-    setCreateErrors({});
-    setMediaFileErrors([]);
-    setMediaUploadProgress({});
-    selectedUploadKeysRef.current.clear();
-    await importMediaFiles(files,{replaceSelection:true});
-  }
-
 
   useEffect(()=>{
     const read=()=>{
@@ -4874,7 +4860,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       </div>;
     }
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
-      <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")}/>
+      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")}/><button type="button" className="nd-create-details-close" onClick={closeCreate}>Cancel</button></div>
       {createMediaReview}
       {uploadStatusList}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
