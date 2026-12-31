@@ -4368,14 +4368,9 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-studio-svg { position:absolute;width:0;height:0;overflow:hidden; }
 .nd-create-flow button:focus-visible,.nd-create-flow input:focus-visible,.nd-create-flow textarea:focus-visible,.nd-create-flow select:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
 .nd-create-flow--edit button:focus-visible,.nd-create-flow--edit input:focus-visible,.nd-create-flow--edit textarea:focus-visible,.nd-create-flow--edit select:focus-visible { outline-color:var(--studio-text); }
-.nd-create-flow--dialog { position:relative;inset:auto;width:100%;height:100%;min-height:0; }
-.nd-bottom-sheet:has(.nd-create-flow--dialog) { width:min(980px,94vw);height:min(760px,92dvh);max-height:92dvh;margin:auto;border-radius:20px;align-self:center;overflow:hidden; }
-.nd-bottom-sheet:has(.nd-create-flow--dialog) .nd-sheet-head { display:none; }
-.nd-bottom-sheet:has(.nd-create-flow--dialog) .nd-sheet-body { max-height:none;height:100%;padding:0;overflow:hidden; }
 @media (max-width:699px) {
 }
 @media (min-width:700px) {
-  .nd-create-flow--dialog { width:100%;height:100%;min-height:0; }
 }
 @media (prefers-reduced-motion:reduce) {
   .nd-create-flow *, .nd-create-flow *:before, .nd-create-flow *:after { animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important; }
@@ -4396,20 +4391,8 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-story-details-actions { display:flex;gap:10px;padding:12px 16px calc(16px + env(safe-area-inset-bottom)); }
 .nd-story-details-actions>* { flex:1;min-height:48px; }
 @media (min-width:700px) {
-  .nd-create-flow--edit.nd-create-flow--dialog {
-    display:grid;grid-template-columns:minmax(0,1fr) 320px;
-    grid-template-rows:56px minmax(0,1fr) 66px 82px;column-gap:12px;padding-top:0;
-  }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-header { grid-column:1 / -1;grid-row:1; }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-canvas-region { grid-column:1;grid-row:2 / 4;min-height:0; }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-tool-panel { grid-column:2;grid-row:2;min-height:200px;max-height:none; }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-tools { grid-column:2;grid-row:3;flex-wrap:wrap;align-content:flex-start;overflow:auto; }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-tools button { flex:1 0 88px;max-width:calc(50% - 4px); }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-bottom { grid-column:1 / -1;grid-row:4; }
-  .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-validation { grid-column:1 / -1; }
 }
 
-.nd-create-dialog { width:min(980px,94vw)!important;height:min(760px,92dvh)!important;max-height:92dvh!important;align-self:center!important; }
 .nd-create-dialog-footer { width:100%;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom)); }
 .nd-create-flow--edit .nd-create-dialog-footer { background:var(--studio-bg);border-top:1px solid color-mix(in srgb,var(--studio-muted) 18%,transparent); }
 
