@@ -13,11 +13,12 @@ import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../l
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { compressCreateImage } from "../lib/media/create-image-compression";
 import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
-import CreateStudioSteps from "./create-studio-steps";
+import CreateStudioSteps, { renderEdited } from "./create-studio-steps";
 import { uploadAudioFile } from "../lib/audio/upload";
 import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
 import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, getCreateDraftBlob, deleteCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
@@ -39,7 +40,7 @@ import {
 const APP_WORDMARK = "nodemia.";
 const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
 function createEmptyDraft(format = "post", dialogMode = false) {
-  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "edit", dialogMode, updatedAt: Date.now() };
 }
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
@@ -1353,6 +1354,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createDraft,setCreateDraft]=useState(()=>createEmptyDraft());
   const [createDraftReady,setCreateDraftReady]=useState(false);
+  const [mediaUploadProgress,setMediaUploadProgress]=useState({});
+  const mediaUploadControllersRef=useRef(new Map());
+  const localPreviewUrlsRef=useRef(new Map());
   const [createAiSuggestion,setCreateAiSuggestion]=useState(null),[createAiSuggestionDismissed,setCreateAiSuggestionDismissed]=useState(false);
   const createPublishLockRef=useRef(false);
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
@@ -1365,7 +1369,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
     const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
     const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
-    if(!FLAGS.aiAgent||!isCreateDetails||!hasContext){
+    if(!FLAGS.aiAgent||!isCreateDetails||route.startsWith("/create")||!hasContext){
       setCreateAiSuggestion(null);
       setCreateAiSuggestionDismissed(false);
       return;
@@ -1426,13 +1430,31 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     loadCreateDraft(storageAccountId).then(saved=>{
       if(!active)return;
       if(saved&&Array.isArray(saved.items)){
-        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false,step:saved.step==="details"?"details":"edit"});
         setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
-        setCreateType(saved.details?.kind||"ordinary");
-        setCreateCaption(saved.details?.caption||"");
-        setCreateTitle(saved.details?.title||"");
-        setCreateLocation(saved.details?.location||"Kigali, Rwanda");
-        setCreatePrice(saved.details?.price||"75000");
+        const details=saved.details||{};
+        setCreateType(details.kind||"ordinary");
+        setCreateCaption(details.caption||"");
+        setCreateTitle(details.title||"");
+        setCreateLocation(details.location||"Kigali, Rwanda");
+        setCreatePrice(details.price||"75000");
+        setCreateStock(details.stock||"8");
+        setCreateAudience(details.audience||"Everyone");
+        setCreateAiLabel(!!details.aiLabel);
+        setCreateTags(Array.isArray(details.tags)?details.tags:[]);
+        setCreateSong(details.song&&typeof details.song==="object"?details.song:{title:"",url:""});
+        setCreatePoll(details.poll&&typeof details.poll==="object"?details.poll:{question:"",options:["",""],duration:"1 day"});
+        setCreatePrompt(details.prompt||"");
+        setCreateVariants(details.variants||"");
+        setCreateAmenities(Array.isArray(details.amenities)?details.amenities:["Wi-Fi","Breakfast","Lake view"]);
+        setCreateEventDate(details.eventDate||"");
+        setCreateTicketPrice(details.ticketPrice||"");
+        setCreateArtist(details.artist||"");
+        setCreateStartingPrice(details.startingPrice||"");
+        setCreateOptions(details.options&&typeof details.options==="object"?details.options:{hideLikes:false,commentsOn:details.allowReplies!==false,allowDownloads:true,altText:[],scheduleAt:"",pin:false});
+        setCreateCloseFriends(Array.isArray(details.closeFriends)?details.closeFriends:[]);
+        setCreateShareDestinations(Array.isArray(details.shareDestinations)?details.shareDestinations:[]);
+        setCreateProductDisplayPlacement(details.productDisplayPlacement==="details-below"?"details-below":"media-overlay");
       }else setCreateDraft(createEmptyDraft());
       setCreateDraftReady(true);
     }).catch(error=>{console.warn("Could not restore create draft:",error);if(active)setCreateDraftReady(true);});
@@ -1624,6 +1646,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
+  useEffect(()=>()=>{
+    for(const urls of localPreviewUrlsRef.current.values()){
+      for(const url of Array.isArray(urls)?urls:[urls])if(String(url||"").startsWith("blob:"))URL.revokeObjectURL(url);
+    }
+    localPreviewUrlsRef.current.clear();
+    for(const controller of mediaUploadControllersRef.current.values())controller.abort();
+    mediaUploadControllersRef.current.clear();
+  },[]);
   useEffect(()=>{
     const current=normalizeRoutePath(route).split("?")[0];
     if(current!=="/home"){setFeedHeaderHidden(false);return;}
@@ -1779,9 +1809,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set());
   useEffect(()=>{
     if(!createDraftReady)return;
-    const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false};
+    const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false,tags:createTags,song:createSong,poll:createPoll,prompt:createPrompt,variants:createVariants,amenities:createAmenities,eventDate:createEventDate,ticketPrice:createTicketPrice,artist:createArtist,startingPrice:createStartingPrice,options:createOptions,closeFriends:createCloseFriends,shareDestinations:createShareDestinations,productDisplayPlacement:createProductDisplayPlacement};
     setCreateDraft(current=>JSON.stringify(current.details||{})===JSON.stringify(details)?current:{...current,details,updatedAt:Date.now()});
-  },[createDraftReady,createType,createCaption,createTitle,createLocation,createPrice,createStock,createAudience,createAiLabel,createOptions]);
+  },[createDraftReady,createType,createCaption,createTitle,createLocation,createPrice,createStock,createAudience,createAiLabel,createOptions,createTags,createSong,createPoll,createPrompt,createVariants,createAmenities,createEventDate,createTicketPrice,createArtist,createStartingPrice,createCloseFriends,createShareDestinations,createProductDisplayPlacement]);
   useEffect(()=>{
     if(typeof window==="undefined")return;
     const audit=()=>auditMediaStorage();
@@ -2085,10 +2115,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(storyVideoRef.current)storyVideoRef.current.muted=next;
   }
   function startStoryPicker(origin="home"){
-    setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
-    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
+    setStoryMenuOpen(false);setStoryDialog("");setStoryAddOrigin(origin);
+    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});
+    setCreateDraft({...createEmptyDraft("story",false),step:"edit"});
+    openPicker("photos",files=>{setStoryAddMode(true);void importMediaFiles(files,{replaceSelection:true});});
   }
   function closeStoryMenu(restoreFocus=true){
     setStoryMenuOpen(false);
@@ -2160,23 +2190,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     },300);
   }
   function go(p){
-    const target=normalizeRoutePath(p);
+    let target=normalizeRoutePath(p);
+    if(target==="/create/media"){
+      beginCreateFlow(createDraft?.format||"post",createType);
+      return;
+    }
+    if(target==="/create/format")target="/create/edit";
     if(popoverMenu)closeMenu();
     setGlobalError(null);
     setRoute(target);
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-  function beginCreateFlow(format="post"){
+  function beginCreateFlow(format="post",type="ordinary"){
     const normalized=format==="ordinary"?"post":format;
-    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
-    setCreateType("ordinary");
-    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+    setStoryAddMode(false);setSelectedMedia([]);setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});selectedUploadKeysRef.current.clear();
+    setCreateType(type||"ordinary");
+    setCreateDraft({...createEmptyDraft(normalized,false),step:"edit"});
+    setSheet(null);
+    openPicker("photos",files=>{void importMediaFiles(files,{replaceSelection:true});});
   }
   function changeCreateFlowStep(nextStep){
-    setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
-    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+    const step=nextStep==="select"||nextStep==="format"?"edit":nextStep;
+    setCreateDraft(current=>({...current,step,updatedAt:Date.now()}));
+    go(step==="details"?"/create/details":"/create/edit");
   }
 
     function openAssistant(){
@@ -2738,7 +2775,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             large:large||url
           };
         }));
-        if(!cancelled)setMediaItems(rows.filter(item=>item.url||item.thumb));
+        if(!cancelled)setMediaItems(current=>[...current.filter(item=>item.status==="local"||item.status==="failed"||String(item.id).startsWith("local-preview-")),...rows.filter(item=>item.url||item.thumb)]);
       }catch(error){
         console.warn("Media library unavailable",error);
       }
