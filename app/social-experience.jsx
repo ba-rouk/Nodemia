@@ -3092,7 +3092,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       });
       setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,uploadedMedia:uploaded,status:"ready",progress:100,error:""}:row));
     }catch(error){
-      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:"Failed to upload media. Retry or remove this file.",progress:0}:row));
+      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:"Failed to upload media.",progress:0}:row));
     }
   }
   async function sendChatWithAttachments(activeChat,text,attachedPost){
@@ -3119,7 +3119,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         });
         sentIds.push(item.id);
       }catch(error){
-        setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,status:"failed",error:"Failed to upload media. Retry or remove this file.",progress:0}:row));
+        setChatAttachments(rows=>rows.map(row=>row.id===item.id?{...row,status:"failed",error:"Failed to upload media.",progress:0}:row));
       }
     }
     if(clean||uploadedAttachments.length){
