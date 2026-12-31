@@ -16,7 +16,6 @@ const mediaStorage = read("lib/media/client-storage.js");
 const mediaCompression = read("lib/media/image-compression.js");
 const draftStore = read("lib/create-draft-store.js");
 const mediaApi = read("app/api/media/route.js");
-const draftStore = read("lib/create-draft-store.js");
 const studio = read("app/create-studio-steps.jsx");
 
 const valid = normalizeAiMessages([
