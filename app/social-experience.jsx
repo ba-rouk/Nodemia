@@ -1657,6 +1657,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMessages([]);
       setAssistantConversationId("");
       setAssistantHistoryBusy(false);
+      assistantDirectModeRef.current=false;
       return;
     }
     let active=true;
@@ -1666,56 +1667,79 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const {data,error}=await supabase.auth.getSession();
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again to load saved AI chats.");
+
+      let health=null;
+      try{
+        const {data:healthData,error:healthError}=await supabase.functions.invoke("nodemia-ai",{
+          headers:{Authorization:"Bearer "+token},
+          body:{action:"health"}
+        });
+        if(healthError)throw healthError;
+        health=healthData;
+        const providers=health?.providers||{};
+        console.info("[Nodemia AI] Supabase Edge health:",{
+          groqConfigured:!!providers.groqConfigured,
+          geminiConfigured:!!providers.geminiConfigured,
+          historyStorageConfigured:!!health?.historyStorageConfigured
+        });
+        if(!providers.groqConfigured&&!providers.geminiConfigured){
+          notify("Nodemia AI reached Supabase, but GROQ_API_KEY and GEMINI_API_KEY are not configured in Edge Function secrets.");
+        }
+      }catch(healthError){
+        console.warn("[Nodemia AI] Edge health check failed; using the authenticated Render route.",{
+          name:String(healthError?.name||"Error").slice(0,80),
+          status:Number(healthError?.context?.status||healthError?.status||0)
+        });
+      }
+      assistantDirectModeRef.current=!!health?.historyStorageConfigured;
+
       const cleanupKey="nodemia.ai.demoChatsCleared.v1."+user.id;
       let cleanupDone=false;
-      try{cleanupDone=window.localStorage.getItem(cleanupKey)==="true";}catch(error){}
+      try{cleanupDone=window.localStorage.getItem(cleanupKey)==="true";}catch(storageError){}
       if(!cleanupDone){
-        const cleanupResponse=await fetch("/api/ai",{method:"DELETE",headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
-        const cleanupPayload=await cleanupResponse.json().catch(()=>({}));
-        if(!cleanupResponse.ok)throw new Error(cleanupPayload.error||"Demo AI chats could not be cleared.");
-        if(!active)return;
         try{
-          window.localStorage.setItem(cleanupKey,"true");
-          window.localStorage.removeItem("nodemia.ai.active."+user.id);
-        }catch(error){}
-        setAssistantMessages([]);
-        setAssistantConversationId("");
-        setAssistantConversations([]);
+          const cleanupResponse=await fetch("/api/ai",{
+            method:"DELETE",
+            headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+            cache:"no-store"
+          });
+          if(cleanupResponse.ok){
+            try{
+              window.localStorage.setItem(cleanupKey,"true");
+              window.localStorage.removeItem("nodemia.ai.active."+user.id);
+            }catch(storageError){}
+            if(!active)return;
+            setAssistantMessages([]);
+            setAssistantConversationId("");
+            setAssistantConversations([]);
+          }else{
+            console.warn("[Nodemia AI] Demo chat cleanup returned HTTP "+cleanupResponse.status+".");
+          }
+        }catch(cleanupError){
+          console.warn("[Nodemia AI] Demo chat cleanup endpoint could not be reached.");
+        }
       }
-      const response=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
-      if(!active)return;
-      const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
-      setAssistantConversations(conversations);
+
       let savedId="";
-      try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
-      if(!savedId||!conversations.some(item=>item.id===savedId))return;
-      const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
-        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
-      });
-      const historyPayload=await historyResponse.json().catch(()=>({}));
-      if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
-      if(!active)return;
-      setAssistantConversationId(savedId);
-      setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
-        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
-      })));
-    })().catch(async error=>{
-      if(!active)return;
-      try{
-        let savedId="";
-        try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
+      try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
+      if(assistantDirectModeRef.current){
         const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          headers:{Authorization:"Bearer "+token},
           body:{action:"history",conversationId:savedId}
         });
         if(directError){
-          let details="";
-          try{details=await directError.context?.json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
-          throw new Error(details||directError.message||"Direct AI history is unavailable.");
+          const status=Number(directError?.context?.status||directError?.status||0);
+          let detail="";
+          try{
+            const response=directError?.context;
+            if(response&&typeof response.clone==="function"){
+              const payload=await response.clone().json().catch(()=>({}));
+              detail=String(payload?.error||payload?.message||"");
+            }
+          }catch(parseError){}
+          throw new Error((status?"Edge Function HTTP "+status+": ":"")+(detail||directError.message||"AI history could not be loaded."));
         }
         if(!active)return;
-        assistantDirectModeRef.current=true;
         setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
         if(directData?.conversation){
           setAssistantConversationId(directData.conversation.id);
@@ -1726,20 +1750,38 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           setAssistantConversationId("");
           setAssistantMessages([]);
         }
-      }catch(directError){
-        if(active){
-          const rawError=String(directError?.message||error?.message||"");
-          const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-            ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
-            :(rawError||"Saved AI chats could not be loaded.");
-          notify(safeError);
+      }else{
+        const response=await fetch("/api/ai",{
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+          cache:"no-store"
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
+        if(!active)return;
+        const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
+        setAssistantConversations(conversations);
+        if(savedId&&conversations.some(item=>item.id===savedId)){
+          const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
+            headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+            cache:"no-store"
+          });
+          const historyPayload=await historyResponse.json().catch(()=>({}));
+          if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
+          if(!active)return;
+          setAssistantConversationId(savedId);
+          setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
+            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+          })));
         }
       }
+    })().catch(error=>{
+      if(active)notify(error?.message||"Saved AI chats could not be loaded.");
     }).finally(()=>{
       if(active)setAssistantHistoryBusy(false);
     });
     return()=>{active=false;};
   },[FLAGS.aiAgent,user?.id,supabase]);
+
 
   useEffect(()=>{
     let active=true;setAudioReuseLoaded(false);
