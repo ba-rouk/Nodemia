@@ -72,4 +72,4 @@ await assert.rejects(
   () => jsonBody(oversizedRequest, 32),
   error => error instanceof SiteError && error.status === 413
 );
-process.stdout.write("Platform hardening smoke passed: " + (checks.length + 2) + " checks.\\n");
+process.stdout.write("Platform hardening smoke passed: " + (checks.length + 2) + " checks.\n");
