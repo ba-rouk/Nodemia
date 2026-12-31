@@ -2234,6 +2234,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
+    let requestPath="supabase-edge";
     try{
       if(typeof navigator!=="undefined"&&navigator.onLine===false){
         throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
@@ -2265,7 +2266,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
       }
       let payload=directResult.data;
-      let requestPath="supabase-edge";
       if(invokeError){
         let errorBody={};
         try{
@@ -2274,9 +2274,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           else if(context&&typeof context.json==="function")errorBody=await context.json().catch(()=>({}));
         }catch(parseError){}
         const errorCode=String(errorBody?.code||invokeError?.code||"").toUpperCase();
-        const networkFailure=invokeError?.name==="FunctionsFetchError"
+        const invokeErrorText=String(invokeError?.message||"");
+        const directTimedOut=invokeError?.name==="TimeoutError"||/timed out|timeout/i.test(invokeErrorText);
+        const networkFailure=!directTimedOut&&(invokeError?.name==="FunctionsFetchError"
           ||invokeError?.context instanceof TypeError
-          ||/failed to send a request|failed to fetch|network error/i.test(String(invokeError?.message||""));
+          ||/failed to send a request|failed to fetch|network error/i.test(invokeErrorText));
+        if(directTimedOut)throw requestError("AI_TIMEOUT","Nodemia AI timed out before the function returned a response.");
         if(networkFailure&&typeof navigator!=="undefined"&&navigator.onLine===false){
           throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
         }
@@ -2365,7 +2368,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         :/failed to fetch|fetch failed|network|load failed/i.test(rawError)?"The Nodemia AI function could not be reached. Check your connection and retry."
         :(rawError||"Nodemia AI is temporarily unavailable. Retry the same message.");
       const errorWithId=message+" (Request ID: "+shortRequestId+")";
-      console.error("[Nodemia AI] Client request failed:",{requestId,shortRequestId,code:errorCode||"AI_REQUEST_FAILED"});
+      console.error("[Nodemia AI] Client request failed:",{requestId,shortRequestId,path:requestPath,code:errorCode||"AI_REQUEST_FAILED"});
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
         {id:"error-"+clientMessageId,role:"assistant",isError:true,text:errorWithId,retryPrompt:prompt,retryId:clientMessageId}
