@@ -13,7 +13,7 @@ const checks=[
  ["concurrent call starts are serialized per participant",migration.includes("start_call_session")&&migration.includes("pg_advisory_xact_lock")],
  ["call endpoints authenticate and rate-limit",actions.includes("requireUser")&&routes.every(x=>x.includes('runtime = "nodejs"'))],
  ["WebRTC signaling kinds and payload sizes are validated",actions.includes("ice-candidate")&&actions.includes("24000")&&actions.includes("2048")],
- ["TURN credentials are server generated and expire",actions.includes("TURN_SHARED_SECRET")&&actions.includes("createHmac")&&actions.includes("+3600")],
+ ["Metered ICE servers are fetched server-side and validated",actions.includes("METERED_DOMAIN")&&actions.includes("METERED_TURN_API_KEY")&&actions.includes("/api/v1/turn/credentials")&&actions.includes("cache:\"no-store\"")&&actions.includes("hasAuthenticatedTurn")],
  ["call buttons require a linked account UUID",app.includes("FLAGS.calls")&&app.includes("callRecipientId")&&app.includes("canCall")],
  ["call status and signaling use Supabase Realtime",app.includes('table:"call_sessions"')&&app.includes('table:"call_signals"')],
  ["WebRTC creates offers and answers with media permissions",app.includes("getUserMedia")&&app.includes("RTCPeerConnection")&&app.includes("createOffer")&&app.includes("createAnswer")],

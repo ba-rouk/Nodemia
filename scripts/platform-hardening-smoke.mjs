@@ -27,7 +27,7 @@ const checks = [
   ["call rows and signals are participant-scoped with RLS", callMigration.includes("enable row level security") && callMigration.includes("call_sessions_participant_read") && callMigration.includes("call_signals_participant_read")],
   ["call start serializes participant conflicts", callMigration.includes("pg_advisory_xact_lock")],
   ["call signaling validates SDP and ICE payload limits", calls.includes("sdp.length>24000") && calls.includes("candidate.length>2048")],
-  ["TURN credentials are generated only on the server", calls.includes("TURN_SHARED_SECRET") && calls.includes("createHmac") && !social.includes("TURN_SHARED_SECRET")],
+  ["TURN credentials are fetched from Metered only on the server", calls.includes("METERED_TURN_API_KEY") && calls.includes("/api/v1/turn/credentials") && !social.includes("METERED_TURN_API_KEY")],
   ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
   ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
