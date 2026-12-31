@@ -477,11 +477,21 @@ try {
   if (detailsAudit.format !== "post" || !detailsAudit.hasTypeChips) {
     throw new Error("Create flow did not preserve Post details after Edit: " + JSON.stringify(detailsAudit));
   }
-  const typeChipButtons = page.locator(".nd-create-details-page:visible .nd-create-type-chips button");
-  const typeChipLabels = await typeChipButtons.allTextContents();
-  const productKind = typeChipButtons.filter({ hasText: "Product" }).first();
-  if (await productKind.count() !== 1) {
-    throw new Error("Product kind is missing from post details. Rendered type options: " + JSON.stringify(typeChipLabels));
+  const productKind = page.locator(".nd-create-type-chips button").filter({ hasText: "Product" }).first();
+  const productCount = await productKind.count();
+  if (productCount !== 1) {
+    const detailsDom = await page.locator(".nd-create-details-page").evaluateAll(nodes => nodes.map(node => ({
+      format: node.getAttribute("data-create-format"),
+      visible: !!(node.offsetWidth || node.offsetHeight || node.getClientRects().length),
+      classes: node.className,
+      typeButtons: Array.from(node.querySelectorAll(".nd-create-type-chips button")).map(button => ({
+        text: button.textContent,
+        disabled: button.disabled,
+        hidden: button.hidden,
+        ariaHidden: button.getAttribute("aria-hidden")
+      }))
+    })));
+    throw new Error("Product option missing. Details DOM: " + JSON.stringify(detailsDom));
   }
   if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
   await page.getByRole("button", { name: "Switch to a business profile" }).click();
