@@ -2292,7 +2292,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
       const requestOptions={
         method:"POST",
-        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json","X-Request-Id":clientMessageId},
         body:JSON.stringify({
           message:prompt,
           conversationId:assistantConversationId||null,
@@ -2305,7 +2305,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       for(let attempt=0;attempt<2;attempt++){
         let response;
         try{
-          response=await fetch("/api/ai",{...requestOptions,signal:AbortSignal.timeout(55000)});
+          response=await fetch("/api/ai",{...requestOptions,signal:AbortSignal.timeout(120000)});
         }catch(error){
           lastNetworkError=error;
           if(attempt===0){
