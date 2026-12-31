@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import ActionIcon from "./action-icon";
 import { icon as renderIcon } from "./icon-system";
 import { resolveFollowId } from "../lib/follow-suggestions";
-import { openPicker, supportsCameraCapture } from "../lib/file-picker";
+import { openPicker } from "../lib/file-picker";
 
 function Icon({ name, size = 21, className = "", filled = false }) {
   return renderIcon(name, { size, className, filled: filled || /(?:Fill|Active)$/.test(name) });
@@ -570,17 +570,9 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
-        <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={event => {
+        <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={() => {
           if (window.matchMedia("(max-width: 699px)").matches) {
-            const anchor = event.currentTarget;
-            onOpenMenu?.({
-              anchor,
-              placement: "bottom-start",
-              items: [
-                { label: "Camera", icon: "camera", hidden: !supportsCameraCapture(), onSelect: () => openPicker("camera", files => onHomeMediaPicked?.(files)) },
-                { label: "Photos and videos", icon: "image", onSelect: () => openPicker("photos", files => onHomeMediaPicked?.(files)) }
-              ]
-            });
+            openPicker("photos", files => onHomeMediaPicked?.(files));
           } else {
             onOpenSheet?.({kind:"create"});
           }
