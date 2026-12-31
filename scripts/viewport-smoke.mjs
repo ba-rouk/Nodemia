@@ -477,7 +477,12 @@ try {
   if (detailsAudit.format !== "post" || !detailsAudit.hasTypeChips) {
     throw new Error("Create flow did not preserve Post details after Edit: " + JSON.stringify(detailsAudit));
   }
-  const productKind = page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" });
+  const typeChipButtons = page.locator(".nd-create-details-page:visible .nd-create-type-chips button");
+  const typeChipLabels = await typeChipButtons.allTextContents();
+  const productKind = typeChipButtons.filter({ hasText: "Product" }).first();
+  if (await productKind.count() !== 1) {
+    throw new Error("Product kind is missing from post details. Rendered type options: " + JSON.stringify(typeChipLabels));
+  }
   if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
   await page.getByRole("button", { name: "Switch to a business profile" }).click();
   await page.getByRole("button", { name: /Mossgrove Studio · Business/ }).click();
