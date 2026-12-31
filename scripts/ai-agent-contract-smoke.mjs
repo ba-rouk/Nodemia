@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AiInputError, MAX_AI_MESSAGES, SYSTEM_INSTRUCTIONS, extractAiResponseText, normalizeAiMessages } from "../lib/ai/agent.js";
 import { hasExplicitPostPriceContext } from "../lib/ai/classifier.js";
+import { stripLegacyDemoThreads } from "../lib/chat-buttons.js";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const route = read("app/api/ai/route.js");
@@ -9,6 +10,7 @@ const app = read("app/social-experience.jsx");
 const env = read(".env.example");
 const styles = read("app/social-experience.css");
 const agent = read("lib/ai/agent.js");
+const edge = read("supabase/functions/nodemia-ai/index.ts");
 
 const valid = normalizeAiMessages([
   { role: "user", content: "Help me draft a post." },
@@ -35,13 +37,23 @@ assert.match(route, /jsonBody\(request, 64 \* 1024\)/);
 assert.match(route, /functions\/v1\/nodemia-ai/);
 assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
 assert.match(route, /NODEMIA_AI_PROVIDER/);
-assert.doesNotMatch(route, /OPENAI_API_KEY|api\.openai\.com\/v1\/responses/);
+assert.match(route, /NODEMIA_OPENAI_FALLBACK === "true"/);
+assert.match(route, /api\.openai\.com\/v1\/chat\/completions/);
+assert.match(route, /gpt-6-luna/);
+assert.match(route, /41000/);
+assert.match(edge, /gemini-3\.8-flash/);
+assert.match(edge, /gemini-3\.5-flash-lite/);
+assert.match(edge, /openai\/gpt-oss-120b/);
+assert.match(edge, /AbortSignal\.timeout\(timeoutMs\)/);
+assert.match(edge, /GEMINI_API_KEY missing/);
+assert.match(edge, /GROQ_API_KEY missing/);
 assert.match(route, /export async function DELETE/);
 assert.match(route, /Cache-Control": "no-store"/);
 assert.doesNotMatch(app, /OPENAI_API_KEY/);
 assert.match(app, /fetch\("\/api\/ai"/);
 assert.match(env, /^OPENAI_API_KEY=/m);
 assert.match(env, /^OPENAI_MODEL=/m);
+assert.match(env, /^NODEMIA_OPENAI_FALLBACK=false$/m);
 
 const classifier = read("lib/ai/classifier.js");
 const classifierRoute = read("app/api/ai/classify-post/route.js");
@@ -97,6 +109,24 @@ assert.match(app,/restoreAssistantConversation/);
 assert.match(app,/nodemia\.ai\.active/);
 assert.match(app,/Review proposal/);
 assert.match(app,/retryPrompt/);
+assert.match(app,/attempt<2/);
 assert.match(app,/action:"ai-proposal"/);
+
+const previousSmokeFixtures = process.env.NEXT_PUBLIC_SMOKE_FIXTURES;
+process.env.NEXT_PUBLIC_SMOKE_FIXTURES = "false";
+const cleanedDemoThreads = stripLegacyDemoThreads([
+  { id: "yael", name: "Yael" },
+  { id: "mossgrove", name: "Mossgrove Studio" },
+  { id: "software", name: "CS Software Group" },
+  { id: "ryanulk", name: "Ryan ULK" },
+  { id: "post-studio-service", name: "Umurava Creative", preview: "Ask about Brand identity package", messages: [], unread: 0 },
+  { id: "post-studio-service-real", name: "Umurava Creative", preview: "Brand identity package", messages: [{ from: "me", text: "I need a quote" }], unread: 0 },
+  { id: "real-person", name: "A real contact", preview: "Hello", messages: [{ from: "them", text: "Hello" }], unread: 1 }
+]);
+assert.deepEqual(cleanedDemoThreads.map(item => item.id), ["post-studio-service-real", "real-person"]);
+process.env.NEXT_PUBLIC_SMOKE_FIXTURES = "true";
+assert.equal(stripLegacyDemoThreads([{ id: "yael", name: "Yael" }]).length, 1);
+if (previousSmokeFixtures === undefined) delete process.env.NEXT_PUBLIC_SMOKE_FIXTURES;
+else process.env.NEXT_PUBLIC_SMOKE_FIXTURES = previousSmokeFixtures;
 
 process.stdout.write("AI agent, persistent conversation, proposal and classifier contract smoke passed.\n");

@@ -2233,15 +2233,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const {data,error}=await supabase?.auth?.getSession?.()||{};
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
-      const response=await fetch("/api/ai",{
+      const requestOptions={
         method:"POST",
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
         body:JSON.stringify({
           message:prompt,
           conversationId:assistantConversationId||null,
           clientMessageId
-        })
-      });
+        }),
+        cache:"no-store"
+      };
+      let response=null;
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          response=await fetch("/api/ai",requestOptions);
+          break;
+        }catch(error){
+          if(attempt===1)throw error;
+          await new Promise(resolve=>window.setTimeout(resolve,650));
+        }
+      }
+      if(!response)throw new Error("Nodemia AI did not respond. Please retry shortly.");
       const payload=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(payload.error||"Nodemia AI is temporarily unavailable. Try again.");
       const reply=String(payload.reply||payload.assistantMessage?.content||"").trim();
@@ -2261,7 +2273,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }catch(error){
       const rawError=String(error?.message||"");
       const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-        ?"Nodemia AI could not connect. Check your connection and try again."
+        ?"Nodemia AI's service did not respond. Please retry shortly."
         :(rawError||"Nodemia AI is temporarily unavailable. Try again.");
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),

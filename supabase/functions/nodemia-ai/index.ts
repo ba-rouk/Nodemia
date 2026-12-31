@@ -119,7 +119,7 @@ function groqReply(payload: any): string {
   return String(payload?.choices?.[0]?.message?.content || "").trim().slice(0, 8000);
 }
 
-async function callGemini(apiKey: string, model: string, messages: any[]) {
+async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 15000) {
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
@@ -143,13 +143,13 @@ async function callGemini(apiKey: string, model: string, messages: any[]) {
           })),
         }],
         toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-        generationConfig: { temperature: 0.7, maxOutputTokens: 900 },
+        generationConfig: { maxOutputTokens: 900, thinkingConfig: { thinkingLevel: "LOW" } },
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(timeoutMs),
     },
   );
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Gemini provider request failed.");
+  if (!response.ok) throw new Error("Gemini HTTP " + response.status + " " + String(payload?.error?.status || payload?.error?.code || "provider_error"));
   const proposalCallResult = geminiProposal(payload);
   const reply = geminiReply(payload)
     || (proposalCallResult ? "I prepared a proposal for you to review. Nothing has been changed." : "");
@@ -157,7 +157,7 @@ async function callGemini(apiKey: string, model: string, messages: any[]) {
   return { reply, proposalCall: proposalCallResult, provider: "gemini", model };
 }
 
-async function callGroq(apiKey: string, model: string, messages: any[]) {
+async function callGroq(apiKey: string, model: string, messages: any[], timeoutMs = 10000) {
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -179,10 +179,10 @@ async function callGroq(apiKey: string, model: string, messages: any[]) {
       temperature: 0.7,
       max_tokens: 900,
     }),
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Groq provider request failed.");
+  if (!response.ok) throw new Error("Groq HTTP " + response.status + " " + String(payload?.error?.code || payload?.error?.type || "provider_error"));
   const proposalCallResult = groqProposal(payload);
   const reply = groqReply(payload)
     || (proposalCallResult ? "I prepared a proposal for you to review. Nothing has been changed." : "");
@@ -229,35 +229,54 @@ Deno.serve(async (req: Request) => {
 
     const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
     const groqKey = String(Deno.env.get("GROQ_API_KEY") || "").trim();
-    const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-4-hydrogen").trim();
+    const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash").trim();
+    const geminiFallbackModel = String(Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite").trim();
     const groqModel = String(Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b").trim();
     const requestedProvider = body?.provider === "groq" ? "groq" : "gemini";
 
-    if (requestedProvider === "groq" && groqKey) {
+    console.info("[Nodemia AI] Provider availability:", {
+      gemini: !!geminiKey,
+      groq: !!groqKey,
+      requested: requestedProvider,
+      geminiModel,
+      geminiFallbackModel,
+      groqModel,
+    });
+
+    const attempts: Array<{ provider: string; run: () => Promise<any> }> = requestedProvider === "groq"
+      ? [
+          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
+          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages, 9000) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+        ]
+      : [
+          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages, 9000) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
+        ];
+
+    for (const attempt of attempts) {
       try {
-        return json(await callGroq(groqKey, groqModel, messages));
-      } catch (_error) {
-        if (!geminiKey) return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
+        const result = await attempt.run();
+        console.info("[Nodemia AI] Provider succeeded:", { provider: result.provider, model: result.model });
+        return json(result);
+      } catch (error) {
+        console.warn("[Nodemia AI] Provider attempt failed:", {
+          provider: attempt.provider,
+          error: String(error instanceof Error ? error.message : "unknown error").slice(0, 180),
+        });
       }
     }
 
-    if (geminiKey) {
-      try {
-        return json(await callGemini(geminiKey, geminiModel, messages));
-      } catch (_error) {
-        // Fall through to Groq when Gemini is unavailable or its model is rejected.
-      }
-    }
-
-    if (groqKey) {
-      try {
-        return json(await callGroq(groqKey, groqModel, messages));
-      } catch (_error) {
-        return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
-      }
-    }
-
-    return json({ error: "Add GEMINI_API_KEY or GROQ_API_KEY to the Supabase Edge Function Secrets." }, 503);
+    console.error("[Nodemia AI] All configured providers failed.", {
+      geminiConfigured: !!geminiKey,
+      groqConfigured: !!groqKey,
+    });
+    return json({
+      error: geminiKey || groqKey
+        ? "Gemini and Groq are unavailable right now. Please retry shortly."
+        : "Configure GEMINI_API_KEY or GROQ_API_KEY in Supabase Edge Function secrets.",
+    }, 503);
   } catch (_error) {
     return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
   }
