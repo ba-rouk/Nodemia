@@ -3550,6 +3550,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           window.localStorage.setItem("nodemia.profilePhotoId",metadata.id);
           window.localStorage.removeItem("nodemia.profilePhoto");
           setProfilePhoto(photoUrl);
+          if(supabase?.auth?.updateUser){
+            const {error:metadataError}=await supabase.auth.updateUser({data:{avatar_url:photoUrl}});
+            if(metadataError)console.warn("Could not sync profile photo metadata:",metadataError);
+          }
         }else{
           window.localStorage.setItem("nodemia.coverPhotoId",metadata.id);
           window.localStorage.removeItem("nodemia.coverPhoto");
