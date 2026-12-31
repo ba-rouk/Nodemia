@@ -13,6 +13,8 @@ const agent = read("lib/ai/agent.js");
 const edge = read("supabase/functions/nodemia-ai/index.ts");
 const mediaStorage = read("lib/media/client-storage.js");
 const mediaCompression = read("lib/media/image-compression.js");
+const mediaApi = read("app/api/media/route.js");
+const studio = read("app/create-studio-steps.jsx");
 
 const valid = normalizeAiMessages([
   { role: "user", content: "Help me draft a post." },
@@ -61,6 +63,24 @@ const mediaImportEnd = app.indexOf("function importMedia(", mediaImportStart);
 assert.ok(mediaImportStart >= 0 && mediaImportEnd > mediaImportStart);
 assert.doesNotMatch(app.slice(mediaImportStart, mediaImportEnd), /createImageVariants/);
 assert.match(app,/Nodemia media.*Upload failed/);
+assert.match(mediaStorage,/callMediaMutation\("reserve"/);
+assert.match(mediaStorage,/callMediaMutation\("complete"/);
+assert.match(mediaStorage,/callMediaMutation\("fail"/);
+assert.match(mediaStorage,/fetch\("\/api\/media"/);
+assert.match(mediaApi,/requireUser\(request, "media\.mutate", 40, 60\)/);
+assert.match(mediaApi,/client\.rpc\("reserve_media"/);
+assert.match(mediaApi,/client\.rpc\("complete_media_upload"/);
+assert.match(mediaApi,/client\.rpc\("fail_media_upload"/);
+assert.match(app,/status:"failed",sourceFile:file,uploadError:message/);
+assert.match(app,/function retryMediaUpload\(mediaId\)/);
+assert.match(app,/Retry upload/);
+assert.doesNotMatch(app,/Re-encoding images removes EXIF metadata/);
+assert.doesNotMatch(studio,/Re-encoding images removes EXIF metadata/);
+assert.match(studio,/onRetryUpload/);
+assert.match(studio,/canContinue=selected\.length>0/);
+assert.doesNotMatch(app,/assistantHistoryBusy/);
+assert.match(app,/busy=\{assistantBusy\}/);
+assert.doesNotMatch(app,/Nodemia AI is disabled on this deployment/);
 assert.match(mediaCompression,/async function decodeImage/);
 assert.match(mediaCompression,/new Image/);
 
