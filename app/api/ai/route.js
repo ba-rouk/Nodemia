@@ -1,12 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  AiInputError,
-  AI_PROPOSAL_TOOLS,
-  SYSTEM_INSTRUCTIONS,
-  extractAiResponseText,
-  normalizeAiMessages,
-  normalizeAiProposal
-} from "../../../lib/ai/agent.js";
+import { AiInputError, normalizeAiMessages, normalizeAiProposal } from "../../../lib/ai/agent.js";
 import { SiteError, jsonBody, requireUser } from "../../../lib/sites/server.js";
 
 export const runtime = "nodejs";
@@ -90,6 +83,23 @@ export async function GET(request) {
       .limit(100);
     if (messagesError) throw new SiteError("Could not load conversation messages.", 503);
     return json({ conversation, messages: messages || [] });
+  } catch (error) {
+    return errorJson(error);
+  }
+}
+
+export async function DELETE(request) {
+  if (process.env.FEATURE_AI_AGENT !== "true") {
+    return json({ error: "Nodemia AI is not enabled on this deployment." }, 404);
+  }
+  try {
+    const { client, user } = await requireUser(request, "ai.history.clear", 3, 60);
+    const { count, error } = await client
+      .from("ai_conversations")
+      .delete({ count: "exact" })
+      .eq("owner_id", user.id);
+    if (error) throw new SiteError("Could not clear the demo AI chats.", 503);
+    return json({ deletedCount: Number(count) || 0 });
   } catch (error) {
     return errorJson(error);
   }
@@ -218,42 +228,52 @@ export async function POST(request) {
       ...(previousMessages || []).reverse().map(item => ({ role: item.role, content: item.content })),
       { role: "user", content: message }
     ];
-    const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
-    if (!apiKey) throw new SiteError("Nodemia AI is not configured on this deployment.", 503);
+    const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+    const publishableKey = String(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "").trim();
+    const authorization = request.headers.get("authorization") || "";
+    if (!supabaseUrl || !publishableKey || !authorization.startsWith("Bearer ")) {
+      throw new SiteError("Nodemia AI is not connected to its provider service.", 503);
+    }
 
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + apiKey,
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
-        instructions: SYSTEM_INSTRUCTIONS,
-        input: messages,
-        tools: AI_PROPOSAL_TOOLS,
-        tool_choice: "auto",
-        parallel_tool_calls: false,
-        max_output_tokens: 900,
-        store: false
-      }),
-      signal: AbortSignal.timeout(30000)
-    });
+    let upstream;
+    try {
+      upstream = await fetch(supabaseUrl + "/functions/v1/nodemia-ai", {
+        method: "POST",
+        headers: {
+          Authorization: authorization,
+          apikey: publishableKey,
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({
+          messages,
+          provider: process.env.NODEMIA_AI_PROVIDER === "groq" ? "groq" : "gemini"
+        }),
+        signal: AbortSignal.timeout(55000)
+      });
+    } catch (error) {
+      console.error("[Nodemia AI] Supabase provider request failed:", error?.name || "network error");
+      throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
+    }
 
-    if (!upstream.ok) throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
     const providerPayload = await upstream.json().catch(() => null);
-    const toolCall = (Array.isArray(providerPayload?.output) ? providerPayload.output : [])
-      .find(item => item?.type === "function_call" && AI_PROPOSAL_TOOLS.some(tool => tool.name === item.name));
-    const proposal = normalizeAiProposal(toolCall);
-    const reply = extractAiResponseText(providerPayload)
+    if (!upstream.ok) {
+      console.error("[Nodemia AI] Provider rejected the request:", {
+        status: upstream.status,
+        error: String(providerPayload?.error || "Unknown provider error").slice(0, 160)
+      });
+      throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
+    }
+    const proposal = normalizeAiProposal(providerPayload?.proposalCall);
+    const reply = String(providerPayload?.reply || "").trim()
       || (proposal ? "I prepared a proposal for you to review. Nothing has been changed." : "");
     if (!reply) throw new SiteError("Nodemia AI did not return a usable response. Try again.", 502);
 
-    const usage = providerPayload?.usage || {};
-    const model = String(providerPayload?.model || process.env.OPENAI_MODEL || "gpt-6.3-astra").slice(0, 120);
-    const inputTokens = Math.max(0, Number(usage.input_tokens) || 0);
-    const outputTokens = Math.max(0, Number(usage.output_tokens) || 0);
+    const model = String(
+      [providerPayload?.provider, providerPayload?.model].filter(Boolean).join(":") || "supabase-nodemia-ai"
+    ).slice(0, 120);
+    const inputTokens = Math.max(0, Number(providerPayload?.usage?.input_tokens) || 0);
+    const outputTokens = Math.max(0, Number(providerPayload?.usage?.output_tokens) || 0);
     const assistantId = randomUUID();
     const assistantInsert = await client
       .from("ai_messages")
