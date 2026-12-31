@@ -1350,6 +1350,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const exploreSentinelRef=useRef(null);
   const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteActiveRef=useRef("a"),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
+  const [siteState,setSiteState]=useState(null),[siteSlug,setSiteSlug]=useState(()=>String(handle||"creator").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30)),[siteSections,setSiteSections]=useState(["profile","about","posts","catalogue","contact"]),[siteIndexable,setSiteIndexable]=useState(false),[siteDomainInput,setSiteDomainInput]=useState(""),[siteRollbackId,setSiteRollbackId]=useState(""),[siteSelectedPostIds,setSiteSelectedPostIds]=useState(()=>postsAdded.map(post=>String(post.id)).filter(Boolean)),[siteSelectedProductIds,setSiteSelectedProductIds]=useState([]),[siteSaving,setSiteSaving]=useState(false),[siteError,setSiteError]=useState(""),[siteNotice,setSiteNotice]=useState("");
+  const sitePublishKeyRef=useRef("");
+  useEffect(()=>{
+    if(!FLAGS.publishSite||!String(route||"").startsWith("/publish"))return;
+    let active=true;
+    (async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Sign in again to manage your website.");
+        const response=await fetch("/api/sites/state",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||"Could not load website settings.");
+        if(!active)return;
+        setSiteState(payload);
+        if(payload.site?.draftSlug)setSiteSlug(payload.site.draftSlug);
+        if(payload.draftDesign?.sections)setSiteSections(payload.draftDesign.sections);
+        if(typeof payload.draftDesign?.seo?.indexable==="boolean")setSiteIndexable(payload.draftDesign.seo.indexable);
+      }catch(error){if(active)setSiteError(error.message||"Could not load website settings.");}
+    })();
+    return()=>{active=false;};
+  },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
   const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
   useEffect(()=>{
@@ -4249,6 +4271,121 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 }
 
 function Publishing(){
+  if(FLAGS.publishSite){
+    const preflight=Array.isArray(siteState?.preflight)?siteState.preflight:[];
+    const blockers=Number(siteState?.blockers)||0;
+    const design={
+      version:1,sections:siteSections,
+      profile:{displayName:profileName,username:handle,bio:profileBio,avatarUrl:profilePhoto,accountType},
+      seo:{title:profileName,description:profileBio,indexable:siteIndexable}
+    };
+    const selectedPosts=postsAdded.filter(post=>siteSelectedPostIds.includes(String(post.id)));
+    const selectedProducts=productItems.filter(product=>siteSelectedProductIds.includes(String(product.id)));
+    const api=async(path,method="GET",body=null)=>{
+      const {data,error}=await supabase?.auth?.getSession?.()||{};
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to manage your website.");
+      const response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Website request failed.");
+      return payload;
+    };
+    const refresh=async()=>{
+      const result=await api("/api/sites/state");
+      setSiteState(result);
+      if(result.site?.draftSlug)setSiteSlug(result.site.draftSlug);
+      if(result.draftDesign?.sections)setSiteSections(result.draftDesign.sections);
+      return result;
+    };
+    const saveDraft=async()=>{
+      const result=await api("/api/sites/draft","POST",{slug:siteSlug,design});
+      await refresh();
+      return result;
+    };
+    const saveContent=async()=>{
+      await saveDraft();
+      const posts=selectedPosts.map(post=>({
+        id:post.id,title:post.title||post.headline||"Post",caption:post.caption||"",audience:post.audience||post.postOptions?.audience||"Everyone",
+        media:Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:post.mediaId?[{id:post.mediaId,kind:post.mediaType}]:[],
+        links:Array.isArray(post.links)?post.links:[]
+      }));
+      const products=selectedProducts.map(product=>({
+        id:product.id,title:product.title,description:product.description||"",price:product.price,
+        stock:product.stock,currency:product.currency||"RWF",unit:product.unit||product.unitLabel||"",
+        mediaId:product.mediaId||product.imageMediaId||"",imageUrl:product.imageUrl||"",links:product.links||[]
+      }));
+      await api("/api/sites/content","POST",{posts,products});
+      return refresh();
+    };
+    const publishLive=async()=>{
+      setSiteSaving(true);setSiteError("");setSiteNotice("");
+      try{
+        await saveContent();
+        if(!sitePublishKeyRef.current)sitePublishKeyRef.current=window.crypto?.randomUUID?.()||("site-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+        await api("/api/sites/publish","POST",{slug:siteSlug,design,idempotencyKey:sitePublishKeyRef.current});
+        await refresh();
+        sitePublishKeyRef.current="";
+        setSiteNotice("Website published.");
+      }catch(error){setSiteError(error.message||"Website publishing failed.");}
+      finally{setSiteSaving(false);}
+    };
+    const unpublish=async()=>{
+      setSiteSaving(true);setSiteError("");
+      try{await api("/api/sites/unpublish","POST",{});await refresh();setSiteNotice("Website unpublished.");}
+      catch(error){setSiteError(error.message||"Could not unpublish website.");}
+      finally{setSiteSaving(false);}
+    };
+    const rollback=async()=>{
+      if(!siteRollbackId)return;
+      setSiteSaving(true);setSiteError("");
+      try{await api("/api/sites/rollback","POST",{versionId:siteRollbackId});await refresh();setSiteNotice("Previous version restored.");}
+      catch(error){setSiteError(error.message||"Could not restore that version.");}
+      finally{setSiteSaving(false);}
+    };
+    const addDomain=async()=>{
+      setSiteSaving(true);setSiteError("");
+      try{await saveDraft();const result=await api("/api/sites/domains","POST",{hostname:siteDomainInput});setSiteDomainInput("");await refresh();setSiteNotice("Domain added. Add its TXT record, then check DNS and HTTPS.");}
+      catch(error){setSiteError(error.message||"Could not add the domain.");}
+      finally{setSiteSaving(false);}
+    };
+    const verifyDomain=async(domainId)=>{
+      setSiteSaving(true);setSiteError("");
+      try{const result=await api("/api/sites/domains/verify","POST",{domainId});await refresh();setSiteNotice(result.ok?"Custom domain is active.":result.error||"Domain verification is still pending.");}
+      catch(error){setSiteError(error.message||"Could not verify the domain.");}
+      finally{setSiteSaving(false);}
+    };
+    const liveUrl=siteState?.liveUrl||"";
+    const copyLive=()=>{if(liveUrl)navigator.clipboard?.writeText(liveUrl).then(()=>notify("Website link copied.")).catch(()=>notify("Could not copy website link."));};
+    const openLive=()=>{if(liveUrl)window.open(liveUrl,"_blank","noopener,noreferrer");};
+    const shareLive=()=>{if(liveUrl&&navigator.share)navigator.share({title:profileName||"Nodemia website",url:liveUrl}).catch(()=>{});};
+    if(route==="/publish/domain")return <div className="nd-page nd-domain-setup nd-site-domain">
+      <Header title="Custom domain" subtitle="Only server-confirmed DNS and HTTPS states are shown." onBack={()=>go("/publish")}/>
+      <label>Domain name<input value={siteDomainInput} onChange={event=>setSiteDomainInput(event.target.value)} placeholder="www.example.com" autoCapitalize="none" spellCheck={false}/></label>
+      <Button disabled={siteSaving||!siteDomainInput.trim()} onClick={addDomain}>Add custom domain</Button>
+      {(siteState?.domains||[]).map(domain=><Card key={domain.id}>
+        <div className="nd-row-between"><b>{domain.hostname}</b><span className="nd-status">{domain.status.replace("_"," ")}</span></div>
+        <p>{domain.error||"Domain state will update after a server check."}</p>
+        <p><b>TXT host</b><br/><code>_nodemia-verification.{domain.hostname}</code></p>
+        <p><b>TXT value</b><br/><code>{domain.verify_token}</code></p>
+        <p><b>DNS target</b><br/><code>{siteState?.domainTarget||"APP_HOST environment setting"}</code></p>
+        <Button variant="outline" disabled={siteSaving||domain.status==="active"} onClick={()=>verifyDomain(domain.id)}>Check DNS and HTTPS</Button>
+      </Card>)}
+      <Button variant="soft" onClick={()=>go("/publish")}>Back to publishing</Button>
+      {siteError?<p role="alert">{siteError}</p>:null}{siteNotice?<p role="status">{siteNotice}</p>:null}
+    </div>;
+    return <div className="nd-page nd-publish-page nd-site-publishing">
+      <header className="nd-publish-toolbar"><button className="nd-publish-back" onClick={()=>go("/profile")} aria-label="Back to profile"><Icon name="back"/></button><div className="nd-publish-brand"><Wordmark/><small>Website publishing</small></div><div className="nd-publish-domain-card"><div><b>{siteState?.site?.status||"Draft"}</b><small>{liveUrl||siteState?.targetUrl||"Address is not confirmed yet."}</small></div><button type="button" disabled={siteSaving||!siteState||blockers>0||(siteState?.site?.status==="live"&&!siteState?.hasChanges)} onClick={publishLive}>{siteState?.site?.status==="live"?(siteState?.hasChanges?"Publish changes":"Already live"):"Publish Live"}</button></div></header>
+      {liveUrl?<section className="nd-card nd-site-live-card"><b>Live at {liveUrl}</b><div className="nd-inline-actions"><Button onClick={copyLive}>Copy link</Button><Button variant="outline" onClick={openLive}>Open</Button><Button variant="soft" onClick={shareLive}>Share</Button></div></section>:null}
+      <section className="nd-card nd-site-controls"><label>Website address<input value={siteSlug} maxLength={30} onChange={event=>setSiteSlug(event.target.value.toLowerCase())} autoCapitalize="none" spellCheck={false}/></label><div className="nd-inline-actions"><Button variant="outline" disabled={siteSaving} onClick={()=>{setSiteError("");saveDraft().then(()=>setSiteNotice("Website draft saved.")).catch(error=>setSiteError(error.message));}}>Save draft</Button><Button variant="outline" disabled={siteSaving} onClick={()=>go("/publish/domain")}>Custom domains</Button></div><label><input type="checkbox" checked={siteIndexable} onChange={event=>setSiteIndexable(event.target.checked)}/> Allow search engines to index this website</label></section>
+      <section className="nd-card nd-site-controls"><b>Visible sections</b><div className="nd-site-section-options">{[["profile","Profile"],["about","About"],["posts","Posts"],["catalogue","Catalogue"],["contact","Contact"]].map(([id,label])=><label key={id}><input type="checkbox" checked={siteSections.includes(id)} onChange={event=>setSiteSections(rows=>event.target.checked?[...rows,id]:rows.filter(x=>x!==id))}/>{label}</label>)}</div></section>
+      <section className="nd-card nd-site-content-picker"><b>Posts on website</b>{postsAdded.length?postsAdded.map(post=><label key={post.id}><input type="checkbox" checked={siteSelectedPostIds.includes(String(post.id))} onChange={event=>setSiteSelectedPostIds(rows=>event.target.checked?[...rows,String(post.id)]:rows.filter(id=>id!==String(post.id)))}/><span>{post.title||String(post.caption||"Post").slice(0,100)}</span></label>):<p>No account posts are available to select.</p>}<b>Approved catalogue items</b>{productItems.map(product=><label key={product.id}><input type="checkbox" checked={siteSelectedProductIds.includes(String(product.id))} onChange={event=>setSiteSelectedProductIds(rows=>event.target.checked?[...rows,String(product.id)]:rows.filter(id=>id!==String(product.id)))}/><span>{product.title} · {product.currency||"RWF"} {Number(product.price||0).toLocaleString("en")}</span></label>)}<Button variant="outline" disabled={siteSaving} onClick={()=>{setSiteSaving(true);setSiteError("");saveContent().then(()=>setSiteNotice("Selected website content saved.")).catch(error=>setSiteError(error.message)).finally(()=>setSiteSaving(false));}}>Save selected content</Button></section>
+      <section className="nd-card nd-site-preflight"><div className="nd-row-between"><b>Preflight</b><span>{siteState?blockers+" blocker(s)":"Not checked"}</span></div>{preflight.length?preflight.map(item=><div className={"nd-site-preflight-row is-"+item.status} key={item.key}><span aria-hidden="true">{item.status==="pass"?"✓":item.status==="warning"?"!":"×"}</span><div><b>{item.label}</b><small>{item.detail}</small></div></div>):<p>Save the draft to run server-side checks.</p>}{siteError?<p role="alert">{siteError}</p>:null}{siteNotice?<p role="status">{siteNotice}</p>:null}</section>
+      {siteState?.hasChanges?<p>{siteState.draftDiffCount} section or profile change(s) since the live version.</p>:null}
+      <section className="nd-card nd-site-history"><b>Version history · last 10</b><select aria-label="Version to restore" value={siteRollbackId} onChange={event=>setSiteRollbackId(event.target.value)}><option value="">Choose a version</option>{(siteState?.versions||[]).map(version=><option key={version.id} value={version.id}>{new Date(version.created_at).toLocaleString()} · {version.summary||version.id.slice(0,8)}{version.isLive?" · Live":""}</option>)}</select><Button variant="outline" disabled={siteSaving||!siteRollbackId} onClick={rollback}>Roll back</Button>{siteState?.site?.status==="live"?<button type="button" className="nd-site-danger" disabled={siteSaving} onClick={unpublish}>Unpublish website</button>:null}</section>
+      <section className="nd-card nd-site-publish-action"><b>Ready to publish?</b><p>Publishing uses the saved draft and owner-approved website content. The AI agent cannot publish on your behalf.</p><Button disabled={siteSaving||!siteState||blockers>0||(siteState?.site?.status==="live"&&!siteState?.hasChanges)} onClick={publishLive}>Publish to Web</Button></section>
+      {siteSaving?<p role="status">Saving website changes…</p>:null}
+    </div>;
+  }
   if(route==="/publish/domain")return <div className="nd-page nd-domain-setup">
     <Header title="Custom domain" subtitle="Connect a domain you own." onBack={()=>go("/publish")}/>
     <Field label="Domain name" value={domainName} onChange={setDomainName}/>

@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:audio": "node scripts/audio-contract-smoke.mjs"
+    "test:audio": "node scripts/audio-contract-smoke.mjs",
+    "test:sites": "node scripts/site-publish-smoke.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
