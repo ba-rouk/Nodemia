@@ -4858,3 +4858,27 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
     animation:none!important;
   }
 }
+
+/* Override legacy popup paragraph bubbles with the requested assistant/user alignment. */
+.nd-assistant-conversation p.nd-assistant-plain-text {
+  width:fit-content;
+  max-width:min(90%,760px);
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--text);
+  box-shadow:none;
+  line-height:1.65;
+}
+.nd-assistant-conversation p.nd-assistant-user-text {
+  width:fit-content;
+  max-width:min(84%,680px);
+  margin:0;
+  padding:10px 14px;
+  border:0;
+  border-radius:18px 18px 5px 18px;
+  background:var(--emerald,#10B981);
+  color:#fff;
+}
