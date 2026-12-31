@@ -463,7 +463,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -618,7 +618,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     const name=profileName||"Nodemia";
     const photo=profilePhoto||"";
     const own=!publicProfile;
-    const profileRows=own?posts.filter(post=>post.ownerId||post.account==="Ba Rouk"||post.account==="Nodemia"):posts;
+    const profileRows=Array.isArray(posts)?posts:[];
     const visibleBoards=own?moodBoards:(Array.isArray(publicProfileData?.moodBoards)?publicProfileData.moodBoards:[]);
     const visibleHighlights=own?[{id:"new",name:"New",icon:"＋"},{id:"work",name:"Work",icon:"✦"},{id:"music",name:"Music",icon:"♫"}]:(Array.isArray(publicProfileData?.highlights)?publicProfileData.highlights:[]);
     const isFollowing=!!following[resolveFollowId(profileHandle)];
@@ -636,8 +636,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         {publicProfile&&profileHandle?<div className="nr-profile-handle">@{profileHandle}</div>:null}
         <div className="nr-profile-stats">
           <div><strong>{Number.isFinite(profilePostCount)?profilePostCount:profileRows.length}</strong><small>Posts</small></div>
-          <button type="button" className="nr-profile-stat" onClick={()=>own&&go("/followers")}><strong>{own?536:Number(publicProfileData?.followers)||0}</strong><small>Followers</small></button>
-          <button type="button" className="nr-profile-stat" onClick={()=>own&&go("/following")}><strong>{own?965+Object.values(following||{}).filter(Boolean).length:Number(publicProfileData?.following)||0}</strong><small>Following</small></button>
+          <button type="button" className="nr-profile-stat" onClick={()=>own&&go("/followers")}><strong>{own?profileFollowerCount:Number(publicProfileData?.followers)||0}</strong><small>Followers</small></button>
+          <button type="button" className="nr-profile-stat" onClick={()=>own&&go("/following")}><strong>{own?profileFollowingCount:Number(publicProfileData?.following)||0}</strong><small>Following</small></button>
         </div>
         <div className="nr-profile-buttons">
           {own?<><button onClick={() => go("/settings/profile")}>Edit profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>Business Studio</button>:null}</>:<>
