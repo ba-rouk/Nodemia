@@ -2015,7 +2015,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function submitAssistant(text,retryMessageId=""){
     const prompt=String(text||"").trim().slice(0,4000);
     if(!prompt||assistantRequestRef.current)return;
-    const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||("ai-"+Date.now()+"-"+Math.random().toString(36).slice(2,10)));
+    const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
     const userMessage={id:clientMessageId,role:"user",text:prompt};
     if(retryMessageId){
       setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
