@@ -50,6 +50,8 @@ jobs:
           done
           cat /tmp/nodemia-next.log
           exit 1
+      - name: Check Nodemia AI contracts
+        run: npm run test:ai
       - name: Check responsive layout and core overlays
         env:
           SMOKE_BASE_URL: http://127.0.0.1:3000
@@ -71,7 +73,5 @@ jobs:
 
       - name: Check calls contracts
         run: npm run test:calls
-      - name: Check Nodemia AI contracts
-        run: npm run test:ai
       - name: Check platform hardening contracts
         run: npm run test:hardening
