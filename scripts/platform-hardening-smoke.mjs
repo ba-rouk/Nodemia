@@ -37,7 +37,7 @@ const checks = [
   ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('publishSite: process.env.FEATURE_PUBLISH_SITE === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
   ["shared studio and call styling support reduced motion", styles.includes("prefers-reduced-motion") && styles.includes(".nd-call-layer")],
   ["new assistant messages render as React text nodes", social.includes("assistant-page-message") && !social.includes("assistantReply.innerHTML")],
-  ["all create/call/AI endpoints have finite request limits", aiRoute.includes("jsonBody(request, 24 * 1024)") && calls.includes("jsonBody(request,32*1024)") && calls.includes("jsonBody(request,4096)")]
+  ["all create/call/AI endpoints have finite request limits", aiRoute.includes("jsonBody(request, 64 * 1024)") && calls.includes("jsonBody(request,32*1024)") && calls.includes("jsonBody(request,4096)")]
 ];
 for (const [name, passed] of checks) {
   assert.equal(passed, true, name);
