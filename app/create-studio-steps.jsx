@@ -225,7 +225,7 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
 }
 export default function CreateStudioSteps({
   draft,onDraftChange,selectedMedia=[],onSelectedChange,mediaItems=[],onImportFiles,onRemoveItem,
-  onSaveDraft,onClose,onNext,ownerId="local-owner",flags={audio:false},onUploadAudio,onReportAudio,audioSources=[]
+  onSaveDraft,onClose,onNext,onFormatChange=()=>{},ownerId="local-owner",flags={audio:false},onUploadAudio,onReportAudio,audioSources=[]
 }) {
   const [focusedId,setFocusedId]=useState(selectedMedia[0]||"");
   const [tool,setTool]=useState("");
@@ -334,6 +334,12 @@ export default function CreateStudioSteps({
     setAudioOpen(false);setAudioMenuOpen(false);setTool("");
   }
   const supportsVideoMatrix=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
+  const format=draft?.format||"post";
+  function changeFormat(value){
+    onFormatChange(value);
+    setDraft(current=>({...current,format:value,formatSelected:true,items:(current.items||[]).map(item=>({...item,edit:{...(item.edit||EMPTY_EDIT()),crop:{...(item.edit?.crop||EMPTY_EDIT().crop),ratio:value==="post"?"original":"9:16"}}}))}));
+    setValidation("");
+  }
 
   return <div className="nd-create-flow nd-create-flow--edit">
     <header className="nd-studio-header">
@@ -343,8 +349,9 @@ export default function CreateStudioSteps({
         <button type="button" aria-label="Save draft" className="nd-studio-save" onClick={onSaveDraft}><Icon name="more" size={20}/></button>
       </div>
     </header>
+    <div className="nd-studio-format-inline" role="group" aria-label="Post format">{["post","reel","story"].map(value=><button type="button" key={value} className={format===value?"is-active":""} aria-pressed={format===value} onClick={()=>changeFormat(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
 
-    {step==="edit"?<>
+    <>
       <div className="nd-studio-canvas-region">
         {active?<div className="nd-studio-canvas" onPointerDown={()=>setHeld(true)} onPointerUp={()=>setHeld(false)} onPointerLeave={()=>setHeld(false)} onTouchStart={event=>{swipeStartX.current=event.touches?.[0]?.clientX??null;}} onTouchEnd={event=>{const start=swipeStartX.current;swipeStartX.current=null;if(start==null)return;const end=event.changedTouches?.[0]?.clientX;if(typeof end!=="number"||Math.abs(end-start)<48)return;const index=selected.findIndex(item=>item.id===active.id);const nextIndex=Math.max(0,Math.min(selected.length-1,index+(end<start?1:-1)));if(nextIndex!==index)setFocusedId(selected[nextIndex].id);}}>
           {isVideo?<video src={active.url} poster={active.thumb} muted playsInline style={preview?.style||{}}/>:<img src={held?(active.url||active.thumb):(preview?.url||active.url||active.thumb)} alt={active.name||"Media editor preview"}/>}
@@ -366,10 +373,10 @@ export default function CreateStudioSteps({
         <button type="button" onClick={()=>{setTool("");setToolOriginal(null);}}>Done</button>
       </section>:null}
       <div className="nd-studio-tools">{(flags.audio?[["audio","Audio","music"],...TOOLS]:TOOLS).map(([id,label,icon])=><button type="button" key={id} className={tool===id?"is-active":""} onClick={()=>openTool(id)}><Icon name={icon} size={24}/><span>{label}</span></button>)}</div>
-      <footer className="nd-studio-bottom nd-create-dialog-footer"><div className="nd-studio-strip">{selected.map((item,index)=><div className="nd-studio-thumb-item" key={item.id}><button type="button" className={active?.id===item.id?"is-active":""} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;const next=[...selectedMedia];const value=next.splice(from,1)[0];next.splice(index,0,value);onSelectedChange(next);}} onClick={()=>setFocusedId(item.id)}><img src={item.thumb||item.url} alt={item.name||"Selected media"}/><small>{index+1}</small></button><button type="button" className="nd-studio-remove-item" aria-label={"Remove "+(item.name||"media item")} onClick={()=>{const next=selectedMedia.filter(id=>id!==item.id);onSelectedChange(next);setDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==String(item.id)&&String(row.mediaRef)!==String(item.id))}));setFocusedId(next[0]||"");onRemoveItem?.(item.id);}}>×</button></div>)}</div><button type="button" className="nd-studio-add-item" aria-label="Add media" disabled={selectedMedia.length>=LIMITS.itemsPerPost} onClick={()=>fileInput.current?.click()}>+</button><input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";if(files.length)onImportFiles(files);}}/><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("details")}>Next</button></footer>
+      <footer className="nd-studio-bottom nd-create-dialog-footer"><div className="nd-studio-strip">{selected.map((item,index)=><div className="nd-studio-thumb-item" key={item.id}><button type="button" className={active?.id===item.id?"is-active":""} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;const next=[...selectedMedia];const value=next.splice(from,1)[0];next.splice(index,0,value);onSelectedChange(next);}} onClick={()=>setFocusedId(item.id)}><img src={item.thumb||item.url} alt={item.name||"Selected media"}/><small>{index+1}</small></button><button type="button" className="nd-studio-remove-item" aria-label={"Remove "+(item.name||"media item")} onClick={()=>{const next=selectedMedia.filter(id=>id!==item.id);onSelectedChange(next);setDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==String(item.id)&&String(row.mediaRef)!==String(item.id))}));setFocusedId(next[0]||"");onRemoveItem?.(item.id);}}>×</button></div>)}</div><button type="button" className="nd-studio-add-item" aria-label="Add media" disabled={selectedMedia.length>=LIMITS.itemsPerPost} onClick={()=>fileInput.current?.click()}>+</button><input ref={fileInput} id="nd-create-add-media-input" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";if(files.length)onImportFiles(files);}}/><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("details")}>Next</button></footer>
       {audioVolumeOpen&&draft?.audio?<section className="nd-studio-tool-panel nd-audio-volume-panel"><header><b>Audio volume</b><button type="button" onClick={()=>setAudioVolumeOpen(false)}>Done</button></header><label>Original sound <input type="range" min="0" max="100" value={volumeOriginal} onChange={event=>{const value=Number(event.target.value);setVolumeOriginal(value);setDraft(current=>({...current,audio:{...current.audio,volumeOriginal:value}}));}}/></label><label>Added audio <input type="range" min="0" max="100" value={volumeAdded} onChange={event=>{const value=Number(event.target.value);setVolumeAdded(value);setDraft(current=>({...current,audio:{...current.audio,volumeAdded:value}}));}}/></label></section>:null}
       <svg className="nd-studio-svg"><filter id="nodemia-studio-filter"><feColorMatrix type="matrix" values={matrix.join(" ")}/></filter></svg>
-    </>:null}
+    </>
     {audioOpen&&flags.audio?<AudioPicker visible tracks={[...audioTracks,...audioSources]} originalTracks={audioSources} initialTrack={audioMode==="trim"?draft?.audio:null} trimOnly={audioMode==="trim"} mediaDuration={isVideo?Number(active?.duration||active?.durationSec)||90:90} ownerId={ownerId} onUploadAudio={onUploadAudio} onReportAudio={onReportAudio} onCancel={()=>setAudioOpen(false)} onDone={saveSelectedAudio}/>:null}
     {validation?<p className="nd-studio-validation" role="alert">{validation}</p>:null}
   </div>;
