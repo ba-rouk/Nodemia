@@ -534,9 +534,6 @@ try {
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64")
   };
   await selectedChooser.setFiles([png, { ...png, name: "nodemia-local-test-two.png" }]);
-  await page.waitForURL(/#?\\/?create\\/edit|create\\/edit/, { timeout: 8000 }).catch(async () => {
-    await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
-  });
   await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
   const editorAudit = await page.evaluate(() => ({
     route: document.querySelector(".nd-app-shell")?.getAttribute("data-route"),
