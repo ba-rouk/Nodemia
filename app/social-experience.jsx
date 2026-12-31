@@ -38,8 +38,8 @@ import {
 
 const APP_WORDMARK = "nodemia.";
 const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
-function createEmptyDraft(format = "post", dialogMode = false) {
-  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
+function createEmptyDraft(format = "post") {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, items: [], audio: null, details: {}, step: "edit", updatedAt: Date.now() };
 }
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
@@ -1402,7 +1402,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     loadCreateDraft(storageAccountId).then(saved=>{
       if(!active)return;
       if(saved&&Array.isArray(saved.items)){
-        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+        setCreateDraft({...createEmptyDraft(),...saved});
         setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
         setCreateType(saved.details?.kind||"ordinary");
         setCreateCaption(saved.details?.caption||"");
