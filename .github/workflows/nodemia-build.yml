@@ -5,6 +5,7 @@ on:
     branches:
       - feat/nodemia-social-overlays-sharing
       - feat/desktop-shell-feed-stories-reels
+      - feat/native-create-picker-edit-upload
   pull_request:
     branches:
       - main
