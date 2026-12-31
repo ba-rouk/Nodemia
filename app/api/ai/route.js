@@ -33,11 +33,9 @@ function errorJson(error) {
 
 function cleanMessage(value) {
   return String(value ?? "")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .trim()
-    .slice(0, 4000);
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, "")
+    .trim();
 }
-
 async function findAssistantReply(client, userMessageId) {
   const { data, error } = await client
     .from("ai_messages")
