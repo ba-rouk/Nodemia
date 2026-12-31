@@ -566,7 +566,7 @@ try {
   if (createNetworkMutations.length) {
     throw new Error("Create selection made a reservation or upload request before Upload: " + JSON.stringify(createNetworkMutations));
   }
-  await page.locator(".nd-sheet-head button[aria-label='Close']").click().catch(() => {});
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
   const discardDialog = page.getByRole("alertdialog", { name: "Discard post?" });
   if (await discardDialog.count()) {
     await discardDialog.getByRole("button", { name: "Discard", exact: true }).click();
