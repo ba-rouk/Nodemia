@@ -1661,6 +1661,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     let active=true;
     setAssistantHistoryBusy(true);
+    assistantDirectModeRef.current=false;
     (async()=>{
       const {data,error}=await supabase.auth.getSession();
       const token=data?.session?.access_token;
