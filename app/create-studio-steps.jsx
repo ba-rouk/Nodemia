@@ -135,7 +135,7 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
       data[p]=clamp(out[0]*shade);data[p+1]=clamp(out[1]*shade);data[p+2]=clamp(out[2]*shade);data[p+3]=clamp(out[3]);
     }
     context.putImageData(imageData,0,0);
-    const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",mode==="export"?.84:.92));
+    const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",mode==="export" ? 0.84 : 0.92));
     return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix,ownsUrl:true,original:false};
   } finally { if(objectUrl)URL.revokeObjectURL(objectUrl); }
 }
