@@ -19,7 +19,7 @@ const callRoutes = [
 ].map(read);
 
 const checks = [
-  ["all call handlers authenticate and apply per-action rate limits", (calls.match(/requireUser\(request, "calls\./g) || []).length === 5],
+  ["all call handlers authenticate and apply per-action rate limits", (calls.match(/requireUser\(request,"calls\./g) || []).length === 5],
   ["call endpoints use the Node runtime and are dynamic", callRoutes.every(route => route.includes('runtime = "nodejs"') && route.includes('dynamic = "force-dynamic"'))],
   ["call rows and signals are participant-scoped with RLS", callMigration.includes("enable row level security") && callMigration.includes("call_sessions_participant_read") && callMigration.includes("call_signals_participant_read")],
   ["call start serializes participant conflicts", callMigration.includes("pg_advisory_xact_lock")],
@@ -34,7 +34,7 @@ const checks = [
   ["JSON request limits count streamed bytes, not only Content-Length", sites.includes("reader.read()") && sites.includes("totalBytes>maxBytes") && sites.includes("new TextDecoder().decode(bytes)")],
   ["audio upload and reporting limits exist in the database", audioMigration.includes("v_recent>=30") && audioMigration.includes("v_recent>=5")],
   ["site publishing finalization is atomic and idempotent", publishMigration.includes("finalize_site_publish") && publishMigration.includes("unique(owner_id,idempotency_key)")],
-  ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
+  ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('publishSite: process.env.FEATURE_PUBLISH_SITE === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
   ["shared studio and call styling support reduced motion", styles.includes("prefers-reduced-motion") && styles.includes(".nd-call-layer")],
   ["new assistant messages render as React text nodes", social.includes("assistant-page-message") && !social.includes("assistantReply.innerHTML")],
   ["all create/call/AI endpoints have finite request limits", aiRoute.includes("jsonBody(request, 24 * 1024)") && calls.includes("jsonBody(request,32*1024)") && calls.includes("jsonBody(request,4096)")]
