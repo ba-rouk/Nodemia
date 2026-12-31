@@ -1800,7 +1800,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const items=selectedMedia.map(id=>{
         const previous=known.get(String(id));if(previous)return previous;
         const media=mediaItems.find(row=>String(row.id)===String(id));
-        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
+        return media?{id:media.id,mediaRef:media.mediaId||media.id,name:media.name||"Draft media",kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
       }).filter(Boolean);
       const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
       if(same)return current;
@@ -4654,6 +4654,37 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
+    const formatMediaBytes=value=>{
+      const bytes=Math.max(0,Number(value)||0);
+      if(bytes<1024)return bytes+" B";
+      if(bytes<1024*1024)return (bytes/1024).toFixed(0)+" KB";
+      return (bytes/(1024*1024)).toFixed(2)+" MB";
+    };
+    const uploadPanel=<section className="nd-create-upload-panel" aria-label="Selected media upload status">
+      <div className="nd-create-upload-preview-row">
+        {previewMedia.map((item,index)=><div className="nd-create-upload-preview-item" key={item.id||index}>
+          {String(item.type||"").startsWith("video/")?<video src={item.thumb||item.url} muted playsInline preload="metadata"/>:<img src={item.thumb||item.url} alt={item.name||"Selected media preview"}/>}
+          <span>{index+1}</span>
+        </div>)}
+      </div>
+      {previewMedia.map((item,index)=>{
+        const state=mediaUploadStates[item.id]||{};
+        const done=state.stage==="Done"||["ready","uploaded"].includes(item.status);
+        const stage=state.stage||(done?"Done":"Ready");
+        const active=stage==="Compressing"||stage==="Uploading";
+        return <div className="nd-create-upload-item" key={item.id||index}>
+          <div className="nd-create-upload-item-head"><strong>{item.name||"Media "+(index+1)}</strong><span data-stage={stage}>{stage}</span></div>
+          {stage==="Compressing"?<progress max="100" aria-label={"Compressing "+(item.name||"media")}/>:<progress max="100" value={done?100:Math.max(0,Math.min(100,Number(state.progress)||0))} aria-label={"Uploading "+(item.name||"media")}/>}
+          {Number(state.originalBytes)>0&&Number(state.compressedBytes)>0?<small>{formatMediaBytes(state.originalBytes)} original → {formatMediaBytes(state.compressedBytes)} stored</small>:null}
+          {state.note?<small>{state.note}</small>:null}
+          {state.error?<small className="nd-field-error" role="alert">{state.error}</small>:null}
+          {active?<button type="button" className="nd-text-action" onClick={()=>cancelMediaUpload(item.id)}>Cancel</button>:null}
+          {!active&&(stage==="Failed"||stage==="Cancelled"||item.status==="failed")?<button type="button" className="nd-text-action" onClick={()=>void retryMediaUpload(item.id)}>Retry</button>:null}
+        </div>;
+      })}
+      {mediaFileErrors.length?<div className="nd-create-upload-errors" role="status">{mediaFileErrors.map(error=><small key={error.id}>{error.name?error.name+": ":""}{error.message}</small>)}</div>:null}
+      {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<small className="nd-create-video-compression-note">Video compression is not enabled in this browser build. Videos upload unchanged, with a 50 MB and 90-second limit.</small>:null}
+    </section>;
     if(createDraft.format==="story"){
       const saveStoryDraft=()=>{
         const draft={id:editingDraftId||createDraft.id,type:"ordinary",format:"story",items:createDraft.items||[],mediaIds:selectedMedia,details:{kind:"ordinary",audience:createAudience,allowReplies:createOptions.commentsOn!==false},updatedAt:Date.now()};
@@ -4664,7 +4695,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       };
       return <div className="nd-page nd-create-details-page nd-story-create-details" data-create-format={createDraft.format}>
         <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")} onAction={requestCreateClose} action="Cancel"/>
-        <section className="nd-story-details-options">
+        <section className="nd-story-details-options">{uploadPanel}
           <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
           <div className="nd-setting-row"><div><b>Allow replies</b><small>Let people reply to your story.</small></div><Toggle checked={createOptions.commentsOn!==false} onChange={value=>setCreateOptions(current=>({...current,commentsOn:value}))}/></div>
         </section>
@@ -4720,6 +4751,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(route==="/create/details"){
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
       <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")} onAction={requestCreateClose} action="Cancel"/>
+      {uploadPanel}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
       {FLAGS.aiAgent&&createAiSuggestion?.confidence>=0.7&&!createAiSuggestionDismissed?<div className="nd-create-ai-suggestion" role="status"><span>nodemia AI suggests: {({ordinary:"Just sharing",hotel:"Stay",education:"Course"}[createAiSuggestion.kind]||createAiSuggestion.kind)}</span><small>{createAiSuggestion.reason}</small><div><button type="button" onClick={()=>{const kind=createAiSuggestion.kind;if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){openSheet("accounts",{returnToCreate:true});return;}setCreateType(kind);setCreateAiSuggestionDismissed(true);}}>Accept</button><button type="button" onClick={()=>setCreateAiSuggestionDismissed(true)}>Dismiss</button></div></div>:null}
       <div className="nd-create-layout">
