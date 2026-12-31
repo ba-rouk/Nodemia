@@ -63,19 +63,38 @@ export async function renderEdited(item,{mode="preview",blob=null}={}) {
   const matrix=matrixFor(edit);
   if(isVideo) {
     const supported=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
-    return {kind:"video",supported,matrix,style:{transform:"rotate("+angle+"deg) scaleX("+(edit.flipX?-1:1)+")",filter:supported?"url(#nodemia-studio-filter)":"none"}};
+    return {kind:"video",supported,matrix,style:{transform:"rotate("+angle+"deg) scaleX("+(edit.flipX?-1:1)+")",filter:supported?"url(#nodemia-studio-filter)":"none"},trim:edit.trim||null};
   }
   const source=blob||item?.url||item?.thumb;
   if(!source)throw new Error("The original image is unavailable.");
   const objectUrl=source instanceof Blob?URL.createObjectURL(source):"";
+  const layerUrls=[];
   try {
-    const image=await new Promise((resolve,reject)=>{const node=new Image();node.onload=()=>resolve(node);node.onerror=()=>reject(new Error("The image preview could not be rendered."));if(typeof source==="string")node.crossOrigin="anonymous";node.src=objectUrl||source;});
+    const loadImage=src=>new Promise((resolve,reject)=>{
+      const node=new Image();
+      node.onload=()=>resolve(node);
+      node.onerror=()=>reject(new Error("An edited image layer could not be rendered."));
+      node.src=src;
+    });
+    const image=await loadImage(objectUrl||source);
     const sw=image.naturalWidth||image.width,sh=image.naturalHeight||image.height;
     const crop=edit.crop||{};
-    const sx=Math.round(Math.max(0,Math.min(.999,Number(crop.x)||0))*sw);
-    const sy=Math.round(Math.max(0,Math.min(.999,Number(crop.y)||0))*sh);
-    const cw=Math.max(1,Math.round(Math.max(.001,Math.min(1-sx/sw,Number(crop.w)||1))*sw));
-    const ch=Math.max(1,Math.round(Math.max(.001,Math.min(1-sy/sh,Number(crop.h)||1))*sh));
+    let sx=Math.round(Math.max(0,Math.min(.999,Number(crop.x)||0))*sw);
+    let sy=Math.round(Math.max(0,Math.min(.999,Number(crop.y)||0))*sh);
+    let cw=Math.max(1,Math.round(Math.max(.001,Math.min(1-sx/sw,Number(crop.w)||1))*sw));
+    let ch=Math.max(1,Math.round(Math.max(.001,Math.min(1-sy/sh,Number(crop.h)||1))*sh));
+    const ratios={"1:1":1,"4:5":4/5,"9:16":9/16,"16:9":16/9};
+    const targetRatio=ratios[crop.ratio];
+    if(targetRatio){
+      const currentRatio=cw/ch;
+      if(currentRatio>targetRatio){
+        const nextWidth=Math.max(1,Math.round(ch*targetRatio));
+        sx+=Math.floor((cw-nextWidth)/2);cw=nextWidth;
+      }else if(currentRatio<targetRatio){
+        const nextHeight=Math.max(1,Math.round(cw/targetRatio));
+        sy+=Math.floor((ch-nextHeight)/2);ch=nextHeight;
+      }
+    }
     const scale=mode==="preview"?Math.min(1,1440/Math.max(cw,ch)):mode==="upload"?Math.min(1,2048/Math.max(cw,ch)):1;
     const rotated=angle%180!==0;
     const width=Math.max(1,Math.round((rotated?ch:cw)*scale));
@@ -100,11 +119,76 @@ export async function renderEdited(item,{mode="preview",blob=null}={}) {
       data[p]=clamp(out[0]*shade);data[p+1]=clamp(out[1]*shade);data[p+2]=clamp(out[2]*shade);data[p+3]=clamp(out[3]);
     }
     context.putImageData(imageData,0,0);
-    const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",mode==="upload"?.8:.92));
-    return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix};
-  } finally { if(objectUrl)URL.revokeObjectURL(objectUrl); }
-}
+    context.setTransform(1,0,0,1,0,0);
 
+    const previewScale=Math.min(1,1440/Math.max(cw,ch));
+    const textScale=scale/Math.max(.001,previewScale);
+    for(const layer of Array.isArray(edit.texts)?edit.texts:[]){
+      const value=String(layer?.text||"");
+      if(!value)continue;
+      const fontSize=Math.max(10,Number(layer.size||32)*textScale);
+      const weight=layer.font==="inter-extrabold"?800:layer.font==="inter-bold"?700:400;
+      const family=layer.font==="mono"?"monospace":"Arial, sans-serif";
+      context.save();
+      context.font=weight+" "+fontSize+"px "+family;
+      context.textAlign=["left","right"].includes(layer.align)?layer.align:"center";
+      context.textBaseline="middle";
+      const x=width*Math.max(0,Math.min(1,Number(layer.x??50)/100));
+      const y=height*Math.max(0,Math.min(1,Number(layer.y??50)/100));
+      let color=String(layer.color||"#ffffff");
+      const variable=color.match(/^var\((--[a-zA-Z0-9_-]+)\)$/);
+      if(variable){
+        const resolved=typeof getComputedStyle==="function"?getComputedStyle(document.documentElement).getPropertyValue(variable[1]).trim():"";
+        color=resolved||"#ffffff";
+      }
+      const measured=context.measureText(value).width;
+      if(layer.style==="pill"){
+        const padX=fontSize*.38,padY=fontSize*.22;
+        const boxWidth=measured+padX*2,boxHeight=fontSize*1.55;
+        context.fillStyle="rgba(0,0,0,.62)";
+        context.beginPath();
+        if(typeof context.roundRect==="function")context.roundRect(x-boxWidth/2,y-boxHeight/2,boxWidth,boxHeight,fontSize*.24);
+        else context.rect(x-boxWidth/2,y-boxHeight/2,boxWidth,boxHeight);
+        context.fill();
+      }
+      context.fillStyle=color;
+      if(layer.style==="outline"){
+        context.lineWidth=Math.max(1,fontSize*.08);
+        context.strokeStyle="rgba(0,0,0,.85)";
+        context.strokeText(value,x,y);
+      }
+      context.fillText(value,x,y);
+      context.restore();
+    }
+
+    for(const layer of Array.isArray(edit.overlays)?edit.overlays:[]){
+      const overlayBlob=await getCreateDraftBlob(item?.ownerId||"local-owner",layer.mediaId).catch(()=>null);
+      if(!(overlayBlob instanceof Blob))throw new Error("An image overlay is missing from the local draft. Remove it or add it again.");
+      const overlayUrl=URL.createObjectURL(overlayBlob);layerUrls.push(overlayUrl);
+      const overlayImage=await loadImage(overlayUrl);
+      const baseWidth=Math.min(width,height)*.38*Math.max(.1,Number(layer.scale)||1);
+      const baseHeight=baseWidth*(overlayImage.naturalHeight||overlayImage.height)/Math.max(1,overlayImage.naturalWidth||overlayImage.width);
+      const x=width*Math.max(0,Math.min(1,Number(layer.x??50)/100));
+      const y=height*Math.max(0,Math.min(1,Number(layer.y??50)/100));
+      context.save();
+      context.globalAlpha=Math.max(0,Math.min(1,Number(layer.opacity??100)/100));
+      context.translate(x,y);
+      context.rotate((Number(layer.rot)||0)*Math.PI/180);
+      context.drawImage(overlayImage,-baseWidth/2,-baseHeight/2,baseWidth,baseHeight);
+      context.restore();
+    }
+
+    let output=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",mode==="upload"?.8:.92));
+    if(!output||output.type!=="image/webp"){
+      output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/jpeg",mode==="upload"?.8:.92));
+    }
+    if(!output)throw new Error("Edited image export failed.");
+    return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix};
+  } finally {
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    for(const url of layerUrls)URL.revokeObjectURL(url);
+  }
+}
 function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trimOnly=false,mediaDuration=90,onUploadAudio,onReportAudio,onDone,onCancel,ownerId="local-owner"}){
   const [tab,setTab]=useState("For you"),[query,setQuery]=useState(""),[generated,setGenerated]=useState([]),[generating,setGenerating]=useState(false);
   const [uploading,setUploading]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState(""),[rightsAccepted,setRightsAccepted]=useState(false);
