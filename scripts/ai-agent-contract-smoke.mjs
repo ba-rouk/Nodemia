@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AiInputError, MAX_AI_MESSAGES, SYSTEM_INSTRUCTIONS, extractAiResponseText, normalizeAiMessages } from "../lib/ai/agent.js";
+import { hasExplicitPostPriceContext } from "../lib/ai/classifier.js";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const route = read("app/api/ai/route.js");
@@ -38,4 +39,26 @@ assert.doesNotMatch(app, /OPENAI_API_KEY/);
 assert.match(app, /fetch\("\/api\/ai"/);
 assert.match(env, /^OPENAI_API_KEY=/m);
 assert.match(env, /^OPENAI_MODEL=/m);
-process.stdout.write("AI agent contract smoke passed: 26 checks.\n");
+
+const classifier = read("lib/ai/classifier.js");
+const classifierRoute = read("app/api/ai/classify-post/route.js");
+assert.match(classifierRoute,/FEATURE_AI_AGENT/);
+assert.match(classifierRoute,/requireUser\(request,"ai\.classify",24,60\)/);
+assert.match(classifierRoute,/jsonBody\(request,8\*1024\)/);
+assert.match(classifierRoute,/classifyPostDraft/);
+assert.match(classifier,/api\.openai\.com\/v1\/responses/);
+assert.match(classifier,/tool_choice:\{type:"function",name:"classify_post"\}/);
+assert.match(classifier,/store:false/);
+assert.match(classifier,/hasExplicitPostPriceContext/);
+assert.match(classifier,/\["ordinary","music"\]/);
+assert.match(classifier,/confidence>=0\.7/);
+assert.match(app,/\/api\/ai\/classify-post/);
+assert.match(app,/createAiSuggestion\?\.confidence>=0\.7/);
+assert.match(app,/Accept/);
+assert.match(app,/Dismiss/);
+
+assert.equal(hasExplicitPostPriceContext(["soft morning light","portrait in a garden"]),false);
+assert.equal(hasExplicitPostPriceContext(["A handmade lamp for RWF 24,000"]),true);
+assert.equal(hasExplicitPostPriceContext(["Tickets cost EUR 10"]),true);
+assert.equal(hasExplicitPostPriceContext(["#music","original audio"]),false);
+process.stdout.write("AI agent and post classifier contract smoke passed.\n");
