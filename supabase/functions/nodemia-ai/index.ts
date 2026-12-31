@@ -258,31 +258,53 @@ Deno.serve(async (req: Request) => {
     const groqModel = String(Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b").trim();
     const requestedProvider = body?.provider === "groq" ? "groq" : "gemini";
 
-    if (requestedProvider === "groq" && groqKey) {
-      try {
-        return json(await callGroq(groqKey, groqModel, messages));
-      } catch (_error) {
-        if (!geminiKey) return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
+    if (requestedProvider === "groq") {
+      if (groqKey) {
+        try {
+          return json(await callGroq(groqKey, groqModel, messages));
+        } catch (error) {
+          console.error("[nodemia-ai] Groq provider failed:", {
+            status: Number((error as any)?.status) || 0,
+            name: error instanceof Error ? error.name : "UnknownError",
+          });
+        }
       }
+      if (geminiKey) {
+        try {
+          return json(await callGemini(geminiKey, geminiModel, messages));
+        } catch (error) {
+          console.error("[nodemia-ai] Gemini fallback failed:", {
+            status: Number((error as any)?.status) || 0,
+            name: error instanceof Error ? error.name : "UnknownError",
+          });
+        }
+      }
+      return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
     }
 
     if (geminiKey) {
       try {
         return json(await callGemini(geminiKey, geminiModel, messages));
-      } catch (_error) {
-        // Fall through to Groq when Gemini is unavailable or its model is rejected.
+      } catch (error) {
+        console.error("[nodemia-ai] Gemini provider failed:", {
+          status: Number((error as any)?.status) || 0,
+          name: error instanceof Error ? error.name : "UnknownError",
+        });
       }
     }
 
     if (groqKey) {
       try {
         return json(await callGroq(groqKey, groqModel, messages));
-      } catch (_error) {
-        return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
+      } catch (error) {
+        console.error("[nodemia-ai] Groq fallback failed:", {
+          status: Number((error as any)?.status) || 0,
+          name: error instanceof Error ? error.name : "UnknownError",
+        });
       }
     }
 
-    return json({ error: "Add GEMINI_API_KEY or GROQ_API_KEY to the Supabase Edge Function Secrets." }, 503);
+    return json({ error: "Nodemia AI is temporarily unavailable. Check GEMINI_API_KEY and GROQ_API_KEY in Supabase Function Secrets." }, 503);
   } catch (_error) {
     return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
   }
