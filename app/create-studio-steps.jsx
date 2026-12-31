@@ -365,6 +365,7 @@ export default function CreateStudioSteps({
       return {...current,items};
     });
   }
+  useEffect(()=>{syncItems(selectedMedia);},[selectedMedia,mediaItems]);
   function snapshot(){
     if(!active)return;
     setHistory(current=>{const row=current[active.id]||{past:[],future:[]};return {...current,[active.id]:{past:[...row.past,JSON.parse(JSON.stringify(edit))].slice(-30),future:[]}};});
