@@ -11,6 +11,8 @@ const env = read(".env.example");
 const styles = read("app/social-experience.css");
 const agent = read("lib/ai/agent.js");
 const edge = read("supabase/functions/nodemia-ai/index.ts");
+const mediaStorage = read("lib/media/client-storage.js");
+const mediaCompression = read("lib/media/image-compression.js");
 
 const valid = normalizeAiMessages([
   { role: "user", content: "Help me draft a post." },
@@ -37,6 +39,20 @@ assert.match(route, /jsonBody\(request, 64 \* 1024\)/);
 assert.match(route, /functions\/v1\/nodemia-ai/);
 assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
 assert.match(route, /NODEMIA_AI_PROVIDER/);
+assert.match(app,/supabase\\.functions\\.invoke\\("nodemia-ai"/);
+assert.match(app,/persist:true/);
+assert.match(app,/normalizeAiProposal\\(directPayload\\?\\.proposalCall\\)/);
+assert.match(app,/body:\\{action:"history"/);
+assert.match(edge,/SUPABASE_SERVICE_ROLE_KEY/);
+assert.match(edge,/prepareDirectMessage/);
+assert.match(edge,/persistDirectReply/);
+assert.match(edge,/function directHistory/);
+assert.match(mediaStorage,/uploadDataDuringCreation: true/);
+assert.match(app,/uploadStage/);
+assert.match(app,/Nodemia media\\] Upload failed/);
+assert.match(mediaCompression,/async function decodeImage/);
+assert.match(mediaCompression,/new Image\\(\\)/);
+
 assert.match(route, /NODEMIA_OPENAI_FALLBACK === "true"/);
 assert.match(route, /api\.openai\.com\/v1\/chat\/completions/);
 assert.match(route, /gpt-6-luna/);
