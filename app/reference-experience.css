@@ -5395,6 +5395,8 @@ html[data-shell="desktop"] .nd-app-shell.nd-reference-shell .nd-chats-head {
 .loading-wordmark > .loading-letter--orange { color:#F28C28!important; }
 html body .nd-app-shell .nd-post-media-stage.has-media > .nd-post-head.nd-post-head-overlay { top:-4px!important; }
 html body .nd-app-shell .nd-post-media-stage.has-media > .nd-post-media-detail { bottom:0!important; }
+html body .nd-app-shell .nd-post-media-dots { transform:translateY(-2px)!important; }
+html body .nd-app-shell .nd-post-media-stage.has-media > .nd-post-media-detail { padding-bottom:8px!important; }
 html body .nd-app-shell .nd-chat-composer .nd-composer-icon svg,
 html body .nd-app-shell .nd-thread-page .nd-chat-composer .nd-composer-icon svg { width:16px!important;height:16px!important; }
 
