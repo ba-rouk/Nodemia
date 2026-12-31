@@ -68,21 +68,8 @@ try{
     const pickerConfig=await nativePicker.evaluate(input=>({accept:input.accept,multiple:input.multiple}));
     if(pickerConfig.accept!=="image/*,video/*"||!pickerConfig.multiple)throw new Error('Native multi-file picker configuration is incorrect: '+JSON.stringify(pickerConfig));
     await nativePicker.setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
-    try {
-      await page.waitForSelector('.nd-create-selected-item', { timeout: 8000 });
-    } catch (error) {
-      const state = await page.evaluate(() => ({
-        errors: [...document.querySelectorAll('.nd-create-dialog .nd-field-error')].map(node => node.textContent),
-        selected: document.querySelectorAll('.nd-create-selected-item').length,
-        dialog: document.querySelector('.nd-create-dialog')?.innerText.slice(-500) || ''
-      }));
-      throw new Error('Selected media did not appear: ' + JSON.stringify(state));
-    }
-    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).first().click();
-    await page.waitForSelector('.nd-studio-formats');
-    await page.getByRole('group',{name:'Choose post type'}).getByRole('button',{name:'Post'}).click();
-    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).click();
-    await page.waitForSelector('.nd-create-flow--edit');
+    await page.waitForSelector('.nd-create-flow--edit',{timeout:8000});
+    await page.waitForSelector('.nd-studio-canvas');
     await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
   }
@@ -114,7 +101,7 @@ try{
     await page.getByRole('radio',{name:/On the image/}).click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
-    await page.getByRole('button',{name:'Share',exact:true}).click();
+    await page.getByRole('button',{name:'Upload',exact:true}).click();
     const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-head-overlay .nd-post-who strong', {hasText:'Section 15 Tester'})}).first();
     try {
       await card.waitFor({state:'visible',timeout:12000});
