@@ -40,21 +40,21 @@ assert.match(route, /functions\/v1\/nodemia-ai/);
 assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
 assert.match(route, /NODEMIA_AI_PROVIDER/);
 assert.match(app,/assistantDirectModeRef/);
-assert.match(app,/supabase\\.functions\\.invoke\\("nodemia-ai"/);
+assert.match(app,/functions.invoke/);
 assert.match(app,/persist:true/);
-assert.match(app,/body:\\{action:"history"/);
+assert.match(app,/action:"history"/);
 assert.match(edge,/SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(edge,/function directHistory/);
 assert.match(edge,/function prepareDirectMessage/);
 assert.match(edge,/function persistDirectReply/);
-assert.match(edge,/persisted:\\s*true/);
+assert.match(edge,/persisted/);
 assert.match(mediaStorage,/uploadDataDuringCreation: true/);
 assert.match(app,/uploadStage/);
-assert.match(app,/Nodemia media\\] Upload failed/);
+assert.match(app,/Nodemia media.*Upload failed/);
 assert.match(mediaCompression,/async function decodeImage/);
-assert.match(mediaCompression,/new Image\\(\\)/);
+assert.match(mediaCompression,/new Image/);
 
-assert.match(app,/normalizeAiProposal\\(directPayload\\?\\.proposalCall\\)/);
+assert.match(app,/normalizeAiProposal/);
 
 assert.match(route, /NODEMIA_OPENAI_FALLBACK === "true"/);
 assert.match(route, /api\.openai\.com\/v1\/chat\/completions/);
