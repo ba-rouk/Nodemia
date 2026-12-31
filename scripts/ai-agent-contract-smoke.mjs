@@ -84,7 +84,7 @@ assert.match(mediaApi,/client\.rpc\("fail_media_upload"/);
 assert.match(mediaApi,/export async function GET/);
 assert.match(mediaApi,/storage\.getBucket\("nodemia-media"\)/);
 assert.match(mediaApi,/reservationRpcReady/);
-assert.match(mediaStorage,/AbortSignal\.timeout\(120000\)/);
+assert.match(mediaStorage,/createRequestAbortContext\(signal, 120000\)/);
 assert.match(mediaStorage,/"X-Request-Id": requestId/);
 assert.match(mediaApi,/Reservation completed/);
 assert.match(draftStore,/export async function deleteCreateDraftBlob/);
@@ -202,7 +202,7 @@ if (previousSmokeFixtures === undefined) delete process.env.NEXT_PUBLIC_SMOKE_FI
 else process.env.NEXT_PUBLIC_SMOKE_FIXTURES = previousSmokeFixtures;
 
 assert.match(app, /"X-Request-Id":clientMessageId/);
-assert.match(app, /AbortSignal\.timeout\(120000\)/);
+assert.match(mediaStorage,/createRequestAbortContext\(signal, 120000\)/);
 assert.match(route, /X-Request-Id/);
 assert.match(route, /Request received/);
 
