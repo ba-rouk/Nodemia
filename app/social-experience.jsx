@@ -13,6 +13,7 @@ import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../l
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
@@ -1699,13 +1700,39 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
       })));
-    })().catch(error=>{
-      if(active){
-        const rawError=String(error?.message||"");
-        const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-          ?"Could not load saved AI chats. Check your connection and try again."
-          :(rawError||"Saved AI chats could not be loaded.");
-        notify(safeError);
+    })().catch(async error=>{
+      if(!active)return;
+      try{
+        let savedId="";
+        try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
+        const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"history",conversationId:savedId}
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"Direct AI history is unavailable.");
+        }
+        if(!active)return;
+        assistantDirectModeRef.current=true;
+        setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
+        if(directData?.conversation){
+          setAssistantConversationId(directData.conversation.id);
+          setAssistantMessages((Array.isArray(directData.messages)?directData.messages:[]).map(item=>({
+            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+          })));
+        }else{
+          setAssistantConversationId("");
+          setAssistantMessages([]);
+        }
+      }catch(directError){
+        if(active){
+          const rawError=String(directError?.message||error?.message||"");
+          const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
+            ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
+            :(rawError||"Saved AI chats could not be loaded.");
+          notify(safeError);
+        }
       }
     }).finally(()=>{
       if(active)setAssistantHistoryBusy(false);
@@ -1789,6 +1816,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [assistantMinimized,setAssistantMinimized]=useState(false);
   const assistantReturnRoute=useRef("/home");
   const assistantRequestRef=useRef(false);
+  const assistantDirectModeRef=useRef(false);
 
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
