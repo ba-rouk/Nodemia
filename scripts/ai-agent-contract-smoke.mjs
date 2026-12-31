@@ -128,9 +128,9 @@ assert.match(mediaCompression,/async function decodeImage/);
 assert.match(mediaCompression,/new Image/);
 assert.match(createMediaCompression,/new Worker/);
 assert.match(createMediaWorker,/2048/);
-assert.match(createMediaWorker,/image\\/webp/);
-assert.match(createMediaWorker,/image\\/jpeg/);
-assert.match(createMediaWorker,/quality: ?\.8/);
+assert.ok(createMediaWorker.includes("image/webp"));
+assert.ok(createMediaWorker.includes("image/jpeg"));
+assert.ok(createMediaWorker.includes("quality: 0.8"));
 
 assert.match(app,/normalizeAiProposal/);
 
