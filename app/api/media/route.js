@@ -191,10 +191,10 @@ export async function GET(request) {
         p_mime: "application/octet-stream",
         p_bytes_original: 1,
         p_sha256: null,
-        p_object_key: "media/00000000-0000-4000-8000-000000000001/health-check",
+        p_object_key: "media/" + user.id + "/health-check",
         p_original_key: null,
         p_batch_id: "health-check",
-        p_variants: [{ name: "feed", key: "media/00000000-0000-4000-8000-000000000001/health-check", mime: "application/octet-stream", bytes: 1 }],
+        p_variants: [{ name: "feed", key: "media/" + user.id + "/health-check", mime: "application/octet-stream", bytes: 1 }],
         p_reserved_bytes: 1,
         p_quota_bytes: QUOTA_BYTES
       })
