@@ -361,6 +361,7 @@ export default function CreateStudioSteps({
           <div className="nd-studio-canvas-controls"><button type="button" aria-label="Undo edit" disabled={!(history[active.id]?.past||[]).length} onClick={undo}><Icon name="undo" size={17}/></button><button type="button" aria-label="Redo edit" disabled={!(history[active.id]?.future||[]).length} onClick={redo}><Icon name="redo" size={17}/></button></div>
         </div>:<p>No media selected.</p>}
       </div>
+      {isVideo?<p className="nd-studio-video-edit-warning">Video edits are preview-only here; the original video uploads unchanged. Maximum file size: 50 MB.</p>:null}
       {previewError?<p className="nd-studio-validation" role="status">{previewError}</p>:null}
       {tool?<section className="nd-studio-tool-panel">
         <header><b>{tool[0].toUpperCase()+tool.slice(1)}</b><button type="button" onClick={cancelTool}>Cancel</button></header>
