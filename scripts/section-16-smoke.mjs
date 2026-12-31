@@ -46,6 +46,7 @@ try{
     layoutChecks.push(metrics);
   }
   await page.setViewportSize({width:360,height:640});
+  await page.locator(".nd-feed-modes button").filter({hasText:/^Football$/}).click();
   const firstPost=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mancity-88"]');
   await firstPost.waitFor({state:"visible",timeout:10000});
   const headerOnMedia=await firstPost.evaluate(card=>{
