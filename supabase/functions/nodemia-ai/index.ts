@@ -119,7 +119,7 @@ function groqReply(payload: any): string {
   return String(payload?.choices?.[0]?.message?.content || "").trim().slice(0, 8000);
 }
 
-async function callGemini(apiKey: string, model: string, messages: any[]) {
+async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 15000) {
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
@@ -145,7 +145,7 @@ async function callGemini(apiKey: string, model: string, messages: any[]) {
         toolConfig: { functionCallingConfig: { mode: "AUTO" } },
         generationConfig: { maxOutputTokens: 900, thinkingConfig: { thinkingLevel: "LOW" } },
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(timeoutMs),
     },
   );
   const payload = await response.json().catch(() => ({}));
@@ -157,7 +157,7 @@ async function callGemini(apiKey: string, model: string, messages: any[]) {
   return { reply, proposalCall: proposalCallResult, provider: "gemini", model };
 }
 
-async function callGroq(apiKey: string, model: string, messages: any[]) {
+async function callGroq(apiKey: string, model: string, messages: any[], timeoutMs = 10000) {
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -179,7 +179,7 @@ async function callGroq(apiKey: string, model: string, messages: any[]) {
       temperature: 0.7,
       max_tokens: 900,
     }),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Groq HTTP " + response.status + " " + String(payload?.error?.code || payload?.error?.type || "provider_error"));
@@ -247,11 +247,11 @@ Deno.serve(async (req: Request) => {
       ? [
           { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
           { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
-          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages, 9000) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
         ]
       : [
           { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
-          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages, 9000) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
           { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
         ];
 
