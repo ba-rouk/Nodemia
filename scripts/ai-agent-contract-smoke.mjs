@@ -89,7 +89,7 @@ assert.match(mediaStorage,/"X-Request-Id": requestId/);
 assert.match(mediaApi,/Reservation completed/);
 assert.match(draftStore,/export async function deleteCreateDraftBlob/);
 assert.match(app,/getCreateDraftBlob/);
-assert.match(app,/saveCreateDraftBlob\(storageAccountId,localPreviewId,file\)/);
+assert.match(app,/saveCreateDraftBlob\(storageAccountId,localId,file\)/);
 assert.match(app,/if\(!localPreviewId\)localPreviewId=metadata\.id/);
 assert.match(app,/status:'local'/);
 assert.ok(app.includes("async function retryMediaUpload(mediaId)"));
