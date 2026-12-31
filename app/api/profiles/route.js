@@ -11,7 +11,7 @@ export async function GET(request) {
   try {
     const {client,user}=await requireUser(request,"profiles.search",40,60);
     const url=new URL(request.url);
-    const query=clean(url.searchParams.get("q"),24).toLowerCase();
+    const query=clean(url.searchParams.get("q"),24).toLowerCase().replace(/[^a-z0-9_]/g,"");
     if(query.length<2)return Response.json({profiles:[]},{headers:{"Cache-Control":"no-store"}});
     const {data,error}=await client.from("profiles").select("id,username")
       .ilike("username","%"+query+"%").neq("id",user.id).order("username",{ascending:true}).limit(25);
