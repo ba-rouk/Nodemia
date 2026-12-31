@@ -1255,12 +1255,68 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
+  const [incomingCall,setIncomingCall]=useState(null),[activeCall,setActiveCall]=useState(null),[localCallStream,setLocalCallStream]=useState(null),[remoteCallStream,setRemoteCallStream]=useState(null),[callBusy,setCallBusy]=useState(false),[callError,setCallError]=useState(""),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(true),[callSpeakerEnabled,setCallSpeakerEnabled]=useState(true),[callElapsed,setCallElapsed]=useState(0);
   const [chatSearchOpen,setChatSearchOpen]=useState(false);
   const attachmentThreadRef=useRef("");
   const chatAttachmentsRef=useRef([]);
+  const callPeerRef=useRef(null),callSessionRef=useRef(null),callRoleRef=useRef(""),callLocalStreamRef=useRef(null),callSeenSignalsRef=useRef(new Set()),callQueuedCandidatesRef=useRef([]);
+  const callRemoteVideoRef=useRef(null),callRemoteAudioRef=useRef(null),callLocalVideoRef=useRef(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
+  useEffect(()=>{
+    if(!FLAGS.calls||!user?.id||!supabase?.channel)return;
+    let active=true;
+    const refreshInbox=async()=>{
+      try{
+        const {data,error}=await supabase.auth.getSession();
+        const token=data?.session?.access_token;
+        if(error||!token)return;
+        const response=await fetch("/api/calls",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!active||!response.ok)return;
+        const incoming=(payload.calls||[]).find(item=>item.callee_id===user.id&&item.status==="ringing");
+        setIncomingCall(incoming||null);
+      }catch(error){}
+    };
+    void refreshInbox();
+    const inbox=supabase.channel("nodemia-call-inbox:"+user.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_sessions",filter:"callee_id=eq."+user.id},()=>{void refreshInbox();})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"callee_id=eq."+user.id},()=>{void refreshInbox();})
+      .subscribe();
+    const timer=window.setInterval(()=>{void refreshInbox();},7000);
+    return()=>{active=false;window.clearInterval(timer);try{supabase.removeChannel(inbox);}catch(error){}};
+  },[FLAGS.calls,user?.id,supabase]);
+  useEffect(()=>{
+    if(!FLAGS.calls||!activeCall?.id||!supabase?.channel)return;
+    let alive=true;
+    const channel=supabase.channel("nodemia-call:"+activeCall.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:"call_id=eq."+activeCall.id},event=>{if(alive)void processCallSignal(event.new);})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"id=eq."+activeCall.id},event=>{
+        if(!alive||event.new?.id!==activeCall.id)return;
+        if(ACTIVE_CALL_STATUSES.includes(event.new.status))setActiveCall(current=>current?.id===event.new.id?{...current,...event.new}:current);
+        else void finishCallUi();
+      }).subscribe();
+    const timer=window.setInterval(async()=>{
+      try{
+        const result=await callRequest("/api/calls/"+encodeURIComponent(activeCall.id));
+        if(!alive)return;
+        if(ACTIVE_CALL_STATUSES.includes(result.call?.status))setActiveCall(current=>current?.id===activeCall.id?{...current,...result.call}:current);
+        else await finishCallUi();
+      }catch(error){}
+    },8000);
+    return()=>{alive=false;window.clearInterval(timer);try{supabase.removeChannel(channel);}catch(error){}};
+  },[FLAGS.calls,activeCall?.id,supabase]);
+  useEffect(()=>{
+    if(!activeCall?.accepted_at){setCallElapsed(0);return;}
+    const tick=()=>setCallElapsed(Math.max(0,Math.floor((Date.now()-Date.parse(activeCall.accepted_at))/1000)));
+    tick();const timer=window.setInterval(tick,1000);return()=>window.clearInterval(timer);
+  },[activeCall?.accepted_at]);
+  useEffect(()=>{
+    if(callRemoteVideoRef.current&&remoteCallStream)callRemoteVideoRef.current.srcObject=remoteCallStream;
+    if(callRemoteAudioRef.current&&remoteCallStream)callRemoteAudioRef.current.srcObject=remoteCallStream;
+    if(callLocalVideoRef.current&&localCallStream)callLocalVideoRef.current.srcObject=localCallStream;
+  },[remoteCallStream,localCallStream]);
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createDraft,setCreateDraft]=useState(()=>createEmptyDraft());
   const [createDraftReady,setCreateDraftReady]=useState(false);
@@ -2540,6 +2596,114 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(post.audience==="Close friends"&&!isOwnPost(post)&&!(post.closeFriends||[]).includes(username))return false;
     return true;
   }
+  const ACTIVE_CALL_STATUSES=["ringing","accepted"];
+  async function callRequest(path,method="GET",body=null){
+    const {data,error}=await supabase?.auth?.getSession?.()||{};
+    const token=data?.session?.access_token;
+    if(error||!token)throw new Error("Sign in again before making a call.");
+    const response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(payload.error||"Call request failed.");
+    return payload;
+  }
+  async function finishCallUi(){
+    const peer=callPeerRef.current;callPeerRef.current=null;
+    try{peer?.close();}catch(error){}
+    const stream=callLocalStreamRef.current;callLocalStreamRef.current=null;
+    try{stream?.getTracks?.().forEach(track=>track.stop());}catch(error){}
+    callSessionRef.current=null;callRoleRef.current="";callSeenSignalsRef.current.clear();callQueuedCandidatesRef.current=[];
+    setLocalCallStream(null);setRemoteCallStream(null);setActiveCall(null);
+    setCallMuted(false);setCallCameraEnabled(true);setCallSpeakerEnabled(true);setCallBusy(false);
+  }
+  async function postCallSignal(kind,payload){
+    const call=callSessionRef.current;if(!call?.id)return;
+    await callRequest("/api/calls/"+encodeURIComponent(call.id)+"/signals","POST",{kind,payload});
+  }
+  async function flushCallCandidates(){
+    const peer=callPeerRef.current;if(!peer?.remoteDescription)return;
+    const queued=callQueuedCandidatesRef.current.splice(0);
+    for(const signal of queued){try{if(signal.payload?.candidate)await peer.addIceCandidate(new RTCIceCandidate(signal.payload));}catch(error){}}
+  }
+  async function processCallSignal(signal){
+    if(!signal?.id||signal.sender_id===user?.id||callSeenSignalsRef.current.has(signal.id))return;
+    const peer=callPeerRef.current;
+    if(!peer){callQueuedCandidatesRef.current.push(signal);return;}
+    callSeenSignalsRef.current.add(signal.id);
+    try{
+      if(signal.signal_kind==="offer"&&callRoleRef.current==="callee"&&!peer.remoteDescription){
+        await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));
+        await flushCallCandidates();
+        const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
+        await postCallSignal("answer",peer.localDescription.toJSON());
+      }else if(signal.signal_kind==="answer"&&callRoleRef.current==="caller"&&peer.signalingState==="have-local-offer"){
+        await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));await flushCallCandidates();
+      }else if(signal.signal_kind==="ice-candidate"){
+        if(!peer.remoteDescription)callQueuedCandidatesRef.current.push(signal);
+        else if(signal.payload?.candidate)await peer.addIceCandidate(new RTCIceCandidate(signal.payload));
+      }
+    }catch(error){setCallError(error?.message||"The call connection could not be established.");}
+  }
+  async function prepareCallPeer(call,servers){
+    if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined")throw new Error("Calling is not supported by this browser.");
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:call.call_type==="video"?{facingMode:"user"}:false});
+    callLocalStreamRef.current=stream;setLocalCallStream(stream);
+    const peer=new RTCPeerConnection({iceServers:Array.isArray(servers)?servers:[]});callPeerRef.current=peer;
+    stream.getTracks().forEach(track=>peer.addTrack(track,stream));
+    peer.ontrack=event=>setRemoteCallStream(event.streams?.[0]||new MediaStream([event.track]));
+    peer.onicecandidate=event=>{if(event.candidate)postCallSignal("ice-candidate",event.candidate.toJSON()).catch(error=>setCallError(error.message||"Network signaling failed."));};
+    peer.onconnectionstatechange=()=>{if(peer.connectionState==="failed")setCallError("The connection failed. Check network permissions and try again.");};
+    const queued=callQueuedCandidatesRef.current.splice(0);
+    for(const signal of queued){callSeenSignalsRef.current.delete(signal.id);await processCallSignal(signal);}
+    return peer;
+  }
+  async function startNodemiaCall(recipientId,callType){
+    if(!FLAGS.calls||callBusy||activeCall)return;
+    setCallBusy(true);setCallError("");
+    try{
+      const created=await callRequest("/api/calls","POST",{recipientId,callType});
+      callSessionRef.current=created.call;callRoleRef.current="caller";callSeenSignalsRef.current.clear();callQueuedCandidatesRef.current=[];
+      setActiveCall({...created.call,otherUsername:created.otherUsername});
+      const peer=await prepareCallPeer(created.call,created.iceServers);
+      const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+      await postCallSignal("offer",peer.localDescription.toJSON());setCallBusy(false);
+    }catch(error){
+      const message=error?.message||"Could not start the call.";setCallError(message);
+      try{if(callSessionRef.current?.id)await callRequest("/api/calls/"+encodeURIComponent(callSessionRef.current.id),"PATCH",{action:"cancel"});}catch(ignore){}
+      await finishCallUi();notify(message);
+    }
+  }
+  async function acceptNodemiaCall(){
+    if(!incomingCall||callBusy)return;
+    setCallBusy(true);setCallError("");
+    try{
+      const id=incomingCall.id;
+      const accepted=await callRequest("/api/calls/"+encodeURIComponent(id),"PATCH",{action:"accept"});
+      const details=await callRequest("/api/calls/"+encodeURIComponent(id));
+      callSessionRef.current=accepted.call;callRoleRef.current="callee";callSeenSignalsRef.current.clear();callQueuedCandidatesRef.current=[];
+      setActiveCall({...accepted.call,otherUsername:details.otherUsername});setIncomingCall(null);
+      await prepareCallPeer(accepted.call,details.iceServers);
+      const signals=[...(details.signals||[])].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+      for(const signal of signals)await processCallSignal(signal);
+      setCallBusy(false);
+    }catch(error){setCallError(error?.message||"Could not answer the call.");setCallBusy(false);}
+  }
+  async function declineNodemiaCall(){
+    if(!incomingCall)return;const id=incomingCall.id;setCallBusy(true);
+    try{await callRequest("/api/calls/"+encodeURIComponent(id),"PATCH",{action:"reject"});}
+    catch(error){setCallError(error?.message||"Could not decline this call.");}
+    finally{setIncomingCall(null);setCallBusy(false);}
+  }
+  async function endNodemiaCall(){
+    const call=callSessionRef.current||activeCall;
+    try{if(call?.id)await callRequest("/api/calls/"+encodeURIComponent(call.id),"PATCH",{action:call.caller_id===user?.id&&call.status==="ringing"?"cancel":"end"});}
+    catch(error){setCallError(error?.message||"Could not end the call on the server.");}
+    await finishCallUi();
+  }
+  function toggleCallMicrophone(){const next=!callMuted;callLocalStreamRef.current?.getAudioTracks?.().forEach(track=>{track.enabled=!next;});setCallMuted(next);}
+  function toggleCallCamera(){const next=!callCameraEnabled;callLocalStreamRef.current?.getVideoTracks?.().forEach(track=>{track.enabled=next;});setCallCameraEnabled(next);}
+  function toggleCallSpeaker(){setCallSpeakerEnabled(value=>!value);}
+  function callDurationLabel(seconds){return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");}
+
   function openChat(c,p){
     if(p&&isOwnPost(p)){notify("You cannot start a chat with your own account.");return;}
     const currentDraft=(chat?.id===c.id&&chatText.trim())?chatText:(threadDrafts[c.id]||"");
@@ -3530,6 +3694,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Avatar initials={activeChat.initials} tone={activeChat.tone}/>
         <div className="nd-thread-identity"><strong className="t-appbar">{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
         <div className="nd-thread-header-actions icon-pill">
+          {FLAGS.calls?<button type="button" className="icon-btn" disabled={!canCall||callBusy} title={canCall?"Start voice call":"Calls need a linked Nodemia account"} aria-label="Start voice call" onClick={()=>startNodemiaCall(callRecipientId,"audio")}><Icon name="phone" size={21}/></button>:null}
+          {FLAGS.calls?<button type="button" className="icon-btn" disabled={!canCall||callBusy} title={canCall?"Start video call":"Calls need a linked Nodemia account"} aria-label="Start video call" onClick={()=>startNodemiaCall(callRecipientId,"video")}><Icon name="video" size={21}/></button>:null}
           <button type="button" className="icon-btn" onClick={()=>openSheet("new-message")} aria-label="New message" title="New message"><Icon name="square-pen" size={24}/></button>
           <button type="button" className="icon-btn" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details" title="More"><Icon name="ellipsis-vertical" size={24}/></button>
         </div>
@@ -3688,6 +3854,40 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
+
+  function CallOverlay(){
+    if(!FLAGS.calls)return null;
+    if(activeCall){
+      const video=activeCall.call_type==="video",name=activeCall.otherUsername||"Nodemia user";
+      return <div className="nd-call-layer" role="dialog" aria-modal="true" aria-labelledby="nd-call-title">
+        <div className="nd-call-stage">
+          <header className="nd-call-topbar"><span className="nd-call-live-indicator"/><span>{video?"Video call":"Voice call"}</span><button type="button" aria-label="End call" title="End call" onClick={endNodemiaCall}><Icon name="phone-off" size={20}/></button></header>
+          <div className="nd-call-participant">
+            {video?(remoteCallStream?<video ref={callRemoteVideoRef} autoPlay playsInline muted={!callSpeakerEnabled} aria-label="Remote video"/>:null):(remoteCallStream?<audio ref={callRemoteAudioRef} autoPlay muted={!callSpeakerEnabled} aria-label="Remote caller audio"/>:null)}
+            {video&&localCallStream?<video ref={callLocalVideoRef} autoPlay playsInline muted className="nd-call-local-video" aria-label="Your camera preview"/>:null}
+            {(!video||!remoteCallStream)?<div className="nd-call-avatar" aria-hidden="true">{name.slice(0,1).toUpperCase()}</div>:null}
+            <h1 id="nd-call-title">{name}</h1><p>{activeCall.status==="accepted"?callDurationLabel(callElapsed):"Calling…"}</p>
+            {callBusy?<small>Connecting…</small>:null}{callError?<p className="nd-call-error" role="alert">{callError}</p>:null}
+          </div>
+          <div className="nd-call-controls">
+            <button type="button" aria-label={callMuted?"Unmute microphone":"Mute microphone"} aria-pressed={callMuted} onClick={toggleCallMicrophone}><Icon name={callMuted?"mic-off":"mic"} size={22}/><span>{callMuted?"Unmute":"Mute"}</span></button>
+            {video?<button type="button" aria-label={callCameraEnabled?"Turn camera off":"Turn camera on"} aria-pressed={!callCameraEnabled} onClick={toggleCallCamera}><Icon name={callCameraEnabled?"video":"video-off"} size={22}/><span>Camera</span></button>:null}
+            <button type="button" aria-label={callSpeakerEnabled?"Mute call audio":"Unmute call audio"} aria-pressed={!callSpeakerEnabled} onClick={toggleCallSpeaker}><Icon name={callSpeakerEnabled?"volume-2":"volume-x"} size={22}/><span>Speaker</span></button>
+            <button type="button" className="nd-call-end" aria-label="End call" onClick={endNodemiaCall}><Icon name="phone-off" size={22}/><span>End</span></button>
+          </div>
+        </div>
+      </div>;
+    }
+    if(incomingCall)return <div className="nd-call-incoming-backdrop" role="presentation">
+      <section className="nd-call-incoming" role="alertdialog" aria-modal="true" aria-labelledby="nd-call-incoming-title">
+        <div className="nd-call-avatar" aria-hidden="true">N</div><p>Incoming {incomingCall.call_type==="video"?"video":"voice"} call</p>
+        <h2 id="nd-call-incoming-title">{incomingCall.otherUsername||"Nodemia user"}</h2>
+        {callError?<p className="nd-call-error" role="alert">{callError}</p>:null}
+        <div className="nd-call-incoming-actions"><button type="button" disabled={callBusy} onClick={acceptNodemiaCall}><Icon name="phone" size={20}/>Accept</button><button type="button" className="nd-call-end" disabled={callBusy} onClick={declineNodemiaCall}><Icon name="phone-off" size={20}/>Decline</button></div>
+      </section>
+    </div>;
+    return null;
+  }
 
   function AssistantPage(){
     return <div className="nd-page nd-assistant-page">
@@ -4891,6 +5091,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {anchoredMenu?<AnchoredMenuOverlay menu={anchoredMenu} onClose={closeAnchored}/>:null}
       {routePath!=="/publish"?Sheet():null}
       {routePath!=="/publish"?StoryViewer():null}
+      {FLAGS.calls?<CallOverlay/>:null}
 
       {!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
       {DESKTOP_MODE&&assistantMinimized&&routePath!=="/assistant"&&routePath!=="/publish"?<FloatingAssistantLauncher onOpen={reopenAssistant}/>:null}

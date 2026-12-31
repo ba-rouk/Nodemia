@@ -10,6 +10,7 @@ on:
       - main
       - feature/create-flow-part-1
       - feature/audio-part-2
+      - feature/calls-part-4
 
 permissions:
   contents: read
@@ -66,3 +67,6 @@ jobs:
 
       - name: Check server-backed website publishing contracts
         run: npm run test:sites
+
+      - name: Check calls contracts
+        run: npm run test:calls
