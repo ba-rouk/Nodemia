@@ -30,7 +30,7 @@ const checks = [
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
   ["AI credentials do not appear in browser code", !social.includes("OPENAI_API_KEY") && !social.includes("SUPABASE_SERVICE_ROLE_KEY")],
   ["AI route sends no executable tool definitions", !aiRoute.includes("tools:") && !aiRoute.includes("tool_choice")],
-  ["site API uses durable IP and owner rate limits", sites.includes("consume_site_rate_limit") && sites.includes("owner:" + "scope")],
+  ["site API uses durable IP and owner rate limits", sites.includes("consume_site_rate_limit") && sites.includes('"owner:"+scope')],
   ["audio upload and reporting limits exist in the database", audioMigration.includes("v_recent>=30") && audioMigration.includes("v_recent>=5")],
   ["site publishing finalization is atomic and idempotent", publishMigration.includes("finalize_site_publish") && publishMigration.includes("unique(owner_id,idempotency_key)")],
   ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
