@@ -8,6 +8,7 @@ const route = read("app/api/ai/route.js");
 const app = read("app/social-experience.jsx");
 const env = read(".env.example");
 const provider = read("supabase/functions/nodemia-ai/index.ts");
+const config = read("supabase/config.toml");
 const feed = read("app/reference-experience.jsx");
 const feedStyles = read("app/reference-experience.css");
 const chatStyles = read("app/social-experience.css");
