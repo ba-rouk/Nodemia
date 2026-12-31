@@ -4676,3 +4676,122 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-assistant-page-retry{margin-top:8px;background:transparent;color:var(--text)}
 .nd-assistant-page-proposal button:focus-visible,.nd-assistant-page-retry:focus-visible,.nd-assistant-recent-chats button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.nd-assistant-page-proposal *,.nd-assistant-page-retry,.nd-assistant-recent-chats *{animation:none!important;transition:none!important}}
+
+
+/* Nodemia AI chat layout: outgoing green bubble, incoming plain text. */
+.nd-assistant-page-conversation,
+.nd-assistant-sheet-conversation {
+  display:flex;
+  min-height:0;
+  flex-direction:column;
+  gap:18px;
+}
+.nd-assistant-page-message,
+.nd-assistant-sheet-message {
+  display:flex;
+  width:fit-content;
+  max-width:min(82%,700px);
+  min-width:0;
+  flex-direction:column;
+  align-self:flex-start;
+  gap:5px;
+  overflow-wrap:anywhere;
+}
+.nd-assistant-page-message.is-user,
+.nd-assistant-sheet-message.is-user {
+  align-self:flex-end;
+  align-items:flex-end;
+}
+.nd-assistant-page-message.is-assistant,
+.nd-assistant-sheet-message.is-assistant {
+  align-self:flex-start;
+  align-items:flex-start;
+}
+.nd-assistant-page-message>small {
+  color:var(--text-muted);
+  font-size:12px;
+}
+.nd-assistant-page-message>p,
+.nd-assistant-sheet-message>p {
+  max-width:100%;
+  margin:0;
+  overflow-wrap:anywhere;
+  line-height:1.55;
+}
+.nd-assistant-page-message.is-user>p,
+.nd-assistant-sheet-message.is-user>p {
+  padding:11px 15px;
+  border:0;
+  border-radius:18px 18px 5px 18px;
+  background:var(--nd-green)!important;
+  color:#fff!important;
+}
+.nd-assistant-page-message.is-assistant>p,
+.nd-assistant-sheet-message.is-assistant>p {
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--text)!important;
+}
+.nd-assistant-page-message.is-assistant>p.nd-assistant-error-text,
+.nd-assistant-sheet-message.is-assistant>p.nd-assistant-error-text {
+  color:var(--danger,#D94848)!important;
+}
+.nd-assistant-thinking {
+  display:flex;
+  width:fit-content;
+  max-width:100%;
+  align-items:center;
+  justify-content:flex-start;
+  gap:9px;
+  margin:0;
+  padding:3px 0;
+  color:var(--text-muted);
+  font-size:13px;
+  line-height:1.4;
+}
+.nd-assistant-thinking.is-page-thinking { align-self:flex-start; }
+.nd-assistant-thinking-dots {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+.nd-assistant-thinking-dots i {
+  display:block;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--nd-green);
+  opacity:.35;
+  animation:nd-ai-thinking-pulse 1s ease-in-out infinite;
+}
+.nd-assistant-thinking-dots i:nth-child(2) { animation-delay:160ms; }
+.nd-assistant-thinking-dots i:nth-child(3) { animation-delay:320ms; }
+@keyframes nd-ai-thinking-pulse {
+  0%,80%,100% { opacity:.28; transform:translateY(0); }
+  40% { opacity:1; transform:translateY(-3px); }
+}
+/* The composer is a simple surface, not an outlined input card. */
+.nd-assistant-composer {
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:color-mix(in srgb,var(--bg) 88%,#000 12%)!important;
+}
+.nd-assistant-composer:focus-within {
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.nd-assistant-composer input,
+.nd-assistant-composer input.t-input {
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .nd-assistant-thinking-dots i { animation:none!important; opacity:.85; }
+}
