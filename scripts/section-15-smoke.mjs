@@ -29,7 +29,7 @@ try{
   await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
   const portalDark=await page.locator('#overlay-root .nd-bottom-sheet').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
   if(portalDark.bg==='rgb(255, 255, 255)')throw new Error('Portal sheet did not inherit dark theme: '+JSON.stringify(portalDark));
-  await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
+  await page.locator('.nd-studio-header button[aria-label="Close create flow"]').click();
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options');
   await page.getByRole('radio',{name:/Light/}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -59,7 +59,12 @@ try{
       }));
       throw new Error('Selected media did not appear: ' + JSON.stringify(state));
     }
-    await page.locator('.nd-create-dialog-footer button').click();
+    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).first().click();
+    await page.waitForSelector('.nd-studio-formats');
+    await page.getByRole('group',{name:'Choose post type'}).getByRole('button',{name:'Post'}).click();
+    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).click();
+    await page.waitForSelector('.nd-create-flow--edit');
+    await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
     await page.locator('.nd-create-type-chips button').filter({hasText:'Product'}).click();
     await page.waitForSelector('.nd-product-placement-field');
