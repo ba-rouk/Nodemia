@@ -2294,7 +2294,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
 
       let payload=null;
-      let useDirectFunction=assistantDirectModeRef.current;
+      let useDirectFunction=true;
       if(!useDirectFunction){
         const requestOptions={
           method:"POST",
@@ -2344,19 +2344,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(!lastMessage||lastMessage.id!==clientMessageId){
           directHistory.push({id:clientMessageId,role:"user",content:prompt});
         }
-        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
-          body:{
+        const functionUrl=String(supabase?.supabaseUrl||"").replace(/\/+$/,"")+"/functions/v1/nodemia-ai";
+        const publicKey=String(supabase?.supabaseKey||"");
+        if(!/^https:\/\//i.test(functionUrl)||!publicKey){
+          throw new Error("Nodemia AI connection is not configured correctly. Refresh the app and sign in again.");
+        }
+        const directResponse=await fetch(functionUrl,{
+          method:"POST",
+          cache:"no-store",
+          headers:{
+            Authorization:"Bearer "+token,
+            apikey:publicKey,
+            "Content-Type":"application/json",
+            Accept:"application/json"
+          },
+          body:JSON.stringify({
             messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
-            provider:"gemini",
+            provider:"groq",
             persist:true,
             conversationId:assistantConversationId||null,
             clientMessageId
-          }
+          })
         });
-        if(directError){
-          let details="";
-          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
-          throw new Error(details||directError.message||"The direct Nodemia AI service could not be reached.");
+        const directPayload=await directResponse.json().catch(()=>({}));
+        if(!directResponse.ok){
+          const detail=String(directPayload?.error||directPayload?.message||"").trim();
+          throw new Error(detail||"Nodemia AI Edge Function returned HTTP "+directResponse.status+".");
         }
         payload={
           ...directPayload,
@@ -2484,6 +2497,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       let reservedMediaId="";
       let markReservationFailed=false;
       let uploadStage="validating the file";
+      let localPreviewId="";
+      let localPreviewUrl="";
       const uploadedKeys=[];
       try{
         const mime=String(file.type||"").toLowerCase();
@@ -2498,16 +2513,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
           throw error;
         }
+        if(isImage){
+          localPreviewId="local-preview-"+batchId+"-"+addedIds.length;
+          localPreviewUrl=URL.createObjectURL(file);
+          const preview={id:localPreviewId,mediaId:localPreviewId,type:file.type,mime:file.type,kind:"image",status:"uploading",name:file.name,url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl};
+          setMediaItems(rows=>[preview,...rows.filter(row=>row.id!==localPreviewId)]);
+          setSelectedMedia(rows=>rows.length<LIMITS.itemsPerPost?[...rows,localPreviewId]:rows);
+        }
 
         let metadata,storedObjects=[];
-        uploadStage=isImage?"preparing your photo":"preparing your video";
+        uploadStage=isImage?"preparing your original photo":"preparing your video";
         if(isImage){
-          const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
-          storedObjects=prepared.objects;
+          const sha256=await sha256Blob(file);
+          const id=await makeMediaId(ownerId,sha256);
+          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
+          storedObjects=[{key:originalKey,blob:file,contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}];
           metadata={
-            id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
-            width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
-            bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
+            id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
+            width:0,height:0,bytesOriginal:file.size,
+            bytesStored:file.size,sha256,
+            variants:[
+              {name:"original",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
+              {name:"feed",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
+              {name:"thumb",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size}
+            ],
             posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
           };
         }else{
@@ -2588,10 +2617,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           duration:Number(metadata.durationSec)||0
         };
         if(!url)throw new Error("The saved media could not be reopened.");
-        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id&&row.id!==localPreviewId)]);
         addedIds.push(item.id);
-        setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
+        setSelectedMedia(rows=>{
+          const next=rows.map(id=>id===localPreviewId?item.id:id);
+          return next.includes(item.id)?next:next.length<LIMITS.itemsPerPost?[...next,item.id]:next;
+        });
+        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
       }catch(error){
+        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
+        if(localPreviewId){
+          setMediaItems(rows=>rows.filter(row=>row.id!==localPreviewId));
+          setSelectedMedia(rows=>rows.filter(id=>id!==localPreviewId));
+        }
         if(reservedMediaId&&markReservationFailed){
           try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
         }
