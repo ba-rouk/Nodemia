@@ -1364,7 +1364,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const audioOriginalSources=useMemo(()=>{
     const tracks=[];let reported=new Set();
     try{reported=new Set(JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]").map(String));}catch(error){}
-    for(const item of mediaItems){
+    if(audioReuseAllowed)for(const item of mediaItems){
       if(item.kind!=="video"||item.audioTakedown||!item.url)continue;
       const id=String(item.mediaId||item.id||"");if(!id||reported.has(id))continue;
       tracks.push({id,mediaRef:id,url:item.url,title:item.audioTitle||"Original audio",artist:profileName||"Original audio",
@@ -1385,7 +1385,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         durationSec:Number(video.durationSec||video.duration||post.mediaDuration)||0,source:"original",license:"reuse",coverKey:"waveform:original"});
     }
     return tracks.filter((track,index,rows)=>rows.findIndex(item=>item.id===track.id)===index);
-  },[mediaItems,postsAdded,profileName,storageAccountId,user?.id]);
+  },[mediaItems,postsAdded,profileName,storageAccountId,user?.id,audioReuseAllowed]);
 
   useEffect(()=>{
     if(!createDraftReady)return;

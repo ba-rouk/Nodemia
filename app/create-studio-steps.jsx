@@ -154,7 +154,8 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
     if(track.takedown||track.audioTakedown||!["demo","user-owned","licensed","reuse"].includes(track.license)){setError("This audio is unavailable for reuse.");return;}
     setSelectedTrack(track);setStartSec(0);setClipSec(Math.min(30,Number(track.durationSec)||30,90,Number(mediaDuration)||90));setTrimOpen(true);setError("");playPreview(track,0,10,10000);
   }
-  function seekWave(clientX){const rect=waveRef.current?.getBoundingClientRect();if(!rect||!selectedTrack)return;const ratio=Math.max(0,Math.min(1,(clientX-rect.left)/Math.max(1,rect.width)));setStartSec(Math.max(0,Math.min(90,Number(selectedTrack.durationSec)||90)-clipSec)*ratio);}
+  function beginWaveDrag(event){const rect=waveRef.current?.getBoundingClientRect();if(!rect||!selectedTrack)return;waveDragging.current={x:event.clientX,start:startSec,width:Math.max(1,rect.width)};event.currentTarget.setPointerCapture?.(event.pointerId);}
+  function moveWaveDrag(event){const origin=waveDragging.current;if(!origin||!selectedTrack)return;const span=Math.max(0,maxDuration-clipSec),delta=(origin.x-event.clientX)/origin.width*span;setStartSec(Math.max(0,Math.min(span,origin.start+delta)));}
   function cycleClip(){const nexts=[15,30,60,90].map(n=>Math.min(n,maxDuration)).filter((n,i,a)=>n>0&&a.indexOf(n)===i),next=nexts.find(n=>n>clipSec+.01)||nexts[0]||maxDuration;setClipSec(next);setStartSec(value=>Math.min(value,Math.max(0,maxDuration-next)));}
   async function uploadDeviceFile(file){
     if(!file)return;if(!rightsAccepted){setError("Confirm that you have the right to use this audio.");return;}if(!onUploadAudio){setError("Audio upload is unavailable.");return;}
@@ -170,7 +171,7 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
     {trimOpen&&selectedTrack?<section className="nd-audio-trim-panel">
       <div className="nd-audio-trim-cover"><Icon name="audio-lines" size={25}/></div><strong>{selectedTrack.title}</strong><small>{selectedTrack.artist} · {time(selectedTrack.durationSec)}</small>
       <div className="nd-audio-trim-controls"><button type="button" className="nd-audio-length" aria-label={"Clip length "+time(clipSec)+", change clip length"} onClick={cycleClip}>{Math.round(clipSec)}</button><button type="button" className="nd-audio-play" aria-label={playing?"Stop audio preview":"Play audio clip"} onClick={()=>playing?stopPreview():playPreview(selectedTrack,startSec,clipSec,0)}><Icon name={playing?"pause":"play"} size={20}/></button></div>
-      <div className="nd-audio-wave-wrap" ref={waveRef} onPointerDown={event=>{waveDragging.current=true;event.currentTarget.setPointerCapture?.(event.pointerId);seekWave(event.clientX);}} onPointerMove={event=>{if(waveDragging.current)seekWave(event.clientX);}} onPointerUp={()=>{waveDragging.current=false;}} onPointerCancel={()=>{waveDragging.current=false;}}>
+      <div className="nd-audio-wave-wrap" ref={waveRef} onPointerDown={beginWaveDrag} onPointerMove={moveWaveDrag} onPointerUp={()=>{waveDragging.current=null;}} onPointerCancel={()=>{waveDragging.current=null;}}>
         <div className="nd-audio-wave-bars">{bars.map((height,index)=><i key={index} style={{height:(Math.max(.08,Math.min(1,height))*40)+"px"}}/>)}</div>
         <div className="nd-audio-wave-window" style={{width:Math.max(18,Math.min(100,clipSec/Math.max(.1,Number(selectedTrack.durationSec)||clipSec)*100))+"%"}}/>
         <input type="range" aria-label="Audio clip start" min="0" max={Math.max(0,maxDuration-clipSec)} step=".1" value={Math.min(startSec,Math.max(0,maxDuration-clipSec))} onChange={event=>setStartSec(Number(event.target.value))}/>
