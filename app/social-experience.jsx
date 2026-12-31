@@ -2897,6 +2897,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setSelectedMedia(next);
     setCreateDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==id&&String(row.mediaRef)!==id&&String(row.mediaRef)!==localId),updatedAt:Date.now()}));
     setMediaItems(rows=>rows.filter(row=>String(row.id)!==id));
+    if(item?.sourceFile instanceof Blob){
+      const duplicateKey=[String(item.name||""),Number(item.sourceFile.size)||0,Number(item.sourceFile.lastModified)||0].join(":");
+      selectedUploadKeysRef.current.delete(duplicateKey);
+    }
     revokeLocalPreview(localId);
     deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
     setMediaUploadProgress(rows=>{const nextRows={...rows};delete nextRows[localId];delete nextRows[id];return nextRows;});
