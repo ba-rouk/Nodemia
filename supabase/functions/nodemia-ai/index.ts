@@ -23,7 +23,7 @@ function json(body: unknown, status = 200) {
 }
 
 function messageText(value: any): string {
-  return String(value ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 4000);
+  return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 4000);
 }
 
 function geminiReply(payload: any): string {
@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authorization = req.headers.get("Authorization") || "";
-    const token = authorization.replace(/^Bearer\\s+/i, "").trim();
+    const token = authorization.replace(/^Bearer\s+/i, "").trim();
     if (!token) return json({ error: "Sign in before using Nodemia AI." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
