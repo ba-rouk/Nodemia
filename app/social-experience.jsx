@@ -1459,10 +1459,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       storedName=window.localStorage.getItem("nodemia.profileName")||"";
       storedHandle=window.localStorage.getItem("nodemia.handle")||"";
     }catch(error){}
-    const nextName=storedName||metadata.full_name||metadata.name||"";
-    const nextHandle=storedHandle||metadata.username||user.email?.split("@")[0]||"";
+    const nextName=metadata.full_name||metadata.name||storedName||"";
+    const nextHandle=metadata.username||user.email?.split("@")[0]||storedHandle||"";
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
+    if(Object.prototype.hasOwnProperty.call(metadata,"bio"))setProfileBio(String(metadata.bio||""));
+    if(Object.prototype.hasOwnProperty.call(metadata,"website"))setDomainName(String(metadata.website||""));
     if(metadata.avatar_url)setProfilePhoto(metadata.avatar_url);
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.avatar_url]);
   const searchRealProfiles=useCallback(async query=>{
