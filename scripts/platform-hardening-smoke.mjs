@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { jsonBody, SiteError } from "../lib/sites/server.js";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const mediaLimits = read("lib/media/limits.js");
+const storageMigration = read("supabase/migrations/20261228202200_supabase_media_storage.sql");
 const calls = read("lib/calls/actions.js");
 const callMigration = read("supabase/migrations/20261231170000_calls.sql");
 const aiRoute = read("app/api/ai/route.js");
@@ -32,6 +35,7 @@ const checks = [
   ["AI route sends no executable tool definitions", !aiRoute.includes("tools:") && !aiRoute.includes("tool_choice")],
   ["site API uses durable IP and owner rate limits", sites.includes("consume_site_rate_limit") && sites.includes('"owner:"+scope')],
   ["JSON request limits count streamed bytes, not only Content-Length", sites.includes("reader.read()") && sites.includes("totalBytes>maxBytes") && sites.includes("new TextDecoder().decode(bytes)")],
+  ["media limits are backed by the shared contract and storage database", mediaLimits.includes("imageBytes: 25 * 1024 * 1024") && mediaLimits.includes("videoBytes: 50 * 1024 * 1024") && mediaLimits.includes("defaultStorageQuotaBytes: 256 * 1024 * 1024") && storageMigration.includes("52428800") && storageMigration.includes("268435456")],
   ["audio upload and reporting limits exist in the database", audioMigration.includes("v_recent>=30") && audioMigration.includes("v_recent>=5")],
   ["site publishing finalization is atomic and idempotent", publishMigration.includes("finalize_site_publish") && publishMigration.includes("unique(owner_id,idempotency_key)")],
   ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('publishSite: process.env.FEATURE_PUBLISH_SITE === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
@@ -43,4 +47,29 @@ for (const [name, passed] of checks) {
   assert.equal(passed, true, name);
   process.stdout.write("PASS " + name + "\n");
 }
-process.stdout.write("Platform hardening smoke passed: " + checks.length + " checks.\n");
+const validRequest = new Request("https://nodemia.test/api/test", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ ok: true })
+});
+assert.deepEqual(await jsonBody(validRequest, 64), { ok: true });
+
+const oversizedStream = new ReadableStream({
+  start(controller) {
+    controller.enqueue(new TextEncoder().encode('{"message":"'));
+    controller.enqueue(new TextEncoder().encode("x".repeat(128)));
+    controller.enqueue(new TextEncoder().encode('"}'));
+    controller.close();
+  }
+});
+const oversizedRequest = new Request("https://nodemia.test/api/test", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: oversizedStream,
+  duplex: "half"
+});
+await assert.rejects(
+  () => jsonBody(oversizedRequest, 32),
+  error => error instanceof SiteError && error.status === 413
+);
+process.stdout.write("Platform hardening smoke passed: " + (checks.length + 2) + " checks.\\n");
