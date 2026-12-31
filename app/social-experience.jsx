@@ -2451,23 +2451,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const editRow=(createDraft.items||[]).find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id));const edit=editRow?.edit||null;
           const changed=!!(edit&&(Number(edit.rotate)||edit.flipX||(edit.crop&&((edit.crop.ratio&&edit.crop.ratio!=='original')||Number(edit.crop.x)||Number(edit.crop.y)||Number(edit.crop.w)!==1||Number(edit.crop.h)!==1))||(edit.filter&&edit.filter.id!=='original')||(edit.adjust&&Object.values(edit.adjust).some(value=>Number(value)!==0)));
           if(changed&&!/image\/(gif|svg\+xml)/i.test(source.type||'')){try{const rendered=await renderEdited({...item,edit},{mode:'upload',blob:source});if(rendered?.blob instanceof Blob)uploadBlob=rendered.blob;if(rendered?.url)URL.revokeObjectURL(rendered.url);}catch(error){if(signal?.aborted)throw error;throw new Error('Edited image could not be rendered: '+(error?.message||'unsupported image format'));}}
-          if(/image\/(gif|svg\+xml)/i.test(source.type||'')){uploadBlob=source;progress({stage:'compressing',percent:35,message:'This format is kept original to preserve its content.'});}
-          else{let compressed;try{compressed=await compressImageOnDevice(uploadBlob,{maxEdge:2048,quality:0.8,signal,onProgress:value=>progress({stage:'compressing',percent:Math.max(1,Math.min(35,Math.round(value*0.35)))})});uploadBlob=compressed.blob||uploadBlob;}catch(error){if(signal?.aborted||error?.name==='AbortError')throw error;progress({stage:'compressing',percent:35,message:'Compression failed; keeping the original file.'});}}
-          try{
-            const fileForVariants=new File([uploadBlob],item.name||'upload-image',{type:uploadBlob.type||source.type||'image/jpeg',lastModified:Date.now()});
-            prepared=await createImageVariants(fileForVariants,{ownerId,quality:'standard'});
-          }catch(variantError){
-            if(signal?.aborted)throw variantError;
+          let compressed=null;
+          if(/image\/(gif|svg\+xml)/i.test(source.type||'')){
             uploadBlob=source;
-            const originalHash=await sha256Blob(source);
-            const originalId=await makeMediaId(ownerId,originalHash);
-            const originalKey='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+originalHash+'-original.'+mediaFileExtension(source.type);
-            prepared={id:originalId,name:item.name,kind:'image',mime:source.type,width:item.width||0,height:item.height||0,bytesOriginal:source.size,bytesStored:source.size,sha256:originalHash,variants:[{name:'original',key:originalKey,mime:source.type,width:item.width||0,height:item.height||0,bytes:source.size}],objects:[{key:originalKey,blob:source,contentType:source.type}]};
-            progress({stage:'compressing',percent:35,message:'Image encoding failed; keeping the original file.'});
+            progress({stage:'compressing',percent:35,message:'This format is kept original to preserve its content.'});
+          }else{
+            try{
+              compressed=await compressImageOnDevice(uploadBlob,{maxEdge:2048,quality:0.8,signal,onProgress:value=>progress({stage:'compressing',percent:Math.max(1,Math.min(35,Math.round(value*0.35)))})});
+              uploadBlob=compressed.blob||uploadBlob;
+            }catch(error){
+              if(signal?.aborted||error?.name==='AbortError')throw error;
+              progress({stage:'compressing',percent:35,message:'Compression failed; keeping the original file.'});
+            }
           }
-          prepared.bytesOriginal=source.size;
-          prepared.bytesStored=Array.from(new Map(prepared.objects.map(object=>[object.key,object.blob])).values()).reduce((total,blob)=>total+(Number(blob.size)||0),0);
-        }else if(isVideo){progress({stage:'compressing',percent:100,message:'Video transcoding is not enabled here; the original video will be uploaded (max 50 MB).'});const posterBlob=await getCreateDraftBlob(storageAccountId,(item.localDraftId||item.id)+':poster').catch(()=>null);poster=posterBlob instanceof Blob?posterBlob:null;}
+          const hash=await sha256Blob(uploadBlob);
+          const id=await makeMediaId(ownerId,hash);
+          const mime=uploadBlob.type||source.type||'image/jpeg';
+          const width=Number(compressed?.width)||Number(item.width)||0;
+          const height=Number(compressed?.height)||Number(item.height)||0;
+          const key='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+hash+'-feed.'+mediaFileExtension(mime);
+          const bytes=Number(uploadBlob.size)||0;
+          const variants=[
+            {name:'feed',key,mime,width,height,bytes},
+            {name:'thumb',key,mime,width,height,bytes}
+          ];
+          prepared={id,name:item.name,kind:'image',mime,width,height,bytesOriginal:source.size,bytesStored:bytes,sha256:hash,variants,objects:[{key,blob:uploadBlob,contentType:mime}]};
+          }else if(isVideo){progress({stage:'compressing',percent:100,message:'Video transcoding is not enabled here; the original video will be uploaded (max 50 MB).'});const posterBlob=await getCreateDraftBlob(storageAccountId,(item.localDraftId||item.id)+':poster').catch(()=>null);poster=posterBlob instanceof Blob?posterBlob:null;}
         else throw new Error('This media type is not supported.');
         if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');
         let metadata,objects=[];
