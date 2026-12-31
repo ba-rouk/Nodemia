@@ -3462,28 +3462,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     setCreateUploadStarted(false);
     const media=selected[0]||editingPostMedia||null;
-    const closeCreate=()=>{
-      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length||createOptions.scheduleAt);
-      const discard=()=>{
-        createUploadControllerRef.current?.abort();
-        for(const item of mediaItems.filter(row=>row.status==="local"||String(row.id||"").startsWith("local-draft-"))){
-          if(item.url?.startsWith("blob:"))URL.revokeObjectURL(item.url);
-          if(item.thumb?.startsWith("blob:")&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
-          const localId=item.localDraftId||item.id;
-          deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
-          deleteCreateDraftBlob(storageAccountId,localId+":poster").catch(()=>{});
-        }
-        setMediaItems(rows=>rows.filter(item=>item.status!=="local"&&!String(item.id||"").startsWith("local-draft-")));
-        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});
-        setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");
-        setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});setCreateUploadStarted(false);
-        setCreateSaveBusy(false);setEditingDraftId("");setEditingPostId("");setEditingPostMedia(null);selectedUploadKeysRef.current.clear();
-        setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});
-        createPublishLockRef.current=false;createPendingStartRef.current=null;setSheet(null);go("/home");
-      };
-      if(!dirty){discard();return;}
-      openSheet("ui-dialog",{title:"Discard post?",message:"Your selected files, edits and post settings will be discarded.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:discard}]});
-    };
+
     if(createDraft.format==="story"){
       const storyMedia=selected.length?selected:[media].filter(Boolean);
       try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
@@ -4450,6 +4429,28 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         })}
         {mediaFileErrors.map(error=><article className="nd-create-upload-row is-error" key={error.id}><div className="nd-create-upload-row-top"><strong>{error.name||"Media item"}</strong><span>Failed</span></div><small className="nd-field-error">{error.message}</small>{error.requestId?<small>Ref {error.requestId}</small>:null}{error.mediaId?<button type="button" onClick={()=>retryMediaUpload(error.mediaId)} disabled={createSaveBusy}>Retry this file</button>:null}</article>)}
       </section>;
+    };
+    const closeCreate=()=>{
+      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length||createOptions.scheduleAt);
+      const discard=()=>{
+        createUploadControllerRef.current?.abort();
+        for(const item of mediaItems.filter(row=>row.status==="local"||String(row.id||"").startsWith("local-draft-"))){
+          if(item.url?.startsWith("blob:"))URL.revokeObjectURL(item.url);
+          if(item.thumb?.startsWith("blob:")&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
+          const localId=item.localDraftId||item.id;
+          deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
+          deleteCreateDraftBlob(storageAccountId,localId+":poster").catch(()=>{});
+        }
+        setMediaItems(rows=>rows.filter(item=>item.status!=="local"&&!String(item.id||"").startsWith("local-draft-")));
+        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});
+        setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");
+        setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});setCreateUploadStarted(false);
+        setCreateSaveBusy(false);setEditingDraftId("");setEditingPostId("");setEditingPostMedia(null);selectedUploadKeysRef.current.clear();
+        setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});
+        createPublishLockRef.current=false;createPendingStartRef.current=null;setSheet(null);go("/home");
+      };
+      if(!dirty){discard();return;}
+      openSheet("ui-dialog",{title:"Discard post?",message:"Your selected files, edits and post settings will be discarded.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:discard}]});
     };
     if(createDraft.format==="story"){
       const saveStoryDraft=()=>{
