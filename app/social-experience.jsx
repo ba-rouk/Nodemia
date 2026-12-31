@@ -2225,6 +2225,47 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateDraft(current=>({...current,step:target,updatedAt:Date.now()}));
     go("/create/"+target);
   }
+  async function resumePostDraft(savedDraft){
+    const draft=savedDraft&&typeof savedDraft==="object"?savedDraft:{};
+    const rows=Array.isArray(draft.items)?draft.items:[];
+    createOriginRouteRef.current=normalizeRoutePath(route||"/studio/content");
+    selectedUploadKeysRef.current.clear();
+    const restored=await Promise.all(rows.map(async row=>{
+      const id=String(row.id||row.mediaRef||"");
+      if(!id)return null;
+      const existing=mediaItems.find(item=>String(item.id)===id||String(item.mediaId)===id);
+      if(existing){if(existing.sourceFile instanceof Blob)selectedUploadKeysRef.current.add([String(existing.name||existing.sourceFile.name||""),Number(existing.sourceFile.size)||0,Number(existing.sourceFile.lastModified)||0].join(":"));return existing;}
+      const blob=await getCreateDraftBlob(storageAccountId,id);
+      if(!(blob instanceof Blob))return null;
+      const url=URL.createObjectURL(blob);
+      const type=String(blob.type||"application/octet-stream").toLowerCase();
+      const video=type.startsWith("video/");
+      const item={...row,id,mediaId:id,type,mime:type,kind:video?"video":"image",status:"local",name:String(row.name||blob.name||"Draft media"),size:blob.size||0,width:Number(row.width)||0,height:Number(row.height)||0,duration:Number(row.durationSec)||0,url,thumb:url,large:url,localPreviewUrl:url,localThumbUrl:url,sourceFile:blob,ownerId:String(user?.id||storageAccountId||"local-owner")};
+      selectedUploadKeysRef.current.add([String(item.name),Number(blob.size)||0,Number(blob.lastModified)||0].join(":"));
+      return item;
+    }));
+    const valid=restored.filter(Boolean);
+    setMediaItems(current=>[...valid,...current.filter(item=>!valid.some(restoredItem=>String(restoredItem.id)===String(item.id)))]);
+    setSelectedMedia(valid.map(item=>item.id));
+    setMediaUploadStates({});
+    setCreateType(draft.details?.kind||draft.type||"ordinary");
+    setCreateCaption(String(draft.caption||draft.details?.caption||""));
+    setCreateTitle(String(draft.title||draft.details?.title||""));
+    setCreateLocation(String(draft.location||draft.details?.location||"Kigali, Rwanda"));
+    setCreatePrice(String(draft.price||draft.details?.price||"75000"));
+    setCreateStock(String(draft.stock||draft.details?.stock||"8"));
+    setCreateAudience(String(draft.audience||draft.details?.audience||"Everyone"));
+    setCreateSong(draft.song||{title:"",url:""});
+    setCreateTags(Array.isArray(draft.tags)?draft.tags:[]);
+    setCreatePoll(draft.poll||{question:"",options:["",""],duration:"1 day"});
+    setCreatePrompt(String(draft.prompt||""));
+    setCreateOptions(current=>({...current,...(draft.options||{})}));
+    setEditingDraftId(String(draft.id||""));
+    setEditingPostId("");
+    setCreateDraft({...createEmptyDraft(draft.format||"post"),...draft,step:draft.step==="edit"?"edit":"details",dialogMode:false,updatedAt:Date.now()});
+    if(rows.length&&!valid.length)notify("The saved media files are unavailable. Re-select the media to continue this draft.");
+    go(draft.step==="edit"&&valid.length?"/create/edit":"/create/details");
+  }
   function discardCreateFlow(){
     const ids=new Set(selectedMedia.map(String));
     mediaItems.filter(item=>ids.has(String(item.id))).forEach(item=>{
