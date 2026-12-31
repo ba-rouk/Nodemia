@@ -223,7 +223,7 @@ assert.equal(stripLegacyDemoThreads([{ id: "yael", name: "Yael" }]).length, 1);
 if (previousSmokeFixtures === undefined) delete process.env.NEXT_PUBLIC_SMOKE_FIXTURES;
 else process.env.NEXT_PUBLIC_SMOKE_FIXTURES = previousSmokeFixtures;
 
-assert.match(app, /"X-Request-Id":clientMessageId/);
+assert.match(app, /"X-Request-Id":requestId/);
 assert.match(app, /AbortSignal\.timeout\(120000\)/);
 assert.match(route, /X-Request-Id/);
 assert.match(route, /Request received/);
