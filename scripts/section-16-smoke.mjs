@@ -25,9 +25,16 @@ await mobile.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await mobile.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await mobile.route("**/api/profiles/content",async route=>{
+  const payload=route.request().method()==="GET"
+    ?{posts:[],products:[]}
+    :{ok:true,posts:0,products:0};
+  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify(payload)});
+});
 const page=await mobile.newPage();
 page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
 page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text());});
+page.on("response",response=>{if(response.status()>=400)failures.push("HTTP "+response.status()+": "+response.url());});
 try{
   await page.goto(baseURL+"/home",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nr-home-workspace",{timeout:15000});
@@ -46,6 +53,7 @@ try{
     layoutChecks.push(metrics);
   }
   await page.setViewportSize({width:360,height:640});
+  await page.locator(".nr-chip-row button").filter({hasText:/^Football$/}).click();
   const firstPost=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mancity-88"]');
   await firstPost.waitFor({state:"visible",timeout:10000});
   const headerOnMedia=await firstPost.evaluate(card=>{
@@ -118,6 +126,7 @@ try{
     if(!attributes.label)throw new Error("Action icon is missing aria-label.");
   }
 
+  await page.locator(".nr-chip-row button").filter({hasText:/^Local business$/}).click();
   const businessPost=page.locator('.nd-post-card[data-post-id="kivu-lodge"]');
   await businessPost.waitFor({state:"attached",timeout:10000});
   const businessMediaHeader=await businessPost.evaluate(card=>{
@@ -325,9 +334,16 @@ await desktop.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await desktop.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await desktop.route("**/api/profiles/content",async route=>{
+  const payload=route.request().method()==="GET"
+    ?{posts:[],products:[]}
+    :{ok:true,posts:0,products:0};
+  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify(payload)});
+});
 const desktopPage=await desktop.newPage();
 desktopPage.on("pageerror",error=>failures.push("desktop pageerror: "+(error.stack||error.message)));
 desktopPage.on("console",message=>{if(message.type()==="error")failures.push("desktop console: "+message.text());});
+desktopPage.on("response",response=>{if(response.status()>=400)failures.push("desktop HTTP "+response.status()+": "+response.url());});
 try{
   for(const size of [{width:1280,height:720},{width:1440,height:900}]){
     await desktopPage.setViewportSize(size);

@@ -8,9 +8,22 @@ const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1280,height:800}});
 await context.addInitScript(({session})=>{localStorage.setItem('sb-build-check-auth-token',JSON.stringify(session));localStorage.setItem('nodemia.shell','desktop');if(!localStorage.getItem('nodemia.appearance'))localStorage.setItem('nodemia.appearance','light');},{session});
 const page=await context.newPage();
+await context.route("**/api/profiles/content", async route => {
+  const payload = route.request().method() === "GET"
+    ? { posts: [], products: [] }
+    : { ok: true, posts: 0, products: 0 };
+  await route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    headers: { "cache-control": "no-store" },
+    body: JSON.stringify(payload)
+  });
+});
+
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
 const failures=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
+page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options',{timeout:10000});
@@ -46,8 +59,9 @@ try{
   await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
 
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
-  async function startProduct(title,price){
-    await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace');
+  async function prepareCreateDetails({navigate=true}={}) {
+    if(navigate)await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('.nr-home-workspace');
     await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
     await page.waitForSelector('#overlay-root .nd-create-dialog');
     await page.locator('#nd-create-desktop-file').setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
@@ -68,11 +82,27 @@ try{
     await page.waitForSelector('.nd-create-flow--edit');
     await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
-    const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
-    if(!(await productKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
+  }
+  async function startProduct(title,price){
+    await prepareCreateDetails();
+    const lockedProductKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
+    if(!(await lockedProductKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
     await page.getByRole('button',{name:'Switch to a business profile'}).click();
-    await page.getByRole('button',{name:/Mossgrove Studio · Business/}).click();
-    if(await productKind.isDisabled())throw new Error('Product kind must unlock after switching to a business profile.');
+    await page.getByRole('button',{name:'Add business profile',exact:true}).click();
+    await page.waitForSelector('.nd-choice-grid');
+    const accountChoices=page.locator('.nd-choice-grid button');
+    if(await accountChoices.count()!==2||!(await accountChoices.nth(1).innerText()).includes('Business'))
+      throw new Error('Business profile onboarding must offer a real Business account choice.');
+    await accountChoices.nth(1).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Check and continue',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Skip for now',exact:true}).click();
+    await page.waitForSelector('.nr-home-workspace');
+    await page.waitForFunction(()=>localStorage.getItem('nodemia.accountType')==='Business',{timeout:5000});
+    await prepareCreateDetails({navigate:false});
+    const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
+    if(await productKind.isDisabled())throw new Error('Product kind must unlock after creating a Business profile through onboarding.');
     await productKind.click();
     await page.waitForSelector('.nd-product-placement-field');
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);

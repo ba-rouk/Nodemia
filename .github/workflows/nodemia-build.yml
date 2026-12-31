@@ -37,11 +37,13 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
           NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-check-publishable-key
+          NEXT_PUBLIC_SMOKE_FIXTURES: "true"
         run: npm run build
       - name: Start production server
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-check-publishable-key
+          NEXT_PUBLIC_SMOKE_FIXTURES: "true"
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/nodemia-next.log 2>&1 &
           for attempt in $(seq 1 60); do

@@ -15,6 +15,14 @@ const publishMigration = read("supabase/migrations/20261231150000_publish_sites.
 const social = read("app/social-experience.jsx");
 const styles = read("app/social-experience.css");
 const flags = read("app/api/health/route.js");
+const mediaStorage = read("lib/media/client-storage.js");
+const mockData = read("lib/mock-data.js");
+const socialData = read("lib/social-data.js");
+const followSuggestions = read("lib/follow-suggestions.js");
+const profileApi = read("app/api/profiles/[username]/route.js");
+const profileDirectoryApi = read("app/api/profiles/route.js");
+const profileUi = read("app/social-experience.jsx");
+const referenceProfileUi = read("app/reference-experience.jsx");
 const callRoutes = [
   "app/api/calls/route.js",
   "app/api/calls/[callId]/route.js",
@@ -28,6 +36,12 @@ const checks = [
   ["call start serializes participant conflicts", callMigration.includes("pg_advisory_xact_lock")],
   ["call signaling validates SDP and ICE payload limits", calls.includes("sdp.length>24000") && calls.includes("candidate.length>2048")],
   ["TURN credentials are fetched from Metered only on the server", calls.includes("METERED_TURN_API_KEY") && calls.includes("/api/v1/turn/credentials") && !social.includes("METERED_TURN_API_KEY")],
+  ["media uploads retry transient network failures and use resumable fallback", mediaStorage.includes("retryNetworkRequest") && mediaStorage.includes("isTransientNetworkFailure") && mediaStorage.includes("uploadWithTus(normalized, body")],
+  ["all media upload surfaces hide raw encoding and network errors", profileUi.includes('"Failed to upload media."') && profileUi.includes('error:"Failed to upload media."') && !profileUi.includes('error?.message||"Upload failed. Retry or remove this file."') && !profileUi.includes('error?.message||"Can\'t read this file"')],
+  ["profile endpoints authenticate viewers and look up real accounts", profileApi.includes('requireUser(request,"profiles.read"') && profileApi.includes("getUserById") && profileDirectoryApi.includes('requireUser(request,"profiles.search"')],
+  ["demo account fixtures are disabled outside CI", mockData.includes('const SMOKE_FIXTURES_ENABLED = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";') && mockData.includes("export const PEOPLE = SMOKE_FIXTURES_ENABLED ? SMOKE_PEOPLE : [];") && mockData.includes("export const POSTS = SMOKE_FIXTURES_ENABLED ? SMOKE_POSTS : [];") && !mockData.includes("export const DEMO_USER") && socialData.includes("const CONTACT_SEEDS = SMOKE_FIXTURES_ENABLED ? [") && followSuggestions.includes("const FOLLOW_CANDIDATES = SMOKE_FIXTURES_ENABLED ? [")],
+  ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
+  ["sample Reels are available only in CI", referenceProfileUi.includes('const REEL_ITEMS = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true" ? SMOKE_REEL_ITEMS : [];')],
   ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
   ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],

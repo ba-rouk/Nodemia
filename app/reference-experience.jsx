@@ -29,7 +29,7 @@ function ProductCard({ title, price, slot, kind, onAsk, onShare }) {
 }
 
 
-const REEL_ITEMS = [
+const SMOKE_REEL_ITEMS = [
   {id:"mossgrove",account:"Mossgrove Studio",initials:"MS",verified:true,title:"Minimal Desk Lamp",caption:"A considered light for focused work. Warm emerald anodized finish.",category:"Product",type:"product",likes:2230,comments:86,shares:42,scene:"lamp",price:"75,000 RWF",videoSrc:"",chatTarget:"product"},
   {id:"kivu",account:"Kivu View Lodge",initials:"KV",verified:true,title:"Escape to the water",caption:"A quiet stay on the shores of Lake Kivu. Your view is waiting.",category:"Hotel",type:"hotel",likes:1204,comments:26,shares:19,scene:"lake",price:"185,000 RWF / night",videoSrc:"",chatTarget:"hotel"},
   {id:"umurava-service",account:"Umurava Creative",initials:"UC",verified:false,title:"Brand identity package",caption:"Logo, visual system and launch kit. Build a brand system that stays consistent.",category:"Service",type:"service",likes:318,comments:9,shares:5,scene:"design",price:"350,000 RWF",videoSrc:"",chatTarget:"service"},
@@ -42,6 +42,7 @@ const REEL_ITEMS = [
   {id:"video-demo",account:"nodemia sample",initials:"N",verified:false,title:"Video playback test",caption:"A sample clip for checking reel playback, pause controls and sound settings.",category:"Video demo",type:"ordinary",likes:28,comments:4,shares:2,scene:"local",price:"",videoSrc:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",videoPoster:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"},
   {id:"sintel-demo",account:"Blender Foundation sample",initials:"BF",verified:false,title:"Sintel trailer sample",caption:"A public Blender Foundation trailer clip used for video testing. © Blender Foundation · CC BY 3.0.",category:"Animation",type:"ordinary",likes:14,comments:2,shares:1,scene:"design",price:"",videoSrc:"https://media.w3.org/2010/05/sintel/trailer.mp4",videoPoster:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85",chatTarget:"creator"}
 ];
+const REEL_ITEMS = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true" ? SMOKE_REEL_ITEMS : [];
 
 const formatReelCount = value => {
   const amount = Math.max(0, Number(value) || 0);
@@ -100,6 +101,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
   const [actionSheet, setActionSheet] = useState(null);
 
   const scrollTo = (index) => {
+    if(!reelItems.length)return;
     const next = ((index % reelItems.length) + reelItems.length) % reelItems.length;
     itemRefs.current[next]?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   };
@@ -265,7 +267,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
+      if (!reelItems.length || event.target?.matches?.("input,textarea,select,[contenteditable=true]")) return;
       if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key.toLowerCase() === "j") { event.preventDefault(); scrollTo(activeIndex + 1); }
       else if (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key.toLowerCase() === "k") { event.preventDefault(); scrollTo(activeIndex - 1); }
       else if (event.code === "Space") { event.preventDefault(); togglePlayback(reelItems[activeIndex]); }
@@ -423,6 +425,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
+      {!reelItems.length?<div className="nr-reel-empty-state"><Icon name="video" size={30}/><strong>No Reels yet</strong><p>Reels shared by real accounts will appear here.</p><button type="button" onClick={()=>onNavigate?.("/create/media")}>Create a Reel</button></div>:null}
     </main>
       <aside className="nr-reels-neighbor-column nr-reels-neighbor-right">{nextNeighbors.map((item,index)=>neighborCard(item,index,"right"))}</aside>
     </div>
@@ -473,7 +476,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -624,63 +627,72 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     </aside>
   </div>; };
 
-  const Profile = () => <div className="nr-profile-page">
-    <header className="nr-profile-header"><div className="nr-profile-header-photo" aria-hidden="true">{profilePhoto?<img src={profilePhoto} alt=""/>:null}</div><div className="nr-profile-decoration"/><button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button><div className="nr-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={String(profileName||"Profile")+" photo"} onError={event=>{event.currentTarget.style.display="none";}}/>:String(profileName||"Nodemia").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()}</div><div className="nr-profile-name">{profileName||"Nodemia"}</div>{String(profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileBio).trim()}>{String(profileBio).trim()}</div>:null}
-      <div className="nr-profile-stats"><div><strong>{Number.isFinite(profilePostCount)?profilePostCount:24}</strong><small>Posts</small></div><button type="button" className="nr-profile-stat" onClick={()=>go("/followers")}><strong>536</strong><small>Followers</small></button><button type="button" className="nr-profile-stat" onClick={()=>go("/following")}><strong>{965+Object.values(following||{}).filter(Boolean).length}</strong><small>Following</small></button></div>
-      <div className="nr-profile-buttons"><button onClick={() => go("/settings/profile")}>Edit profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>Business Studio</button>:null}</div>
-
-    </header>
-    <main className="nr-profile-sheet nr-profile-sheet-wide">
-      <div className="nr-profile-url"><span><Icon name="globe" size={16}/>{profileWebsite||"barouk.nodemia.com"}</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></div>
-      
-      <section className="nr-profile-section"><h2>Mood boards</h2><div className="nr-mood-row">{[{id:"ui-ux",label:"UI | UX",className:"nr-mood-ui"},{id:"forms",label:"Forms",className:"nr-mood-forms"},{id:"photography",label:"Photos",className:"nr-mood-photos"},{id:"type",label:"Type",className:"nr-mood-type"}].map(board=>{const ids=moodBoardMedia[board.id]||[];const media=ids.length?mediaItems.find(item=>item.id===ids[ids.length-1]):null;return <div key={board.id} className={"nr-mood "+board.className+(media?" has-story-media":"")}>{media?<img className="nr-mood-story-preview" src={media.thumb||media.url} alt="Saved Mood board media"/>:null}<span>{board.label}</span></div>;})}</div></section>
-      <section className="nr-profile-section"><div className="nr-section-heading"><h2>Highlights</h2><button onClick={() => go("/create/media")}>New</button></div><div className="nr-highlights"><button onClick={() => go("/create/media")}><span><Icon name="plus" size={23}/></span><small>New</small></button><button onClick={() => setProfileTab("Posts")}><span className="is-filled"><Icon name="sparkle" size={23}/></span><small>Work</small></button><button onClick={() => setProfileTab("Reels")}><span><Icon name="music" size={23}/></span><small>Music</small></button></div></section>
-      <div className="nr-profile-tabs" role="tablist">{["Posts","Reels","Tagged","Saved"].map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/><span>Saved</span></>:tab}</button>)}</div>
-      {profileTab==="Saved"&&<section className="nr-saved-profile-panel">
-        <p className="nr-saved-privacy">Only you can see what you’ve saved.</p>
-        <div className="nr-saved-filters" role="group" aria-label="Filter saved posts">{["All","Posts","Reels"].map(value=><button key={value} type="button" className={savedFilter===value?"is-active":""} onClick={()=>setSavedFilter(value)}>{value}</button>)}</div>
-        <div className="nr-profile-grid nr-saved-grid" aria-label="Saved posts">
-          {savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).map(post=>(
-            <button type="button" className="nr-grid-tile nr-saved-grid-tile" key={post.id} onClick={()=>onOpenSavedPost(post)}>
-              {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.headline||"Saved post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
-              {(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl)?<span className="nr-saved-badge"><Icon name="play" size={15}/></span>:null}
-              {(post.mediaItems||[]).length>1?<span className="nr-saved-multiple"><Icon name="image" size={15}/></span>:null}
-              <span className="nr-saved-grid-menu" onClick={event=>{event.stopPropagation();onOpenSavedPost({...post,openMenu:true},event.currentTarget.closest(".nr-saved-grid-tile"));}}>•••</span>
-            </button>
-          ))}
+  const Profile = () => {
+    const name=profileName||"Nodemia";
+    const photo=profilePhoto||"";
+    const own=!publicProfile;
+    const profileRows=Array.isArray(posts)?posts:[];
+    const visibleBoards=own?moodBoards:(Array.isArray(publicProfileData?.moodBoards)?publicProfileData.moodBoards:[]);
+    const visibleHighlights=own?[{id:"new",name:"New",icon:"＋"},{id:"work",name:"Work",icon:"✦"},{id:"music",name:"Music",icon:"♫"}]:(Array.isArray(publicProfileData?.highlights)?publicProfileData.highlights:[]);
+    const isFollowing=!!following[resolveFollowId(profileHandle)];
+    const tabs=own?["Posts","Reels","Tagged","Saved","Products"]:["Posts","Reels","Saved","Products"];
+    const productRows=Array.isArray(profileProducts)?profileProducts:[];
+    const openProduct=product=>onOpenProduct(product);
+    return <div className="nr-profile-page">
+      <header className="nr-profile-header">
+        <div className="nr-profile-header-photo" aria-hidden="true">{photo?<img src={photo} alt=""/>:null}</div>
+        <div className="nr-profile-decoration"/>
+        {own?<button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button>:null}
+        <div className="nr-profile-avatar">{photo?<img src={photo} alt={String(name||"Profile")+" photo"} onError={event=>{event.currentTarget.style.display="none";}}/>:String(name||"Nodemia").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()}</div>
+        <div className="nr-profile-name">{name}</div>
+        {String(profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileBio).trim()}>{String(profileBio).trim()}</div>:null}
+        {publicProfile&&profileHandle?<div className="nr-profile-handle">@{profileHandle}</div>:null}
+        <div className="nr-profile-stats">
+          <div><strong>{Number.isFinite(profilePostCount)?profilePostCount:profileRows.length}</strong><small>Posts</small></div>
+          <button type="button" className="nr-profile-stat" onClick={()=>own&&go("/followers")}><strong>{own?profileFollowerCount:Number(publicProfileData?.followers)||0}</strong><small>Followers</small></button>
+          <button type="button" className="nr-profile-stat" onClick={()=>own&&go("/following")}><strong>{own?profileFollowingCount:Number(publicProfileData?.following)||0}</strong><small>Following</small></button>
         </div>
-        {!savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).length&&<div className="nr-saved-empty"><Icon name="bookmark" size={32}/><strong>Nothing saved yet</strong><p>Save posts and reels to find them here.</p><button type="button" onClick={()=>go("/explore")}>Explore</button></div>}
-      </section>}
-
-      {profileTab==="Tagged"&&<section className="nr-tagged-profile-section">
-        <div className="nr-profile-grid nr-tagged-profile-grid" aria-label="Posts you are tagged in">
-          {taggedPostItems.map(post=>(
-            <button key={post.id} type="button" className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenTaggedPost(post)}>
-              {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Tagged post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}
-            </button>
-          ))}
+        <div className="nr-profile-buttons">
+          {own?<><button onClick={() => go("/settings/profile")}>Edit profile</button>{studioLinkLabel?<button type="button" onClick={()=>go("/studio")}>Business Studio</button>:null}</>:<>
+            <button type="button" aria-pressed={isFollowing} onClick={()=>onToggleFollow(profileHandle)}>{isFollowing?"Following":"Follow"}</button>
+            <button type="button" onClick={onSayHi}>Say hi</button>
+          </>}
         </div>
-        {!taggedPostItems.length&&<div className="nr-profile-empty"><p>Posts you’re tagged in will appear here.</p></div>}
-      </section>}
-
-      {profileTab==="Reels"&&<div className="nr-profile-grid">
-        {posts.filter(post=>post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl).map(post=>(
-          <button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>
-            {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}
-            <span className="nr-saved-badge"><Icon name="play" size={15}/></span>
-          </button>
-        ))}
-      </div>}
-
-      {profileTab==="Posts"&&<div className="nr-profile-grid" aria-label="Posts grid">
-        {posts.filter(post=>post.ownerId||post.account==="Ba Rouk"||post.account==="Nodemia").map(post=>(
-          <button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>
-            {(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}
-          </button>
-        ))}
-      </div>}
-    </main>
-  </div>;
+      </header>
+      <main className="nr-profile-sheet nr-profile-sheet-wide">
+        <div className="nr-profile-url">
+          {own?<><span><Icon name="globe" size={16}/>{profileWebsite||"Website not set"}</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></>:profileWebsite?<span><Icon name="globe" size={16}/>{String(profileWebsite).replace(/^https:\/\//,"")}</span>:<span>@{profileHandle}</span>}
+        </div>
+        <section className="nr-profile-section">
+          <h2>Mood boards</h2>
+          {visibleBoards.length?<div className="nr-mood-row">{visibleBoards.map((board,index)=>{
+            const ids=!own?[]:(moodBoardMedia[board.id]||[]);
+            const media=ids.length?mediaItems.find(item=>item.id===ids[ids.length-1]):null;
+            const classes=["nr-mood-ui","nr-mood-forms","nr-mood-photos","nr-mood-type"];
+            return <div key={board.id||board.name||index} className={"nr-mood "+classes[index%classes.length]+(media?" has-story-media":"")}>{media?<img className="nr-mood-story-preview" src={media.thumb||media.url} alt="Saved Mood board media"/>:null}<span>{board.name||board.label||"Mood board"}</span></div>;
+          })}</div>:<p className="nr-profile-empty">No mood boards yet.</p>}
+        </section>
+        <section className="nr-profile-section">
+          <div className="nr-section-heading"><h2>Highlights</h2>{own?<button onClick={() => go("/create/media")}>New</button>:null}</div>
+          {visibleHighlights.length?<div className="nr-highlights">{visibleHighlights.map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?go("/create/media"):null}><span className={item.id==="work"?"is-filled":""}>{item.icon||"✦"}</span><small>{item.name}</small></button>)}</div>:<p className="nr-profile-empty">No highlights yet.</p>}
+        </section>
+        <div className="nr-profile-tabs" role="tablist">{tabs.map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/><span>Saved</span></>:tab}</button>)}</div>
+        {profileTab==="Saved"&&<section className="nr-saved-profile-panel">
+          <p className="nr-saved-privacy">{own?"Only you can see what you’ve saved.":"Saved posts are private to this account."}</p>
+          {own?<><div className="nr-saved-filters" role="group" aria-label="Filter saved posts">{["All","Posts","Reels"].map(value=><button key={value} type="button" className={savedFilter===value?"is-active":""} onClick={()=>setSavedFilter(value)}>{value}</button>)}</div><div className="nr-profile-grid nr-saved-grid" aria-label="Saved posts">
+            {savedPostItems.filter(post=>savedFilter==="All"||(savedFilter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))).map(post=><button type="button" className="nr-grid-tile nr-saved-grid-tile" key={post.id} onClick={()=>onOpenSavedPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.headline||"Saved post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}{(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl)?<span className="nr-saved-badge"><Icon name="play" size={15}/></span>:null}</button>)}
+          </div>{!savedPostItems.length?<div className="nr-saved-empty"><Icon name="bookmark" size={32}/><strong>Nothing saved yet</strong><p>Save posts and reels to find them here.</p><button type="button" onClick={()=>go("/explore")}>Explore</button></div>:null}</>:<div className="nr-saved-empty"><Icon name="lock" size={32}/><strong>Saved posts are private</strong><p>Only the account owner can view saved posts and reels.</p></div>}
+        </section>}
+        {profileTab==="Tagged"&&own?<section className="nr-tagged-profile-section"><div className="nr-profile-grid nr-tagged-profile-grid" aria-label="Posts you are tagged in">{taggedPostItems.map(post=><button key={post.id} type="button" className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenTaggedPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt={post.title||post.caption||"Tagged post"}/>:<span className="nr-saved-cover-fallback">{post.account||"Nodemia"}</span>}</button>)}</div>{!taggedPostItems.length?<div className="nr-profile-empty"><p>Posts you’re tagged in will appear here.</p></div>:null}</section>:null}
+        {profileTab==="Reels"&&<div className="nr-profile-grid">{profileRows.filter(post=>post.type==="reel"||post.format==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl).map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:null}<span className="nr-saved-badge"><Icon name="play" size={15}/></span></button>)}</div>}
+        {profileTab==="Posts"&&<div className="nr-profile-grid" aria-label="Posts grid">{profileRows.filter(post=>post.type!=="reel"&&post.format!=="reel"&&!post.mediaType?.startsWith("video/")&&!post.videoUrl).map(post=><button key={post.id} className="nr-grid-tile nr-saved-grid-tile" onClick={()=>onOpenSavedPost(post)}>{(post.mediaThumb||post.mediaUrl||post.imageUrl)?<img src={post.mediaThumb||post.mediaUrl||post.imageUrl} alt=""/>:<span className="nr-saved-cover-fallback">{post.title||post.caption||post.account}</span>}</button>)}</div>}
+        {profileTab==="Products"&&<div className="nr-profile-grid nr-profile-products">{productRows.map(product=><button type="button" className="nr-grid-tile nr-saved-grid-tile" key={product.id} onClick={()=>openProduct(product)}>{product.imageUrl?<img src={product.imageUrl} alt={product.title||"Product"}/>:<span className="nr-saved-cover-fallback">{product.title||"Product"}</span>}<span className="nr-profile-product-label"><b>{product.title||"Product"}</b><small>{Number(product.price)>0?new Intl.NumberFormat("en-RW").format(Number(product.price))+" RWF":""}</small></span></button>)}</div>}
+        {profileTab==="Products"&&!productRows.length?<div className="nr-profile-empty"><p>No published products yet.</p></div>:null}
+        {profileTab==="Posts"&&!profileRows.filter(post=>post.type!=="reel"&&post.format!=="reel"&&!post.mediaType?.startsWith("video/")&&!post.videoUrl).length?<div className="nr-profile-empty"><p>No posts yet.</p></div>:null}
+        {profileTab==="Reels"&&!profileRows.some(post=>post.type==="reel"||post.format==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl)?<div className="nr-profile-empty"><p>No Reels yet.</p></div>:null}
+      </main>
+    </div>;
+  };
   const PublicProfile = () => <div className="nr-public-site">
     <div className="nr-public-top"><div className="nr-public-wordmark">nodemia<span>.</span></div><span>@nodemia</span></div>
     <section className="nr-public-hero"><div className="nr-public-avatar">BR</div><div className="nr-public-identity"><strong>Ba R</strong><small>Creator &amp; Designer</small></div><p>Building digital spaces &amp; custom components</p><div className="nr-public-buttons"><button onClick={() => onChat?.("creator")}><Icon name="chat" size={16}/>Chat on nodemia</button><button onClick={openBookingPreview}><Icon name="calendar" size={16}/>Book Consultation</button></div></section>
@@ -700,7 +712,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
   </div>;
 
-  if (route === "/profile") return Profile();
+  if (route === "/profile" || route.startsWith("/u/")) return Profile();
   if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet} following={following} onToggleFollow={onToggleFollow} initialPost={initialReelPost} initialTime={initialReelTime} onCloseReels={onCloseReels} savedPostIds={savedPostIds} onToggleSaved={onToggleSaved} onOpenPostMenu={onOpenPostMenu}/>;
   if (route === "/publish") return Publish();
   if (route === "/home") return Home();

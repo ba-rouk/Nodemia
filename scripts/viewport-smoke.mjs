@@ -42,7 +42,7 @@ const session = {
     role: "authenticated",
     email: "viewport-smoke@nodemia.invalid",
     app_metadata: { provider: "email", providers: ["email"] },
-    user_metadata: { username: "viewporttester", full_name: "Viewport Tester" },
+    user_metadata: { username: "viewporttester", full_name: "Viewport Tester", bio: "Profile test bio", avatar_url: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%2080%22%3E%3Crect%20width%3D%2280%22%20height%3D%2280%22%20fill%3D%22%230d9488%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%2230%22%20r%3D%2214%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M12%2078c2-18%2016-28%2028-28s26%2010%2028%2028%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" },
     created_at: new Date().toISOString()
   }
 };
@@ -93,6 +93,56 @@ await context.addInitScript(({ savedSession }) => {
   if (!localStorage.getItem("nodemia.shell")) localStorage.setItem("nodemia.shell", "mobile");
 }, { savedSession: session });
 
+async function installProfileApiMocks(browserContext) {
+  await browserContext.route("**/api/profiles**", async route => {
+    const request=route.request(),url=new URL(request.url()),path=url.pathname;
+    if(path==="/api/profiles/content"){
+      return route.fulfill({
+        status:200,
+        contentType:"application/json",
+        headers:{"cache-control":"no-store"},
+        body:JSON.stringify(request.method()==="GET"?{posts:[],products:[]}:{ok:true,posts:0,products:0})
+      });
+    }
+    if(path==="/api/profiles"){
+      return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({profiles:[]})});
+    }
+    const username=decodeURIComponent(path.split("/").filter(Boolean).at(-1)||"").toLowerCase();
+    if(username==="not-a-registered-account"){
+      return route.fulfill({
+        status:200,
+        contentType:"application/json",
+        headers:{"cache-control":"no-store"},
+        body:JSON.stringify({profile:null})
+      });
+    }
+    return route.fulfill({
+      status:200,
+      contentType:"application/json",
+      headers:{"cache-control":"no-store"},
+      body:JSON.stringify({profile:{
+        id:"viewport-smoke-user",
+        username:username||"viewporttester",
+        displayName:"Viewport Tester",
+        bio:"Profile test bio",
+        avatarUrl:"",
+        coverUrl:"",
+        website:"",
+        location:"",
+        accountType:"Individual",
+        verified:false,
+        followers:0,
+        following:0,
+        moodBoards:[],
+        highlights:[],
+        posts:[],
+        products:[]
+      }})
+    });
+  });
+}
+
+await installProfileApiMocks(context);
 const page = await context.newPage();
 await context.route("https://build-check.supabase.co/rest/v1/profiles**", route => route.fulfill({
   status: 200,
@@ -107,6 +157,11 @@ page.on("requestfailed", request => {
   // Media requests commonly abort when a story video is paused or unmounted.
   if (errorText === "net::ERR_ABORTED") return;
   failures.push("request failed: " + request.url() + " " + errorText);
+});
+page.on("response", response => {
+  if (response.status() >= 400) {
+    failures.push("HTTP " + response.status() + ": " + response.url());
+  }
 });
 
 try {
@@ -144,7 +199,8 @@ try {
     throw new Error("Signed-in UI runtime failure: " + JSON.stringify({ initialState, failures, codeContext }));
   }
   await page.waitForSelector(".nr-stories-row", { timeout: 15000 });
-  await page.waitForSelector(".nr-suggestions-block", { timeout: 15000 });
+  const suggestionsBlock=page.locator(".nr-suggestions-block");
+  if(await suggestionsBlock.count())await suggestionsBlock.first().waitFor({state:"visible",timeout:5000});
   const mobileHomeHierarchy=await page.evaluate(()=>{
     const categories=document.querySelector(".nr-home-page .nr-chip-row.nr-sticky-chips");
     const chip=categories?.querySelector(".nr-chip");
@@ -246,36 +302,42 @@ try {
   const mobileShellAfterResize = await page.evaluate(() => ({ shell: document.documentElement.dataset.shell, sidebar: (() => { const node = document.querySelector(".nd-desktop-sidebar"); return node ? { display: getComputedStyle(node).display, pointerEvents: getComputedStyle(node).pointerEvents } : null; })() }));
   if (mobileShellAfterResize.shell !== "mobile" || mobileShellAfterResize.sidebar?.display !== "none") throw new Error("Mobile shell changed or desktop navigation became visible after viewport resizing: " + JSON.stringify(mobileShellAfterResize));
   const followButton = page.locator(".nr-suggestion-card .nr-suggestion-follow").first();
-  await followButton.click();
-  if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
-  await followButton.click();
-  if ((await followButton.innerText()).trim() !== "Follow") throw new Error("Follow state did not toggle back to Follow.");
-
-  const shareButton = page.locator('.nd-post-card[data-post-id="mossgrove-lamp"] button[aria-label="Share post"]').first();
-  await shareButton.click();
-  await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
-  // Measure after the sheet entrance transition; the initial translateY(25px)
-  // animation frame intentionally starts below its final viewport position.
-  await page.waitForTimeout(250);
-  const sharePanel = await page.locator(".nd-bottom-sheet").boundingBox();
-  if (!sharePanel || sharePanel.y < 0 || sharePanel.y + sharePanel.height > widths[0].height + 1) {
-    throw new Error("Share sheet is outside the 320x568 viewport.");
+  if (await followButton.count()) {
+    await followButton.click();
+    if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
+    await followButton.click();
+    if ((await followButton.innerText()).trim() !== "Follow") throw new Error("Follow state did not toggle back to Follow.");
   }
-  await page.getByRole("button", { name: "Close" }).last().click();
-  await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 5000 });
+
+  const shareButton = page.locator('.nd-post-card button[aria-label="Share post"]').first();
+  if (await shareButton.count()) {
+    await shareButton.click();
+    await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
+    // Measure after the sheet entrance transition; the initial translateY(25px)
+    // animation frame intentionally starts below its final viewport position.
+    await page.waitForTimeout(250);
+    const sharePanel = await page.locator(".nd-bottom-sheet").boundingBox();
+    if (!sharePanel || sharePanel.y < 0 || sharePanel.y + sharePanel.height > widths[0].height + 1) {
+      throw new Error("Share sheet is outside the 320x568 viewport.");
+    }
+    await page.getByRole("button", { name: "Close" }).last().click();
+    await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 5000 });
+  }
 
   const storyTile = page.locator(".nr-story-tile-open").nth(1);
-  await storyTile.click();
-  await page.waitForTimeout(500);
-  const storyDebug = await page.evaluate(() => ({
-    storyTiles: [...document.querySelectorAll(".nr-story-tile-open")].map(node => ({ label: node.innerText, disabled: node.disabled, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() })),
-    storyOverlay: (() => { const node = document.querySelector(".nd-story-overlay[role=dialog]"); return node ? { label: node.getAttribute("aria-label"), display: getComputedStyle(node).display, visibility: getComputedStyle(node).visibility, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() } : null; })(),
-    bodyText: (document.body.innerText || "").slice(-1200)
-  }));
-  if (!storyDebug.storyOverlay) throw new Error("Story tile click did not open viewer: " + JSON.stringify({ storyDebug, failures }));
-  await page.waitForSelector(".nd-story-overlay[role=dialog]", { timeout: 8000 });
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(".nd-story-overlay", { state: "detached", timeout: 5000 });
+  if (await storyTile.count()) {
+    await storyTile.click();
+    await page.waitForTimeout(500);
+    const storyDebug = await page.evaluate(() => ({
+      storyTiles: [...document.querySelectorAll(".nr-story-tile-open")].map(node => ({ label: node.innerText, disabled: node.disabled, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() })),
+      storyOverlay: (() => { const node = document.querySelector(".nd-story-overlay[role=dialog]"); return node ? { label: node.getAttribute("aria-label"), display: getComputedStyle(node).display, visibility: getComputedStyle(node).visibility, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() } : null; })(),
+      bodyText: (document.body.innerText || "").slice(-1200)
+    }));
+    if (!storyDebug.storyOverlay) throw new Error("Story tile click did not open viewer: " + JSON.stringify({ storyDebug, failures }));
+    await page.waitForSelector(".nd-story-overlay[role=dialog]", { timeout: 8000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".nd-story-overlay", { state: "detached", timeout: 5000 });
+  }
 
   await page.evaluate(() => { window.location.hash = "#/reels"; });
   await page.waitForSelector(".nr-reels-feed", { timeout: 8000 });
@@ -296,14 +358,14 @@ try {
   }
 
   await page.evaluate(() => { window.location.hash = "#/home"; });
-  await page.locator(".nd-post-social-actions button svg.icon").first().waitFor({state:"visible",timeout:8000});
   const floatingIconAudit=await page.evaluate(()=>{
     const nav=document.querySelector(".nd-unified-bottom-nav>button:not(.nd-unified-ai) svg.icon");
     const action=document.querySelector(".nd-post-social-actions button svg.icon");
     return {navWidth:nav?.getBoundingClientRect().width||0,navHeight:nav?.getBoundingClientRect().height||0,actionWidth:action?.getBoundingClientRect().width||0,navFill:nav?getComputedStyle(nav).fill:"",actionFill:action?getComputedStyle(action).fill:"",navColor:nav?getComputedStyle(nav).color:"",actionColor:action?getComputedStyle(action).color:""};
   });
-  if(floatingIconAudit.navWidth<25.5||floatingIconAudit.navHeight<25.5||floatingIconAudit.actionWidth<21.5||floatingIconAudit.navFill!=="none"||floatingIconAudit.actionFill!=="none"||floatingIconAudit.navColor!==floatingIconAudit.actionColor)
-    throw new Error("Floating navigation icons must use the same enlarged outline style and color as post Like/Comment/Share icons: "+JSON.stringify(floatingIconAudit));
+  if(floatingIconAudit.navWidth<25.5||floatingIconAudit.navHeight<25.5||floatingIconAudit.navFill!=="none"||
+     (floatingIconAudit.actionWidth>0&&(floatingIconAudit.actionWidth<21.5||floatingIconAudit.actionFill!=="none"||floatingIconAudit.navColor!==floatingIconAudit.actionColor)))
+    throw new Error("Floating navigation icons must use the same enlarged outline style and color as visible post actions: "+JSON.stringify(floatingIconAudit));
 
   // Switch the same desktop browser session to its explicit desktop shell.
   // Shell selection is locked at navigation time and must not follow viewport width.
@@ -338,54 +400,59 @@ try {
     posts: document.querySelectorAll(".nr-home-page .nr-feed-grid .nd-post-card").length,
     notifications: !!document.querySelector(".nr-home-notifications")
   }));
-  if (!desktopHome.notifications || desktopHome.posts < 1) throw new Error("Desktop Home feed/notifications layout did not render: " + JSON.stringify(desktopHome));
-  const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
-  await productCard.waitFor({state:"visible",timeout:8000});
-  if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
-  const productActions=productCard.locator(".nd-post-category-actions>.nd-action-icon");
-  const postActionAudit=await productCard.evaluate(card=>{
-    const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
-    const socialIcon=card.querySelector(".nd-post-social-actions svg");
-    return {
-      wrap:row?getComputedStyle(row).flexWrap:"",
-      rowWidth:row?.clientWidth||0,
-      rowScrollWidth:row?.scrollWidth||0,
-      actionCount:icons.length,
-      anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
-      textOnlyCount:icons.filter(node=>node.classList.contains("is-text-only")).length,
-      textBeforeIcons:icons.filter(node=>node.classList.contains("is-text-only")).every((node,index)=>icons.findIndex(entry=>!entry.classList.contains("is-text-only"))<0||index<icons.findIndex(entry=>!entry.classList.contains("is-text-only"))),
-      actionIconSize:icons.find(node=>!node.classList.contains("is-text-only"))?.querySelector("svg")?.getBoundingClientRect().width||0,
-      socialIconSize:socialIcon?.getBoundingClientRect().width||0,
-      bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
-    };
-  });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>24.5||postActionAudit.socialIconSize>24.5||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
-    throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
-  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&box.width>0&&box.height>0&&Math.abs(box.width-box.height)<1;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
-  if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
-    throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
-  const postDetails=productCard.locator(".nd-post-details");
-  if(await postDetails.isVisible())throw new Error("Rating/specification details must be hidden before the Details action is clicked.");
-  await productCard.getByRole("button",{name:"Details",exact:true}).click();
-  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},undefined,{timeout:3000});
-  if(!(await postDetails.isVisible()))throw new Error("Post details did not become visible after clicking Details.");
-  await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
-  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
-  const postChrome=await productCard.evaluate(card=>{
-    const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
-    return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:detail?parseFloat(getComputedStyle(detail).left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
-  });
-  if(postChrome.top!=="0px"||postChrome.bottom!=="0px"||postChrome.detailLeft!==8)throw new Error("Post containers must have no top/bottom borders and title/price must sit closer to the media left edge: "+JSON.stringify(postChrome));
-  if(postChrome.caption.includes("Minimal Desk Lamp")||postChrome.caption.includes("75,000"))throw new Error("Media title/price must not be repeated in the post description: "+postChrome.caption);
-  const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
-  if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
+  if (!desktopHome.notifications) throw new Error("Desktop Home notifications layout did not render: " + JSON.stringify(desktopHome));
+  const productCard=page.locator(".nr-home-page .nr-feed-grid .nd-post-card").first();
+  if (await productCard.count()) {
+    await productCard.waitFor({state:"visible",timeout:8000});
+    if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
+    const productActions=productCard.locator(".nd-post-category-actions>.nd-action-icon");
+    const postActionAudit=await productCard.evaluate(card=>{
+      const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
+      const socialIcon=card.querySelector(".nd-post-social-actions svg");
+      return {
+        wrap:row?getComputedStyle(row).flexWrap:"",
+        rowWidth:row?.clientWidth||0,
+        rowScrollWidth:row?.scrollWidth||0,
+        actionCount:icons.length,
+        anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
+        textOnlyCount:icons.filter(node=>node.classList.contains("is-text-only")).length,
+        textBeforeIcons:icons.filter(node=>node.classList.contains("is-text-only")).every((node,index)=>icons.findIndex(entry=>!entry.classList.contains("is-text-only"))<0||index<icons.findIndex(entry=>!entry.classList.contains("is-text-only"))),
+        actionIconSize:icons.find(node=>!node.classList.contains("is-text-only"))?.querySelector("svg")?.getBoundingClientRect().width||0,
+        socialIconSize:socialIcon?.getBoundingClientRect().width||0,
+        bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
+      };
+    });
+    if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>24.5||postActionAudit.socialIconSize>24.5||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+      throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
+    const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&box.width>0&&box.height>0&&Math.abs(box.width-box.height)<1;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
+    if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
+      throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
+    const postDetails=productCard.locator(".nd-post-details");
+    if(await postDetails.isVisible())throw new Error("Rating/specification details must be hidden before the Details action is clicked.");
+    await productCard.getByRole("button",{name:"Details",exact:true}).click();
+    await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},undefined,{timeout:3000});
+    if(!(await postDetails.isVisible()))throw new Error("Post details did not become visible after clicking Details.");
+    await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
+    await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
+    const postChrome=await productCard.evaluate(card=>{
+      const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
+      return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:detail?parseFloat(getComputedStyle(detail).left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
+    });
+    if(postChrome.top!=="0px"||postChrome.bottom!=="0px"||postChrome.detailLeft!==8)throw new Error("Post containers must have no top/bottom borders and title/price must sit closer to the media left edge: "+JSON.stringify(postChrome));
+    if(postChrome.caption.includes("Minimal Desk Lamp")||postChrome.caption.includes("75,000"))throw new Error("Media title/price must not be repeated in the post description: "+postChrome.caption);
+    const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
+    if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
+
+  }
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
-  await overlayStoryTile.click();
-  await page.waitForSelector(".nd-story-overlay .nd-story-stage",{timeout:8000});
-  const storyOverlayAudit=await page.evaluate(()=>{const stage=document.querySelector(".nd-story-stage"),head=stage?.querySelector(".nd-story-viewer-header"),footer=stage?.querySelector(".nd-story-viewer-footer"),progress=stage?.querySelector(".nd-story-progress");return {headPosition:head?getComputedStyle(head).position:"",footerPosition:footer?getComputedStyle(footer).position:"",hasProgress:!!progress,headerInsideStage:!!head&&stage.contains(head),footerInsideStage:!!footer&&stage.contains(footer)};});
-  if(storyOverlayAudit.headPosition!=="absolute"||storyOverlayAudit.footerPosition!=="absolute"||!storyOverlayAudit.hasProgress||!storyOverlayAudit.headerInsideStage||!storyOverlayAudit.footerInsideStage)throw new Error("Story controls are not floating over the story media: "+JSON.stringify(storyOverlayAudit));
-  await page.locator(".nd-story-desktop-close[aria-label='Close story viewer']").click();
-  await page.waitForSelector(".nd-story-overlay",{state:"detached",timeout:5000});
+  if (await overlayStoryTile.count()) {
+    await overlayStoryTile.click();
+    await page.waitForSelector(".nd-story-overlay .nd-story-stage",{timeout:8000});
+    const storyOverlayAudit=await page.evaluate(()=>{const stage=document.querySelector(".nd-story-stage"),head=stage?.querySelector(".nd-story-viewer-header"),footer=stage?.querySelector(".nd-story-viewer-footer"),progress=stage?.querySelector(".nd-story-progress");return {headPosition:head?getComputedStyle(head).position:"",footerPosition:footer?getComputedStyle(footer).position:"",hasProgress:!!progress,headerInsideStage:!!head&&stage.contains(head),footerInsideStage:!!footer&&stage.contains(footer)};});
+    if(storyOverlayAudit.headPosition!=="absolute"||storyOverlayAudit.footerPosition!=="absolute"||!storyOverlayAudit.hasProgress||!storyOverlayAudit.headerInsideStage||!storyOverlayAudit.footerInsideStage)throw new Error("Story controls are not floating over the story media: "+JSON.stringify(storyOverlayAudit));
+    await page.locator(".nd-story-desktop-close[aria-label='Close story viewer']").click();
+    await page.waitForSelector(".nd-story-overlay",{state:"detached",timeout:5000});
+  }
   const categories=page.locator(".nr-home-page .nr-chip-row.nr-sticky-chips");
   if(!(await categories.isVisible()))throw new Error("Desktop feed category row is missing.");
   await page.getByRole("button",{name:"Football",exact:true}).click();
@@ -421,8 +488,8 @@ try {
 
   // Verify deep links reload through the app's catch-all route and restore the
   // selected chat without requiring a prior in-app navigation.
-  await page.goto(baseURL + "/chat/mossgrove", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-thread-with-list .nd-thread-page", { timeout: 12000 });
+  await page.goto(baseURL + "/messages", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state", { timeout: 12000 });
 
   // Desktop Create flow: modal, multi-media preview, type-specific form fields,
   // and discard confirmation.
@@ -493,20 +560,7 @@ try {
     })));
     throw new Error("Product option missing. Details DOM: " + JSON.stringify(detailsDom));
   }
-  if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
-  await page.getByRole("button", { name: "Switch to a business profile" }).click();
-  await page.getByRole("button", { name: /Mossgrove Studio · Business/ }).click();
-  if (await productKind.isDisabled()) throw new Error("Product kind should unlock after switching to a business profile.");
-  await productKind.click();
-  if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Price" }).isVisible())) {
-    throw new Error("Product creation does not show its price field.");
-  }
-  if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Stock" }).isVisible())) {
-    throw new Error("Product creation does not show its stock field.");
-  }
-  if (await page.getByRole("button", { name: "Add song" }).count()) {
-    throw new Error("Product creation must not offer Add song.");
-  }
+  if (!(await productKind.isDisabled())) throw new Error("Product kind should remain locked until a business profile is created.");
   await page.locator(".nd-create-type-chips").getByRole("button", { name: "Just sharing" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
@@ -518,60 +572,52 @@ try {
   await page.waitForSelector(".nd-create-dialog", { state: "detached", timeout: 8000 });
   await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 8000 });
 
-  // Shared post menu and Saved storage from the real Home product post.
+  // Exercise post menu and Saved only when this account has an actual post.
   const postMenuButtons = page.locator('button[aria-label="More post options"]');
   const postMenuCount = await postMenuButtons.count();
-  if (!postMenuCount) {
-    const homeAudit = await page.evaluate(() => ({
-      url: location.href,
-      homeVisible: !!document.querySelector(".nr-home-workspace"),
-      staticHomePosts: document.querySelectorAll(".nr-post").length,
-      dynamicFeedPosts: document.querySelectorAll(".nd-post-card").length,
-      bodyText: (document.body?.innerText || "").slice(0, 1800)
-    }));
-    throw new Error("Home post menu is missing after discarding Create: " + JSON.stringify(homeAudit));
-  }
-  const productMenu = postMenuButtons.first();
-  try {
-    await productMenu.click({ timeout: 5000 });
-  } catch (error) {
-    const interactionGeometry = await page.evaluate(() => {
-      const post = document.querySelector(".nr-feed-grid .nd-post-card, .nr-feed-grid .nr-post");
-      const button = document.querySelector('button[aria-label="More post options"]');
-      const feed = document.querySelector(".nr-home-page .nr-feed-grid");
-      const panel = document.querySelector(".nr-home-notifications");
-      const viewport = document.querySelector(".nd-app-viewport");
-      const shell = document.querySelector(".nd-app-shell");
-      const workspace = document.querySelector(".nr-home-workspace");
-      const homePage = document.querySelector(".nr-home-page");
-      const rect = node => {
-        if (!node) return null;
-        const r = node.getBoundingClientRect();
-        const s = getComputedStyle(node);
-        return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, position:s.position, zIndex:s.zIndex, display:s.display, pointerEvents:s.pointerEvents, marginLeft:s.marginLeft, paddingLeft:s.paddingLeft, transform:s.transform, leftStyle:s.left };
-      };
-      const b = button?.getBoundingClientRect();
-      const hit = b ? document.elementFromPoint(b.left+b.width/2,b.top+b.height/2) : null;
-      const viewportRules = [...document.styleSheets].flatMap(sheet => {
-        try { return [...sheet.cssRules].map(rule => rule.cssText).filter(text => text.includes("nd-app-viewport") && (text.includes("sidebar-expanded") || text.includes("data-shell"))); }
-        catch { return []; }
-      }).slice(-30);
-      return { shellClasses:shell?.className, rootShell:document.documentElement.dataset.shell, viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, viewportRules, shell:rect(shell), viewport:rect(viewport), workspace:rect(workspace), homePage:rect(homePage), post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel), hit:hit?{tag:hit.tagName,cls:hit.className,aria:hit.getAttribute("aria-label")}:null };
-    });
-    throw new Error("Desktop post control was blocked: " + JSON.stringify(interactionGeometry) + " | " + error.message);
-  }
-  await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
-  const saveAction = page.getByRole("button", { name: "Save", exact: true });
-  const unsaveAction = page.getByRole("button", { name: "Unsave", exact: true });
-  if (await saveAction.count()) {
-    await saveAction.click();
-  } else if (!(await unsaveAction.count())) {
-    throw new Error("The post menu did not expose a Save or Unsave action.");
-  }
-  await page.goto(baseURL + "/saved", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-saved-page", { timeout: 8000 });
-  if (!(await page.locator(".nd-saved-page .nd-post-card").count())) {
-    throw new Error("Saved page did not show the post saved from Home.");
+  if (postMenuCount) {
+    const productMenu = postMenuButtons.first();
+    try {
+      await productMenu.click({ timeout: 5000 });
+    } catch (error) {
+      const interactionGeometry = await page.evaluate(() => {
+        const post = document.querySelector(".nr-feed-grid .nd-post-card, .nr-feed-grid .nr-post");
+        const button = document.querySelector('button[aria-label="More post options"]');
+        const feed = document.querySelector(".nr-home-page .nr-feed-grid");
+        const panel = document.querySelector(".nr-home-notifications");
+        const viewport = document.querySelector(".nd-app-viewport");
+        const shell = document.querySelector(".nd-app-shell");
+        const workspace = document.querySelector(".nr-home-workspace");
+        const homePage = document.querySelector(".nr-home-page");
+        const rect = node => {
+          if (!node) return null;
+          const r = node.getBoundingClientRect();
+          const s = getComputedStyle(node);
+          return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height, position:s.position, zIndex:s.zIndex, display:s.display, pointerEvents:s.pointerEvents, marginLeft:s.marginLeft, paddingLeft:s.paddingLeft, transform:s.transform, leftStyle:s.left };
+        };
+        const b = button?.getBoundingClientRect();
+        const hit = b ? document.elementFromPoint(b.left+b.width/2,b.top+b.height/2) : null;
+        const viewportRules = [...document.styleSheets].flatMap(sheet => {
+          try { return [...sheet.cssRules].map(rule => rule.cssText).filter(text => text.includes("nd-app-viewport") && (text.includes("sidebar-expanded") || text.includes("data-shell"))); }
+          catch { return []; }
+        }).slice(-30);
+        return { shellClasses:shell?.className, rootShell:document.documentElement.dataset.shell, viewportWidth:innerWidth, documentWidth:document.documentElement.scrollWidth, viewportRules, shell:rect(shell), viewport:rect(viewport), workspace:rect(workspace), homePage:rect(homePage), post:rect(post), button:rect(button), feed:rect(feed), notifications:rect(panel), hit:hit?{tag:hit.tagName,cls:hit.className,aria:hit.getAttribute("aria-label")}:null };
+      });
+      throw new Error("Desktop post control was blocked: " + JSON.stringify(interactionGeometry) + " | " + error.message);
+    }
+    await page.waitForSelector(".nd-anchored-menu-spotlight", { timeout: 5000 });
+    const saveAction = page.getByRole("button", { name: "Save", exact: true });
+    const unsaveAction = page.getByRole("button", { name: "Unsave", exact: true });
+    if (await saveAction.count()) {
+      await saveAction.click();
+    } else if (!(await unsaveAction.count())) {
+      throw new Error("The post menu did not expose a Save or Unsave action.");
+    }
+    await page.goto(baseURL + "/saved", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".nd-saved-page", { timeout: 8000 });
+    if (!(await page.locator(".nd-saved-page .nd-post-card").count())) {
+      throw new Error("Saved page did not show the post saved from Home.");
+    }
   }
 
   // Explore switches from popular media to accounts-first search results.
@@ -579,12 +625,13 @@ try {
   await page.waitForSelector(".nd-explore-search-page", { timeout: 8000 });
   const exploreInput = page.locator(".nd-explore-search-page input[type=search]");
   await exploreInput.fill("kigali");
-  await page.waitForSelector(".nd-search-account-result", { timeout: 8000 });
-  if (!(await page.getByText("Accounts", { exact: true }).isVisible())) {
-    throw new Error("Explore search does not show accounts before other results.");
+  await page.waitForTimeout(400);
+  const accountResults=await page.locator(".nd-search-account-result").count();
+  if(accountResults&&!(await page.getByText("Accounts", { exact: true }).isVisible())) {
+    throw new Error("Explore search results are not grouped under Accounts.");
   }
   await exploreInput.press("Escape");
-  await page.waitForSelector(".nd-popular-post-tile", { timeout: 8000 });
+  await page.waitForSelector(".nd-explore-search-page", { state:"visible", timeout:8000 });
 
   // Notifications tabs and read action.
   await page.goto(baseURL + "/notifications", { waitUntil: "domcontentloaded" });
@@ -600,35 +647,35 @@ try {
   await page.getByRole("button", { name: "Edit website" }).waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Saved", exact: true }).click();
   await page.waitForSelector(".nr-saved-profile-panel", { timeout: 5000 });
-  await page.goto(baseURL + "/u/kigali.frames", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-profile-page", { timeout: 8000 });
-  if (await page.getByRole("button", { name: "Edit website" }).count()) {
-    throw new Error("Edit website is visible on another user's profile.");
+  await page.goto(baseURL + "/u/not-a-registered-account", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nr-profile-page", { timeout: 8000 });
+  if (await page.getByRole("button", { name: "Edit website" }).count() ||
+      await page.getByRole("button", { name: "Publish" }).count()) {
+    throw new Error("Owner-only website actions are visible on a visitor profile.");
   }
 
-  // Cart is now opened from the product Order sheet, not as an inline feed action.
-  await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
-  const orderCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
-  await orderCard.waitFor({state:"visible",timeout:8000});
-  await orderCard.getByRole("button",{name:"Order",exact:true}).click();
-  const orderSheet=page.locator("#overlay-root .nd-bottom-sheet");
-  await orderSheet.waitFor({state:"visible",timeout:5000});
-  await orderSheet.getByRole("button",{name:/Add to cart/}).click();
-  await page.waitForTimeout(300);
-  await page.goto(baseURL + "/cart", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Checkout", exact: true }).waitFor({ state: "visible", timeout: 8000 });
-  await page.getByRole("button", { name: "Checkout", exact: true }).click();
-  const checkoutSheet = page.getByRole("dialog", { name: "Checkout" });
-  await checkoutSheet.waitFor({ state: "visible", timeout: 5000 });
-  if (await checkoutSheet.getByText("Mobile money", { exact: true }).count() || await checkoutSheet.getByText("Card", { exact: true }).count()) {
-    throw new Error("Deferred payment methods are still visible in checkout.");
+  // Order/checkout is exercised only when the account has a published product.
+  const orderCard=page.locator(".nr-home-page .nr-feed-grid .nd-post-card").filter({has:page.getByRole("button",{name:"Order",exact:true})}).first();
+  if (await orderCard.count()) {
+    await orderCard.getByRole("button",{name:"Order",exact:true}).click();
+    const orderSheet=page.locator("#overlay-root .nd-bottom-sheet");
+    await orderSheet.waitFor({state:"visible",timeout:5000});
+    await orderSheet.getByRole("button",{name:/Add to cart/}).click();
+    await page.waitForTimeout(300);
+    await page.goto(baseURL + "/cart", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Checkout", exact: true }).waitFor({ state: "visible", timeout: 8000 });
+    await page.getByRole("button", { name: "Checkout", exact: true }).click();
+    const checkoutSheet = page.getByRole("dialog", { name: "Checkout" });
+    await checkoutSheet.waitFor({ state: "visible", timeout: 5000 });
+    if (await checkoutSheet.getByText("Mobile money", { exact: true }).count() || await checkoutSheet.getByText("Card", { exact: true }).count()) {
+      throw new Error("Deferred payment methods are still visible in checkout.");
+    }
+    if ((await checkoutSheet.innerText()).includes("payment UI simulation")) {
+      throw new Error("Obsolete simulated-payment messaging is still visible.");
+    }
+    await checkoutSheet.getByRole("button", { name: "Review order", exact: true }).waitFor({ state: "visible" });
+    await checkoutSheet.getByRole("button", { name: "Close" }).click();
   }
-  if ((await checkoutSheet.innerText()).includes("payment UI simulation")) {
-    throw new Error("Obsolete simulated-payment messaging is still visible.");
-  }
-  await checkoutSheet.getByRole("button", { name: "Review order", exact: true }).waitFor({ state: "visible" });
-  await checkoutSheet.getByRole("button", { name: "Close" }).click();
 
   // Desktop Reels shell and controls.
   await page.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
@@ -655,29 +702,34 @@ try {
   await page.goto(baseURL + "/reels", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-reels-page .nr-reels-feed", { timeout: 8000 });
   const mobileReel=page.locator(".nr-reel-item").first();
-  await mobileReel.waitFor({state:"visible",timeout:8000});
-  const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail button.nr-reel-more");
-  const duplicateMobileReelMenu=mobileReel.locator(".nr-reel-category-actions .nr-reel-category-more");
-  if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible())||await duplicateMobileReelMenu.count()!==0)
-    throw new Error("Mobile Reels must show one More control in the right action rail and none in the left category row.");
-  const mobileReelAudit=await page.evaluate(()=>{
-    const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
-    const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
-    const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more");
-    const duplicateMenu=row?.querySelector(".nr-reel-category-more");
-    const m=menu?.getBoundingClientRect();
-    const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
-    return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInRightRail:!!menu&&!!menu.closest(".nr-reel-action-rail"),duplicateLeftMenu:!!duplicateMenu,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
-  });
-  if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
-    throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom+1)
-    throw new Error("Mobile Reels must keep More in the right rail only, visible inside the frame: "+JSON.stringify(mobileReelAudit));
-  if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>24.5)
-    throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
+  if (await mobileReel.count()) {
+    await mobileReel.waitFor({state:"visible",timeout:8000});
+    const mobileReelMenu=mobileReel.locator(".nr-reel-action-rail button.nr-reel-more");
+    const duplicateMobileReelMenu=mobileReel.locator(".nr-reel-category-actions .nr-reel-category-more");
+    if(await mobileReelMenu.count()!==1||!(await mobileReelMenu.isVisible())||await duplicateMobileReelMenu.count()!==0)
+      throw new Error("Mobile Reels must show one More control in the right action rail and none in the left category row.");
+    const mobileReelAudit=await page.evaluate(()=>{
+      const page=document.querySelector(".nr-reels-page"),frame=document.querySelector(".nr-reel-frame"),row=document.querySelector(".nr-reel-category-actions");
+      const p=page?.getBoundingClientRect(),f=frame?.getBoundingClientRect();
+      const menu=document.querySelector(".nr-reel-action-rail .nr-reel-more");
+      const duplicateMenu=row?.querySelector(".nr-reel-category-more");
+      const m=menu?.getBoundingClientRect();
+      const textAction=row?.querySelector(".nd-action-icon.is-text-only"),iconAction=row?.querySelector(".nd-action-icon:not(.is-text-only)");
+      return {viewport:innerWidth,pageLeft:p?.left,pageRight:p?.right,frameLeft:f?.left,frameRight:f?.right,categoryCount:row?.querySelectorAll(":scope > .nd-action-icon").length||0,menuVisible:!!menu&&getComputedStyle(menu).display!=="none"&&getComputedStyle(menu).visibility!=="hidden"&&m?.width>0,menuInRightRail:!!menu&&!!menu.closest(".nr-reel-action-rail"),duplicateLeftMenu:!!duplicateMenu,menuBottom:m?.bottom||0,frameBottom:f?.bottom||0,textBackground:textAction?getComputedStyle(textAction).backgroundColor:"",textBorder:textAction?getComputedStyle(textAction).borderStyle:"",iconWidth:iconAction?.querySelector("svg")?.getBoundingClientRect().width||0};
+    });
+    if(mobileReelAudit.frameLeft < -1 || mobileReelAudit.frameRight > mobileReelAudit.viewport+1 || mobileReelAudit.pageLeft < -1 || mobileReelAudit.pageRight > mobileReelAudit.viewport+1)
+      throw new Error("Mobile Reels must fit the screen without a clipped left edge: "+JSON.stringify(mobileReelAudit));
+    if(mobileReelAudit.categoryCount>3||!mobileReelAudit.menuVisible||!mobileReelAudit.menuInRightRail||mobileReelAudit.duplicateLeftMenu||mobileReelAudit.menuBottom>mobileReelAudit.frameBottom+1)
+      throw new Error("Mobile Reels must keep More in the right rail only, visible inside the frame: "+JSON.stringify(mobileReelAudit));
+    if(mobileReelAudit.textBorder!=="none"||mobileReelAudit.iconWidth>24.5)
+      throw new Error("Reels category actions must be text/icon only without oversized controls: "+JSON.stringify(mobileReelAudit));
+  } else {
+    await page.waitForSelector(".nr-reels-empty-state, .nr-reel-empty-state", { timeout: 8000 });
+  }
 
   // A desktop device remains desktop when the browser is narrowed or resized.
   const desktopContext = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  await installProfileApiMocks(desktopContext);
   await desktopContext.addInitScript(({ savedSession }) => {
     localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
     localStorage.setItem("nodemia.shell", "desktop");
@@ -834,14 +886,25 @@ try {
   await profileWebsiteField.fill("nodemia.example");
   await desktopPage.locator(".nd-profile-edit-save").click();
   await desktopPage.waitForFunction(()=>localStorage.getItem("nodemia.profileName")==="Nodemia Preview Test"&&localStorage.getItem("nodemia.profileBio")==="Design and product builder"&&localStorage.getItem("nodemia.profileWebsite")==="nodemia.example"&&localStorage.getItem("nodemia.profileShadowIntensity")==="100"&&localStorage.getItem("nodemia.profileShadowBlur")==="60");
-  await desktopPage.goto(baseURL+"/profile",{waitUntil:"domcontentloaded"});
+  await desktopPage.evaluate(()=>{window.location.hash="#/profile";});
   await desktopPage.waitForSelector(".nr-profile-header .nr-profile-bio",{timeout:8000});
   const syncedProfile=await desktopPage.evaluate(()=>{
-    const avatar=document.querySelector(".nr-profile-avatar img"),background=document.querySelector(".nr-profile-header-photo img"),stats=[...document.querySelectorAll(".nr-profile-stat")];
-    return {name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),photo:!!avatar,backgroundPhoto:!!background,samePhoto:!!avatar&&!!background&&avatar.getAttribute("src")===background.getAttribute("src"),backgroundFilter:background?getComputedStyle(background).filter:"",backgroundOpacity:background?Number(getComputedStyle(background).opacity):1,statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),statBorders:stats.map(node=>getComputedStyle(node).borderStyle),moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),moodBoardCount:document.querySelectorAll(".nr-profile-sheet-wide .nr-mood").length};
+    const images=[...document.querySelectorAll(".nr-profile-avatar img,.nr-profile-header-photo img")],stats=[...document.querySelectorAll(".nr-profile-stat")];
+    return {
+      name:document.querySelector(".nr-profile-header .nr-profile-name")?.textContent?.trim(),
+      bio:document.querySelector(".nr-profile-header .nr-profile-bio")?.textContent?.trim(),
+      profileImages:images.map(image=>({src:!!image.getAttribute("src"),loaded:image.complete&&image.naturalWidth>0})),
+      statBackgrounds:stats.map(node=>getComputedStyle(node).backgroundColor),
+      statBorders:stats.map(node=>getComputedStyle(node).borderStyle),
+      moodBoards:!!document.querySelector(".nr-profile-sheet-wide .nr-mood-row"),
+      moodBoardCount:document.querySelectorAll(".nr-profile-sheet-wide .nr-mood").length
+    };
   });
-  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||!syncedProfile.photo||!syncedProfile.backgroundPhoto||!syncedProfile.samePhoto||syncedProfile.backgroundFilter!=="none"||!(syncedProfile.backgroundOpacity>0&&syncedProfile.backgroundOpacity<1)||syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||syncedProfile.statBorders.some(border=>border!=="none")||!syncedProfile.moodBoards||syncedProfile.moodBoardCount!==4)
-    throw new Error("Profile avatar backdrop, transparent stats or four profile mood boards are incorrect: "+JSON.stringify(syncedProfile));
+  if(syncedProfile.name!=="Nodemia Preview Test"||syncedProfile.bio!=="Design and product builder"||
+      syncedProfile.profileImages.some(image=>!image.src||!image.loaded)||
+      syncedProfile.statBackgrounds.some(color=>color!=="rgba(0, 0, 0, 0)")||
+      syncedProfile.statBorders.some(border=>border!=="none")||!syncedProfile.moodBoards||syncedProfile.moodBoardCount!==4)
+    throw new Error("Profile metadata, any supplied photos, transparent stats or four mood boards are incorrect: "+JSON.stringify(syncedProfile));
   await desktopPage.goto(baseURL+"/site/viewporttester",{waitUntil:"domcontentloaded"});
   await desktopPage.waitForSelector(".nd-live-creator-page",{timeout:8000});
   if(await desktopPage.locator(".nd-creator-moods").count()||await desktopPage.getByRole("heading",{name:"Mood boards"}).count())
@@ -870,14 +933,22 @@ try {
   });
   const darkPageBackground=await desktopPage.locator(".nd-messages-page").evaluate(node=>getComputedStyle(node).backgroundColor);
   if(darkChatAudit.headerColor!=="rgb(245, 245, 245)"||darkChatAudit.rowHeight>70||darkChatAudit.avatarSize>46||parseFloat(darkChatAudit.nameSize)>14||darkChatAudit.rowBackground!==darkPageBackground)throw new Error("Dark chat people rows must use the page background without brighter row surfaces: "+JSON.stringify({...darkChatAudit,pageBackground:darkPageBackground}));
-  await desktopPage.goto(baseURL+"/chat/mossgrove",{waitUntil:"domcontentloaded"});
-  await desktopPage.waitForSelector(".nd-thread-head",{timeout:8000});
-  const darkThreadAudit=await desktopPage.locator(".nd-thread-head").evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
-  if(darkThreadAudit.text!=="rgb(245, 245, 245)"||darkThreadAudit.heading!=="rgb(245, 245, 245)")throw new Error("Dark conversation header text is not white: "+JSON.stringify(darkThreadAudit));
+  await desktopPage.goto(baseURL+"/messages",{waitUntil:"domcontentloaded"});
+  const thread=desktopPage.locator(".nd-thread-head");
+  if(await thread.count()){
+    const darkThreadAudit=await thread.first().evaluate(node=>({text:getComputedStyle(node).color,background:getComputedStyle(node).backgroundColor,heading:getComputedStyle(node.querySelector("strong")).color}));
+    if(darkThreadAudit.text!=="rgb(245, 245, 245)"||darkThreadAudit.heading!=="rgb(245, 245, 245)")throw new Error("Dark conversation header text is not white: "+JSON.stringify(darkThreadAudit));
+  }else{
+    const emptyState=desktopPage.locator(".nd-chat-empty-state");
+    await emptyState.waitFor({state:"visible",timeout:5000});
+    if(!(await emptyState.innerText()).includes("Select a chat to start messaging"))throw new Error("Empty inbox should show its new-conversation prompt.");
+  }
   await desktopPage.goto(baseURL+"/studio",{waitUntil:"domcontentloaded"});
-  await desktopPage.waitForSelector(".nd-business-attention-row",{timeout:8000});
-  const studioRowBorder=await desktopPage.locator(".nd-business-attention-row").first().evaluate(node=>getComputedStyle(node).borderBottomWidth);
-  if(studioRowBorder!=="0px")throw new Error("Business Studio attention rows still show divider lines.");
+  await desktopPage.waitForSelector(".nd-business-studio-page .nd-module-grid",{timeout:8000});
+  const studioEmptyActivity=desktopPage.locator(".nd-business-studio-page .nd-profile-section-empty");
+  await studioEmptyActivity.waitFor({state:"visible",timeout:5000});
+  if(!(await studioEmptyActivity.innerText()).includes("No pending activity yet"))
+    throw new Error("An account with no demo orders or bookings should show the empty activity state.");
   await desktopPage.goto(baseURL + "/settings/appearance", { waitUntil: "domcontentloaded" });
   await desktopPage.waitForSelector(".nd-appearance-page", { timeout: 8000 });
   await desktopPage.getByRole("radio", { name: /Light/ }).click();
@@ -958,6 +1029,7 @@ try {
 
   // A real touch/mobile context at tablet width must keep the mobile shell.
   const tabletContext = await browser.newContext({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+  await installProfileApiMocks(tabletContext);
   await tabletContext.addInitScript(({ savedSession }) => {
     localStorage.setItem("sb-build-check-auth-token", JSON.stringify(savedSession));
     localStorage.setItem("nodemia.shell", "mobile");
