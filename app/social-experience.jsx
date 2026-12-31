@@ -1424,20 +1424,49 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{savePostDrafts(storageAccountId,postDrafts);},[postDrafts,storageAccountId]);
   useEffect(()=>{
     let active=true;
+    const restoredUrls=[];
     setCreateDraftReady(false);
-    loadCreateDraft(storageAccountId).then(saved=>{
-      if(!active)return;
-      if(saved&&Array.isArray(saved.items)){
-        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
-        setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
-        setCreateType(saved.details?.kind||"ordinary");
-        setCreateCaption(saved.details?.caption||"");
-        setCreateTitle(saved.details?.title||"");
-        setCreateLocation(saved.details?.location||"Kigali, Rwanda");
-        setCreatePrice(saved.details?.price||"75000");
-      }else setCreateDraft(createEmptyDraft());
-      setCreateDraftReady(true);
-    }).catch(error=>{console.warn("Could not restore create draft:",error);if(active)setCreateDraftReady(true);});
+    (async()=>{
+      try{
+        const saved=await loadCreateDraft(storageAccountId);
+        if(!active)return;
+        if(saved&&Array.isArray(saved.items)){
+          const restored=await Promise.all(saved.items.map(async row=>{
+            const id=String(row.id||row.mediaRef||"");
+            if(!id)return null;
+            let blob=await getCreateDraftBlob(storageAccountId,id);
+            if(!(blob instanceof Blob)&&row.mediaRef&&String(row.mediaRef)!==id)blob=await getCreateDraftBlob(storageAccountId,String(row.mediaRef));
+            if(!(blob instanceof Blob))return null;
+            const url=URL.createObjectURL(blob);
+            restoredUrls.push(url);
+            const type=String(blob.type||"application/octet-stream").toLowerCase();
+            const isVideo=type.startsWith("video/");
+            return {
+              ...row,id,mediaId:id,type,mime:type,kind:isVideo?"video":"image",status:"local",
+              name:String(row.name||blob.name||"Draft media"),size:Number(blob.size)||0,
+              width:Number(row.width)||0,height:Number(row.height)||0,duration:Number(row.durationSec)||0,
+              url,thumb:url,large:url,localPreviewUrl:url,localThumbUrl:url,sourceFile:blob,
+              ownerId:String(user?.id||storageAccountId||"local-owner")
+            };
+          }));
+          if(!active){restoredUrls.forEach(url=>URL.revokeObjectURL(url));return;}
+          const rows=restored.filter(Boolean);
+          setMediaItems(current=>[...rows,...current.filter(item=>!rows.some(restoredItem=>String(restoredItem.id)===String(item.id)))]);
+          setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+          setSelectedMedia(rows.map(item=>item.id));
+          setCreateType(saved.details?.kind||"ordinary");
+          setCreateCaption(saved.details?.caption||saved.caption||"");
+          setCreateTitle(saved.details?.title||saved.title||"");
+          setCreateLocation(saved.details?.location||"Kigali, Rwanda");
+          setCreatePrice(saved.details?.price||"75000");
+          setCreateOptions(current=>({...current,...(saved.options||{})}));
+        }else setCreateDraft(createEmptyDraft());
+        if(active)setCreateDraftReady(true);
+      }catch(error){
+        console.warn("Could not restore create draft:",error);
+        if(active)setCreateDraftReady(true);
+      }
+    })();
     return()=>{active=false;};
   },[storageAccountId]);
   useEffect(()=>{
