@@ -159,7 +159,7 @@ class RouteErrorBoundary extends React.Component {
   }
 }
 
-function AssistantComposer({onSubmit,onMenu}) {
+function AssistantComposer({onSubmit,onMenu,busy=false}) {
  const [draft,setDraft]=useState("");
  const [speechAvailable,setSpeechAvailable]=useState(false);
  const recognitionRef=useRef(null);
@@ -173,11 +173,11 @@ function AssistantComposer({onSubmit,onMenu}) {
   recognitionRef.current=recognition;
   try{recognition.start();}catch{}
  }
- return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
-  <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu}><Icon name="plus" size={24}/></button>
-  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off"/>
-  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)}><Icon name="mic" size={24}/></button>:null}
-  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send"><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
+ return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text&&!busy){onSubmit(text);setDraft("");}}}>
+  <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu} disabled={busy}><Icon name="plus" size={24}/></button>
+  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off" disabled={busy}/>
+  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)} disabled={busy}><Icon name="mic" size={24}/></button>:null}
+  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send" disabled={busy}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)} disabled={busy}><Icon name="audio-lines" size={24}/></button>:null}
  </form>;
 }
 function NewMessageComposer({contacts,onChoose}) {
@@ -1429,7 +1429,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{active=false;};
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false);
   useEffect(()=>{
     let active=true;setAudioReuseLoaded(false);
     try{setAudioReuseAllowed(window.localStorage.getItem("nodemia.audioReuseAllowed")!=="false");}catch(error){}
@@ -1505,6 +1505,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const [assistantMinimized,setAssistantMinimized]=useState(false);
   const assistantReturnRoute=useRef("/home");
+  const assistantRequestRef=useRef(false);
 
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
@@ -1894,7 +1895,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(current==="/publish")return;
       setAssistantMenu(false);
       if(DESKTOP_MODE){if(current!=="/assistant")assistantReturnRoute.current=current;setAssistantMinimized(false);setSheet(null);go("/assistant");return;}
-      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});
+      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)} busy={assistantBusy}/>});
     }
   function minimizeAssistant(){
     if(!DESKTOP_MODE)return;
@@ -1906,7 +1907,46 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(current!=="/assistant")assistantReturnRoute.current=current;
     setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
   }
-  function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
+  async function submitAssistant(text){
+    const prompt=String(text||"").trim().slice(0,4000);
+    if(!prompt||assistantRequestRef.current)return;
+    const now=Date.now();
+    const userMessage={id:"user-"+now,role:"user",text:prompt};
+    setAssistantMessages(current=>[...current,userMessage]);
+    if(!FLAGS.aiAgent){
+      setAssistantMessages(current=>[...current,{id:"disabled-"+now,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable FEATURE_AI_AGENT and configure OPENAI_API_KEY on the server to connect it."}]);
+      return;
+    }
+    assistantRequestRef.current=true;
+    setAssistantBusy(true);
+    try{
+      const conversation=[...assistantMessages,userMessage]
+        .filter(item=>!item.isError&&typeof item.text==="string"&&item.text.trim())
+        .slice(-12)
+        .map(item=>({
+          role:item.role==="assistant"||item.from==="assistant"||item.isAI===true?"assistant":"user",
+          content:String(item.text).slice(0,4000)
+        }));
+      const {data,error}=await supabase?.auth?.getSession?.()||{};
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again before using nodemia AI.");
+      const response=await fetch("/api/ai",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({messages:conversation})
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Nodemia AI is temporarily unavailable. Try again.");
+      const reply=String(payload.reply||"").trim();
+      if(!reply)throw new Error("Nodemia AI did not return a usable response. Try again.");
+      setAssistantMessages(current=>[...current,{id:"assistant-"+Date.now(),role:"assistant",text:reply}]);
+    }catch(error){
+      setAssistantMessages(current=>[...current,{id:"assistant-error-"+Date.now(),role:"assistant",isError:true,text:error?.message||"Nodemia AI is temporarily unavailable. Try again."}]);
+    }finally{
+      assistantRequestRef.current=false;
+      setAssistantBusy(false);
+    }
+  }
   async function inspectVideoFile(file){
     const sourceUrl=URL.createObjectURL(file);
     try{
@@ -3434,7 +3474,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return isAI?<article key={message.id}><RichText source={message.text} /><AIReplyActions messageId={message.id} sourceText={message.text}/></article>:<p className="prose" key={message.id}>{message.text}</p>;})}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"prose"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
@@ -3893,11 +3933,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page nd-assistant-page">
       <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>setAssistantMessages([])}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
       <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
-        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small>{isAI?<><RichText source={message.text}/><AIReplyActions messageId={message.id} sourceText={message.text}/></>:<p>{message.text}</p>}</article>;})}
+        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small><p className={message.isError?"nd-assistant-error-text":""}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}
       </div>
-      <p className="nd-assistant-page-notice t-note">Messages are kept in this conversation state. Automated assistant replies are not connected in this build.</p>
+      <p className="nd-assistant-page-notice t-note">AI replies may be inaccurate. Review drafts before sharing. Nodemia AI cannot publish or change account data.</p>
+      {assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}
       {assistantMenu?<div className="nd-assistant-page-menu">{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
-      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
+      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)} busy={assistantBusy}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
     </div>;
   }
 
@@ -3923,7 +3964,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setCreateDraft(current=>({...current,details:draft.details,step:"details",updatedAt:Date.now()}));
         notify("Draft saved.");
       };
-      return <div className="nd-page nd-create-details-page nd-story-create-details">
+      return <div className="nd-page nd-create-details-page nd-story-create-details" data-create-format={createDraft.format}>
         <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")}/>
         <section className="nd-story-details-options">
           <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
@@ -3992,7 +4033,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
     </div>;
-    return <div className="nd-page nd-create-details-page">
+    return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
       <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={createDraft.dialogMode?()=>changeCreateFlowStep("edit"):sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts")}>Switch to a business profile</button>:null}</div>
       <div className="nd-create-layout">
