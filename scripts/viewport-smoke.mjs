@@ -491,58 +491,52 @@ try {
   await page.goto(baseURL + "/messages", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state", { timeout: 12000 });
 
-  // Desktop Create flow: modal, multi-media preview, type-specific form fields,
-  // and discard confirmation.
+  // Desktop Create flow: native picker, editor, settings, and confirmed discard.
   await page.goto(baseURL + "/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".nr-home-workspace", { timeout: 12000 });
   await page.locator(".nd-desktop-sidebar").hover();
   const createNavigation = page.getByRole("button", { name: "Create/Post" });
+  const createUploadRequests=[];
+  const captureCreateUpload=request=>{
+    if(/\/api\/media(?:\?|$)|\/storage\/v1\/object(?:\/|\?|$)/.test(request.url()))createUploadRequests.push(request.url());
+  };
+  page.on("request",captureCreateUpload);
   await createNavigation.click();
-  try {
-    await page.waitForSelector(".nd-create-dialog", { timeout: 8000 });
-  } catch (error) {
-    const state = await page.evaluate(() => ({
-      shell: document.documentElement.dataset.shell,
-      shellPreference: localStorage.getItem("nodemia.shell"),
-      route: document.querySelector(".nd-app-shell")?.getAttribute("data-route"),
-      sidebarButtons: [...document.querySelectorAll(".nd-desktop-sidebar button")].map(button => ({ label: button.innerText, aria: button.getAttribute("aria-label"), expanded: button.getAttribute("aria-expanded") })),
-      sheets: [...document.querySelectorAll(".nd-bottom-sheet")].map(sheet => sheet.innerText.slice(0, 400)),
-      createDialog: !!document.querySelector(".nd-create-dialog"),
-      createMenu: !!document.querySelector(".nd-create-menu"),
-      body: document.body.innerText.slice(-900)
-    }));
-    throw new Error("Desktop Create dialog did not open: " + JSON.stringify(state));
-  }
-  await page.locator("#nd-create-desktop-file").setInputFiles({
-    name: "nodemia-test.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64")
+  const nativePicker=page.locator('input[type="file"]').last();
+  await nativePicker.waitFor({state:"attached",timeout:5000});
+  const pickerConfig=await nativePicker.evaluate(input=>({accept:input.accept,multiple:input.multiple}));
+  if(pickerConfig.accept!=="image/*,video/*"||!pickerConfig.multiple)
+    throw new Error("Create must use the native multi-file image/video picker: "+JSON.stringify(pickerConfig));
+  await nativePicker.evaluate(input=>input.dispatchEvent(new Event("cancel")));
+  await page.waitForTimeout(50);
+  if(!page.url().includes("#/home")||await page.locator(".nd-create-flow--edit").count())
+    throw new Error("Cancelling the native picker must leave the originating Home page unchanged.");
+  if(createUploadRequests.length)throw new Error("Cancelling Create triggered media upload network activity.");
+  await createNavigation.click();
+  const reopenedPicker=page.locator('input[type="file"]').last();
+  await reopenedPicker.setInputFiles({
+    name:"nodemia-test.png",
+    mimeType:"image/png",
+    buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==","base64")
   });
-  try {
-    await page.waitForSelector(".nd-create-selected-item", { timeout: 8000 });
-  } catch (error) {
-    const state = await page.evaluate(() => ({
-      pickerErrors: [...document.querySelectorAll(".nd-create-dialog .nd-field-error")].map(node=>node.textContent),
-      mediaItems: window.nodemiaMediaAudit ? "audit available" : "no audit helper",
-      body: document.querySelector(".nd-create-dialog")?.innerText.slice(-700) || ""
-    }));
-    throw new Error("Selected media did not appear after file upload: " + JSON.stringify(state));
-  }
-  await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).first().click();
-  await page.waitForSelector(".nd-studio-formats", { timeout: 8000 });
-  await page.getByRole("group", { name: "Choose post type" }).getByRole("button", { name: "Post" }).click();
-  await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).click();
-  await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
-  await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
-  await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
+  await page.waitForSelector(".nd-create-flow--edit",{timeout:8000});
+  await page.waitForSelector(".nd-studio-canvas",{timeout:8000});
+  const editorText=(await page.locator(".nd-create-flow--edit").innerText()).slice(0,1000);
+  if(/Recents|Choose photos and videos|Add photos and videos/.test(editorText))
+    throw new Error("The removed gallery picker is still rendered inside the editor.");
+  if(createUploadRequests.length)throw new Error("Selecting media triggered a media upload or reservation request.");
+  await page.locator(".nd-studio-bottom").getByRole("button",{name:"Next"}).click();
+  await page.waitForSelector(".nd-create-details-page",{timeout:8000});
+  if(createUploadRequests.length)throw new Error("Opening media settings triggered a media upload or reservation request.");
   const detailsAudit = await page.locator(".nd-create-details-page").first().evaluate(node => ({
     format: node.getAttribute("data-create-format"),
     storyOnly: node.classList.contains("nd-story-create-details"),
     hasTypeChips: !!node.querySelector(".nd-create-type-chips"),
+    hasSettingsCancel:!!node.querySelector(".nd-create-details-close"),
     text: (node.innerText || "").slice(0, 900)
   }));
-  if (detailsAudit.format !== "post" || !detailsAudit.hasTypeChips) {
-    throw new Error("Create flow did not preserve Post details after Edit: " + JSON.stringify(detailsAudit));
+  if (detailsAudit.format !== "post" || !detailsAudit.hasTypeChips || !detailsAudit.hasSettingsCancel) {
+    throw new Error("Create did not preserve the Post settings page and cancel action: " + JSON.stringify(detailsAudit));
   }
   const productKind = page.locator(".nd-create-type-chips button").filter({ hasText: "Product" }).first();
   const productCount = await productKind.count();
@@ -564,13 +558,15 @@ try {
   await page.locator(".nd-create-type-chips").getByRole("button", { name: "Just sharing" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
-  await page.locator(".nd-sheet-head button[aria-label='Close']").click();
+  await page.locator(".nd-create-details-close").click();
   const discardDialog = page.getByRole("alertdialog", { name: "Discard post?" });
   await discardDialog.waitFor({ state: "visible", timeout: 5000 });
   await discardDialog.getByRole("button", { name: "Discard", exact: true }).click();
   await page.waitForSelector(".nr-home-workspace", { timeout: 8000 });
-  await page.waitForSelector(".nd-create-dialog", { state: "detached", timeout: 8000 });
-  await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 8000 });
+  await page.waitForSelector(".nd-create-flow--edit", { state: "detached", timeout: 8000 });
+  await page.waitForSelector(".nd-create-details-page", { state: "detached", timeout: 8000 });
+  if(createUploadRequests.length)throw new Error("Discarding a local draft triggered media upload network activity.");
+  page.off("request",captureCreateUpload);
 
   // Exercise post menu and Saved only when this account has an actual post.
   const postMenuButtons = page.locator('button[aria-label="More post options"]');
