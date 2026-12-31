@@ -1454,14 +1454,26 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{
     if(!user?.id)return;
     const metadata=user.user_metadata||{};
-    const nextName=metadata.full_name||metadata.name||user.email?.split("@")[0]||DEFAULT_PROFILE.name;
-    const nextHandle=metadata.username||user.email?.split("@")[0]||"";
+    let storedOwner="",storedName="",storedHandle="",storedBio="",storedWebsite="",storedAccountType="";
+    try{
+      storedOwner=window.localStorage.getItem("nodemia.profileSettingsOwner")||"";
+      if(storedOwner===String(user.id)){
+        storedName=window.localStorage.getItem("nodemia.profileName")||"";
+        storedHandle=window.localStorage.getItem("nodemia.handle")||"";
+        storedBio=window.localStorage.getItem("nodemia.profileBio")||"";
+        storedWebsite=window.localStorage.getItem("nodemia.profileWebsite")||"";
+        storedAccountType=window.localStorage.getItem("nodemia.accountType")||"";
+      }
+    }catch(error){}
+    const sameOwner=storedOwner===String(user.id);
+    const nextName=(sameOwner?storedName:"")||metadata.full_name||metadata.name||user.email?.split("@")[0]||DEFAULT_PROFILE.name;
+    const nextHandle=(sameOwner?storedHandle:"")||metadata.username||user.email?.split("@")[0]||"";
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
-    if(Object.prototype.hasOwnProperty.call(metadata,"bio"))setProfileBio(String(metadata.bio||""));
-    if(Object.prototype.hasOwnProperty.call(metadata,"website"))setDomainName(String(metadata.website||""));
+    setProfileBio(sameOwner?storedBio:String(metadata.bio||""));
+    setDomainName(sameOwner?storedWebsite:String(metadata.website||""));
     setProfilePhoto(String(metadata.avatar_url||""));
-    setAccountType(metadata.account_type==="Business"?"Business":"Individual");
+    setAccountType(sameOwner&&["Business","Individual"].includes(storedAccountType)?storedAccountType:metadata.account_type==="Business"?"Business":"Individual");
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.bio,user?.user_metadata?.website,user?.user_metadata?.avatar_url,user?.user_metadata?.account_type]);
   const searchRealProfiles=useCallback(async query=>{
     const needle=normalizeSearch(query).slice(0,24);
@@ -3545,6 +3557,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
         if(isProfile){
           window.localStorage.setItem("nodemia.profilePhotoId",metadata.id);
+          if(user?.id)window.localStorage.setItem("nodemia.profileSettingsOwner",String(user.id));
           window.localStorage.removeItem("nodemia.profilePhoto");
           setProfilePhoto(photoUrl);
           if(supabase?.auth?.updateUser){
@@ -5072,6 +5085,7 @@ function PublicSite({handle:publicHandle,onChat}){
     try{
       localStorage.setItem("nodemia.profileName",cleanName);
       localStorage.setItem("nodemia.profileWebsite",cleanWebsite);
+      if(user?.id)localStorage.setItem("nodemia.profileSettingsOwner",String(user.id));
       localStorage.setItem("nodemia.profileBio",String(profileBio||"").trim().slice(0,60));
       localStorage.setItem("nodemia.profileShadowIntensity",String(profileShadowIntensity));
       localStorage.setItem("nodemia.profileShadowBlur",String(profileShadowBlur));
