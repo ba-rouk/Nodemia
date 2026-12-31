@@ -44,7 +44,7 @@ assert.match(route, /NODEMIA_AI_PROVIDER/);
 assert.doesNotMatch(route, /OPENAI_API_KEY|api\.openai\.com\/v1\/responses/);
 assert.match(route, /export async function DELETE/);
 assert.match(route, /Cache-Control": "no-store"/);
-assert.doesNotMatch(route, /OPENAI_API_KEY|api\\.openai\\.com\\/v1\\/responses/);
+
 assert.ok(provider.includes("https://generativelanguage.googleapis.com/v1beta/interactions"));
 assert.doesNotMatch(provider, /:generateContent/);
 assert.ok(provider.includes('type: item.role === "assistant" ? "model_output" : "user_input"'));
@@ -58,7 +58,7 @@ assert.ok(provider.includes('"openai/gpt-oss-120b"'));
 assert.ok(provider.includes("total_input_tokens"));
 assert.ok(provider.includes("prompt_tokens"));
 assert.ok(provider.includes('[nodemia-ai] Gemini provider failed:'));
-assert.ok(supabaseConfig.includes("[functions.nodemia-ai]\\nverify_jwt = true"));
+assert.ok(supabaseConfig.includes("[functions.nodemia-ai]" + String.fromCharCode(10) + "verify_jwt = true"));
 assert.ok(authPage.includes('loading-letter loading-letter--green">n'));
 assert.ok(globalStyles.includes(".loading-wordmark .loading-letter--green { color: var(--emerald, #10B981) !important; }"));
 assert.doesNotMatch(app, /OPENAI_API_KEY/);
