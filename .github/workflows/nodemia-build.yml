@@ -52,6 +52,10 @@ jobs:
           done
           cat /tmp/nodemia-next.log
           exit 1
+      - name: Compress a generated 5MB+ photo in the browser worker
+        env:
+          SMOKE_BASE_URL: http://127.0.0.1:3000
+        run: npm run test:create:browser
       - name: Check audio contracts and server limits
         run: npm run test:audio
       - name: Check server-backed website publishing contracts
@@ -60,6 +64,8 @@ jobs:
         run: npm run test:calls
       - name: Check Nodemia AI contracts
         run: npm run test:ai
+      - name: Check native Create media flow
+        run: npm run test:create
       - name: Check platform hardening contracts
         run: npm run test:hardening
       - name: Check responsive layout and core overlays

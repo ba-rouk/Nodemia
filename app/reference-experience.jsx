@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import ActionIcon from "./action-icon";
 import { icon as renderIcon } from "./icon-system";
 import { resolveFollowId } from "../lib/follow-suggestions";
-import { openPicker, supportsCameraCapture } from "../lib/file-picker";
+import { openPicker } from "../lib/file-picker";
 
 function Icon({ name, size = 21, className = "", filled = false }) {
   return renderIcon(name, { size, className, filled: filled || /(?:Fill|Active)$/.test(name) });
@@ -70,7 +70,7 @@ function SuggestedAccountsSheet({ suggestions = [], following = {}, onToggleFoll
   })}</div>;
 }
 
-function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, initialPost=null, initialTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{} }) {
+function ReelsPage({ onChat, onNotify, onNavigate, onStartCreate=()=>{}, onOpenSheet, onOpenShare, onCloseSheet, following = {}, onToggleFollow = () => {}, initialPost=null, initialTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{} }) {
   const reelItems=useMemo(()=>initialPost?[{
     id:initialPost.id,account:initialPost.account||"Creator",initials:initialPost.initials||"ND",verified:!!initialPost.verified,
     title:initialPost.title||initialPost.headline||"Video post",caption:initialPost.caption||initialPost.description||"",
@@ -425,7 +425,7 @@ function ReelsPage({ onChat, onNotify, onNavigate, onOpenSheet, onOpenShare, onC
           <div key={item.id+"-"+activeIndex+"-"+(interactionPaused?"paused":"active")+"-"+(autoScroll?"auto":"loop")+"-"+(tabVisible?"visible":"hidden")+"-"+(commentReel?"comments":"clear")+"-"+(actionSheet?"sheet":"clear")+"-"+((paused[item.id]??false)?"user-paused":"playing")} className={"nr-reel-progress" + ((paused[item.id] ?? false) || interactionPaused || !tabVisible || !!commentReel || !!actionSheet ? " is-paused" : "") + (autoScroll ? " is-auto" : "")}><i/></div>
         </div>
       </article>)}
-      {!reelItems.length?<div className="nr-reel-empty-state"><Icon name="video" size={30}/><strong>No Reels yet</strong><p>Reels shared by real accounts will appear here.</p><button type="button" onClick={()=>onNavigate?.("/create/media")}>Create a Reel</button></div>:null}
+      {!reelItems.length?<div className="nr-reel-empty-state"><Icon name="video" size={30}/><strong>No Reels yet</strong><p>Reels shared by real accounts will appear here.</p><button type="button" onClick={()=>onStartCreate("reel")}>Create a Reel</button></div>:null}
     </main>
       <aside className="nr-reels-neighbor-column nr-reels-neighbor-right">{nextNeighbors.map((item,index)=>neighborCard(item,index,"right"))}</aside>
     </div>
@@ -476,7 +476,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onStartCreate=()=>{}, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -570,21 +570,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
-        <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={event => {
-          if (window.matchMedia("(max-width: 699px)").matches) {
-            const anchor = event.currentTarget;
-            onOpenMenu?.({
-              anchor,
-              placement: "bottom-start",
-              items: [
-                { label: "Camera", icon: "camera", hidden: !supportsCameraCapture(), onSelect: () => openPicker("camera", files => onHomeMediaPicked?.(files)) },
-                { label: "Photos and videos", icon: "image", onSelect: () => openPicker("photos", files => onHomeMediaPicked?.(files)) }
-              ]
-            });
-          } else {
-            onOpenSheet?.({kind:"create"});
-          }
-        }}><Icon name="plus" size={24}/></button>
+        <button type="button" className="nr-home-create" aria-label="Create" onClick={()=>openPicker("photos",files=>onHomeMediaPicked?.(files))}><Icon name="plus" size={24}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
           <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={22}/></button>
@@ -673,8 +659,8 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
           })}</div>:<p className="nr-profile-empty">No mood boards yet.</p>}
         </section>
         <section className="nr-profile-section">
-          <div className="nr-section-heading"><h2>Highlights</h2>{own?<button onClick={() => go("/create/media")}>New</button>:null}</div>
-          {visibleHighlights.length?<div className="nr-highlights">{visibleHighlights.map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?go("/create/media"):null}><span className={item.id==="work"?"is-filled":""}>{item.icon||"✦"}</span><small>{item.name}</small></button>)}</div>:<p className="nr-profile-empty">No highlights yet.</p>}
+          <div className="nr-section-heading"><h2>Highlights</h2>{own?<button onClick={() => onStartCreate("story")}>New</button>:null}</div>
+          {visibleHighlights.length?<div className="nr-highlights">{visibleHighlights.map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?onStartCreate("story"):null}><span className={item.id==="work"?"is-filled":""}>{item.icon||"✦"}</span><small>{item.name}</small></button>)}</div>:<p className="nr-profile-empty">No highlights yet.</p>}
         </section>
         <div className="nr-profile-tabs" role="tablist">{tabs.map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/><span>Saved</span></>:tab}</button>)}</div>
         {profileTab==="Saved"&&<section className="nr-saved-profile-panel">
@@ -713,7 +699,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   </div>;
 
   if (route === "/profile" || route.startsWith("/u/")) return Profile();
-  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet} following={following} onToggleFollow={onToggleFollow} initialPost={initialReelPost} initialTime={initialReelTime} onCloseReels={onCloseReels} savedPostIds={savedPostIds} onToggleSaved={onToggleSaved} onOpenPostMenu={onOpenPostMenu}/>;
+  if (route === "/reels") return <ReelsPage onChat={onChat} onNotify={onNotify} onNavigate={go} onStartCreate={onStartCreate} onOpenSheet={onOpenSheet} onOpenShare={onOpenShare} onCloseSheet={onCloseSheet} following={following} onToggleFollow={onToggleFollow} initialPost={initialReelPost} initialTime={initialReelTime} onCloseReels={onCloseReels} savedPostIds={savedPostIds} onToggleSaved={onToggleSaved} onOpenPostMenu={onOpenPostMenu}/>;
   if (route === "/publish") return Publish();
   if (route === "/home") return Home();
   return <div className="nr-route-fallback"><button onClick={()=>go("/home")}>Back home</button></div>;

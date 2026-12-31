@@ -13,7 +13,9 @@
     "test:sites": "node scripts/site-publish-smoke.mjs",
     "test:calls": "node scripts/calls-contract-smoke.mjs",
     "test:ai": "node scripts/ai-agent-contract-smoke.mjs",
-    "test:hardening": "node scripts/platform-hardening-smoke.mjs"
+    "test:hardening": "node scripts/platform-hardening-smoke.mjs",
+    "test:create": "node scripts/create-flow-contract-smoke.mjs",
+    "test:create:browser": "node scripts/create-compression-browser-smoke.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",

@@ -12,12 +12,12 @@ import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
-import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { createImageVariants, compressImageOnDevice, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
-import CreateStudioSteps from "./create-studio-steps";
+import CreateStudioSteps, { renderEdited } from "./create-studio-steps";
 import { uploadAudioFile } from "../lib/audio/upload";
 import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
 import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, getCreateDraftBlob, deleteCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
@@ -38,8 +38,8 @@ import {
 
 const APP_WORDMARK = "nodemia.";
 const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
-function createEmptyDraft(format = "post", dialogMode = false) {
-  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
+function createEmptyDraft(format = "post") {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, items: [], audio: null, details: {}, step: "edit", updatedAt: Date.now() };
 }
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
@@ -323,29 +323,6 @@ function ChatComposer({ value = "", focusAtEnd = false, canSend = false, menuOpe
     {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={16}/></button>:null}
     {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={16}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={16}/></button>:null}
   </form>;
-}
-function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = false, followers = "0", following = "0", posts = "0", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
-  const cover = coverPhoto || profilePhoto;
-  return <section className="nd-profile-hero">
-    <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
-    <div className="nd-profile-mobile-layout">
-      <div className="nd-profile-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></>:<span>@{handle}</span>}</div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
-      <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label="Choose profile photo">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"} onError={e=>{e.currentTarget.style.display="none";}}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","gallery")} aria-label="Change profile photo">⌖</button>:null}</div>
-      <h1>{name} {verified?<Verified/>:null}</h1>
-      <p className="nd-profile-bio nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p>
-      <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
-      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
-    </div>
-    <div className="nd-profile-desktop-layout">
-      <div className="nd-profile-desktop-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button></>:<span>@{handle}</span>}</div>
-      <div className="nd-profile-desktop-row">
-        <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
-        <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p className="nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p></div>
-        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
-      </div>
-      {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
-    </div>
-  </section>;
 }
 function CropEditor({ crop, onChange, onSave, onCancel }) {
   const drag = useRef(null);
@@ -1353,19 +1330,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
   const [createDraft,setCreateDraft]=useState(()=>createEmptyDraft());
   const [createDraftReady,setCreateDraftReady]=useState(false);
-  const [createAiSuggestion,setCreateAiSuggestion]=useState(null),[createAiSuggestionDismissed,setCreateAiSuggestionDismissed]=useState(false);
+  const [createAiSuggestion,setCreateAiSuggestion]=useState(null),[createAiSuggestionDismissed,setCreateAiSuggestionDismissed]=useState(false),[createUploadStarted,setCreateUploadStarted]=useState(false),[mediaUploadProgress,setMediaUploadProgress]=useState({});
   const createPublishLockRef=useRef(false);
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
   useEffect(()=>{
-    const isCreateDetails=route.startsWith("/create")||
-      (DESKTOP_MODE&&(sheet?.kind==="create"||sheet?.kind==="create-details")&&createDraft.step==="details");
+    const isCreateDetails=route==="/create/details";
     const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
     const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
     const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
-    if(!FLAGS.aiAgent||!isCreateDetails||!hasContext){
+    if(!FLAGS.aiAgent||!isCreateDetails||!createUploadStarted||!hasContext){
       setCreateAiSuggestion(null);
       setCreateAiSuggestionDismissed(false);
       return;
@@ -1397,7 +1373,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }catch(error){}
     },700);
     return()=>{window.clearTimeout(timer);controller.abort();};
-  },[FLAGS.aiAgent,route,sheet?.kind,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase,DESKTOP_MODE]);
+  },[FLAGS.aiAgent,route,createUploadStarted,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase]);
 
   async function uploadAudioFromCreate(file,options={}){
     const uploaded=await uploadAudioFile(file,user?.id||storageAccountId,options);
@@ -1426,7 +1402,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     loadCreateDraft(storageAccountId).then(saved=>{
       if(!active)return;
       if(saved&&Array.isArray(saved.items)){
-        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+        setCreateDraft({...createEmptyDraft(),...saved});
         setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
         setCreateType(saved.details?.kind||"ordinary");
         setCreateCaption(saved.details?.caption||"");
@@ -1623,7 +1599,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{active=false;};
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
   useEffect(()=>{
     const current=normalizeRoutePath(route).split("?")[0];
     if(current!=="/home"){setFeedHeaderHidden(false);return;}
@@ -1776,7 +1752,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return {...current,items,updatedAt:Date.now()};
     });
   },[selectedMedia,mediaItems,createType,createDraftReady]);
-  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set());
+  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set()),createPendingStartRef=useRef(null),createUploadControllerRef=useRef(null);
   useEffect(()=>{
     if(!createDraftReady)return;
     const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false};
@@ -2085,10 +2061,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(storyVideoRef.current)storyVideoRef.current.muted=next;
   }
   function startStoryPicker(origin="home"){
-    setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
-    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
+    setStoryMenuOpen(false);setStoryDialog("");
+    beginCreateFlow("story",{story:true,origin});
   }
   function closeStoryMenu(restoreFocus=true){
     setStoryMenuOpen(false);
@@ -2167,16 +2141,25 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-  function beginCreateFlow(format="post"){
+  function beginCreateFlow(format="post",options={}){
     const normalized=format==="ordinary"?"post":format;
-    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
-    setCreateType("ordinary");
-    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+    createPendingStartRef.current={format:normalized,story:!!options.story||normalized==="story",origin:options.origin||"home"};
+    openPicker("photos",files=>{void handleNativeCreateFiles(files);},()=>{createPendingStartRef.current=null;});
   }
   function changeCreateFlowStep(nextStep){
     setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
-    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+    go(nextStep==="details"?"/create/details":"/create/edit");
+  }
+  function removeStagedMedia(mediaId){
+    const item=mediaItems.find(row=>String(row.id)===String(mediaId));
+    if(item?.url?.startsWith("blob:"))URL.revokeObjectURL(item.url);
+    if(item?.thumb?.startsWith("blob:")&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
+    const localId=item?.localDraftId||item?.id;
+    if(localId){deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});deleteCreateDraftBlob(storageAccountId,localId+":poster").catch(()=>{});}
+    if(item?.sourceFile){selectedUploadKeysRef.current.delete([String(item.sourceFile.name||""),Number(item.sourceFile.size)||0,Number(item.sourceFile.lastModified)||0].join(":"));}
+    setSelectedMedia(rows=>rows.filter(id=>String(id)!==String(mediaId)));
+    setMediaItems(rows=>rows.filter(row=>String(row.id)!==String(mediaId)));
+    setCreateDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==String(mediaId)&&String(row.mediaRef)!==String(mediaId)),updatedAt:Date.now()}));
   }
 
     function openAssistant(){
@@ -2443,261 +2426,144 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
-  async function importMediaFiles(files,{replaceSelection=false,existingSelection=null}={}){
-    const inputFiles=Array.from(files||[]);
-    if(replaceSelection){
-      setSelectedMedia([]);
-      selectedUploadKeysRef.current.clear();
-    }
-    setMediaFileErrors([]);
-    setCreateErrors(rows=>({...rows,media:""}));
-    const existingCount=Array.isArray(existingSelection)?existingSelection.length:(replaceSelection?0:selectedMedia.length);
-    const addedIds=[];
-    const ownerId=String(user?.id||storageAccountId||"local-owner");
-    const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+  function makeCreateRequestId(){return typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():('create-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));}
+  async function inspectImageFile(file){
+    try{if(typeof createImageBitmap==='function'){const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});const result={width:bitmap.width,height:bitmap.height};bitmap.close?.();return result;}
+      const url=URL.createObjectURL(file);try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve({width:img.naturalWidth||img.width,height:img.naturalHeight||img.height});img.onerror=()=>reject(new Error('Image preview could not be decoded.'));img.src=url;});}finally{URL.revokeObjectURL(url);}
+    }catch(error){return {width:0,height:0};}
+  }
+  async function importMediaFiles(files,{replaceSelection=false}={}){
+    const inputFiles=Array.from(files||[]);if(!inputFiles.length)return [];
+    setMediaFileErrors([]);setCreateErrors(rows=>({...rows,media:''}));if(replaceSelection)selectedUploadKeysRef.current.clear();
+    const currentCount=replaceSelection?0:selectedMedia.length,ownerId=String(user?.id||storageAccountId||'local-owner'),batchId=makeCreateRequestId(),added=[];
     for(const file of inputFiles){
-      const duplicateKey=[String(file.name||""),Number(file.size)||0,Number(file.lastModified)||0].join(":");
-      if(selectedUploadKeysRef.current.has(duplicateKey))continue;
-      if(existingCount+addedIds.length>=LIMITS.itemsPerPost){
-        setMediaFileErrors(rows=>[...rows,{id:"limit-"+Date.now()+"-"+addedIds.length,name:file.name||"Selected file",message:"You can add up to 10"}]);
-        continue;
-      }
-      selectedUploadKeysRef.current.add(duplicateKey);
-      let reservedMediaId="";
-      let markReservationFailed=false;
-      let uploadStage="validating the file";
-      let localPreviewId="";
-      let localPreviewUrl="";
-      const uploadedKeys=[];
+      const duplicateKey=[String(file.name||''),Number(file.size)||0,Number(file.lastModified)||0].join(':');if(selectedUploadKeysRef.current.has(duplicateKey))continue;
+      if(currentCount+added.length>=LIMITS.itemsPerPost){setMediaFileErrors(rows=>[...rows,{id:'limit-'+makeCreateRequestId(),name:file.name||'Selected file',message:'You can add up to 10 photos or videos.'}]);continue;}
+      const mime=String(file.type||'').toLowerCase(),isImage=mime.startsWith('image/'),isVideo=mime.startsWith('video/');
+      if((!isImage&&!isVideo)||!SUPPORTED_MEDIA_TYPES.has(mime)){setMediaFileErrors(rows=>[...rows,{id:'invalid-'+makeCreateRequestId(),name:file.name||'Selected file',message:'Use a supported photo or video format.'}]);continue;}
+      const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;if(Number(file.size)>maxBytes){setMediaFileErrors(rows=>[...rows,{id:'size-'+makeCreateRequestId(),name:file.name||'Selected file',message:isImage?'Images must be 25 MB or smaller.':'Videos must be 50 MB or smaller.'}]);continue;}
+      selectedUploadKeysRef.current.add(duplicateKey);const localId='local-draft-'+batchId+'-'+added.length;let previewUrl='',posterUrl='',width=0,height=0,duration=0;
       try{
-        const mime=String(file.type||"").toLowerCase();
-        const isImage=mime.startsWith("image/");
-        const isVideo=mime.startsWith("video/");
-        if((!isImage&&!isVideo)||!SUPPORTED_MEDIA_TYPES.has(mime)){
-          throw new Error("Use JPEG, PNG, WebP, GIF, AVIF, HEIC, SVG, MP4, WebM or MOV media.");
-        }
-        const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
-        if(Number(file.size)>maxBytes){
-          const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 50 MB or smaller.");
-          error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
-          throw error;
-        }
-        if(isImage){
-          localPreviewId="local-preview-"+batchId+"-"+addedIds.length;
-          localPreviewUrl=URL.createObjectURL(file);
-          const preview={id:localPreviewId,mediaId:localPreviewId,type:file.type,mime:file.type,kind:"image",status:"uploading",name:file.name,url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl,sourceFile:file};
-          setMediaItems(rows=>[preview,...rows.filter(row=>row.id!==localPreviewId)]);
-          setSelectedMedia(rows=>rows.length<LIMITS.itemsPerPost?[...rows,localPreviewId]:rows);
-        }
-
-        let metadata,storedObjects=[];
-        uploadStage=isImage?"preparing your original photo":"preparing your video";
-        if(isImage){
-          const sha256=await sha256Blob(file);
-          const id=await makeMediaId(ownerId,sha256);
-          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
-          storedObjects=[{key:originalKey,blob:file,contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}];
-          metadata={
-            id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
-            width:0,height:0,bytesOriginal:file.size,
-            bytesStored:file.size,sha256,
-            variants:[
-              {name:"original",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
-              {name:"feed",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
-              {name:"thumb",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size}
-            ],
-            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
-          };
-        }else{
-          const inspection=await inspectVideoFile(file);
-          const sha256=await sha256Blob(file);
-          const id=await makeMediaId(ownerId,sha256);
-          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
-          storedObjects.push({key:originalKey,blob:file,contentType:file.type,cacheControl:"private, max-age=0"});
-          let posterKey=null,posterBytes=0;
-          if(inspection.poster){
-            posterKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-poster.jpg";
-            storedObjects.push({key:posterKey,blob:inspection.poster,contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
-            posterBytes=inspection.poster.size||0;
-          }
-          metadata={
-            id,name:file.name,ownerId,kind:"video",status:"uploaded",mime:file.type,
-            width:inspection.width,height:inspection.height,durationSec:inspection.duration,
-            bytesOriginal:file.size,bytesStored:file.size+posterBytes,sha256,
-            variants:[{name:"original",key:originalKey,mime:file.type,width:inspection.width,height:inspection.height,bytes:file.size}],
-            posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
-          };
-        }
-
-        if(isImage){
-          storedObjects=storedObjects.map(object=>({
-            ...object,
-            cacheControl:"public, max-age=31536000, immutable"
-          }));
-        }
-        if(!localPreviewId)localPreviewId=metadata.id;
-        const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
-        if(localPreviewId){
-          uploadStage="saving a local recovery copy";
-          try{
-            await saveCreateDraftBlob(storageAccountId,localPreviewId,file);
-          }catch(recoveryError){
-            console.warn("[Nodemia media] Local retry copy unavailable.",{
-              code:String(recoveryError?.code||"").slice(0,60),
-              message:String(recoveryError?.message||"").slice(0,120)
-            });
-          }
-        }
-        uploadStage="reserving storage space";
-        const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
-        metadata.id=String(reservation.id||metadata.id);
-        const reusableReservation=reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
-        if(!reusableReservation&&reservation.status!=="failed"){
-          reservedMediaId=metadata.id;
-          markReservationFailed=true;
-        }
-        uploadStage="saving a local recovery copy";
-        try{
-          await saveCreateDraftBlob(storageAccountId,metadata.id,file);
-        }catch(recoveryError){
-          console.warn("[Nodemia media] Local recovery copy unavailable; continuing with cloud upload.",{
-            code:String(recoveryError?.code||"").slice(0,60),
-            message:String(recoveryError?.message||"").slice(0,120)
-          });
-        }
-        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
-        if(reusableReservation){
-          metadata.status=reservation.status;
-        }else{
-          if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
-          uploadStage="uploading to Supabase Storage";
-          for(const object of storedObjects){
-            await putObject(object.key,object.blob,{
-              contentType:object.contentType,
-              cacheControl:object.cacheControl||"private, max-age=0"
-            });
-            uploadedKeys.push(object.key);
-          }
-          uploadStage="saving the media record";
-          await putMediaRecord(metadata);
-          reservedMediaId="";
-          markReservationFailed=false;
-          uploadedKeys.length=0;
-        }
-
-        uploadStage="verifying the uploaded media";
-        const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
-        const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
-        const thumbVariant=variantByName.thumb;
-        const url=await getUrl(primaryVariant?.key);
-        const thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl((thumbVariant||primaryVariant)?.key);
-        const large=await getUrl((variantByName.large||primaryVariant)?.key);
-        const item={
-          ...metadata,mediaId:metadata.id,type:metadata.mime,
-          url,thumb:thumb||url,large:large||url,
-          duration:Number(metadata.durationSec)||0
-        };
-        if(!url)throw new Error("The saved media could not be reopened.");
-        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id&&row.id!==localPreviewId)]);
-        addedIds.push(item.id);
-        setSelectedMedia(rows=>{
-          const next=rows.map(id=>id===localPreviewId?item.id:id);
-          return next.includes(item.id)?next:next.length<LIMITS.itemsPerPost?[...next,item.id]:next;
-        });
-        if(localPreviewId){
-          try{await deleteCreateDraftBlob(storageAccountId,localPreviewId);}catch(recoveryError){
-            console.warn("[Nodemia media] Uploaded file retry copy could not be cleared.",String(recoveryError?.message||"").slice(0,120));
-          }
-        }
-        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
-      }catch(error){
-        if(reservedMediaId&&markReservationFailed){
-          try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
-        }
-        if(uploadedKeys.length){
-          await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(cleanupError=>{
-            console.warn("Could not clean up a failed media upload:",cleanupError);
-          })));
-        }
-        const rawError=String(error?.message||"").replace(/\s+/g," ").trim().slice(0,180);
-        console.error("[Nodemia media] Upload failed:",{
-          stage:uploadStage,
-          name:String(error?.name||"Error").slice(0,60),
-          code:String(error?.code||"").slice(0,60),
-          statusCode:String(error?.statusCode||error?.status||"").slice(0,20),
-          message:rawError
-        });
-        const networkFailure=/failed to fetch|fetch failed|network|load failed|timed out|timeout/i.test(rawError);
-        const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
-          error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
-          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
-          error?.code==="MEDIA_IMAGE_DECODE_FAILED"?(rawError||"This image format could not be read. Choose a JPEG or PNG photo."):
-          error?.message==="Only photos and videos can be added."?error.message:
-          error?.message==="Videos must be 90 seconds or shorter."?error.message:
-          networkFailure?"Connection to media storage failed during "+uploadStage+". Check your connection and retry.":
-          rawError?"Could not complete media upload while "+uploadStage+". "+rawError:
-          "Could not complete media upload while "+uploadStage+".";
-        setCreateErrors(rows=>({...rows,media:message}));
-        if(localPreviewId){
-          setMediaItems(rows=>rows.map(item=>item.id===localPreviewId?{...item,status:"failed",sourceFile:file,uploadError:message}:item));
-        }
-        selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),mediaId:localPreviewId||"",name:file.name||"Selected file",message,sourceFile:file}]);
-      }
+        await saveCreateDraftBlob(storageAccountId,localId,file);previewUrl=URL.createObjectURL(file);
+        if(isImage){const dimensions=await inspectImageFile(file);width=dimensions.width;height=dimensions.height;}
+        else{const inspection=await inspectVideoFile(file);width=inspection.width;height=inspection.height;duration=inspection.duration||0;if(inspection.poster){posterUrl=URL.createObjectURL(inspection.poster);await saveCreateDraftBlob(storageAccountId,localId+':poster',inspection.poster);}}
+        const preview={id:localId,mediaId:localId,localDraftId:localId,ownerId,kind:isVideo?'video':'image',type:mime,mime,status:'local',name:file.name||'media',url:previewUrl,thumb:posterUrl||previewUrl,large:previewUrl,width,height,duration,bytesOriginal:file.size,sourceFile:file};
+        setMediaItems(rows=>[preview,...rows.filter(row=>row.id!==localId)]);added.push(preview);
+      }catch(error){selectedUploadKeysRef.current.delete(duplicateKey);if(previewUrl)URL.revokeObjectURL(previewUrl);if(posterUrl)URL.revokeObjectURL(posterUrl);setMediaFileErrors(rows=>[...rows,{id:'local-'+makeCreateRequestId(),name:file.name||'Selected file',message:(error?.message||'The selected file could not be saved locally.')+' (No upload was started.)'}]);}
     }
-    return addedIds;
+    if(added.length){
+      setSelectedMedia(rows=>replaceSelection?added.map(item=>item.id):[...rows,...added.map(item=>item.id)].slice(0,LIMITS.itemsPerPost));
+      setCreateDraft(current=>({...current,items:[...(replaceSelection?[]:(current.items||[])),...added.map(item=>({id:item.id,mediaRef:item.id,kind:item.kind,width:item.width,height:item.height,durationSec:item.duration||0,edit:{v:1,crop:{ratio:'original',x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:'original',amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}))],step:'edit',updatedAt:Date.now()}));
+    }
+    return added;
   }
-
-  async function retryMediaUpload(mediaId){
-    const item=mediaItems.find(row=>row.id===mediaId);
-    const failedUpload=mediaFileErrors.find(row=>row.mediaId===mediaId);
-    const originalName=item?.name||failedUpload?.name||"media-upload";
-    const originalMime=item?.mime||"";
-    let file=item?.sourceFile||failedUpload?.sourceFile;
-    if(!(file instanceof File)){
+  async function uploadStagedMedia(selectedItems,signal){
+    const ownerId=String(user?.id||storageAccountId||'local-owner'),uploaded=[];
+    for(const item of selectedItems){
+      if(signal?.aborted)return null;if(['ready','uploaded'].includes(item.status)&&item.mediaId){uploaded.push(item);setMediaUploadProgress(rows=>({...rows,[item.localDraftId||item.id]:{...(rows[item.localDraftId||item.id]||{}),stage:'done',percent:100,message:'Already uploaded'}}));continue;}
+      const requestId=makeCreateRequestId(),shortId=requestId.slice(0,8);
+      const progressKey=item.localDraftId||item.id;const progress=patch=>setMediaUploadProgress(rows=>({...rows,[progressKey]:{...(rows[progressKey]||{}),name:item.name||'Media item',mediaId:progressKey,originalBytes:Number(item.bytesOriginal)||0,requestId:shortId,...patch}}));
+      let reservedId='',reservationStarted=false;const uploadedKeys=[];
       try{
-        const recovered=await getCreateDraftBlob(storageAccountId,mediaId);
-        if(recovered)file=recovered instanceof File?recovered:new File([recovered],originalName,{type:originalMime||recovered.type||"application/octet-stream"});
+        progress({stage:'compressing',percent:0,error:'',message:''});
+        let source=await getCreateDraftBlob(storageAccountId,item.localDraftId||item.id);if(!(source instanceof Blob)&&item.sourceFile instanceof Blob)source=item.sourceFile;
+        if(!(source instanceof Blob))throw new Error('The saved local file is unavailable. Reopen the picker to choose it again.');
+        let uploadBlob=source,prepared=null,poster=null;const isImage=String(item.type||source.type||'').startsWith('image/'),isVideo=String(item.type||source.type||'').startsWith('video/');
+        if(isImage){
+          const editRow=(createDraft.items||[]).find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id));const edit=editRow?.edit||null;
+          const hasCropEdit=!!(edit?.crop&&((edit.crop.ratio&&edit.crop.ratio!=='original')||Number(edit.crop.x)||Number(edit.crop.y)||Number(edit.crop.w)!==1||Number(edit.crop.h)!==1));
+          const hasAdjustments=!!(edit?.adjust&&Object.values(edit.adjust).some(value=>Number(value)!==0));
+          const changed=!!(edit&&(Number(edit.rotate)!==0||!!edit.flipX||hasCropEdit||(edit.filter&&edit.filter.id!=='original')||hasAdjustments));
+          if(changed&&!/image\/(gif|svg\+xml)/i.test(source.type||'')){try{const rendered=await renderEdited({...item,edit},{mode:'upload',blob:source});if(rendered?.blob instanceof Blob)uploadBlob=rendered.blob;if(rendered?.url)URL.revokeObjectURL(rendered.url);}catch(error){if(signal?.aborted)throw error;throw new Error('Edited image could not be rendered: '+(error?.message||'unsupported image format'));}}
+          let compressed=null;
+          if(/image\/(gif|svg\+xml)/i.test(source.type||'')){
+            uploadBlob=source;
+            progress({stage:'compressing',percent:35,message:'This format is kept original to preserve its content.'});
+          }else{
+            try{
+              compressed=await compressImageOnDevice(uploadBlob,{maxEdge:2048,quality:0.8,signal,onProgress:value=>progress({stage:'compressing',percent:Math.max(1,Math.min(35,Math.round(value*0.35)))})});
+              uploadBlob=compressed.blob||uploadBlob;
+              if(compressed.skipped)progress({stage:'compressing',percent:35,message:'Keeping the original file because compression was unavailable or produced a larger image.'});
+            }catch(error){
+              if(signal?.aborted||error?.name==='AbortError')throw error;
+              progress({stage:'compressing',percent:35,message:'Compression failed; keeping the original file.'});
+            }
+          }
+          const hash=await sha256Blob(uploadBlob);
+          const id=await makeMediaId(ownerId,hash);
+          const mime=uploadBlob.type||source.type||'image/jpeg';
+          const width=Number(compressed?.width)||Number(item.width)||0;
+          const height=Number(compressed?.height)||Number(item.height)||0;
+          const key='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+hash+'-feed.'+mediaFileExtension(mime);
+          const bytes=Number(uploadBlob.size)||0;
+          const variants=[
+            {name:'feed',key,mime,width,height,bytes},
+            {name:'thumb',key,mime,width,height,bytes}
+          ];
+          prepared={id,name:item.name,kind:'image',mime,width,height,bytesOriginal:source.size,bytesStored:bytes,sha256:hash,variants,objects:[{key,blob:uploadBlob,contentType:mime}]};
+          }else if(isVideo){progress({stage:'compressing',percent:100,message:'Video transcoding is not enabled here; the original video will be uploaded (max 50 MB).'});const posterBlob=await getCreateDraftBlob(storageAccountId,(item.localDraftId||item.id)+':poster').catch(()=>null);poster=posterBlob instanceof Blob?posterBlob:null;}
+        else throw new Error('This media type is not supported.');
+        if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');
+        let metadata,objects=[];
+        if(isImage){metadata={id:prepared.id,name:item.name,ownerId,kind:'image',status:'uploaded',mime:uploadBlob.type||source.type,width:prepared.width,height:prepared.height,bytesOriginal:source.size,bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,posterKey:null,refs:0,createdAt:Date.now(),storageMode:'supabase'};objects=prepared.objects.map(object=>({...object,cacheControl:'public, max-age=31536000, immutable'}));}
+        else{const sha256=await sha256Blob(source),id=await makeMediaId(ownerId,sha256),originalKey='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sha256+'-original.'+mediaFileExtension(source.type);objects=[{key:originalKey,blob:source,contentType:source.type,cacheControl:'private, max-age=0'}];let posterKey=null;if(poster){posterKey='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sha256+'-poster.jpg';objects.push({key:posterKey,blob:poster,contentType:'image/jpeg',cacheControl:'public, max-age=31536000, immutable'});}metadata={id,name:item.name,ownerId,kind:'video',status:'uploaded',mime:source.type,width:item.width||0,height:item.height||0,durationSec:item.duration||0,bytesOriginal:source.size,bytesStored:objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0),sha256,variants:[{name:'original',key:originalKey,mime:source.type,width:item.width||0,height:item.height||0,bytes:source.size}],posterKey,refs:0,createdAt:Date.now(),storageMode:'supabase'};}
+        if(!metadata?.id)throw new Error('Media metadata could not be prepared.');const reservedBytes=objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
+        progress({stage:'uploading',percent:0,compressedBytes:isImage?uploadBlob.size:source.size,storedBytes:metadata.bytesStored||source.size,message:'Reserving storage space…'});reservationStarted=true;reservedId=metadata.id;
+        const reservation=await reserveMediaRecord(metadata,{batchId:'create-'+createDraft.id,reservedBytes,requestId,signal});metadata.id=String(reservation.id||metadata.id);
+        if(reservation.status==='failed')throw new Error('The storage reservation is marked failed. Retry the upload.');
+        const reusable=reservation.duplicate&&['ready','uploaded'].includes(reservation.status);
+        if(!reusable){let totalBytes=objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0),sentBytes=0;for(const object of objects){if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');await putObject(object.key,object.blob,{contentType:object.contentType,cacheControl:object.cacheControl||'private, max-age=0',signal,onProgress:value=>progress({stage:'uploading',percent:Math.round((sentBytes+object.blob.size*(Number(value)||0)/100)/Math.max(1,totalBytes)*100),message:'Uploading to Supabase Storage…'})});uploadedKeys.push(object.key);sentBytes+=Number(object.blob.size)||0;if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');}await putMediaRecord(metadata,{requestId,signal});uploadedKeys.length=0;}
+        else if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+        const variants=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant])),primary=metadata.kind==='video'?(variants.original||variants.feed):(variants.feed||variants.large||variants.thumb),thumbVariant=variants.thumb||primary;
+        const url=await getUrl(primary?.key),thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl(thumbVariant?.key);if(!url)throw new Error('The uploaded media could not be reopened.');
+        const saved={...metadata,mediaId:metadata.id,type:metadata.mime,duration:Number(metadata.durationSec)||0,url,thumb:thumb||url,large:url,localDraftId:item.localDraftId||item.id};uploaded.push(saved);
+        setMediaItems(rows=>[saved,...rows.filter(row=>row.id!==item.id&&row.id!==saved.id)]);setSelectedMedia(rows=>rows.map(id=>id===item.id?saved.id:id));
+        setCreateDraft(current=>({...current,items:(current.items||[]).map(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id)?{...row,id:saved.id,mediaRef:saved.id,kind:saved.kind,width:saved.width,height:saved.height,durationSec:saved.duration||0}:row),updatedAt:Date.now()}));
+        if(item.url?.startsWith('blob:'))URL.revokeObjectURL(item.url);if(item.thumb?.startsWith('blob:')&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
+        await deleteCreateDraftBlob(storageAccountId,item.localDraftId||item.id).catch(()=>{});await deleteCreateDraftBlob(storageAccountId,(item.localDraftId||item.id)+':poster').catch(()=>{});
+        progress({stage:'done',percent:100,compressedBytes:isImage?uploadBlob.size:source.size,storedBytes:metadata.bytesStored||0,message:'Done'});
       }catch(error){
-        console.warn("[Nodemia media] Saved retry copy could not be opened.",String(error?.message||"").slice(0,120));
+        if(reservationStarted&&reservedId){try{await failMediaUpload(reservedId,error?.message||'Media upload failed.');}catch(cleanupError){}}if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
+        const cancelled=signal?.aborted||error?.name==='AbortError',message=cancelled?'Upload cancelled.':String(error?.message||'Media upload failed.').slice(0,200);progress({stage:cancelled?'cancelled':'error',error:message,message:'Request '+shortId,requestId:shortId});
+        if(!cancelled){setMediaFileErrors(rows=>[{id:'upload-'+item.id,mediaId:item.id,name:item.name||'Media item',message,requestId:shortId},...rows.filter(row=>row.mediaId!==item.id)]);setCreateErrors(rows=>({...rows,media:(item.name||'Media item')+': '+message+' (Ref '+shortId+')'}));}
+        return null;
       }
     }
-    if(!(file instanceof Blob)){
-      notify("The saved upload copy is unavailable. Choose the file again.");
-      return;
+    return uploaded;
+  }
+  async function retryMediaUpload(mediaId){if(createPublishLockRef.current)return;const item=mediaItems.find(row=>String(row.id)===String(mediaId)||String(row.localDraftId)===String(mediaId));if(!item){notify('The saved file is no longer available in this draft.');return;}await publishMock();}
+  function handleHomeMediaPicked(files){createPendingStartRef.current={format:'post',story:false,origin:'home'};void handleNativeCreateFiles(files);}
+  async function handleNativeCreateFiles(inputFiles){
+    const files=Array.from(inputFiles||[]),start=createPendingStartRef.current;createPendingStartRef.current=null;
+    if(!files.length)return;
+    if(start){
+      const format=start.format==='ordinary'?'post':(start.format||'post');
+      for(const oldItem of mediaItems.filter(row=>row.status==='local'||String(row.id||'').startsWith('local-draft-'))){
+        if(oldItem.url?.startsWith('blob:'))URL.revokeObjectURL(oldItem.url);
+        if(oldItem.thumb?.startsWith('blob:')&&oldItem.thumb!==oldItem.url)URL.revokeObjectURL(oldItem.thumb);
+        const oldId=oldItem.localDraftId||oldItem.id;
+        deleteCreateDraftBlob(storageAccountId,oldId).catch(()=>{});
+        deleteCreateDraftBlob(storageAccountId,oldId+':poster').catch(()=>{});
+      }
+      setMediaItems(rows=>rows.filter(row=>row.status!=='local'&&!String(row.id||'').startsWith('local-draft-')));
+      setStoryAddMode(!!start.story);setStoryAddOrigin(start.origin||'home');setStoryDialog('');
+      setAddStoryToMood(!!start.story?false:true);setSelectedMedia([]);setCreateCaption('');setCreateTitle('');
+      setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});selectedUploadKeysRef.current.clear();
+      setCreateType('ordinary');setCreateDraft(createEmptyDraft(format));setCreateUploadStarted(false);
+      setEditingPostId('');setEditingDraftId('');setEditingPostMedia(null);setCreateShareDestinations([]);
+      setCreateTags([]);setCreateSong({title:'',url:''});setCreatePoll({question:'',options:['',''],duration:'1 day'});setCreatePrompt('');
+      setCreateVariants('');setCreateAmenities(['Wi-Fi','Breakfast','Lake view']);setCreateEventDate('');setCreateTicketPrice('');
+      setCreateArtist('');setCreateStartingPrice('');setCreatePrice('75000');setCreateStock('8');setCreateLocation('Kigali, Rwanda');
+      setCreateAudience('Everyone');setCreateAiLabel(false);setCreateProductDisplayPlacement('media-overlay');
+      setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:'',pin:false});
+      setSheet(null);
     }
-    const retryFile=file instanceof File?file:new File([file],originalName,{type:originalMime||file.type||"application/octet-stream"});
-    const duplicateKey=[String(retryFile.name||""),Number(retryFile.size)||0,Number(retryFile.lastModified)||0].join(":");
-    selectedUploadKeysRef.current.delete(duplicateKey);
-    const nextSelection=selectedMedia.filter(id=>id!==mediaId);
-    setSelectedMedia(nextSelection);
-    setMediaItems(rows=>rows.filter(row=>row.id!==mediaId));
-    if(String(item?.url||"").startsWith("blob:"))URL.revokeObjectURL(item.url);
-    void importMediaFiles([retryFile],{existingSelection:nextSelection});
-    try{await deleteCreateDraftBlob(storageAccountId,mediaId);}catch(error){}
+    const added=await importMediaFiles(files,{replaceSelection:!!start});
+    if(added.length){
+      setCreateDraft(current=>({...current,step:'edit',updatedAt:Date.now()}));
+      go('/create/edit');
+    }
   }
-  function importMedia(event){
-    const files=Array.from(event.target.files||[]);
-    event.target.value="";
-    void importMediaFiles(files);
-  }
-
-  function handleHomeMediaPicked(files){
-    setCreateDraft(createEmptyDraft("post",false));
-    setStoryAddMode(false);
-    setStoryDialog("");
-    setCreateType("ordinary");
-    setCreateCaption("");
-    setCreateTitle("");
-    setMultiSelect(true);
-    setSelectedMedia([]);
-    setCreateErrors({});
-    setMediaFileErrors([]);
-    selectedUploadKeysRef.current.clear();
-    go("/create/media");
-    void importMediaFiles(files,{replaceSelection:true});
-  }
-
   useEffect(()=>{
     const read=()=>{
       const hashRoute=window.location.hash.replace(/^#/,"");
@@ -2931,7 +2797,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){
-    if(kind==="create"&&FLAGS.createFlow&&DESKTOP_MODE){beginCreateFlow("post");return;}
+    if(kind==="create"){beginCreateFlow("post");return;}
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
   }
@@ -3589,7 +3455,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(createPublishLockRef.current)return;
     createPublishLockRef.current=true;
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
-    const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
+    let selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
     if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
@@ -3607,7 +3473,21 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     setCreateErrors({});
     setCreateSaveBusy(true);
+    setCreateUploadStarted(true);
+    setMediaUploadProgress(current=>({...current,...Object.fromEntries(selected.map(item=>{const key=item.localDraftId||item.id;return [key,{...(current[key]||{}),name:item.name||"Media item",mediaId:key,stage:"queued",percent:0,originalBytes:Number(item.bytesOriginal)||0}];}))}));
+    if(selected.some(item=>item.status==="local"||item.status==="failed"||!item.mediaId)){
+      const controller=new AbortController();
+      createUploadControllerRef.current=controller;
+      const uploaded=await uploadStagedMedia(selected,controller.signal);
+      createUploadControllerRef.current=null;
+      if(!uploaded){
+        setCreateUploadStarted(false);setCreateSaveBusy(false);createPublishLockRef.current=false;return;
+      }
+      selected=uploaded;
+    }
+    setCreateUploadStarted(false);
     const media=selected[0]||editingPostMedia||null;
+
     if(createDraft.format==="story"){
       const storyMedia=selected.length?selected:[media].filter(Boolean);
       try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
@@ -3618,7 +3498,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(addStoryToMood){const ids=storyMedia.map(item=>item.id);setMoodMediaIds(rows=>Array.from(new Set([...rows,...ids])));const boardId=moodBoards[0]?.id;if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:Array.from(new Set([...(rows[boardId]||[]),...ids]))}));}
       const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,...storyItems]:[...userStories,...storyItems];
       if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
-      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
+      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);setCreateUploadStarted(false);setMediaUploadProgress({});createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
     }
     const now=Date.now();
     const idempotencyKey=String(editingPostId||createDraft.id);
@@ -3656,7 +3536,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         mediaHeight:media.height,
         mediaDuration:media.duration||0,
         durationSec:media.duration||0,
-        fit:cropFill?"cover":"contain"
+        fit:"contain"
       }:media?{
         mediaUrl:media.url,
         mediaType:media.type,
@@ -3700,7 +3580,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
       notify("Your post is now on Home and your profile.");
     }
-    setSelectedMedia([]);setEditingPostMedia(null);setCreateDraft(createEmptyDraft());setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSelectedMedia([]);setEditingPostMedia(null);setCreateDraft(createEmptyDraft());setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);setCreateUploadStarted(false);setMediaUploadProgress({});
     setSheet(null);
     createPublishLockRef.current=false;
     clearCreateDraft(storageAccountId).catch(()=>{});
@@ -4018,37 +3898,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
     function Sheet(){if(!sheet)return null;const p=sheet.post||{};let title=sheet.title||"Details",body=null;
-    if(sheet.kind==="create"){
-      title="Create new post";
-      if(FLAGS.createFlow && DESKTOP_MODE){
-        title="Create";
-        body=createDraft.step==="details"?Create():<CreateStudioSteps step={createDraft.step==="format"?"format":createDraft.step==="edit"?"edit":"select"} draft={{...createDraft,dialogMode:true}} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onRetryUpload={retryMediaUpload} onSaveDraft={()=>saveCreateDraft(storageAccountId,createDraft).then(()=>notify("Draft saved.")).catch(error=>notify(error.message||"Draft could not be saved."))} onClose={requestCloseSheet} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
-      } else if(DESKTOP_MODE){
-        body=<div className="nd-create-dialog">
-          <div className="nd-create-dialog-modes">{["Post","Story","Reel"].map(item=><button type="button" key={item} className={(createType===(item==="Post"?"ordinary":item.toLowerCase()))?"is-active":""} onClick={()=>setCreateType(item==="Post"?"ordinary":item.toLowerCase())}>{item}</button>)}</div>
-          <div className={"nd-create-dropzone"+(multiSelect?" is-dragging":"")} onDragOver={event=>{event.preventDefault();event.currentTarget.classList.add("is-dragging");}} onDragLeave={event=>event.currentTarget.classList.remove("is-dragging")} onDrop={event=>{event.preventDefault();event.currentTarget.classList.remove("is-dragging");importMedia({target:{files:event.dataTransfer.files,value:""}});}}>
-            <span className="nd-create-drop-icons"><Icon name="image" size={34}/><Icon name="play" size={30}/></span>
-            <strong>Drag photos and videos here</strong>
-            <p>Choose up to 10 items. Videos must be 90 seconds or shorter.</p>
-            {selectedMedia.length?<div className="nd-create-selected-strip" aria-label="Selected media, drag to reorder">
-              {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <div className="nd-create-selected-item" key={id} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;setSelectedMedia(rows=>{const next=[...rows],value=next.splice(from,1)[0];next.splice(index,0,value);return next;});}}>
-                {item?.thumb?<img src={item.thumb} alt={item.name||"Selected media"}/>:<span>{item?.name||"Media"}</span>}
-                <small>{index+1}</small>
-                <div><button type="button" aria-label={"Move item "+(index+1)+" earlier"} disabled={index===0} onClick={()=>setSelectedMedia(rows=>{const next=[...rows];[next[index-1],next[index]]=[next[index],next[index-1]];return next;})}><Icon name="arrowLeft" size={14}/></button><button type="button" aria-label={"Remove item "+(index+1)} onClick={()=>setSelectedMedia(rows=>rows.filter(value=>value!==id))}><Icon name="close" size={14}/></button></div>
-              </div>;})}
-            </div>:null}
-            <button type="button" onClick={()=>document.getElementById("nd-create-desktop-file")?.click()}>Select from computer</button>
-            <input id="nd-create-desktop-file" hidden type="file" multiple accept="image/*,video/*" onChange={importMedia}/>
-          </div>
-          {Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}
-          <div className="nd-create-dialog-footer"><span>{selectedMedia.length} selected</span><Button disabled={!selectedMedia.length||(createType==="reel"&&(selectedMedia.length!==1||!String(mediaItems.find(item=>item.id===selectedMedia[0])?.type||"").startsWith("video/")))} onClick={()=>{setSheet({kind:"create-details",title:"Post details"});}}>Next</Button></div>
-        </div>;
-      }else{
-        body=FLAGS.createFlow?<div className="nd-create-menu">{[["Post","post","image"],["Reel","reel","reels"],["Story","story","image"]].map(([label,format,icon])=><button type="button" key={format} onClick={()=>beginCreateFlow(format)}><span><Icon name={icon} size={18}/></span><strong>{label}</strong><b>›</b></button>)}</div>:<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
-      }
-    }
-    else if(sheet.kind==="create-details"){title="Create new post";body=Create();}
-    else if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} replyTag={sheet.replyTag||""} onNotify={notify} onAdd={text=>{const taggedText=sheet.replyTag?"Reply to prompt: "+sheet.replyTag+" — "+text:text;setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text:taggedText,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
+        if(sheet.kind==="comments"){title="Comments";body=<CommentSheet comments={comments} initials={initials} replyTag={sheet.replyTag||""} onNotify={notify} onAdd={text=>{const taggedText=sheet.replyTag?"Reply to prompt: "+sheet.replyTag+" — "+text:text;setComments(v=>[...v,{id:Date.now(),handle:username,initials,tone:"forest",time:"Now",text:taggedText,likes:0,author:true,replies:[]}]);notify("Comment added locally.");}}/>;}
     else if(sheet.kind==="share"){
       title="Share";
       const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
@@ -4065,7 +3915,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Nodemia AI is thinking</span><i/><i/><i/></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Nodemia AI is thinking</span><i/><i/><i/></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>beginCreateFlow("post")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
@@ -4087,7 +3937,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="catalogue"){title="Product catalogue";body=productItems.filter(item=>item.status==="Published").map(item=><button className="nd-collection-row" key={item.id} onClick={()=>{setSheet(null);askPost({id:item.id,type:"product",account:profileName,title:item.title,description:item.description,price:item.price});}}>{item.title}<span><Money value={item.price}/></span></button>);if(!productItems.some(item=>item.status==="Published"))body=<Empty title="No published products yet" text="Publish a product from Business Studio to show it here."/>;}
     else if(sheet.kind==="custom-request"){title="Custom product request";body=<><Callout warning>Concept only — not confirmed by the seller. This design is not an order.</Callout><Field label="Size" value={customSize} onChange={setCustomSize}/><Field label="Quantity" value={customQuantity} onChange={setCustomQuantity}/><Field label="Graphic text" value={customGraphic} onChange={setCustomGraphic}/><div className="nd-setting-row"><b>Colour</b><span>Black</span></div><div className="nd-setting-row"><b>Graphic placement</b><span>Front centre</span></div><Card><b>Quotation preview</b><p>Black hoodie · {customSize} · Qty {customQuantity} · Gold graphic “{customGraphic}”</p><strong>Estimated: 38,000 RWF · 5–7 working days</strong><small>Delivery quoted separately by seller.</small></Card><div className="nd-inline-actions"><Button onClick={()=>{setSheet(null);notify("Custom concept shared with seller for review.");}}>Send concept</Button><Button variant="outline" onClick={()=>setSheet(null)}>Cancel</Button></div></>;}
     else if(sheet.kind==="crop-photo"){title=cropData?.kind==="profile"?"Crop profile photo":"Crop cover photo";body=cropData?<CropEditor crop={cropData} onChange={setCropData} onSave={saveCroppedPhoto} onCancel={()=>{setSheet(null);setCropData(null);}}/>:null;}
-    else if(sheet.kind==="media-albums"){title="Choose album";body=["Recents","Photos","Videos","Favourites"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{setMediaAlbum(x);setSheet(null);}}>{x}</button> );}
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
@@ -4214,7 +4063,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page nd-reels-page">
       <header className="nd-reels-top">
         <div className="nd-reels-heading"><h1>Reels</h1><span>Discover · Create · Share</span></div>
-        <button type="button" onClick={()=>go("/create/media")} aria-label="Create a reel"><Icon name="plus"/></button>
+        <button type="button" onClick={()=>beginCreateFlow("reel")} aria-label="Create a reel"><Icon name="plus"/></button>
       </header>
       {activeReel?<section className="nd-reels-layout">
         <div className="nd-reel-stage">
@@ -4234,7 +4083,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {activeReel.audio?<a className="nd-reel-audio-label" href={"#/audio/"+encodeURIComponent(activeReel.audio.id||activeReel.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/>{activeReel.audio.title||"Original audio"} · {activeReel.audio.artist||activeReel.account||username}</a>:null}
           {activeReel?.kind==="product"?<button type="button" className="nd-reel-shop" onClick={()=>askPost(activeReel)} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>:null}
         </div>
-      </section>:<Empty title="No Reels yet" text="Create a reel to see it here." action="Create reel" onAction={()=>go("/create/media")}/>}
+      </section>:<Empty title="No Reels yet" text="Create a reel to see it here." action="Create reel" onAction={()=>beginCreateFlow("reel")}/>}
     </div>;
   }
   function Messages({listOnly=false}={}){
@@ -4574,7 +4423,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function Ai(){return <div className="nd-page"><Header title="nodemia AI" subtitle="Your feed and profile, under your control." onMenu={()=>openSheet("menu")} onNew={()=>setAiPrompt("")} onMore={()=>openSheet("menu")}/><div className="nd-ai-greeting"><span>✦</span><h2>Hey {profileName.split(" ")[0]||"there"}.</h2><p>What would you like to shape today?</p></div><form className="nd-ai-ask" onSubmit={e=>{e.preventDefault();if(aiPrompt.trim())openSheet("approval",{title:"AI proposal",action:"feed",before:"Current feed mix",after:aiPrompt,risk:"This changes your mock feed preference only."});}}><AIInput value={aiPrompt} onChange={setAiPrompt}/><button type="button" aria-label="Dictate AI prompt" onClick={()=>notify("Voice input is available in the AI assistant composer.")}><Icon name="mic"/></button><button type="submit" aria-label="Submit AI prompt"><Icon name="arrow-up"/></button></form><div className="nd-suggestion-chips">{["Show only football","Music this week","Local businesses near me","Customize my profile","Draft a post","Why this post?"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Title title="Saved feeds" action="+ New" onAction={()=>openSheet("new-feed")}/>{feedModes.map((x,i)=><div className="nd-feed-row" key={x}><button onClick={()=>{setActiveFeed(x);go("/home");}}>{activeFeed===x?"●":"○"}</button><b>{x}</b><Toggle checked={i!==3} onChange={()=>notify("Feed toggled locally.")}/><button onClick={()=>setAiPrompt("Edit "+x)}>Edit</button><button onClick={()=>setFeedModes(v=>v.filter(y=>y!==x))}>×</button></div>)}<Title title="Feed tuner"/><Callout>Excluded topics</Callout><div className="nd-choice-chips">{aiExcluded.map(x=><Chip key={x} onClick={()=>setAiExcluded(v=>v.filter(y=>y!==x))}>{x} ×</Chip>)}<Chip onClick={()=>setAiExcluded(v=>[...v,"Celebrity news"])}>+ Add</Chip></div><div className="nd-range-label"><span>Following</span><b>{discovery}% Discovery</b></div><input className="nd-range" type="range" min="0" max="100" value={discovery} onChange={e=>setDiscovery(Number(e.target.value))}/><div className="nd-choice-chips">{["Reels","Photos","Text","Products"].map(x=><Chip key={x} active={aiFormats.includes(x)} onClick={()=>setAiFormats(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Card><b>AI proposal</b><p>Your feed is currently balanced toward followed accounts with additional discovery.</p><div className="nd-inline-actions"><Button onClick={()=>{go("/home");notify("Feed settings applied in mock mode.")}}>Apply</Button><Button variant="outline" onClick={()=>setDiscovery(70)}>Adjust</Button><Button variant="ghost" onClick={()=>setDiscovery(50)}>Undo</Button></div></Card></div>;}
 
   function Create(){
-    if(route==="/create"){go("/create/media");return null;}
+    if(route==="/create"){go("/home");return null;}
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
     const taggedIds=new Set(createTags.map(item=>item.handle||item.id));
@@ -4585,6 +4434,49 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
+    const mediaUploadProgressView=()=>{
+      const rows=selectedMedia.map(id=>mediaItems.find(item=>String(item.id)===String(id))).filter(Boolean);
+      const formatBytes=value=>{const bytes=Math.max(0,Number(value)||0);return bytes>=1048576?(bytes/1048576).toFixed(1)+" MB":bytes>=1024?(bytes/1024).toFixed(0)+" KB":bytes+" B";};
+      const visible=rows.map(item=>({item,row:mediaUploadProgress[item.localDraftId||item.id]})).filter(entry=>entry.row);
+      if(!visible.length&&!mediaFileErrors.length)return null;
+      return <section className="nd-create-upload-list" aria-live="polite">
+        <div className="nd-create-upload-list-heading"><b>Upload progress</b>{createSaveBusy?<button type="button" onClick={()=>createUploadControllerRef.current?.abort()}>Cancel upload</button>:null}</div>
+        {visible.map(({item,row})=>{
+          const stage=row.stage==="queued"?"Queued":row.stage==="compressing"?"Compressing":row.stage==="uploading"?(String(row.message||"").toLowerCase().includes("reserving")?"Reserving storage":"Uploading"):row.stage==="done"?"Done":row.stage==="cancelled"?"Cancelled":"Failed";
+          return <article className={"nd-create-upload-row is-"+row.stage} key={item.localDraftId||item.id}>
+            <div className="nd-create-upload-row-top"><strong>{row.name||item.name||"Media item"}</strong><span>{stage}</span></div>
+            <div className="nd-create-upload-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.max(0,Math.min(100,Number(row.percent)||0))}><i style={{width:Math.max(0,Math.min(100,Number(row.percent)||0))+"%"}}/></div>
+            <div className="nd-create-upload-row-meta"><span>{formatBytes(row.originalBytes)}{row.compressedBytes!=null?" → "+formatBytes(row.compressedBytes):""}</span><span>Ref {row.requestId||"—"}</span></div>
+            {row.message?<small>{row.message}</small>:null}
+            {row.error?<small className="nd-field-error">{row.error}</small>:null}
+            {row.stage==="error"||row.stage==="cancelled"?<button type="button" onClick={()=>retryMediaUpload(row.mediaId||item.localDraftId||item.id)} disabled={createSaveBusy}>Retry this file</button>:null}
+          </article>;
+        })}
+        {mediaFileErrors.filter(error=>!error.mediaId||!mediaUploadProgress[error.mediaId]).map(error=><article className="nd-create-upload-row is-error" key={error.id}><div className="nd-create-upload-row-top"><strong>{error.name||"Media item"}</strong><span>Failed</span></div><small className="nd-field-error">{error.message}</small>{error.requestId?<small>Ref {error.requestId}</small>:null}{error.mediaId?<button type="button" onClick={()=>retryMediaUpload(error.mediaId)} disabled={createSaveBusy}>Retry this file</button>:null}</article>)}
+      </section>;
+    };
+    const closeCreate=()=>{
+      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length||createOptions.scheduleAt);
+      const discard=()=>{
+        createUploadControllerRef.current?.abort();
+        for(const item of mediaItems.filter(row=>row.status==="local"||String(row.id||"").startsWith("local-draft-"))){
+          if(item.url?.startsWith("blob:"))URL.revokeObjectURL(item.url);
+          if(item.thumb?.startsWith("blob:")&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
+          const localId=item.localDraftId||item.id;
+          deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
+          deleteCreateDraftBlob(storageAccountId,localId+":poster").catch(()=>{});
+        }
+        setMediaItems(rows=>rows.filter(item=>item.status!=="local"&&!String(item.id||"").startsWith("local-draft-")));
+        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});
+        setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");
+        setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});setCreateUploadStarted(false);
+        setCreateSaveBusy(false);setEditingDraftId("");setEditingPostId("");setEditingPostMedia(null);selectedUploadKeysRef.current.clear();
+        setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});
+        createPublishLockRef.current=false;createPendingStartRef.current=null;setSheet(null);go("/home");
+      };
+      if(!dirty){discard();return;}
+      openSheet("ui-dialog",{title:"Discard post?",message:"Your selected files, edits and post settings will be discarded.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:discard}]});
+    };
     if(createDraft.format==="story"){
       const saveStoryDraft=()=>{
         const draft={id:editingDraftId||createDraft.id,type:"ordinary",format:"story",items:createDraft.items||[],mediaIds:selectedMedia,details:{kind:"ordinary",audience:createAudience,allowReplies:createOptions.commentsOn!==false},updatedAt:Date.now()};
@@ -4594,19 +4486,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         notify("Draft saved.");
       };
       return <div className="nd-page nd-create-details-page nd-story-create-details" data-create-format={createDraft.format}>
-        <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")}/>
+        <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")} onAction={closeCreate} action="Close"/>
+        {previewMedia.length?<section className="nd-create-settings-preview" aria-label="Selected story media"><div><b>Selected media</b><small>{previewMedia.length} item{previewMedia.length===1?"":"s"}</small></div><div className="nd-create-settings-preview-strip">{previewMedia.map((item,index)=><div key={item.id||index}>{String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb||undefined} muted playsInline preload="none"/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}</div>)}</div></section>:null}
+        {mediaUploadProgressView()}
+        {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-compression-note">Video transcoding is not enabled in this browser. Export to 720p–1080p on your device before selecting for a smaller upload; original videos are limited to 50 MB.</p>:null}
         <section className="nd-story-details-options">
           <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
           <div className="nd-setting-row"><div><b>Allow replies</b><small>Let people reply to your story.</small></div><Toggle checked={createOptions.commentsOn!==false} onChange={value=>setCreateOptions(current=>({...current,commentsOn:value}))}/></div>
         </section>
-        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy} onClick={()=>void publishMock()}>{createSaveBusy?"Saving…":"Add to story"}</Button></div>
+        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy||!selectedMedia.length} onClick={()=>void publishMock()}>{createSaveBusy?"Uploading…":"Upload story"}</Button></div>
       </div>;
     }
-    const closeCreate=()=>{
-      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt);
-      if(!dirty){go("/home");return;}
-      openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});go("/home");}}]});
-    };
+
     const toggleTagged=contact=>{
       const key=contact.handle||contact.id;
       setCreateTags(rows=>rows.some(item=>(item.handle||item.id)===key)?rows.filter(item=>(item.handle||item.id)!==key):rows.length>=20?rows:[...rows,contact]);
@@ -4652,17 +4543,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(FLAGS.createFlow&&["/create/media","/create/format","/create/edit"].includes(route))return <CreateStudioSteps step={route==="/create/media"?"select":route==="/create/format"?"format":"edit"} draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onRetryUpload={retryMediaUpload} onSaveDraft={saveDraft} onClose={closeCreate} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
-    if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length||selectedMedia.some(id=>{const item=mediaItems.find(media=>media.id===id);return !item||!["ready","uploaded"].includes(item.status);})}>Next ({selectedMedia.length})</button></header>
-      <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
-      <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
-      {mediaFileErrors.length?<div className="nd-picker-file-errors" role="status">{mediaFileErrors.map(item=><div key={item.id}>{item.name?<strong>{item.name}</strong>:null}<span>{item.message}</span>{item.mediaId?<button type="button" onClick={()=>retryMediaUpload(item.mediaId)}>Retry upload</button>:null}</div>)}</div>:null}
-      <input id="nd-gallery-picker" hidden type="file" accept="image/*,video/*" multiple onChange={importMedia}/><input id="nd-camera-picker" hidden type="file" accept="image/*" capture="environment" onChange={importMedia}/>
-      <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
-      <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
-    </div>;
+    if(route==="/create/edit")return <CreateStudioSteps draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} onSaveDraft={saveDraft} onClose={closeCreate} onNext={changeCreateFlowStep} onRemoveMedia={removeStagedMedia} ownerId={storageAccountId} flags={{...FLAGS,audio:false}} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
+    if(route==="/create/media"||route==="/create/format"||route==="/create"){go("/home");return null;}
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
-      <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={createDraft.dialogMode?()=>changeCreateFlowStep("edit"):sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
+      <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")} onAction={closeCreate} action="Close"/>
+      {previewMedia.length?<section className="nd-create-settings-preview" aria-label="Selected media preview"><div><b>Selected media</b><small>{previewMedia.length} item{previewMedia.length===1?"":"s"}</small></div><div className="nd-create-settings-preview-strip">{previewMedia.map((item,index)=><div key={item.id||index}>{String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb||undefined} muted playsInline/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}</div>)}</div></section>:null}
+      {mediaUploadProgressView()}
+      {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-compression-note">Video transcoding is not enabled in this browser. Export to 720p–1080p on your device before selecting for a smaller upload; original videos are limited to 50 MB.</p>:null}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
       {FLAGS.aiAgent&&createAiSuggestion?.confidence>=0.7&&!createAiSuggestionDismissed?<div className="nd-create-ai-suggestion" role="status"><span>nodemia AI suggests: {({ordinary:"Just sharing",hotel:"Stay",education:"Course"}[createAiSuggestion.kind]||createAiSuggestion.kind)}</span><small>{createAiSuggestion.reason}</small><div><button type="button" onClick={()=>{const kind=createAiSuggestion.kind;if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){openSheet("accounts",{returnToCreate:true});return;}setCreateType(kind);setCreateAiSuggestionDismissed(true);}}>Accept</button><button type="button" onClick={()=>setCreateAiSuggestionDismissed(true)}>Dismiss</button></div></div>:null}
       <div className="nd-create-layout">
@@ -4691,7 +4578,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
           <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>publishMock()} disabled={createSaveBusy}>{createSaveBusy?"Saving…":createOptions.scheduleAt?"Schedule":createDraft.format==="reel"?"Share reel":createDraft.format==="story"?"Add to story":"Share"}</Button></div>
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft} disabled={createSaveBusy}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{createSaveBusy?"Uploading…":createDraft.format==="story"?"Upload story":"Upload"}</Button></div>
           <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <aside className="nd-create-preview">
@@ -5112,9 +4999,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       {bookings.map(item=><Card key={item.id}><div className="nd-row-between"><b>{item.title}</b><span className="nd-status">{item.status}</span></div><p>{item.account}</p><p>{item.checkIn} — {item.checkOut} · {item.guests} guests</p></Card>)}
       {!bookings.length?<Empty title="No bookings yet" text="Booking requests will appear here."/>:null}
     </div>;
-    if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Your saved content drafts." onAction={()=>go("/create/media")} action="+ Create"/>
+    if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Your saved content drafts." onAction={()=>beginCreateFlow("post")} action="+ Create"/>
       {postDrafts.map(draft=><Card key={draft.id}><span className="nd-status">Draft</span><h3>{draft.title||draft.caption||"Untitled draft"}</h3><p>{draft.caption||"No caption added."}</p><Button variant="soft" onClick={()=>go("/create/details")}>Continue editing</Button></Card>)}
-      {!postDrafts.length?<Empty title="No content drafts" text="Save a post draft and it will appear here." action="Create post" onAction={()=>go("/create/media")}/>:null}
+      {!postDrafts.length?<Empty title="No content drafts" text="Save a post draft and it will appear here." action="Create post" onAction={()=>beginCreateFlow("post")}/>:null}
     </div>;
     if(sub==="analytics")return <div className="nd-page"><Header title="Analytics" subtitle="Account activity totals. Detailed traffic analytics are not connected yet."/>
       <div className="nd-stat-grid">{[["Published posts",publishedPosts.length],["Reels",publishedPosts.filter(post=>post.format==="reel").length],["Products",publishedProducts.length],["Orders",orders.length],["Bookings",bookings.length]].map(([label,value])=><Card key={label}><small>{label}</small><b>{value}</b></Card>)}</div>
@@ -5664,6 +5551,7 @@ function PublicSite({handle:publicHandle,onChat}){
     if(referenceScreen)return <ReferenceExperience
       route={routePath}
       onNavigate={go}
+      onStartCreate={beginCreateFlow}
       onOpenAI={openAssistant}
       onNotify={notify}
       onOpenSheet={ui.openSheet}
