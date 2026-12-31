@@ -181,11 +181,11 @@ export async function POST(request) {
 export async function GET(request) {
   const requestId = safeText(request.headers.get("x-request-id"), 80) || randomUUID();
   try {
-    const { client } = await requireUser(request, "media.health", 10, 60);
+    const { client, user } = await requireUser(request, "media.health", 10, 60);
     const [bucketResult, rpcResult] = await Promise.all([
       client.storage.getBucket("nodemia-media"),
       client.rpc("reserve_media", {
-        p_owner_id: "00000000-0000-4000-8000-000000000001",
+        p_owner_id: user.id,
         p_id: "health-check",
         p_kind: "__health_check__",
         p_mime: "application/octet-stream",
