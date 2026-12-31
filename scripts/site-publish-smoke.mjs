@@ -31,7 +31,7 @@ const checks = [
   ["HTML includes SEO and structured metadata", renderer.includes("canonical") && renderer.includes("og:title") && renderer.includes("application/ld+json") && renderer.includes("noindex,nofollow")],
   ["public HTML has ETag and security headers", server.includes('"etag"') && server.includes('"x-content-type-options"') && server.includes('"referrer-policy"') && server.includes('"content-security-policy"') && server.includes("stale-while-revalidate=300")],
   ["host router rewrites before SPA routes", proxy.includes("NextResponse.rewrite") && proxy.includes("/api/sites/hosted")],
-  ["UI is feature-flagged and server-backed", app.includes("if(FLAGS.publishSite)") && app.includes("/api/sites/state") && app.includes("siteState?.preflight") && app.includes("Publish to Web")
+  ["UI is feature-flagged and server-backed", app.includes("if(FLAGS.publishSite)") && app.includes("/api/sites/state") && app.includes("siteState?.preflight") && app.includes("Publish to Web")]
 ];
 for (const [name,passed] of checks) { assert.equal(passed,true,name); process.stdout.write("PASS "+name+"\n"); }
 process.stdout.write("Website publishing contract smoke passed: "+checks.length+" checks.\n");
