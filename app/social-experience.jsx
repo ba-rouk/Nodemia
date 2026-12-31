@@ -4389,6 +4389,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
+    const mediaUploadProgressView=()=>{
+      const rows=selectedMedia.map(id=>mediaItems.find(item=>String(item.id)===String(id))).filter(Boolean);
+      const formatBytes=value=>{const bytes=Math.max(0,Number(value)||0);return bytes>=1048576?(bytes/1048576).toFixed(1)+" MB":bytes>=1024?(bytes/1024).toFixed(0)+" KB":bytes+" B";};
+      const visible=rows.map(item=>({item,row:mediaUploadProgress[item.localDraftId||item.id]})).filter(entry=>entry.row);
+      if(!visible.length&&!mediaFileErrors.length)return null;
+      return <section className="nd-create-upload-list" aria-live="polite">
+        <div className="nd-create-upload-list-heading"><b>Upload progress</b>{createSaveBusy?<button type="button" onClick={()=>createUploadControllerRef.current?.abort()}>Cancel upload</button>:null}</div>
+        {visible.map(({item,row})=>{
+          const stage=row.stage==="compressing"?"Compressing":row.stage==="uploading"?(String(row.message||"").toLowerCase().includes("reserving")?"Reserving storage":"Uploading"):row.stage==="done"?"Done":row.stage==="cancelled"?"Cancelled":"Failed";
+          return <article className={"nd-create-upload-row is-"+row.stage} key={item.localDraftId||item.id}>
+            <div className="nd-create-upload-row-top"><strong>{row.name||item.name||"Media item"}</strong><span>{stage}</span></div>
+            <div className="nd-create-upload-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.max(0,Math.min(100,Number(row.percent)||0))}><i style={{width:Math.max(0,Math.min(100,Number(row.percent)||0))+"%"}}/></div>
+            <div className="nd-create-upload-row-meta"><span>{formatBytes(row.originalBytes)}{row.compressedBytes!=null?" → "+formatBytes(row.compressedBytes):""}</span><span>Ref {row.requestId||"—"}</span></div>
+            {row.message?<small>{row.message}</small>:null}
+            {row.error?<small className="nd-field-error">{row.error}</small>:null}
+            {row.stage==="error"||row.stage==="cancelled"?<button type="button" onClick={()=>retryMediaUpload(row.mediaId||item.localDraftId||item.id)} disabled={createSaveBusy}>Retry this file</button>:null}
+          </article>;
+        })}
+        {mediaFileErrors.map(error=><article className="nd-create-upload-row is-error" key={error.id}><div className="nd-create-upload-row-top"><strong>{error.name||"Media item"}</strong><span>Failed</span></div><small className="nd-field-error">{error.message}</small>{error.requestId?<small>Ref {error.requestId}</small>:null}{error.mediaId?<button type="button" onClick={()=>retryMediaUpload(error.mediaId)} disabled={createSaveBusy}>Retry this file</button>:null}</article>)}
+      </section>;
+    };
     if(createDraft.format==="story"){
       const saveStoryDraft=()=>{
         const draft={id:editingDraftId||createDraft.id,type:"ordinary",format:"story",items:createDraft.items||[],mediaIds:selectedMedia,details:{kind:"ordinary",audience:createAudience,allowReplies:createOptions.commentsOn!==false},updatedAt:Date.now()};
@@ -4398,18 +4419,38 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         notify("Draft saved.");
       };
       return <div className="nd-page nd-create-details-page nd-story-create-details" data-create-format={createDraft.format}>
-        <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")}/>
+        <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")} onAction={closeCreate} action="Close"/>
+        {previewMedia.length?<section className="nd-create-settings-preview" aria-label="Selected story media"><div><b>Selected media</b><small>{previewMedia.length} item{previewMedia.length===1?"":"s"}</small></div><div className="nd-create-settings-preview-strip">{previewMedia.map((item,index)=><div key={item.id||index}>{String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb||undefined} muted playsInline/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}</div>)}</div></section>:null}
+        {mediaUploadProgressView()}
+        {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-compression-note">Video transcoding is not enabled in this browser. The original video will upload as selected; maximum size is 50 MB per video.</p>:null}
         <section className="nd-story-details-options">
           <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
           <div className="nd-setting-row"><div><b>Allow replies</b><small>Let people reply to your story.</small></div><Toggle checked={createOptions.commentsOn!==false} onChange={value=>setCreateOptions(current=>({...current,commentsOn:value}))}/></div>
         </section>
-        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy} onClick={()=>void publishMock()}>{createSaveBusy?"Saving…":"Add to story"}</Button></div>
+        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy||!selectedMedia.length} onClick={()=>void publishMock()}>{createSaveBusy?"Uploading…":"Upload story"}</Button></div>
       </div>;
     }
     const closeCreate=()=>{
-      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt);
-      if(!dirty){go("/home");return;}
-      openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});go("/home");}}]});
+      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length||createOptions.scheduleAt);
+      const discard=()=>{
+        createUploadControllerRef.current?.abort();
+        for(const item of mediaItems.filter(row=>row.status==="local"||row.localDraftId)){
+          if(item.url?.startsWith("blob:"))URL.revokeObjectURL(item.url);
+          if(item.thumb?.startsWith("blob:")&&item.thumb!==item.url)URL.revokeObjectURL(item.thumb);
+          const localId=item.localDraftId||item.id;
+          deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
+          deleteCreateDraftBlob(storageAccountId,localId+":poster").catch(()=>{});
+        }
+        setMediaItems(rows=>rows.filter(item=>item.status!=="local"&&!item.localDraftId));
+        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});
+        setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");
+        setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});setCreateUploadStarted(false);
+        setCreateSaveBusy(false);setEditingDraftId("");setEditingPostId("");setEditingPostMedia(null);
+        setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});
+        createPublishLockRef.current=false;createPendingStartRef.current=null;setSheet(null);go("/home");
+      };
+      if(!dirty){discard();return;}
+      openSheet("ui-dialog",{title:"Discard post?",message:"Your selected files, edits and post settings will be discarded.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:discard}]});
     };
     const toggleTagged=contact=>{
       const key=contact.handle||contact.id;
@@ -4460,6 +4501,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(route==="/create/media"||route==="/create/format"||route==="/create"){go("/home");return null;}
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
       <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")} onAction={closeCreate} action="Close"/>
+      {previewMedia.length?<section className="nd-create-settings-preview" aria-label="Selected media preview"><div><b>Selected media</b><small>{previewMedia.length} item{previewMedia.length===1?"":"s"}</small></div><div className="nd-create-settings-preview-strip">{previewMedia.map((item,index)=><div key={item.id||index}>{String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb||undefined} muted playsInline/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}</div>)}</div></section>:null}
+      {mediaUploadProgressView()}
+      {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-compression-note">Video transcoding is not enabled in this browser. The original video will upload as selected; maximum size is 50 MB per video.</p>:null}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
       {FLAGS.aiAgent&&createAiSuggestion?.confidence>=0.7&&!createAiSuggestionDismissed?<div className="nd-create-ai-suggestion" role="status"><span>nodemia AI suggests: {({ordinary:"Just sharing",hotel:"Stay",education:"Course"}[createAiSuggestion.kind]||createAiSuggestion.kind)}</span><small>{createAiSuggestion.reason}</small><div><button type="button" onClick={()=>{const kind=createAiSuggestion.kind;if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){openSheet("accounts",{returnToCreate:true});return;}setCreateType(kind);setCreateAiSuggestionDismissed(true);}}>Accept</button><button type="button" onClick={()=>setCreateAiSuggestionDismissed(true)}>Dismiss</button></div></div>:null}
       <div className="nd-create-layout">
@@ -4488,7 +4532,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
           <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>publishMock()} disabled={createSaveBusy}>{createSaveBusy?"Saving…":createOptions.scheduleAt?"Schedule":createDraft.format==="reel"?"Share reel":createDraft.format==="story"?"Add to story":"Share"}</Button></div>
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft} disabled={createSaveBusy}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||!selectedMedia.length}>{createSaveBusy?"Uploading…":createDraft.format==="story"?"Upload story":"Upload"}</Button></div>
           <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <aside className="nd-create-preview">
