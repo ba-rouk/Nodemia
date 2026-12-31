@@ -100,7 +100,7 @@ try{
         storageBuckets: Object.keys(localStorage).filter(key=>key.startsWith('nodemia.social-store.v1:')).map(key=>({key,value:localStorage.getItem(key)?.slice(0,1400)})),
         feed: document.querySelector('.nd-home-feed-column')?.innerText.slice(0,1000) || ''
       }));
-      throw new Error('Shared product post did not appear: ' + JSON.stringify(state) + ' | ' + error.message);
+      throw new Error('Shared product post did not appear: ' + JSON.stringify(state) + ' | ' + error.message + ' | browser errors: ' + JSON.stringify(failures));
     }
     const id=await card.getAttribute('data-post-id');
     if(!(await card.locator('.nd-post-media-detail').isVisible())||await card.locator('.nd-product-details-below').count())throw new Error('Business post must show only title and price on media.');
