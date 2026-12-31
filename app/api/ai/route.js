@@ -218,40 +218,91 @@ export async function POST(request) {
       ...(previousMessages || []).reverse().map(item => ({ role: item.role, content: item.content })),
       { role: "user", content: message }
     ];
-    const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
-    if (!apiKey) throw new SiteError("Nodemia AI is not configured on this deployment.", 503);
+    let providerPayload = null;
+    let providerFailure = null;
+    try {
+      const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
+      const publishableKey = String(
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || ""
+      ).trim();
+      const authorization = String(request.headers.get("authorization") || "").trim();
+      if (!supabaseUrl || !publishableKey || !authorization) {
+        throw new SiteError("Nodemia AI provider connection is not configured.", 503);
+      }
 
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + apiKey,
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
-        instructions: SYSTEM_INSTRUCTIONS,
-        input: messages,
-        tools: AI_PROPOSAL_TOOLS,
-        tool_choice: "auto",
-        parallel_tool_calls: false,
-        max_output_tokens: 900,
-        store: false
-      }),
-      signal: AbortSignal.timeout(30000)
-    });
+      const functionUrl = new URL("/functions/v1/nodemia-ai", supabaseUrl).toString();
+      const edgeResponse = await fetch(functionUrl, {
+        method: "POST",
+        headers: {
+          Authorization: authorization,
+          apikey: publishableKey,
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({ provider: "gemini", messages }),
+        signal: AbortSignal.timeout(50000)
+      });
+      const edgePayload = await edgeResponse.json().catch(() => ({}));
+      if (!edgeResponse.ok) {
+        throw new SiteError("The connected Gemini/Groq provider could not complete this request.", 503);
+      }
+      const edgeReply = String(edgePayload?.reply || "").trim();
+      if (!edgeReply) throw new SiteError("The connected AI provider returned an empty response.", 502);
+      providerPayload = {
+        reply: edgeReply,
+        provider: String(edgePayload.provider || "gemini"),
+        model: String(edgePayload.model || "configured-model"),
+        usage: edgePayload.usage || {},
+        proposal: edgePayload.proposal || null
+      };
+    } catch (error) {
+      providerFailure = error;
+    }
 
-    if (!upstream.ok) throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
-    const providerPayload = await upstream.json().catch(() => null);
+    if (!providerPayload) {
+      const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
+      if (!apiKey) {
+        throw providerFailure instanceof SiteError
+          ? providerFailure
+          : new SiteError("Nodemia AI is temporarily unavailable. Check the Supabase Gemini/Groq connection and retry.", 503);
+      }
+      const fallbackResponse = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + apiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
+          instructions: SYSTEM_INSTRUCTIONS,
+          input: messages,
+          tools: AI_PROPOSAL_TOOLS,
+          tool_choice: "auto",
+          parallel_tool_calls: false,
+          max_output_tokens: 900,
+          store: false
+        }),
+        signal: AbortSignal.timeout(30000)
+      });
+      if (!fallbackResponse.ok) throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
+      providerPayload = await fallbackResponse.json().catch(() => null);
+      if (!providerPayload) throw new SiteError("Nodemia AI returned an invalid response. Try again.", 502);
+    }
+
     const toolCall = (Array.isArray(providerPayload?.output) ? providerPayload.output : [])
       .find(item => item?.type === "function_call" && AI_PROPOSAL_TOOLS.some(tool => tool.name === item.name));
-    const proposal = normalizeAiProposal(toolCall);
-    const reply = extractAiResponseText(providerPayload)
-      || (proposal ? "I prepared a proposal for you to review. Nothing has been changed." : "");
+    const proposal = providerPayload?.proposal || normalizeAiProposal(toolCall);
+    const reply = String(providerPayload?.reply || extractAiResponseText(providerPayload)
+      || (proposal ? "I prepared a proposal for you to review. Nothing has been changed." : "")).trim();
     if (!reply) throw new SiteError("Nodemia AI did not return a usable response. Try again.", 502);
 
     const usage = providerPayload?.usage || {};
-    const model = String(providerPayload?.model || process.env.OPENAI_MODEL || "gpt-6.3-astra").slice(0, 120);
+    const model = String(
+      providerPayload?.provider
+        ? providerPayload.provider + "/" + (providerPayload.model || "configured-model")
+        : providerPayload?.model || process.env.OPENAI_MODEL || "gpt-6.3-astra"
+    ).slice(0, 120);
     const inputTokens = Math.max(0, Number(usage.input_tokens) || 0);
     const outputTokens = Math.max(0, Number(usage.output_tokens) || 0);
     const assistantId = randomUUID();
