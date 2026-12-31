@@ -119,6 +119,213 @@ function groqReply(payload: any): string {
   return String(payload?.choices?.[0]?.message?.content || "").trim().slice(0, 8000);
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function adminRest(supabaseUrl: string, serviceKey: string, path: string, init: RequestInit = {}) {
+  const response = await fetch(supabaseUrl + "/rest/v1/" + path, {
+    ...init,
+    headers: {
+      apikey: serviceKey,
+      Authorization: "Bearer " + serviceKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = String(payload?.message || payload?.code || "database_error").slice(0, 180);
+    throw new Error("AI history storage HTTP " + response.status + " " + detail);
+  }
+  return payload;
+}
+
+async function directHistory(supabaseUrl: string, serviceKey: string, ownerId: string, conversationId = "") {
+  const params = new URLSearchParams({
+    owner_id: "eq." + ownerId,
+    select: "id,title,created_at,updated_at",
+    order: "updated_at.desc",
+    limit: "30",
+  });
+  const conversations = await adminRest(supabaseUrl, serviceKey, "ai_conversations?" + params.toString());
+  if (!conversationId) return { conversations: Array.isArray(conversations) ? conversations : [], messages: [] };
+  if (!UUID_PATTERN.test(conversationId)) throw new Error("Choose a valid conversation.");
+  const conversationParams = new URLSearchParams({
+    id: "eq." + conversationId,
+    owner_id: "eq." + ownerId,
+    select: "id,title,created_at,updated_at",
+    limit: "1",
+  });
+  const matches = await adminRest(supabaseUrl, serviceKey, "ai_conversations?" + conversationParams.toString());
+  const conversation = Array.isArray(matches) ? matches[0] : null;
+  if (!conversation) throw new Error("Conversation not found.");
+  const messageParams = new URLSearchParams({
+    conversation_id: "eq." + conversationId,
+    owner_id: "eq." + ownerId,
+    status: "eq.complete",
+    select: "id,role,content,status,proposal,created_at,reply_to_message_id",
+    order: "created_at.asc",
+    limit: "100",
+  });
+  const messages = await adminRest(supabaseUrl, serviceKey, "ai_messages?" + messageParams.toString());
+  return { conversations: Array.isArray(conversations) ? conversations : [], conversation, messages: Array.isArray(messages) ? messages : [] };
+}
+
+async function prepareDirectMessage(
+  supabaseUrl: string,
+  serviceKey: string,
+  ownerId: string,
+  message: string,
+  clientMessageId: string,
+  requestedConversationId: string
+) {
+  if (!UUID_PATTERN.test(clientMessageId)) throw new Error("A valid message id is required.");
+  if (requestedConversationId && !UUID_PATTERN.test(requestedConversationId)) throw new Error("Choose a valid conversation.");
+
+  const existingParams = new URLSearchParams({
+    owner_id: "eq." + ownerId,
+    client_message_id: "eq." + clientMessageId,
+    select: "id,conversation_id,content,status",
+    limit: "1",
+  });
+  const existingRows = await adminRest(supabaseUrl, serviceKey, "ai_messages?" + existingParams.toString());
+  let userMessage = Array.isArray(existingRows) ? existingRows[0] : null;
+  if (userMessage && userMessage.content !== message) throw new Error("A retry must use the original message text.");
+  if (userMessage && requestedConversationId && userMessage.conversation_id !== requestedConversationId) {
+    throw new Error("That message id already belongs to another conversation.");
+  }
+
+  let conversationId = String(userMessage?.conversation_id || requestedConversationId || "");
+  let conversation = null;
+  if (conversationId) {
+    const conversationParams = new URLSearchParams({
+      id: "eq." + conversationId,
+      owner_id: "eq." + ownerId,
+      select: "id,title",
+      limit: "1",
+    });
+    const rows = await adminRest(supabaseUrl, serviceKey, "ai_conversations?" + conversationParams.toString());
+    conversation = Array.isArray(rows) ? rows[0] : null;
+    if (!conversation) throw new Error("Conversation not found.");
+  } else {
+    conversationId = crypto.randomUUID();
+    const rows = await adminRest(supabaseUrl, serviceKey, "ai_conversations", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ id: conversationId, owner_id: ownerId, title: message.slice(0, 80) || "New chat" }),
+    });
+    conversation = Array.isArray(rows) ? rows[0] : null;
+    if (!conversation?.id) throw new Error("Could not create an AI conversation.");
+  }
+
+  if (!userMessage) {
+    try {
+      const rows = await adminRest(supabaseUrl, serviceKey, "ai_messages", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          id: crypto.randomUUID(),
+          conversation_id: conversationId,
+          owner_id: ownerId,
+          client_message_id: clientMessageId,
+          role: "user",
+          content: message,
+          status: "pending",
+          processing_until: new Date(Date.now() + 60000).toISOString(),
+        }),
+      });
+      userMessage = Array.isArray(rows) ? rows[0] : null;
+    } catch (error) {
+      const retryRows = await adminRest(supabaseUrl, serviceKey, "ai_messages?" + existingParams.toString());
+      userMessage = Array.isArray(retryRows) ? retryRows[0] : null;
+      if (!userMessage || userMessage.content !== message) throw error;
+    }
+  }
+  if (!userMessage?.id) throw new Error("Could not save your AI message.");
+  const replyParams = new URLSearchParams({
+    reply_to_message_id: "eq." + userMessage.id,
+    role: "eq.assistant",
+    select: "id,role,content,proposal,created_at",
+    limit: "1",
+  });
+  const replies = await adminRest(supabaseUrl, serviceKey, "ai_messages?" + replyParams.toString());
+  return {
+    conversationId,
+    userMessage: { id: userMessage.id },
+    existingReply: Array.isArray(replies) ? replies[0] || null : null,
+  };
+}
+
+async function persistDirectReply(
+  supabaseUrl: string,
+  serviceKey: string,
+  ownerId: string,
+  prepared: any,
+  clientMessageId: string,
+  result: any
+) {
+  const assistantId = crypto.randomUUID();
+  const proposal = result.proposalCall || null;
+  let assistantMessage: any;
+  try {
+    const rows = await adminRest(supabaseUrl, serviceKey, "ai_messages", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        id: assistantId,
+        conversation_id: prepared.conversationId,
+        owner_id: ownerId,
+        client_message_id: "reply:" + clientMessageId,
+        role: "assistant",
+        content: String(result.reply || "").slice(0, 8000),
+        status: "complete",
+        reply_to_message_id: prepared.userMessage.id,
+        proposal,
+        model: [result.provider, result.model].filter(Boolean).join(":").slice(0, 120),
+        input_tokens: Math.max(0, Number(result.usage?.input_tokens) || 0),
+        output_tokens: Math.max(0, Number(result.usage?.output_tokens) || 0),
+      }),
+    });
+    assistantMessage = Array.isArray(rows) ? rows[0] : null;
+  } catch (error) {
+    const replyParams = new URLSearchParams({
+      reply_to_message_id: "eq." + prepared.userMessage.id,
+      role: "eq.assistant",
+      select: "id,role,content,proposal,created_at",
+      limit: "1",
+    });
+    const rows = await adminRest(supabaseUrl, serviceKey, "ai_messages?" + replyParams.toString());
+    assistantMessage = Array.isArray(rows) ? rows[0] : null;
+    if (!assistantMessage) throw error;
+  }
+  if (!assistantMessage?.id) throw new Error("Could not save the AI reply.");
+
+  await Promise.all([
+    adminRest(supabaseUrl, serviceKey, "ai_messages?id=eq." + prepared.userMessage.id + "&owner_id=eq." + ownerId, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "complete", processing_until: null }),
+    }),
+    adminRest(supabaseUrl, serviceKey, "ai_conversations?id=eq." + prepared.conversationId + "&owner_id=eq." + ownerId, {
+      method: "PATCH",
+      body: JSON.stringify({ updated_at: new Date().toISOString() }),
+    }),
+  ]);
+
+  return {
+    conversationId: prepared.conversationId,
+    userMessage: prepared.userMessage,
+    assistantMessage: {
+      id: assistantMessage.id,
+      role: assistantMessage.role,
+      content: assistantMessage.content,
+      proposal: assistantMessage.proposal || null,
+      created_at: assistantMessage.created_at,
+    },
+    reply: assistantMessage.content,
+    proposal: assistantMessage.proposal || null,
+  };
+}
+
 async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 15000) {
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
