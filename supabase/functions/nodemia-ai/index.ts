@@ -2,8 +2,11 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "X-Request-Id",
+  "Access-Control-Max-Age": "86400",
+  "Vary": "Origin",
   "Content-Type": "application/json",
 };
 
@@ -94,11 +97,28 @@ function groqProposal(payload: any) {
   }
 }
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Cache-Control": "no-store" },
-  });
+function json(body: unknown, status = 200, requestId = "") {
+  const payload = body && typeof body === "object" && !Array.isArray(body)
+    ? { ...(body as Record<string, unknown>), ...(requestId ? { requestId } : {}) }
+    : body;
+  const headers = { ...corsHeaders, "Cache-Control": "no-store" };
+  if (requestId) headers["X-Request-Id"] = requestId;
+  return new Response(JSON.stringify(payload), { status, headers });
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw Object.assign(new Error("Provider request timed out."), { name: "TimeoutError" });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function messageText(value: any): string {
@@ -384,8 +404,8 @@ async function persistDirectReply(
   };
 }
 
-async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 15000) {
-  const response = await fetch(
+async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 8500) {
+  const response = await fetchWithTimeout(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
       method: "POST",
@@ -410,8 +430,8 @@ async function callGemini(apiKey: string, model: string, messages: any[], timeou
         toolConfig: { functionCallingConfig: { mode: "AUTO" } },
         generationConfig: { maxOutputTokens: 900, thinkingConfig: { thinkingLevel: "LOW" } },
       }),
-      signal: AbortSignal.timeout(timeoutMs),
     },
+    timeoutMs,
   );
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Gemini HTTP " + response.status + " " + String(payload?.error?.status || payload?.error?.code || "provider_error"));
@@ -422,8 +442,8 @@ async function callGemini(apiKey: string, model: string, messages: any[], timeou
   return { reply, proposalCall: proposalCallResult, provider: "gemini", model };
 }
 
-async function callGroq(apiKey: string, model: string, messages: any[], timeoutMs = 10000) {
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+async function callGroq(apiKey: string, model: string, messages: any[], timeoutMs = 8500) {
+  const response = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: "Bearer " + apiKey,
@@ -444,8 +464,7 @@ async function callGroq(apiKey: string, model: string, messages: any[], timeoutM
       temperature: 0.7,
       max_tokens: 900,
     }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  }, timeoutMs);
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Groq HTTP " + response.status + " " + String(payload?.error?.code || payload?.error?.type || "provider_error"));
   const proposalCallResult = groqProposal(payload);
@@ -512,34 +531,55 @@ async function checkGeminiProvider(apiKey: string, model: string) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Use POST for assistant messages." }, 405);
+  const requestId = String(req.headers.get("x-request-id") || crypto.randomUUID())
+    .replace(/[^a-zA-Z0-9._-]/g, "")
+    .slice(0, 80) || crypto.randomUUID();
+  const startedAt = Date.now();
+  let stage = "preflight";
+  const respond = (body: unknown, status = 200) => json(body, status, requestId);
+  const setStage = (next: string, details: Record<string, unknown> = {}) => {
+    stage = next;
+    console.info("[Nodemia AI] Stage:", { requestId, stage, elapsedMs: Date.now() - startedAt, ...details });
+  };
+  if (req.method === "OPTIONS") {
+    console.info("[Nodemia AI] CORS preflight:", { requestId });
+    return new Response("ok", { headers: { ...corsHeaders, "X-Request-Id": requestId } });
+  }
+  if (req.method !== "POST") return respond({ error: "Use POST for assistant messages.", code: "AI_METHOD_NOT_ALLOWED" }, 405);
 
+  console.info("[Nodemia AI] Request received:", { requestId, method: req.method });
   let requestBody: any = {};
   try {
+    setStage("authenticate");
     const authorization = req.headers.get("Authorization") || "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
-    if (!token) return json({ error: "Sign in before using Nodemia AI." }, 401);
+    if (!token) return respond({ error: "Sign in before using Nodemia AI.", code: "AI_SESSION_EXPIRED" }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const publicKey = req.headers.get("apikey")
       || Deno.env.get("SUPABASE_ANON_KEY")
       || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-    if (!supabaseUrl || !publicKey) return json({ error: "Supabase authentication is not configured." }, 500);
+    if (!supabaseUrl || !publicKey) return respond({ error: "Supabase authentication is not configured." }, 500);
 
     const authResponse = await fetch(supabaseUrl + "/auth/v1/user", {
       method: "GET",
       headers: { apikey: publicKey, Authorization: "Bearer " + token },
     });
-    if (!authResponse.ok) return json({ error: "Your session has expired. Sign in again." }, 401);
-    const user = await authResponse.json().catch(() => null);
-    if (!user?.id) return json({ error: "Your session is not valid. Sign in again." }, 401);
+    if (!authResponse.ok) return respond({ error: "Your session has expired. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
+    const user = await authResponse.respond().catch(() => null);
+    if (!user?.id) return respond({ error: "Your session is not valid. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
 
-    const body = await req.json().catch(() => ({}));
+    setStage("validate_request");
+    const body = await req.respond().catch(() => ({}));
     requestBody = body;
     const serviceRoleKey = getServiceRoleCredential();
     if (body?.action === "health") {
-      const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
+      setStage("provider_health");
+      if (directMessage) {
+      console.info("[Nodemia AI] User message saved:", { requestId, stage, elapsedMs: Date.now() - startedAt, userMessageId: directMessage.userMessage?.id });
+    }
+    setStage("provider");
+    const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
       const groqKey = String(Deno.env.get("GROQ_API_KEY") || "").trim();
       const geminiModel = String(Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash").trim();
       const geminiFallbackModel = String(Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite").trim();
@@ -570,26 +610,30 @@ Deno.serve(async (req: Request) => {
         geminiModelAvailable: providers.gemini.modelAvailable,
         geminiFallbackModelAvailable: providers.geminiFallback.modelAvailable,
       });
-      return json({
+      return respond({
         ready,
         requestedProvider,
         providers,
       }, ready ? 200 : 503);
     }
     if (body?.action === "history") {
-      if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
+      setStage("load_history");
+      if (!serviceRoleKey) return respond({ error: "Direct AI history storage is not configured.", code: "AI_SERVICE_NOT_CONFIGURED" }, 503);
       const history = await directHistory(supabaseUrl, serviceRoleKey, user.id, String(body?.conversationId || ""));
-      return json(history);
+      console.info("[Nodemia AI] Request completed:", { requestId, stage, elapsedMs: Date.now() - startedAt });
+      return respond(history);
     }
     if (body?.action === "clear_history") {
-      if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
+      setStage("clear_history");
+      if (!serviceRoleKey) return respond({ error: "Direct AI history storage is not configured.", code: "AI_SERVICE_NOT_CONFIGURED" }, 503);
       const deleted = await adminRest(
         supabaseUrl,
         serviceRoleKey,
         "ai_conversations?owner_id=eq." + encodeURIComponent(user.id),
         { method: "DELETE", headers: { Prefer: "return=representation" } },
       );
-      return json({ cleared: true, deletedCount: Array.isArray(deleted) ? deleted.length : 0 });
+      console.info("[Nodemia AI] Request completed:", { requestId, stage, elapsedMs: Date.now() - startedAt });
+      return respond({ cleared: true, deletedCount: Array.isArray(deleted) ? deleted.length : 0 });
     }
 
     const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
@@ -597,18 +641,19 @@ Deno.serve(async (req: Request) => {
       role: item?.role === "assistant" ? "assistant" : "user",
       content: messageText(item?.content),
     })).filter((item: any) => item.content);
-    if (!messages.length) return json({ error: "Write a message before sending." }, 400);
+    if (!messages.length) return respond({ error: "Write a message before sending.", code: "AI_INPUT_INVALID" }, 400);
     if (messages[messages.length - 1].role !== "user") {
-      return json({ error: "The latest message must come from you." }, 400);
+      return respond({ error: "The latest message must come from you.", code: "AI_INPUT_INVALID" }, 400);
     }
     if (messages.reduce((total: number, item: any) => total + item.content.length, 0) > 16000) {
-      return json({ error: "This conversation is too long. Start a new chat." }, 413);
+      return respond({ error: "This conversation is too long. Start a new chat.", code: "AI_INPUT_INVALID" }, 413);
     }
 
     const directMode = body?.persist === true;
     let directMessage: any = null;
+    if (directMode) setStage("save_user_message");
     if (directMode) {
-      if (!serviceRoleKey) return json({ error: "Direct AI conversation storage is not configured." }, 503);
+      if (!serviceRoleKey) return respond({ error: "Direct AI conversation storage is not configured.", code: "AI_SERVICE_NOT_CONFIGURED" }, 503);
       const latestMessage = messages[messages.length - 1].content;
       const clientMessageId = String(body?.clientMessageId || "");
       const existingParams = new URLSearchParams({
@@ -629,7 +674,7 @@ Deno.serve(async (req: Request) => {
         });
         const recentMessages = await adminRest(supabaseUrl, serviceRoleKey, "ai_messages?" + recentParams.toString());
         if (Array.isArray(recentMessages) && recentMessages.length >= 12) {
-          return json({ error: "You have reached the Nodemia AI message limit. Try again in a minute." }, 429);
+          return respond({ error: "You have reached the Nodemia AI message limit. Try again in a minute.", code: "AI_RATE_LIMITED" }, 429);
         }
       }
       directMessage = await prepareDirectMessage(
@@ -641,7 +686,9 @@ Deno.serve(async (req: Request) => {
         String(body?.conversationId || "")
       );
       if (directMessage.existingReply) {
-        return json({
+        setStage("duplicate_reply");
+        console.info("[Nodemia AI] Request completed:", { requestId, stage, elapsedMs: Date.now() - startedAt, duplicate: true });
+        return respond({
           conversationId: directMessage.conversationId,
           userMessage: directMessage.userMessage,
           assistantMessage: directMessage.existingReply,
@@ -669,45 +716,51 @@ Deno.serve(async (req: Request) => {
       groqModel,
     });
 
+    // Two bounded attempts keep the worst-case provider wait under about 17 seconds.
+    // The fallback is only started when the preferred provider fails or times out.
     const attempts: Array<{ provider: string; run: () => Promise<any> }> = requestedProvider === "groq"
       ? [
-          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
-          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
-          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages, 9000) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages, 8500) : Promise.reject(new Error("GROQ_API_KEY missing")) },
+          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages, 8500) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
         ]
       : [
-          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
-          { provider: "gemini-fallback", run: () => geminiKey ? callGemini(geminiKey, geminiFallbackModel, messages, 9000) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
-          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
+          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages, 8500) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages, 8500) : Promise.reject(new Error("GROQ_API_KEY missing")) },
         ];
 
     let providerResult: any = null;
     for (const attempt of attempts) {
       try {
         providerResult = await attempt.run();
-        console.info("[Nodemia AI] Provider succeeded:", { provider: providerResult.provider, model: providerResult.model });
+        console.info("[Nodemia AI] Provider succeeded:", { requestId, stage, provider: providerResult.provider, model: providerResult.model, elapsedMs: Date.now() - startedAt });
         break;
       } catch (error) {
         console.warn("[Nodemia AI] Provider attempt failed:", {
+          requestId,
+          stage,
           provider: attempt.provider,
-          error: String(error instanceof Error ? error.message : "unknown error").slice(0, 180),
+          errorName: String(error?.name || "Error").slice(0, 40),
+          error: String(error instanceof Error ? error.message : "unknown error").slice(0, 120),
+          elapsedMs: Date.now() - startedAt,
         });
       }
     }
 
     if (!providerResult) {
       console.error("[Nodemia AI] All configured providers failed.", {
-        geminiConfigured: !!geminiKey,
-        groqConfigured: !!groqKey,
+        requestId, stage, geminiConfigured: !!geminiKey, groqConfigured: !!groqKey,
+        elapsedMs: Date.now() - startedAt,
       });
-      return json({
+      return respond({
         error: geminiKey || groqKey
-          ? "Gemini and Groq are unavailable right now. Please retry shortly."
-          : "Configure GEMINI_API_KEY or GROQ_API_KEY in Supabase Edge Function secrets.",
+          ? "The AI provider is temporarily unavailable. Please retry shortly."
+          : "Nodemia AI is not configured. Check the provider API keys and models in Supabase Edge Function secrets.",
+        code: "AI_PROVIDER_UNAVAILABLE",
       }, 503);
     }
 
     if (directMessage) {
+      setStage("persist_reply", { provider: providerResult.provider });
       const saved = await persistDirectReply(
         supabaseUrl,
         serviceRoleKey,
@@ -731,17 +784,28 @@ Deno.serve(async (req: Request) => {
           total_tokens: Math.max(0, Number(usage.input_tokens) || 0) + Math.max(0, Number(usage.output_tokens) || 0),
         }),
       });
-      return json({ ...providerResult, ...saved, persisted: true, duplicate: false });
+      setStage("complete", { provider: providerResult.provider });
+      console.info("[Nodemia AI] Request completed:", { requestId, stage, provider: providerResult.provider, model: providerResult.model, elapsedMs: Date.now() - startedAt });
+      return respond({ ...providerResult, ...saved, persisted: true, duplicate: false });
     }
 
-    return json(providerResult);
+    setStage("complete", { provider: providerResult.provider });
+    console.info("[Nodemia AI] Request completed:", { requestId, stage, provider: providerResult.provider, model: providerResult.model, elapsedMs: Date.now() - startedAt });
+    return respond(providerResult);
   } catch (error) {
-    const detail = String(error instanceof Error ? error.message : "unknown error").slice(0, 180);
-    console.error("[Nodemia AI] Function request failed:", detail);
-    const isDirectRequest = requestBody?.persist === true || requestBody?.action === "history";
-    const safeDetail = isDirectRequest && !/service.?role|secret.?key|authorization|bearer|jwt/i.test(detail)
-      ? detail
-      : "Nodemia AI is temporarily unavailable. Try again.";
-    return json({ error: safeDetail }, 503);
+    const detail = String(error instanceof Error ? error.message : "unknown error").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 180);
+    const status = Number(error?.status) || 503;
+    const code = status === 401 ? "AI_SESSION_EXPIRED"
+      : status === 429 ? "AI_RATE_LIMITED"
+      : status === 413 || status === 422 ? "AI_INPUT_INVALID"
+      : "AI_PROVIDER_UNAVAILABLE";
+    const safeDetail = status === 401 ? "Your session has expired. Sign in again."
+      : status === 429 ? "Nodemia AI is receiving too many requests. Try again shortly."
+      : status === 413 || status === 422 ? detail
+      : "The AI provider is temporarily unavailable. Please retry shortly.";
+    console.error("[Nodemia AI] Function request failed:", {
+      requestId, stage, code, status, detail, elapsedMs: Date.now() - startedAt,
+    });
+    return respond({ error: safeDetail, code }, status);
   }
 });
