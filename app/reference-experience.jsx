@@ -493,6 +493,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const categoryNavRef = useRef(null);
   const siteHeaderRef = useRef(null);
   const [headerHeight,setHeaderHeight] = useState(68);
+  const [feedHeaderHidden,setFeedHeaderHidden] = useState(false);
   useEffect(()=>{
     const header=siteHeaderRef.current;
     if(!header)return;
@@ -502,6 +503,87 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     observer?.observe(header);
     return ()=>observer?.disconnect();
   },[]);
+  useEffect(()=>{
+    if(route!=="/home"){setFeedHeaderHidden(false);return;}
+    const scrollRoot=document.querySelector(".nd-app-viewport");
+    const rootStyle=scrollRoot?window.getComputedStyle(scrollRoot):null;
+    const rootScrolls=!!scrollRoot&&/(auto|scroll)/.test(rootStyle?.overflowY||"");
+    const target=rootScrolls?scrollRoot:window;
+    const readScroll=()=>target===window?(window.scrollY||document.documentElement.scrollTop||0):(target.scrollTop||0);
+    let lastY=readScroll();
+    let pendingY=lastY;
+    let accumulated=0;
+    let frame=0;
+    let focusFrame=0;
+    let hidden=false;
+    let typing=false;
+    const setHidden=value=>{
+      if(hidden===value)return;
+      hidden=value;
+      setFeedHeaderHidden(value);
+    };
+    const onScroll=()=>{
+      pendingY=readScroll();
+      if(frame)return;
+      frame=window.requestAnimationFrame(()=>{
+        frame=0;
+        const currentY=pendingY;
+        const delta=currentY-lastY;
+        lastY=currentY;
+        if(currentY<=4){
+          accumulated=0;
+          setHidden(false);
+          return;
+        }
+        if(typing){
+          setHidden(true);
+          return;
+        }
+        if(Math.abs(delta)<1)return;
+        accumulated+=delta;
+        if(accumulated>=9){
+          accumulated=0;
+          setHidden(true);
+        }else if(accumulated<=-9){
+          accumulated=0;
+          setHidden(false);
+        }
+      });
+    };
+    const isFeedEditor=targetNode=>!!targetNode?.matches?.("input,textarea,[contenteditable='true']")&&!!targetNode.closest?.(".nr-home-page");
+    const onFocusIn=event=>{
+      if(!isFeedEditor(event.target))return;
+      typing=true;
+      accumulated=0;
+      setHidden(true);
+    };
+    const onFocusOut=()=>{
+      if(focusFrame)window.cancelAnimationFrame(focusFrame);
+      focusFrame=window.requestAnimationFrame(()=>{
+        focusFrame=0;
+        typing=isFeedEditor(document.activeElement);
+        if(!typing){
+          lastY=readScroll();
+          pendingY=lastY;
+          accumulated=0;
+        }else{
+          setHidden(true);
+        }
+      });
+    };
+    target.addEventListener("scroll",onScroll,{passive:true});
+    document.addEventListener("focusin",onFocusIn,true);
+    document.addEventListener("focusout",onFocusOut,true);
+    setFeedHeaderHidden(false);
+    return ()=>{
+      target.removeEventListener("scroll",onScroll);
+      document.removeEventListener("focusin",onFocusIn,true);
+      document.removeEventListener("focusout",onFocusOut,true);
+      if(frame)window.cancelAnimationFrame(frame);
+      if(focusFrame)window.cancelAnimationFrame(focusFrame);
+      setFeedHeaderHidden(false);
+    };
+  },[route]);
   useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
@@ -568,6 +650,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
   const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
+    <div className={"nr-home-sticky-stack"+(feedHeaderHidden?" is-header-hidden":"")} style={{"--header-h":headerHeight+"px"}}>
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
         <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={event => {
@@ -595,6 +678,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     <nav ref={categoryNavRef} style={{"--header-h":headerHeight+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
+  </div>
     <div className="nr-stories-row" aria-label="Stories">
       {stories.map((story, index) => <div className="nr-story-tile" key={story.id}>
         <button type="button" className="nr-story-tile-open" onClick={()=>{
