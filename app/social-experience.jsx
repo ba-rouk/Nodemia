@@ -1454,13 +1454,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{
     if(!user?.id)return;
     const metadata=user.user_metadata||{};
-    let storedName="",storedHandle="";
-    try{
-      storedName=window.localStorage.getItem("nodemia.profileName")||"";
-      storedHandle=window.localStorage.getItem("nodemia.handle")||"";
-    }catch(error){}
-    const nextName=metadata.full_name||metadata.name||storedName||"";
-    const nextHandle=metadata.username||user.email?.split("@")[0]||storedHandle||"";
+    const nextName=metadata.full_name||metadata.name||user.email?.split("@")[0]||DEFAULT_PROFILE.name;
+    const nextHandle=metadata.username||user.email?.split("@")[0]||"";
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
     if(Object.prototype.hasOwnProperty.call(metadata,"bio"))setProfileBio(String(metadata.bio||""));
