@@ -2336,7 +2336,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
 
       let payload=null;
-      let useDirectFunction=true;
+      let useDirectFunction=assistantDirectModeRef.current;
       if(!useDirectFunction){
         const requestOptions={
           method:"POST",
@@ -2354,11 +2354,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             response=await fetch("/api/ai",requestOptions);
             break;
           }catch(error){
-            if(attempt===1){
-              console.warn("[Nodemia AI] Render API could not be reached; using Supabase directly.");
-              useDirectFunction=true;
-              break;
-            }
+            if(attempt===1)throw new Error("Nodemia AI's authenticated server route could not be reached. Check your connection and retry.");
             await new Promise(resolve=>window.setTimeout(resolve,650));
           }
         }
@@ -2366,14 +2362,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const serverPayload=await response.json().catch(()=>({}));
           if(response.ok){
             payload=serverPayload;
-          }else if(response.status>=500){
-            console.warn("[Nodemia AI] Render AI route returned a server error; using Supabase directly.",response.status);
-            useDirectFunction=true;
           }else{
             throw new Error(serverPayload.error||"Nodemia AI could not process this message.");
           }
-        }else if(!useDirectFunction){
-          useDirectFunction=true;
         }
       }
 
@@ -2411,7 +2402,25 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const directPayload=await directResponse.json().catch(()=>({}));
         if(!directResponse.ok){
           const detail=String(directPayload?.error||directPayload?.message||"").trim();
-          throw new Error(detail||"Nodemia AI Edge Function returned HTTP "+directResponse.status+".");
+          const failures=Array.isArray(directPayload?.failures)?directPayload.failures.slice(0,3).map(item=>
+            String(item?.provider||"provider")+": "+String(item?.error||"failed").slice(0,120)
+          ): [];
+          const providers=directPayload?.providers;
+          const diagnostic=[
+            providers&&typeof providers==="object"
+              ?("Configured keys — Groq: "+(providers.groqConfigured?"yes":"no")+", Gemini: "+(providers.geminiConfigured?"yes":"no"))
+              :"",
+            failures.length?"Provider errors — "+failures.join("; "):""
+          ].filter(Boolean).join(". ");
+          console.error("[Nodemia AI] Edge Function failed:",{
+            status:directResponse.status,
+            detail:detail.slice(0,180),
+            providerFailures:failures
+          });
+          throw new Error(
+            (detail||"Nodemia AI Edge Function returned HTTP "+directResponse.status+".")+
+            (diagnostic?". "+diagnostic:"")
+          );
         }
         payload={
           ...directPayload,
