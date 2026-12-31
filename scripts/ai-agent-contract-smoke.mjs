@@ -38,4 +38,4 @@ assert.doesNotMatch(app, /OPENAI_API_KEY/);
 assert.match(app, /fetch\("\/api\/ai"/);
 assert.match(env, /^OPENAI_API_KEY=/m);
 assert.match(env, /^OPENAI_MODEL=/m);
-process.stdout.write("AI agent contract smoke passed: 23 checks.\n");
+process.stdout.write("AI agent contract smoke passed: 26 checks.\n");
