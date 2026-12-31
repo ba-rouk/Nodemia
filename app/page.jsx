@@ -23,7 +23,7 @@ function LoadingScreen() {
   return (
     <main className="loading-screen" aria-live="polite" aria-label="Loading Nodemia">
       <div className="loading-content">
-        <div className="loading-wordmark" aria-label="Nodemia"><span className="loading-letter loading-letter--sun">n</span><span className="loading-letter loading-letter--sun">o</span>d<span className="loading-letter loading-letter--orange">e</span>mia<span className="loading-letter loading-letter--orange">.</span></div>
+        <div className="loading-wordmark" aria-label="Nodemia"><span className="loading-letter loading-letter--green">n</span><span className="loading-letter loading-letter--sun">o</span>d<span className="loading-letter loading-letter--orange">e</span>mia<span className="loading-letter loading-letter--orange">.</span></div>
         <div className="loading-indicator" aria-hidden="true"><i /><i /><i /></div>
       </div>
     </main>
