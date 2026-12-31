@@ -27,13 +27,15 @@ function messageText(value: any): string {
 }
 
 function geminiReply(payload: any): string {
-  const parts = payload?.candidates?.[0]?.content?.parts;
-  return (Array.isArray(parts) ? parts : [])
-    .filter((part: any) => typeof part?.text === "string")
-    .map((part: any) => part.text)
-    .join("\n")
-    .trim()
-    .slice(0, 8000);
+  const steps = Array.isArray(payload?.steps) ? payload.steps : [];
+  const chunks: string[] = [];
+  for (const step of steps) {
+    if (step?.type !== "model_output" || !Array.isArray(step.content)) continue;
+    for (const part of step.content) {
+      if (part?.type === "text" && typeof part.text === "string") chunks.push(part.text);
+    }
+  }
+  return chunks.join("\n").trim().slice(0, 8000);
 }
 
 function groqReply(payload: any): string {
@@ -41,27 +43,40 @@ function groqReply(payload: any): string {
 }
 
 async function callGemini(apiKey: string, model: string, messages: any[]) {
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents: messages.map((item: any) => ({
-          role: item.role === "assistant" ? "model" : "user",
-          parts: [{ text: item.content }],
-        })),
-        generationConfig: { temperature: 0.7, maxOutputTokens: 900 },
-      }),
-      signal: AbortSignal.timeout(45000),
+  const input = messages.map((item: any) => ({
+    type: item.role === "assistant" ? "model_output" : "user_input",
+    content: [{ type: "text", text: item.content }],
+  }));
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": apiKey,
+      "Content-Type": "application/json",
+      "Api-Revision": "2026-05-20",
     },
-  );
+    body: JSON.stringify({
+      model,
+      input,
+      system_instruction: SYSTEM_INSTRUCTION,
+      store: false,
+      generation_config: { max_output_tokens: 900, thinking_level: "low" },
+    }),
+    signal: AbortSignal.timeout(45000),
+  });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error("Gemini provider request failed.");
   const reply = geminiReply(payload);
   if (!reply) throw new Error("Gemini returned no text.");
-  return { reply, provider: "gemini", model };
+  const usage = payload?.usage || {};
+  return {
+    reply,
+    provider: "gemini",
+    model: String(payload?.model || model),
+    usage: {
+      input_tokens: Number(usage.total_input_tokens) || 0,
+      output_tokens: Number(usage.total_output_tokens) || 0,
+    },
+  };
 }
 
 async function callGroq(apiKey: string, model: string, messages: any[]) {
@@ -86,7 +101,16 @@ async function callGroq(apiKey: string, model: string, messages: any[]) {
   if (!response.ok) throw new Error("Groq provider request failed.");
   const reply = groqReply(payload);
   if (!reply) throw new Error("Groq returned no text.");
-  return { reply, provider: "groq", model };
+  const usage = payload?.usage || {};
+  return {
+    reply,
+    provider: "groq",
+    model: String(payload?.model || model),
+    usage: {
+      input_tokens: Number(usage.prompt_tokens) || 0,
+      output_tokens: Number(usage.completion_tokens) || 0,
+    },
+  };
 }
 
 Deno.serve(async (req: Request) => {
