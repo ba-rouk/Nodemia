@@ -2244,11 +2244,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function go(p){
     let target=normalizeRoutePath(p);
-    if(target==="/create"||target==="/create/media"){
+    if(target==="/create"||target==="/create/media"||target==="/create/format"){
       beginCreateFlow(createDraft?.format||"post",createType);
       return;
     }
-    if(target==="/create/format")target="/create/edit";
     if(popoverMenu)closeMenu();
     setGlobalError(null);
     setRoute(target);
