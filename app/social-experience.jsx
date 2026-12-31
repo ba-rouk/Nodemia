@@ -329,7 +329,7 @@ function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, co
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
     <div className="nd-profile-mobile-layout">
-      <div className="nd-profile-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></>:<span>@{handle}</span>}</div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
+      <div className="nd-profile-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>onCreatePost?.("post")} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></>:<span>@{handle}</span>}</div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
       <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label="Choose profile photo">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"} onError={e=>{e.currentTarget.style.display="none";}}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","gallery")} aria-label="Change profile photo">⌖</button>:null}</div>
       <h1>{name} {verified?<Verified/>:null}</h1>
       <p className="nd-profile-bio nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p>
@@ -4283,7 +4283,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page nd-reels-page">
       <header className="nd-reels-top">
         <div className="nd-reels-heading"><h1>Reels</h1><span>Discover · Create · Share</span></div>
-        <button type="button" onClick={()=>go("/create/media")} aria-label="Create a reel"><Icon name="plus"/></button>
+        <button type="button" onClick={()=>beginCreateFlow("reel")} aria-label="Create a reel"><Icon name="plus"/></button>
       </header>
       {activeReel?<section className="nd-reels-layout">
         <div className="nd-reel-stage">
@@ -4303,7 +4303,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {activeReel.audio?<a className="nd-reel-audio-label" href={"#/audio/"+encodeURIComponent(activeReel.audio.id||activeReel.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/>{activeReel.audio.title||"Original audio"} · {activeReel.audio.artist||activeReel.account||username}</a>:null}
           {activeReel?.kind==="product"?<button type="button" className="nd-reel-shop" onClick={()=>askPost(activeReel)} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>:null}
         </div>
-      </section>:<Empty title="No Reels yet" text="Create a reel to see it here." action="Create reel" onAction={()=>go("/create/media")}/>}
+      </section>:<Empty title="No Reels yet" text="Create a reel to see it here." action="Create reel" onAction={()=>beginCreateFlow("reel")}/>}
     </div>;
   }
   function Messages({listOnly=false}={}){
@@ -4643,7 +4643,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function Ai(){return <div className="nd-page"><Header title="nodemia AI" subtitle="Your feed and profile, under your control." onMenu={()=>openSheet("menu")} onNew={()=>setAiPrompt("")} onMore={()=>openSheet("menu")}/><div className="nd-ai-greeting"><span>✦</span><h2>Hey {profileName.split(" ")[0]||"there"}.</h2><p>What would you like to shape today?</p></div><form className="nd-ai-ask" onSubmit={e=>{e.preventDefault();if(aiPrompt.trim())openSheet("approval",{title:"AI proposal",action:"feed",before:"Current feed mix",after:aiPrompt,risk:"This changes your mock feed preference only."});}}><AIInput value={aiPrompt} onChange={setAiPrompt}/><button type="button" aria-label="Dictate AI prompt" onClick={()=>notify("Voice input is available in the AI assistant composer.")}><Icon name="mic"/></button><button type="submit" aria-label="Submit AI prompt"><Icon name="arrow-up"/></button></form><div className="nd-suggestion-chips">{["Show only football","Music this week","Local businesses near me","Customize my profile","Draft a post","Why this post?"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Title title="Saved feeds" action="+ New" onAction={()=>openSheet("new-feed")}/>{feedModes.map((x,i)=><div className="nd-feed-row" key={x}><button onClick={()=>{setActiveFeed(x);go("/home");}}>{activeFeed===x?"●":"○"}</button><b>{x}</b><Toggle checked={i!==3} onChange={()=>notify("Feed toggled locally.")}/><button onClick={()=>setAiPrompt("Edit "+x)}>Edit</button><button onClick={()=>setFeedModes(v=>v.filter(y=>y!==x))}>×</button></div>)}<Title title="Feed tuner"/><Callout>Excluded topics</Callout><div className="nd-choice-chips">{aiExcluded.map(x=><Chip key={x} onClick={()=>setAiExcluded(v=>v.filter(y=>y!==x))}>{x} ×</Chip>)}<Chip onClick={()=>setAiExcluded(v=>[...v,"Celebrity news"])}>+ Add</Chip></div><div className="nd-range-label"><span>Following</span><b>{discovery}% Discovery</b></div><input className="nd-range" type="range" min="0" max="100" value={discovery} onChange={e=>setDiscovery(Number(e.target.value))}/><div className="nd-choice-chips">{["Reels","Photos","Text","Products"].map(x=><Chip key={x} active={aiFormats.includes(x)} onClick={()=>setAiFormats(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Card><b>AI proposal</b><p>Your feed is currently balanced toward followed accounts with additional discovery.</p><div className="nd-inline-actions"><Button onClick={()=>{go("/home");notify("Feed settings applied in mock mode.")}}>Apply</Button><Button variant="outline" onClick={()=>setDiscovery(70)}>Adjust</Button><Button variant="ghost" onClick={()=>setDiscovery(50)}>Undo</Button></div></Card></div>;}
 
   function Create(){
-    if(route==="/create"){go("/home");return null;}
+    if(route.startsWith("/create")&&!["/create/edit","/create/details"].includes(route)){go("/home");return null;}
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
     const taggedIds=new Set(createTags.map(item=>item.handle||item.id));
@@ -5201,9 +5201,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       {bookings.map(item=><Card key={item.id}><div className="nd-row-between"><b>{item.title}</b><span className="nd-status">{item.status}</span></div><p>{item.account}</p><p>{item.checkIn} — {item.checkOut} · {item.guests} guests</p></Card>)}
       {!bookings.length?<Empty title="No bookings yet" text="Booking requests will appear here."/>:null}
     </div>;
-    if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Your saved content drafts." onAction={()=>go("/create/media")} action="+ Create"/>
-      {postDrafts.map(draft=><Card key={draft.id}><span className="nd-status">Draft</span><h3>{draft.title||draft.caption||"Untitled draft"}</h3><p>{draft.caption||"No caption added."}</p><Button variant="soft" onClick={()=>go("/create/details")}>Continue editing</Button></Card>)}
-      {!postDrafts.length?<Empty title="No content drafts" text="Save a post draft and it will appear here." action="Create post" onAction={()=>go("/create/media")}/>:null}
+    if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Your saved content drafts." onAction={()=>beginCreateFlow("post")} action="+ Create"/>
+      {postDrafts.map(draft=><Card key={draft.id}><span className="nd-status">Draft</span><h3>{draft.title||draft.caption||"Untitled draft"}</h3><p>{draft.caption||"No caption added."}</p><Button variant="soft" onClick={()=>resumePostDraft(draft)}>Continue editing</Button></Card>)}
+      {!postDrafts.length?<Empty title="No content drafts" text="Save a post draft and it will appear here." action="Create post" onAction={()=>beginCreateFlow("post")}/>:null}
     </div>;
     if(sub==="analytics")return <div className="nd-page"><Header title="Analytics" subtitle="Account activity totals. Detailed traffic analytics are not connected yet."/>
       <div className="nd-stat-grid">{[["Published posts",publishedPosts.length],["Reels",publishedPosts.filter(post=>post.format==="reel").length],["Products",publishedProducts.length],["Orders",orders.length],["Bookings",bookings.length]].map(([label,value])=><Card key={label}><small>{label}</small><b>{value}</b></Card>)}</div>
@@ -5813,6 +5813,7 @@ function PublicSite({handle:publicHandle,onChat}){
       renderPost={post=><PostCard key={post.id} post={post} mediaItems={mediaItems} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
+      onCreatePost={format=>beginCreateFlow(format||"post")}
       published={published}
       setPublished={setPublished}
     />;
