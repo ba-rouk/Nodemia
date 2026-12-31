@@ -13,6 +13,7 @@ const agent = read("lib/ai/agent.js");
 const edge = read("supabase/functions/nodemia-ai/index.ts");
 const mediaStorage = read("lib/media/client-storage.js");
 const mediaCompression = read("lib/media/image-compression.js");
+const studio = read("app/create-studio-steps.jsx");
 
 const valid = normalizeAiMessages([
   { role: "user", content: "Help me draft a post." },
@@ -43,7 +44,15 @@ assert.match(app,/assistantDirectModeRef/);
 assert.match(app,/functions.invoke/);
 assert.ok(app.includes("/functions/v1/nodemia-ai"));
 assert.match(app,/provider:"groq"/);
+assert.match(app,/providerHealth/);
+assert.match(app,/historyStorageConfigured/);
+assert.match(app,/Configured keys — Groq/);
+assert.match(edge,/body\?\.action === "health"/);
+assert.match(edge,/groqConfigured: !!String\(Deno\.env\.get\("GROQ_API_KEY"/);
+assert.match(edge,/providerFailures/);
+assert.ok(route.includes('provider: process.env.NODEMIA_AI_PROVIDER === "gemini" ? "gemini" : "groq"'));
 assert.ok(app.includes("supabase?.supabaseUrl"));
+assert.match(app,/headers:\{Authorization:"Bearer "\+directToken\}/);
 assert.match(app,/persist:true/);
 assert.match(app,/action:"history"/);
 assert.match(edge,/SUPABASE_SERVICE_ROLE_KEY/);
@@ -61,6 +70,20 @@ const mediaImportEnd = app.indexOf("function importMedia(", mediaImportStart);
 assert.ok(mediaImportStart >= 0 && mediaImportEnd > mediaImportStart);
 assert.doesNotMatch(app.slice(mediaImportStart, mediaImportEnd), /createImageVariants/);
 assert.match(app,/Nodemia media.*Upload failed/);
+assert.match(mediaCompression,/createOriginalImageAsset/);
+assert.match(app,/sourceOriginal:true/);
+assert.match(app,/finalizeEditedImagesForPublish/);
+assert.match(app,/await finalizeEditedImagesForPublish\(selected\)/);
+assert.match(app,/cleanupReplacedOriginalImages/);
+assert.match(studio,/prepareEditedImageForUpload/);
+assert.match(studio,/if\(mode==="preview"\)/);
+assert.match(studio,/mode==="export"/);
+assert.match(studio,/context\.setTransform\(1,0,0,1,0,0\)/);
+assert.match(studio,/Compression happens only after you publish/);
+const imagePreviewStart=studio.indexOf('if(mode==="preview"){');
+const imagePreviewEnd=studio.indexOf('const objectUrl=source instanceof Blob?',imagePreviewStart);
+assert.ok(imagePreviewStart>=0&&imagePreviewEnd>imagePreviewStart);
+assert.doesNotMatch(studio.slice(imagePreviewStart,imagePreviewEnd),/canvas|toBlob|drawImage/);
 assert.match(mediaCompression,/async function decodeImage/);
 assert.match(mediaCompression,/new Image/);
 
