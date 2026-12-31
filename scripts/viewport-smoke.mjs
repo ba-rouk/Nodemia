@@ -42,7 +42,7 @@ const session = {
     role: "authenticated",
     email: "viewport-smoke@nodemia.invalid",
     app_metadata: { provider: "email", providers: ["email"] },
-    user_metadata: { username: "viewporttester", full_name: "Viewport Tester" },
+    user_metadata: { username: "viewporttester", full_name: "Viewport Tester", bio: "Profile test bio" },
     created_at: new Date().toISOString()
   }
 };
