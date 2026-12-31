@@ -37,7 +37,7 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
-const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: true });
+const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
 function createEmptyDraft(format = "post", dialogMode = false) {
   return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
 }
@@ -1652,7 +1652,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[route]);
 
   useEffect(()=>{
-    if(!user?.id||!supabase?.auth?.getSession){
+    if(!FLAGS.aiAgent||!user?.id||!supabase?.auth?.getSession){
       setAssistantConversations([]);
       setAssistantMessages([]);
       setAssistantConversationId("");
@@ -1736,7 +1736,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }).finally(()=>{
     });
     return()=>{active=false;};
-  },[user?.id,supabase]);
+  },[FLAGS.aiAgent,user?.id,supabase]);
 
   useEffect(()=>{
     let active=true;setAudioReuseLoaded(false);
@@ -2273,7 +2273,2282 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const prompt=String(text||"").trim().slice(0,4000);
     if(!prompt||assistantRequestRef.current)return;
     const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
-    const userMessage={id:clientMessageId,role:"user",text:prompt};
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import ShareSheet from "./share-sheet";
+import MenuPopover from "./menu-popover";
+import { openPicker, supportsCameraCapture } from "../lib/file-picker";
+import { CHAT_LIMITS, attachmentDuplicateKey, validateChatAttachment, uploadChatAttachment } from "../lib/chat-attachments";
+import ActionIcon from "./action-icon";
+import { icon as renderIcon } from "./icon-system";
+import { RichText } from "./rich-text";
+import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
+import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
+import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
+import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { normalizeAiProposal } from "../lib/ai/agent.js";
+import { LIMITS } from "../lib/media/limits";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import ReferenceExperience from "./reference-experience";
+import CreateStudioSteps from "./create-studio-steps";
+import { uploadAudioFile } from "../lib/audio/upload";
+import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
+import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
+import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
+import { renderBusinessMessage } from "./business-message";
+import {
+  readSocialBucket, writeSocialBucket, getSharedPosts, saveSharedPosts,
+  getPostDrafts, savePostDrafts, getSavedPostIds, saveSavedPostIds,
+  getScheduledPosts, saveScheduledPosts, getHiddenPostIds, saveHiddenPostIds,
+  getMutedTopics, saveMutedTopics, getAudienceSettings, saveAudienceSettings,
+  getPostOptions, savePostOptions, getNotificationItems, saveNotificationItems,
+  getOrders, saveOrders, getBookings, saveBookings, getCartItems, saveCartItems, getFollowerHandles, saveFollowerHandles, mediaSafeMetadata
+} from "../lib/social-store";
+import {
+  CHATS, COMMENTS, CONNECTIONS, DEFAULT_PROFILE, FEED_MODES, INTEGRATION_TABS,
+  INTERESTS, NOTIFICATIONS, ORDER_STATUSES, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
+} from "../lib/mock-data";
+
+const APP_WORDMARK = "nodemia.";
+const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
+function createEmptyDraft(format = "post", dialogMode = false) {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
+}
+const SIDEBAR_SHOW_WORDMARK = false;
+const SUPPORTED_MEDIA_TYPES = new Set([
+  "image/jpeg","image/png","image/webp","image/gif","image/avif","image/svg+xml","image/heic","image/heif",
+  "video/mp4","video/webm","video/quicktime","video/x-m4v"
+]);
+
+function checkThemeContrast(){
+  if(typeof window==="undefined"||!document.body)return [];
+  const styles=getComputedStyle(document.documentElement);
+  const parse=value=>{
+    try{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const ctx=canvas.getContext("2d");ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2);});}catch{return null;}
+  };
+  const luminance=value=>{const rgb=parse(value);return rgb?.[0]*.2126+rgb?.[1]*.7152+rgb?.[2]*.0722;};
+  const ratio=(foreground,background)=>{const a=luminance(foreground),b=luminance(background);if(a==null||b==null)return 0;const high=Math.max(a,b),low=Math.min(a,b);return (high+.05)/(low+.05);};
+  const get=key=>styles.getPropertyValue(key).trim();
+  const checks=[
+    ["--text on --bg",get("--text"),get("--bg"),4.5],
+    ["--text on --surface-2",get("--text"),get("--surface-2"),4.5],
+    ["--text-muted on --bg",get("--text-muted"),get("--bg"),4.5],
+    ["--text-muted on --surface-2",get("--text-muted"),get("--surface-2"),4.5],
+    ["--accent-bright on --bg",get("--accent-bright"),get("--bg"),4.5],
+    ["--on-primary on --primary",get("--on-primary"),get("--primary"),4.5],
+    ["--act-details on --surface",get("--act-details"),get("--surface"),4.5],
+    ["--act-primary on --surface",get("--act-primary"),get("--surface"),4.5],
+    ["--star on --surface",get("--star"),get("--surface"),4.5],
+    ["--act-chat on --surface",get("--act-chat"),get("--surface"),3],
+    ["--act-listen on --surface",get("--act-listen"),get("--surface"),3],
+    ["--like on --surface",get("--like"),get("--surface"),3],
+    ["black check on --verified", "#000000",get("--verified"),4.5],
+    ...["green","teal","cyan","blue","indigo","violet","magenta","red","orange","amber","lime","slate"].map(tone=>["--act-"+tone+" on --surface",get("--act-"+tone),get("--surface"),3])
+  ];
+  const failures=checks.map(([name,foreground,background,minimum])=>({name,ratio:ratio(foreground,background),minimum})).filter(row=>row.ratio<row.minimum);
+  if(failures.length)console.warn("[Nodemia] Theme contrast failures",failures);
+  return failures;
+}
+
+
+function formatPostRelativeTime(createdAt, now) {
+  const timestamp = new Date(createdAt).getTime();
+  if (!createdAt || !Number.isFinite(timestamp) || !now) return "";
+  const delta = (timestamp - now) / 1000;
+  const absolute = Math.abs(delta);
+  const units = [
+    ["y", 31536000],
+    ["mo", 2592000],
+    ["w", 604800],
+    ["d", 86400],
+    ["h", 3600],
+    ["m", 60],
+    ["s", 1]
+  ];
+  const [unit, seconds] = units.find(([, size]) => absolute >= size) || units[units.length - 1];
+  const amount = Math.max(1, Math.floor(absolute / seconds));
+  return delta > 0 ? "in " + amount + unit : amount + unit;
+}
+
+const SMOKE_MOOD_BOARD_FIXTURES = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";
+const DEFAULT_MOOD_BOARDS = [
+  { id: "ui-ux", name: "UI | UX" },
+  { id: "forms", name: "Forms" },
+  { id: "photography", name: "Photography" },
+  { id: "type", name: "Type" }
+];
+const PROFILE_PHOTO_SEED = "";
+const OTHER_PROFILE_PHOTO = "";
+
+const POST_TYPES = Object.freeze({
+  ordinary: { label: "Just sharing", title: false, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true },
+  story: { label: "Story", title: false, song: true, songRequired: false, tags: true, poll: false, prompt: false, location: true, expiresHours: 24 },
+  product: { label: "Product", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: false, priceRequired: true, stockRequired: true, variants: true },
+  hotel: { label: "Stay", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, locationRequired: true, priceRequired: true, amenities: true },
+  music: { label: "Music", title: true, titleRequired: false, song: true, songRequired: true, tags: true, poll: true, prompt: true, artist: true },
+  event: { label: "Event", title: true, titleRequired: true, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true, locationRequired: true, dateTime: true, ticketPrice: true },
+  service: { label: "Service", title: true, titleRequired: false, song: false, tags: false, poll: false, prompt: false, location: true, startingPrice: true },
+  education: { label: "Course", title: true, titleRequired: true, song: false, tags: true, poll: true, prompt: true, priceOptional: true }
+});
+const RWANDA_PLACES = ["Kigali","Rubavu","Musanze","Huye","Rusizi","Nyungwe","Akagera","Kayonza","Rwamagana","Nyagatare","Nyanza","Gisenyi","Kibuye","Lake Kivu","Kigali Convention Centre","Kigali Innovation City"];
+const HOTEL_AMENITIES = ["Wi-Fi","Breakfast","Lake view","Parking","Pool","Restaurant","Airport pickup"];
+const SONG_HOSTS = new Set(["open.spotify.com","spotify.com","youtube.com","www.youtube.com","youtu.be","music.youtube.com","music.apple.com","soundcloud.com","www.soundcloud.com"]);
+function detectSongService(value) {
+  try {
+    const url = new URL(String(value || "").trim());
+    if (url.protocol !== "https:" || !SONG_HOSTS.has(url.hostname.toLowerCase())) return "";
+    const host = url.hostname.toLowerCase();
+    if (host.includes("spotify")) return "Spotify";
+    if (host === "music.youtube.com") return "YouTube Music";
+    if (host.includes("youtube") || host === "youtu.be") return "YouTube";
+    if (host === "music.apple.com") return "Apple Music";
+    if (host.includes("soundcloud")) return "SoundCloud";
+    return "";
+  } catch { return ""; }
+}
+function cleanPostText(value, limit) { return String(value || "").slice(0, limit); }
+function normalizeSearch(value) { return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim(); }
+
+
+
+function normalizeRoutePath(value) {
+  const raw = typeof value === "string" && value.trim() ? value.trim() : "/home";
+  const queryAt = raw.indexOf("?");
+  const pathname = queryAt >= 0 ? raw.slice(0, queryAt) : raw;
+  const query = queryAt >= 0 ? raw.slice(queryAt) : "";
+  const withSlash = pathname.startsWith("/") ? pathname : "/"+pathname;
+  const normalized = withSlash.length > 1 ? withSlash.replace(/\/+$/, "") : withSlash;
+  return (normalized || "/home") + query;
+}
+
+
+class RouteErrorBoundary extends React.Component {
+  constructor(p){super(p);this.state={error:null};}
+  static getDerivedStateFromError(error){return {error};}
+  componentDidCatch(error){this.props.onError?.(error);}
+  render(){
+    if(!this.state.error)return this.props.children;
+    const e=this.state.error,d=(e?.message||String(e))+"\\n"+(e?.stack||"");
+    return <div className="nd-error-card">
+      <b>This page could not load</b>
+      <p>A rendering error stopped this screen. Retry it or return to Home.</p>
+      <button onClick={()=>this.setState({error:null},()=>this.props.onRetry?.())}>Reload screen</button>
+      <button type="button" onClick={this.props.onHome}>Back to Home</button>
+      <button type="button" onClick={()=>navigator.clipboard?.writeText(d)}>Copy error</button>
+      <pre>{d}</pre>
+    </div>;
+  }
+}
+
+function AssistantComposer({onSubmit,onMenu,busy=false}) {
+ const [draft,setDraft]=useState("");
+ const [speechAvailable,setSpeechAvailable]=useState(false);
+ const recognitionRef=useRef(null);
+ useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
+ function dictate(continuous=false){
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Speech)return;
+  try{recognitionRef.current?.stop();}catch{}
+  const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+  recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)setDraft(value=>(value?value.trimEnd()+" ":"")+transcript);};
+  recognitionRef.current=recognition;
+  try{recognition.start();}catch{}
+ }
+ return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text&&!busy){onSubmit(text);setDraft("");}}}>
+  <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu} disabled={busy}><Icon name="plus" size={24}/></button>
+  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off" disabled={busy}/>
+  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)} disabled={busy}><Icon name="mic" size={24}/></button>:null}
+  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send" disabled={busy}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)} disabled={busy}><Icon name="audio-lines" size={24}/></button>:null}
+ </form>;
+}
+function NewMessageComposer({contacts,onChoose,onSearch}) {
+  const [query,setQuery]=useState("");
+  const [remoteContacts,setRemoteContacts]=useState([]);
+  const needle=normalizeSearch(query);
+  useEffect(()=>{
+    if(needle.length<2){setRemoteContacts([]);return;}
+    let active=true;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const results=await onSearch(needle);
+        if(active)setRemoteContacts(Array.isArray(results)?results:[]);
+      }catch(error){if(active)setRemoteContacts([]);}
+    },250);
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[needle,onSearch]);
+  const combined=[...(contacts||[]),...remoteContacts];
+  const deduped=[...new Map(combined.map(contact=>[String(contact.id),contact])).values()];
+  const matches=deduped.filter(contact=>!needle||normalizeSearch(contact.name+" "+contact.handle).includes(needle)).slice(0,30);
+  return <div className="nd-new-message-picker">
+    <label className="nd-new-message-search"><span>To</span><input aria-label="Search people and businesses" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search people and businesses…" autoComplete="off"/></label>
+    <div className="nd-new-message-results">
+      {matches.map(contact=><button type="button" key={contact.id} aria-label={"Message "+contact.name} onClick={()=>onChoose(contact)}>
+        <span className={"nd-new-message-avatar tone-"+(contact.tone||"forest")}>{contact.initials||String(contact.name||"N").slice(0,2).toUpperCase()}</span>
+        <span><strong>{contact.name}</strong><small>@{contact.handle||contact.id}</small></span><Icon name="arrowRight" size={18}/>
+      </button>)}
+      {!matches.length?<p className="nd-new-message-no-results">No matching contacts.</p>:null}
+    </div>
+  </div>;
+}
+
+function FloatingAssistantLauncher({onOpen}) {
+  const [position,setPosition]=useState(null);
+  const positionRef=useRef(null),pointerRef=useRef(null),suppressClickRef=useRef(false);
+  const clamp=value=>({left:Math.max(12,Math.min(Math.max(12,window.innerWidth-76),Number(value?.left)||12)),top:Math.max(12,Math.min(Math.max(12,window.innerHeight-76),Number(value?.top)||12))});
+  const update=value=>{positionRef.current=value;setPosition(value);};
+  useEffect(()=>{
+    let initial={left:Math.max(12,window.innerWidth-84),top:Math.max(12,window.innerHeight-84)};
+    try{const saved=JSON.parse(window.localStorage.getItem("nodemia.assistant.position")||"null");if(saved&&Number.isFinite(Number(saved.left))&&Number.isFinite(Number(saved.top)))initial=saved;}catch(error){}
+    update(clamp(initial));
+    const resize=()=>update(clamp(positionRef.current||initial));
+    window.addEventListener("resize",resize);return()=>window.removeEventListener("resize",resize);
+  },[]);
+  function down(event){
+    if(event.button!==undefined&&event.button!==0)return;
+    const rect=event.currentTarget.getBoundingClientRect(),origin=positionRef.current||{left:rect.left,top:rect.top};
+    pointerRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:origin.left,top:origin.top,moved:false};
+    try{event.currentTarget.setPointerCapture(event.pointerId);}catch(error){}
+  }
+  function move(event){
+    const drag=pointerRef.current;if(!drag||drag.pointerId!==event.pointerId)return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+    drag.moved=true;update(clamp({left:drag.left+dx,top:drag.top+dy}));
+  }
+  function up(event){
+    const drag=pointerRef.current;if(!drag||drag.pointerId!==event.pointerId)return;
+    if(drag.moved){try{window.localStorage.setItem("nodemia.assistant.position",JSON.stringify(positionRef.current));}catch(error){}suppressClickRef.current=true;window.setTimeout(()=>{suppressClickRef.current=false;},300);}
+    pointerRef.current=null;
+  }
+  return <button type="button" className="nd-assistant-float-launcher" style={position?{left:position.left,top:position.top,right:"auto",bottom:"auto"}:undefined} aria-label="Reopen nodemia AI" title="Drag to move · Click to open" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={event=>{if(suppressClickRef.current){suppressClickRef.current=false;event.preventDefault();return;}onOpen();}}>
+    <span className="nd-assistant-float-mark">n</span><span className="nd-assistant-float-grip" aria-hidden="true">⋮⋮</span>
+  </button>;
+}
+
+function SearchBar({ value, onChange, placeholder = "Search", rightAction, rightLabel = "Open saved items", onFocus=()=>{}, onBlur=()=>{}, onKeyDown, showClear=false, onClear=()=>{} }) {
+  const [draft,setDraft]=useState(value||"");
+  useEffect(()=>{setDraft(value||"");},[value]);
+  useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),150);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  return <div className="nd-search-line nd-stable-search">
+    <Icon name="search"/>
+    <input key="stable-search-input" className="t-input" type="search" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onKeyDown={onKeyDown} onBlur={()=>{onChange(draft);onBlur();}} placeholder={placeholder} autoComplete="off"/>
+    {showClear&&draft?<button type="button" className="nd-search-clear" onClick={()=>{setDraft("");onChange("");onClear();}} aria-label="Clear search">Clear</button>:null}
+    {rightAction?<button type="button" onClick={rightAction} aria-label={rightLabel}><Icon name="bookmark"/></button>:null}
+  </div>;
+}
+function CaptionField(props) { return <Field {...props}/>; }
+function AIInput({ value, onChange }) {
+  const [draft,setDraft]=useState(value||"");
+  useEffect(()=>{setDraft(value||"");},[value]);
+  useEffect(()=>{if(draft===(value||""))return;const timer=setTimeout(()=>onChange(draft),180);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  return <input key="stable-ai-input" className="t-input" type="text" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={()=>onChange(draft)} placeholder="Ask nodemia AI…" autoComplete="off"/>;
+}
+function CommentInput({ initials, onSubmit, onNotify }) {
+  const [draft,setDraft]=useState("");
+  function submit(e){e.preventDefault();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
+  return <div className="nd-comment-composer">
+    <div className="nd-emoji-bar">{["❤️","🔥","👏","😂","⚽","✨"].map(x=><button type="button" key={x} onClick={()=>setDraft(v=>v+x)}>{x}</button>)}</div>
+    <form className="nd-sheet-input" onSubmit={submit}><Avatar initials={initials} size="xs"/><input key="stable-comment-input" value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add a comment…" autoComplete="off"/><button type="button" onClick={()=>onNotify("Image picker opened.")}><Icon name="image"/></button><button type="button" onClick={()=>onNotify("GIF picker opened.")}>GIF</button><button type="submit" className="nd-composer-send" aria-label="Post comment"><Icon name="send"/></button><button type="button" className="nd-composer-mic" aria-label="Voice input"><Icon name="mic"/></button></form>
+  </div>;
+}
+function StoryReplyInput({ onSubmit, liked=false, onLike=()=>{}, onFocus=()=>{}, onBlur=()=>{}, own=false, recipientName="creator", onMessage=()=>{}, onShare=()=>{}, shareDisabled=false }) {
+  const [draft,setDraft]=useState("");
+  const [pop,setPop]=useState(false);
+  const hasDraft=!!draft.trim();
+  function submit(e){e.preventDefault();e.stopPropagation();const text=draft.trim();if(!text)return;onSubmit(text);setDraft("");}
+  function stop(e){e.preventDefault();e.stopPropagation();}
+  function toggleLike(e){stop(e);onLike();setPop(true);window.setTimeout(()=>setPop(false),220);}
+  return <form className={"nd-story-reply-form"+(own?" is-own-story":"")} onSubmit={submit} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+    <input key="stable-story-reply-input" value={draft} onChange={e=>setDraft(e.target.value)} onFocus={onFocus} onBlur={onBlur} placeholder={own?"Reply to story…":"Send message"} autoComplete="off" aria-label="Send message"/>
+    {own?<><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button><button type="submit" aria-label="Send story reply"><Icon name="send"/></button></>:hasDraft?
+      <button type="submit" className="nd-story-send-message" aria-label="Send message"><Icon name="send" size={20}/></button>:
+      <><button type="button" className={"nd-story-like-button"+(liked?" is-liked":"")+(pop?" is-pop":"")} aria-label="Like story" aria-pressed={!!liked} onClick={toggleLike}><Icon name="heart" size={22}/></button>
+        <button type="button" className="nd-story-reply-action" aria-label={"Message "+recipientName} onClick={e=>{stop(e);onMessage();}}><Icon name="comment" size={27}/></button>
+        <button type="button" className="nd-story-reply-action" aria-label="Share story" title={shareDisabled?"Sharing is disabled for close-friends stories":"Share story"} disabled={shareDisabled} onClick={e=>{stop(e);if(!shareDisabled)onShare();}}><Icon name="send" size={21}/></button></>}
+  </form>;
+}
+function CommentSheet({ comments, initials, onAdd, onNotify, replyTag="" }) {
+  return <>{replyTag?<div className="nd-comment-prompt-context"><small>Replying to prompt</small><b>{replyTag}</b></div>:null}<div className="nd-comment-items">{comments.map(c=><div className="nd-comment" key={c.id}><Avatar initials={c.initials} tone={c.tone} size="xs"/><div><strong>@{c.handle} <small>{c.time}</small>{c.pinned?<span className="nd-comment-pin">⌖</span>:null}{c.author?<em>Author</em>:null}</strong><p className="prose">{c.text}</p><div><button type="button" onClick={()=>onNotify("Reply selected.")}>Reply</button><button type="button" onClick={()=>onNotify("Translation shown in demo.")}>See translation</button></div>{c.replies?.[0]?<aside>↳ @{c.replies[0].handle}: {c.replies[0].text}</aside>:null}{c.replies?.length>1?<button className="nd-more-replies" onClick={()=>onNotify("More replies expanded.")}>View {c.replies.length-1} more replies</button>:null}</div><button type="button" onClick={()=>onNotify("Comment liked.")}>♡ {c.likes}</button></div>)}</div><CommentInput initials={initials} onNotify={onNotify} onSubmit={onAdd}/></>;
+}
+function ChatComposer({ value = "", focusAtEnd = false, canSend = false, menuOpen = false, onDraftChange = () => {}, onSubmit, onAttach, onMenuKeyDown }) {
+  const inputRef=useRef(null);
+  const recognitionRef=useRef(null);
+  const [speechAvailable,setSpeechAvailable]=useState(false);
+  useEffect(()=>{setSpeechAvailable(!!(window.SpeechRecognition||window.webkitSpeechRecognition));return()=>{try{recognitionRef.current?.stop();}catch{}};},[]);
+  useEffect(()=>{
+    if(!focusAtEnd||!value)return;
+    const frame=window.requestAnimationFrame(()=>{const input=inputRef.current;if(!input)return;input.focus();const end=input.value.length;input.setSelectionRange(end,end);});
+    return ()=>window.cancelAnimationFrame(frame);
+  },[focusAtEnd]);
+  function dictate(continuous=false){
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Speech)return;
+    try{recognitionRef.current?.stop();}catch{}
+    const recognition=new Speech(); recognition.lang=navigator.language||"en-US"; recognition.interimResults=false; recognition.continuous=continuous;
+    recognition.onresult=event=>{const transcript=Array.from(event.results||[]).map(result=>result[0]?.transcript||"").join(" ").trim();if(transcript)onDraftChange((value?String(value).trimEnd()+" ":"")+transcript);};
+    recognitionRef.current=recognition;
+    try{recognition.start();}catch{}
+  }
+  function submit(event){event.preventDefault();const text=String(value||"").trim();if(!text&&!canSend)return;onSubmit(text);onDraftChange("");}
+  return <form className="nd-chat-composer" onSubmit={submit}>
+    <button type="button" className="nd-composer-icon nd-composer-attach icon-btn icon-btn--soft" onPointerDown={event=>event.preventDefault()} onClick={event=>onAttach?.({anchor:event.currentTarget,input:inputRef.current})} aria-label="Attach" aria-haspopup="menu" aria-expanded={!!menuOpen}><Icon name="plus" size={16}/></button>
+    <input ref={inputRef} className="t-input" value={value} onChange={event=>onDraftChange(event.target.value)} onKeyDown={onMenuKeyDown} placeholder="Message…" autoComplete="off" aria-label="Message"/>
+    {speechAvailable?<button type="button" className="nd-composer-icon nd-composer-mic icon-btn icon-btn--soft" onClick={()=>dictate(false)} aria-label="Dictate message" title="Dictate message"><Icon name="mic" size={16}/></button>:null}
+    {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={16}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={16}/></button>:null}
+  </form>;
+}
+function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = false, followers = "0", following = "0", posts = "0", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+  const cover = coverPhoto || profilePhoto;
+  return <section className="nd-profile-hero">
+    <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
+    <div className="nd-profile-mobile-layout">
+      <div className="nd-profile-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><div><button className="nd-profile-menu" onClick={()=>window.location.hash="#/create/media"} aria-label="Create post"><Icon name="plus" size={24}/></button><button className="nd-profile-menu" onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={25}/></button></div></>:<span>@{handle}</span>}</div>{own?<button className="nd-photo-camera nd-cover-camera-mobile" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖</button>:null}
+      <div className="nd-profile-avatar-wrap"><button type="button" className="nd-profile-avatar" onClick={()=>own&&onPhoto("profile","gallery")} aria-label="Choose profile photo">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"} onError={e=>{e.currentTarget.style.display="none";}}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</button>{own?<button className="nd-photo-camera nd-avatar-camera" onClick={()=>onPhoto("profile","gallery")} aria-label="Change profile photo">⌖</button>:null}</div>
+      <h1>{name} {verified?<Verified/>:null}</h1>
+      <p className="nd-profile-bio nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p>
+      <div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div>
+      <div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div>
+    </div>
+    <div className="nd-profile-desktop-layout">
+      <div className="nd-profile-desktop-top">{own?<><button onClick={onAccount}>@{handle} ▾</button><button onClick={onMenu} aria-label="Profile menu"><Icon name="menu" size={26}/></button></>:<span>@{handle}</span>}</div>
+      <div className="nd-profile-desktop-row">
+        <div className="nd-profile-desktop-avatar">{profilePhoto?<img src={profilePhoto} alt={name+" profile photo"}/>:<Avatar initials={initials} tone="sunset" size="xl"/>}{own?<button className="nd-photo-camera" onClick={()=>onPhoto("profile","camera")}>⌖</button>:null}</div>
+        <div className="nd-profile-desktop-details"><h1>{name} {verified?<Verified/>:null}</h1><b>@{handle}</b><p className="nd-profile-bio-compact prose">{String(bio||"").trim()||"Add a short bio"}</p></div>
+        <div className="nd-profile-desktop-actions"><div className="nd-profile-stats"><span><b>{posts}</b><small>Posts</small></span><span><b>{followers}</b><small>Followers</small></span><span><b>{following}</b><small>Following</small></span></div><div className="nd-profile-buttons">{own?<><Button variant="accent" onClick={onEdit}>Edit profile</Button><Button variant="white" onClick={()=>window.location.hash="#/studio"}>Business Studio</Button></>:<><Button variant={isFollowing?"outline":"accent"} onClick={onFollow}>{isFollowing?"Following":"Follow"}</Button><Button variant="white" onClick={onSayHi}>Say hi</Button></>}</div></div>
+      </div>
+      {own?<button className="nd-photo-camera nd-cover-camera" onClick={()=>onPhoto("cover","camera")} aria-label="Change cover photo">⌖ Change cover</button>:null}
+    </div>
+  </section>;
+}
+function CropEditor({ crop, onChange, onSave, onCancel }) {
+  const drag = useRef(null);
+  const ratio = crop.kind==="profile" ? "1 / 1" : "16 / 10";
+  return <div className="nd-crop-editor">
+    <div className={"nd-crop-preview "+(crop.kind==="cover"?"is-cover":"is-avatar")} style={{aspectRatio:ratio,touchAction:"none"}} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,ox:crop.x||0,oy:crop.y||0};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(!drag.current)return;onChange({...crop,x:drag.current.ox+(e.clientX-drag.current.x),y:drag.current.oy+(e.clientY-drag.current.y)});}} onPointerUp={()=>{drag.current=null;}}>
+      <img src={crop.src} alt="Crop preview" style={{transform:"translate("+crop.x+"px,"+crop.y+"px) scale("+crop.zoom+")",filter:crop.kind==="cover"?"blur("+crop.blur+"px)":"none"}}/>
+    </div>
+    <p>Drag to reposition. Use the slider to zoom and frame your photo.</p>
+    <label>Zoom <input type="range" min="1" max="3" step=".01" value={crop.zoom} onChange={e=>onChange({...crop,zoom:Number(e.target.value)})}/></label>
+    {crop.kind==="cover"?<label>Cover blur <input type="range" min="0" max="20" step="1" value={crop.blur} onChange={e=>onChange({...crop,blur:Number(e.target.value)})}/></label>:null}
+    <div className="nd-inline-actions"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button onClick={onSave}>Save photo</Button></div>
+  </div>;
+}
+
+function Icon({ name, size = 21, filled = false, className = "" }) {
+  return renderIcon(name, { size, filled: filled || /(?:Fill|Active)$/.test(name), className });
+}
+function formatAttachmentBytes(value){
+  const bytes=Math.max(0,Number(value)||0);
+  if(bytes<1024)return bytes+" B";
+  if(bytes<1024*1024)return (bytes/1024).toFixed(1)+" KB";
+  return (bytes/(1024*1024)).toFixed(1)+" MB";
+}
+function formatAttachmentDuration(value){
+  const seconds=Math.max(0,Math.floor(Number(value)||0));
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+}
+function ChatAttachmentMedia({attachment}){
+  const [urls,setUrls]=useState({src:"",poster:"",error:""});
+  useEffect(()=>{
+    let active=true;
+    setUrls({src:"",poster:"",error:""});
+    Promise.all([
+      getChatAttachmentPreviewUrl(attachment.mediaId,3600),
+      attachment.previewKey&&attachment.previewKey!==attachment.mediaId
+        ?getChatAttachmentPreviewUrl(attachment.previewKey,3600)
+        :Promise.resolve("")
+    ]).then(([src,poster])=>{
+      if(active)setUrls({src:src||"",poster:poster||"",error:""});
+    }).catch(error=>{
+      if(active)setUrls({src:"",poster:"",error:error?.message||"Attachment unavailable"});
+    });
+    return ()=>{active=false;};
+  },[attachment.mediaId,attachment.previewKey,attachment.name]);
+  if(attachment.kind==="image"){
+    return urls.src
+      ?<img src={urls.src} alt={attachment.name||"Attached image"} loading="lazy" style={attachment.width&&attachment.height?{aspectRatio:attachment.width+" / "+attachment.height}:undefined}/>
+      :<span className="nd-message-media-loading" role="status">{urls.error||"Loading image…"}</span>;
+  }
+  return urls.src
+    ?<><video src={urls.src} poster={urls.poster||undefined} controls playsInline preload="none" aria-label={"Play "+(attachment.name||"video")}/><span className="nd-message-video-duration">{formatAttachmentDuration(attachment.durationSec)}</span></>
+    :<span className="nd-message-media-loading" role="status">{urls.error||"Loading video…"}</span>;
+}
+function AIReplyActions({ messageId, sourceText, writing = false, onRegenerate }) {
+  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [reading, setReading] = useState(false);
+  const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [shareAvailable, setShareAvailable] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const copyTimer = useRef(null);
+  const messageKey = "nodemia.ai-feedback:" + String(messageId || "reply");
+  useEffect(() => {
+    try { setFeedback(window.localStorage.getItem(messageKey) || ""); } catch {}
+    setSpeechAvailable(!!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function");
+    setShareAvailable(typeof navigator.share === "function" || !!navigator.clipboard?.writeText || document.queryCommandSupported?.("copy") === true);
+    return () => { window.clearTimeout(copyTimer.current); try { window.speechSynthesis?.cancel(); } catch {} };
+  }, [messageKey]);
+  async function copyReply() {
+    try {
+      const value=String(sourceText||"");
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+      else {
+        const field=document.createElement("textarea");
+        field.value=value; field.setAttribute("readonly",""); field.style.position="fixed"; field.style.opacity="0";
+        document.body.appendChild(field); field.select();
+        const ok=document.execCommand("copy"); field.remove();
+        if(!ok)throw new Error("Clipboard unavailable");
+      }
+      setCopied(true); window.clearTimeout(copyTimer.current); copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+    } catch { setCopied(false); }
+  }
+  async function shareReply() {
+    const value = String(sourceText || "");
+    try { if (typeof navigator.share === "function") { await navigator.share({ title: "Nodemia AI reply", text: value }); return; } }
+    catch (error) { if (error?.name === "AbortError") return; }
+    await copyReply();
+  }
+  function toggleSpeech() {
+    if (!speechAvailable) return;
+    if (reading) { window.speechSynthesis.cancel(); setReading(false); return; }
+    const utterance = new window.SpeechSynthesisUtterance(String(sourceText || ""));
+    utterance.onend = () => setReading(false); utterance.onerror = () => setReading(false); setReading(true); window.speechSynthesis.speak(utterance);
+  }
+  function vote(value) {
+    const next = feedback === value ? "" : value; setFeedback(next);
+    try { if (next) window.localStorage.setItem(messageKey, next); else window.localStorage.removeItem(messageKey); } catch {}
+  }
+  async function regenerate() {
+    if(!onRegenerate||regenerating)return;
+    setRegenerating(true);
+    try { await onRegenerate(); } finally { setRegenerating(false); }
+  }
+  if (writing) return null;
+  return <div className="ai-reply-actions" role="group" aria-label="AI reply actions">
+    <button type="button" className="icon-btn" aria-label={copied ? "Copied reply" : "Copy reply"} title={copied ? "Copied" : "Copy"} onClick={copyReply}><Icon name={copied ? "check" : "copy"} size={20}/></button>
+    {shareAvailable ? <button type="button" className="icon-btn" aria-label="Share reply" title="Share (copies when native sharing is unavailable)" onClick={shareReply}><Icon name="share" size={20}/></button> : null}
+    {speechAvailable ? <button type="button" className="icon-btn" aria-label={reading ? "Stop reading reply" : "Read reply aloud"} title={reading ? "Stop reading" : "Read aloud"} onClick={toggleSpeech}><Icon name={reading ? "square" : "volume-2"} size={20}/></button> : null}
+    <button type="button" className="icon-btn" aria-label="Good reply" aria-pressed={feedback === "up"} title="Good reply" onClick={() => vote("up")}><Icon name="thumbs-up" size={20} filled={feedback === "up"}/></button>
+    <button type="button" className="icon-btn" aria-label="Bad reply" aria-pressed={feedback === "down"} title="Bad reply" onClick={() => vote("down")}><Icon name="thumbs-down" size={20} filled={feedback === "down"}/></button>
+    <button type="button" className="icon-btn" aria-label="Regenerate AI reply" title={onRegenerate?"Regenerate":"Regeneration unavailable: this build has no free-text reply provider"} disabled={!onRegenerate||regenerating} onClick={regenerate}><Icon name="refresh-cw" size={20}/></button>
+  </div>;
+}
+function Avatar({ initials="ND", tone="forest", size="md", photo="" }) { return <span className={"nd-avatar nd-avatar-"+tone+" nd-avatar-"+size}>{photo?<img src={photo} alt="" loading="lazy"/>:initials}</span>; }
+function Verified() { return <i className="nd-verified"><Icon name="check" size={10}/></i>; }
+function Wordmark() { return <span className="nd-wordmark">nodemia<span>.</span></span>; }
+function Button({ children, onClick, variant="primary", className="", disabled=false, type="button" }) { return <button type={type} disabled={disabled} onClick={onClick} className={"nd-btn t-btn nd-btn-"+variant+" "+className}>{children}</button>; }
+function Chip({ children, active=false, onClick }) { return <button className={"nd-chip t-chip"+(active?" is-active":"")} onClick={onClick}>{children}</button>; }
+function Toggle({ checked, onChange, label }) { return <button type="button" role="switch" aria-label={label||"Toggle"} aria-checked={checked} className={"nd-toggle"+(checked?" is-on":"")} onClick={()=>onChange(!checked)}><i/></button>; }
+function Card({ children, className="" }) { return <section className={"nd-card "+className}>{children}</section>; }
+function Title({ title, action, onAction }) { return <div className="nd-section-title"><h2 className={/^[A-Z][A-Z\s&]+$/.test(String(title||""))?"t-section":""}>{title}</h2>{action?<button className="t-btn" onClick={onAction}>{action}</button>:null}</div>; }
+function Header({ title, subtitle, onBack, action, onAction, onMenu, onNew, onMore }) { const appbar=/^(Settings(?: and activity)?|Search|Notifications|Messages|Chats|Business Studio|AI Studio|Chat buttons|nodemia AI|AI sales agent)$/i.test(String(title||"")); const safeMenu=onMenu||(()=>{}); const leftAction=onBack||safeMenu; return <header className="nd-screen-header">{(onBack||appbar)?<button type="button" className="nd-back icon-btn icon-btn--soft" onClick={leftAction} aria-label={onBack?"Back":"Open menu"} title={onBack?"Back":"Menu"}><Icon name={onBack?"chevron-left":"align-left"} size={24}/></button>:null}<div><h1 className={appbar?"t-appbar":"t-title"}>{title}</h1>{subtitle?<p>{subtitle}</p>:null}</div>{appbar?<div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New message" title="New message" onClick={onNew||onAction||(()=>{})}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More options" title="More" onClick={onMore||safeMenu}><Icon name="ellipsis-vertical" size={24}/></button></div>:action?<button className="nd-header-action t-btn" onClick={onAction}>{action}</button>:null}</header>; }
+function Field({ label, value, onChange, placeholder, type="text", multiline=false, hint }) {
+  const [draft,setDraft]=useState(value==null?"":String(value));
+  useEffect(()=>{setDraft(value==null?"":String(value));},[value]);
+  useEffect(()=>{const current=value==null?"":String(value);if(draft===current)return;const timer=setTimeout(()=>onChange(draft),160);return()=>clearTimeout(timer);},[draft,value,onChange]);
+  const inputProps={value:draft,onChange:e=>setDraft(e.target.value),onBlur:()=>onChange(draft),placeholder};
+  return <label className="nd-field"><span>{label}</span>{multiline?<textarea rows={3} {...inputProps}/>:<input type={type} {...inputProps}/>}{hint?<small className="t-note">{hint}</small>:null}</label>;
+}
+function Callout({ children, warning=false }) { return <div className={"nd-callout"+(warning?" is-warning":"")}>{children}</div>; }
+function Empty({ title, text, action, onAction }) { return <div className="nd-empty"><span>✦</span><strong>{title}</strong><p>{text}</p>{action?<Button onClick={onAction}>{action}</Button>:null}</div>; }
+function Money({ value }) { return <>{Number(value||0).toLocaleString("en-US")} RWF</>; }
+
+const homeVideoRegistry = new Map();
+let activeHomeVideoRecord = null;
+
+function syncHomeVideoPlayback() {
+  if (typeof document !== "undefined" && document.hidden) {
+    homeVideoRegistry.forEach(record => record.pause());
+    activeHomeVideoRecord = null;
+    return;
+  }
+  const candidates = Array.from(homeVideoRegistry.values())
+    .filter(record => record.autoplayAllowed && record.ratio >= .6 && !record.userPaused)
+    .sort((a,b) => b.ratio - a.ratio);
+  let winner = candidates[0] || null;
+  if (activeHomeVideoRecord && activeHomeVideoRecord.ratio >= .4 && !activeHomeVideoRecord.userPaused &&
+      (!winner || activeHomeVideoRecord.ratio >= winner.ratio)) {
+    winner = activeHomeVideoRecord;
+  }
+  if (!winner) {
+    homeVideoRegistry.forEach(record => record.pause());
+    activeHomeVideoRecord = null;
+    return;
+  }
+  homeVideoRegistry.forEach(record => {
+    if (record !== winner) record.pause();
+  });
+  activeHomeVideoRecord = winner;
+  winner.play();
+}
+
+function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
+  const videoRef = useRef(null);
+  const wrapRef = useRef(null);
+  const recordRef = useRef(null);
+  const mutedRef = useRef(muted);
+  const hideTimerRef = useRef(null);
+  const videoTapRef=useRef({lastAt:0,x:0,y:0,timer:null});
+  const [autoplayAllowed, setAutoplayAllowed] = useState(true);
+  const [manualPlaybackStarted, setManualPlaybackStarted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playBlocked, setPlayBlocked] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const [seeking, setSeeking] = useState(false);
+  const [hasFocus, setHasFocus] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  if (!recordRef.current) recordRef.current = {ratio:0,userPaused:false,autoplayAllowed:true,video:null,play:null,pause:null};
+  mutedRef.current = muted;
+
+  const formatTime = value => {
+    const seconds = Math.max(0, Math.floor(Number(value) || 0));
+    return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
+  };
+  const revealControls = () => {
+    setControlsVisible(true);
+    window.clearTimeout(hideTimerRef.current);
+    if (playing && !seeking && !hasFocus) {
+      hideTimerRef.current = window.setTimeout(() => {
+        if (!seeking && !hasFocus) setControlsVisible(false);
+      }, 3000);
+    }
+  };
+  const playVideo = (manual = false) => {
+    const record = recordRef.current;
+    const video = videoRef.current;
+    if (!video) return;
+    if (manual) {
+      setManualPlaybackStarted(true);
+      record.userPaused = false;
+      homeVideoRegistry.forEach(other => { if (other !== record) other.pause(); });
+      activeHomeVideoRecord = record;
+      video.muted = mutedRef.current;
+      setControlsVisible(true);
+    }
+    const result = video.play();
+    if (result && typeof result.then === "function") {
+      result.then(() => {
+        setPlaying(true);
+        setPlayBlocked(false);
+      }).catch(() => {
+        setPlaying(false);
+        setPlayBlocked(true);
+        setControlsVisible(true);
+      });
+    }
+  };
+  const pauseVideo = (manual = false) => {
+    const record = recordRef.current;
+    if (manual) {
+      record.userPaused = true;
+      if (activeHomeVideoRecord === record) activeHomeVideoRecord = null;
+    }
+    videoRef.current?.pause();
+    setPlaying(false);
+    setControlsVisible(true);
+    if (manual) syncHomeVideoPlayback();
+  };
+  const videoPointerDown=event=>{
+    if(event.target.closest(".nd-home-video-controls,button,input,a"))return;
+    videoTapRef.current.down={x:event.clientX,y:event.clientY};
+  };
+  const videoPointerUp=event=>{
+    if(event.target.closest(".nd-home-video-controls,button,input,a"))return;
+    const down=videoTapRef.current.down||{x:event.clientX,y:event.clientY};
+    if(Math.hypot(event.clientX-down.x,event.clientY-down.y)>30)return;
+    const now=Date.now(),previous=videoTapRef.current;
+    if(previous.lastAt&&now-previous.lastAt<=300&&Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<=30){
+      window.clearTimeout(previous.timer);previous.lastAt=0;
+      onOpenInReels(videoRef.current?.currentTime||0);return;
+    }
+    window.clearTimeout(previous.timer);
+    previous.lastAt=now;previous.x=event.clientX;previous.y=event.clientY;
+    previous.timer=window.setTimeout(()=>{videoTapRef.current.lastAt=0;revealControls();},250);
+  };
+  const togglePlayback = event => {
+    event.stopPropagation();
+    if (videoRef.current?.paused) playVideo(true);
+    else pauseVideo(true);
+    revealControls();
+  };
+  const toggleControls = () => {
+    if (playing && controlsVisible && !seeking && !hasFocus) {
+      window.clearTimeout(hideTimerRef.current);
+      setControlsVisible(false);
+    } else {
+      revealControls();
+    }
+  };
+  const scheduleHide = () => {
+    window.clearTimeout(hideTimerRef.current);
+    if (!playing || seeking || hasFocus) return;
+    hideTimerRef.current = window.setTimeout(() => {
+      if (!seeking && !hasFocus) setControlsVisible(false);
+    }, 3000);
+  };
+  const toggleFullscreen = async event => {
+    event.stopPropagation();
+    const video = videoRef.current;
+    const wrapper = wrapRef.current;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen?.();
+      else if (wrapper?.requestFullscreen) await wrapper.requestFullscreen();
+      else if (video?.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    } catch(e) {
+      if (video?.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    }
+    revealControls();
+  };
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const wrapper = wrapRef.current;
+    if (!video || !wrapper) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const saveData = !!navigator.connection?.saveData;
+    const allowed = !reduced && !saveData;
+    setAutoplayAllowed(allowed);
+    setControlsVisible(false);
+
+    const record = recordRef.current;
+    record.video = video;
+    record.autoplayAllowed = allowed;
+    record.play = () => {
+      if (!record.autoplayAllowed || record.userPaused || !video.paused) return;
+      video.muted = mutedRef.current;
+      const result = video.play();
+      if (result && typeof result.then === "function") {
+        result.then(() => {
+          setPlaying(true);
+          setPlayBlocked(false);
+        }).catch(() => {
+          setPlaying(false);
+          setPlayBlocked(true);
+          setControlsVisible(true);
+        });
+      }
+    };
+    record.pause = () => {
+      if (!video.paused) video.pause();
+      setPlaying(false);
+    };
+    homeVideoRegistry.set(record, record);
+
+    const root = wrapper.closest(".nd-app-viewport");
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        record.ratio = entry.intersectionRatio;
+        if (record.ratio < .4) record.userPaused = false;
+      });
+      syncHomeVideoPlayback();
+    }, {root,threshold:[0,.4,.6,.8,1]});
+    observer.observe(wrapper);
+    const onVisibility = () => syncHomeVideoPlayback();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearTimeout(hideTimerRef.current);
+      homeVideoRegistry.delete(record);
+      if (activeHomeVideoRecord === record) activeHomeVideoRecord = null;
+      video.pause();
+      syncHomeVideoPlayback();
+    };
+  }, [url]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) {
+      video.muted = muted;
+      if (audio) video.volume = Math.max(0,Math.min(1,Number(audio.volumeOriginal ?? 100)/100));
+    }
+    if (recordRef.current) recordRef.current.autoplayAllowed = autoplayAllowed;
+  }, [muted,autoplayAllowed,audio?.volumeOriginal]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!audio || !playing || !video) return;
+    return syncAudioWithVideo(video,audio,muted);
+  }, [url,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted,playing]);
+
+  useEffect(() => {
+    scheduleHide();
+    return () => window.clearTimeout(hideTimerRef.current);
+  }, [playing,controlsVisible,seeking,hasFocus]);
+
+  return <div ref={wrapRef} className={"nd-home-video-wrap"+(controlsVisible?" controls-visible":"")+(playBlocked?" is-play-blocked":"")+(!autoplayAllowed&&!manualPlaybackStarted?" is-autoplay-disabled":"")} style={{aspectRatio:ratio||"4 / 5",touchAction:"manipulation"}}
+    onPointerDown={videoPointerDown} onPointerUp={videoPointerUp}
+    onFocusCapture={()=>{setHasFocus(true);revealControls();}}
+    onBlurCapture={()=>window.setTimeout(()=>{const focused=!!wrapRef.current?.contains(document.activeElement);setHasFocus(focused);if(!focused)scheduleHide();},0)}>
+    <video ref={videoRef} className="nd-home-video" src={url} poster={poster||undefined} muted={muted} loop playsInline preload="metadata"
+      onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
+      onLoadedMetadata={e=>{setDuration(e.currentTarget.duration||0);onMediaDimensions(e.currentTarget.videoWidth,e.currentTarget.videoHeight);}}
+      onTimeUpdate={e=>{setCurrentTime(e.currentTarget.currentTime||0);setDuration(e.currentTarget.duration||0);}}
+      onError={()=>{setPlayBlocked(true);setControlsVisible(true);}}/>
+    <div className={"nd-home-video-controls"+(controlsVisible||!autoplayAllowed||playBlocked?" is-visible":"")} onClick={e=>e.stopPropagation()}>
+      <button type="button" className="nd-home-video-center" aria-label={playing?"Pause video":"Play video"} onClick={togglePlayback}>
+        <Icon name={playing?"pause":"play"} size={28}/>
+      </button>
+      <div className="nd-home-video-bottom">
+        <span className="nd-home-video-time">{formatTime(currentTime)}</span>
+        <input type="range" className="nd-home-video-seek" aria-label="Seek video" min="0" max={duration||0} step="0.1" value={Math.min(currentTime,duration||0)}
+          onPointerDown={()=>{setSeeking(true);revealControls();}} onPointerUp={()=>{setSeeking(false);scheduleHide();}}
+          onTouchStart={()=>{setSeeking(true);revealControls();}} onTouchEnd={()=>{setSeeking(false);scheduleHide();}}
+          onChange={e=>{const time=Number(e.target.value);setCurrentTime(time);if(videoRef.current)videoRef.current.currentTime=time;}}/>
+        <span className="nd-home-video-time">{formatTime(duration)}</span>
+        <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
+        <button type="button" className="nd-home-video-control" aria-label="Toggle fullscreen" onClick={toggleFullscreen}><Icon name="fullscreen" size={19}/></button>
+      </div>
+    </div>
+  </div>;
+}
+
+function AudioImagePlayer({ audio, muted=true, onMutedChange=()=>{}, candidateId="" }) {
+  const rootRef=useRef(null);
+  useEffect(()=>{
+    const node=rootRef.current;
+    if(!node||!audio)return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries)updateVisibleAudioCandidate(candidateId,audio,muted,entry.intersectionRatio);
+    },{root:node.closest(".nd-app-viewport")||null,threshold:[0,.2,.4,.6,.8,1]});
+    observer.observe(node);
+    return()=>{observer.disconnect();removeVisibleAudioCandidate(candidateId);};
+  },[candidateId,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted]);
+  return <div ref={rootRef} className="nd-audio-image-toggle">
+    <button type="button" aria-label={muted?"Unmute audio":"Mute audio"} onClick={event=>{event.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);}}>
+      <Icon name={muted?"volumeMute":"volume"} size={18}/>
+    </button>
+  </div>;
+}
+
+function StoryVideoAudioBridge({ videoRef, audio, muted=true, active=true }) {
+  useEffect(()=>{
+    const video=videoRef?.current;
+    if(!active||!audio||!video)return;
+    video.volume=Math.max(0,Math.min(1,Number(audio.volumeOriginal??100)/100));
+    return syncAudioWithVideo(video,audio,muted);
+  },[videoRef,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,audio?.volumeOriginal,muted,active]);
+  return null;
+}
+
+function Media({ post, mediaItems = [], videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, onMediaDimensions=()=>{} }) {
+  const slides=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:[];
+  const [activeIndex,setActiveIndex]=useState(0);
+  useEffect(()=>{setActiveIndex(0);},[post.id,slides.length]);
+  const slide=slides[activeIndex]||null;
+  const slideRef=String(slide?.mediaId||slide?.id||"");
+  const storedMedia=slideRef?mediaItems.find(item=>String(item.id)===slideRef||String(item.mediaId)===slideRef):null;
+  const audioRef=String(post.audio?.mediaRef||post.audio?.id||"");
+  const storedAudio=audioRef?mediaItems.find(item=>String(item.id)===audioRef||String(item.mediaId)===audioRef):null;
+  const audio=storedAudio?.audioTakedown?{...post.audio,audioTakedown:true,takedown:true}:post.audio;
+  const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||storedMedia?.url||post.mediaUrl||post.videoUrl||post.imageUrl||"";
+  const isVideo=String(slide?.type||storedMedia?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
+  const width=Number(slide?.width||slide?.mediaWidth||storedMedia?.width||post.mediaWidth||post.width||0);
+  const height=Number(slide?.height||slide?.mediaHeight||storedMedia?.height||post.mediaHeight||post.height||0);
+  const ratio=width>0&&height>0?width+" / "+height:undefined;
+  const numericRatio=width>0&&height>0?width/height:0;
+  const frameRatio=numericRatio?Math.min(2,Math.max(9/16,numericRatio)):0;
+  const isCover=!!numericRatio&&Math.abs(numericRatio-frameRatio)/Math.max(numericRatio,frameRatio)<=.01;
+  const style=ratio?{"--nd-media-aspect":ratio}:isVideo?{"--nd-media-aspect":"4 / 5"}:undefined;
+  if(url){
+    const uploaded=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")+(isCover?" is-media-cover":"")} style={style}>
+      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||storedMedia?.thumb||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} audio={audio||null} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<><img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>{audio?<AudioImagePlayer audio={audio} muted={videoMuted} onMutedChange={onVideoMute} candidateId={"post-"+String(post.id)+"-"+activeIndex}/>:null}</>}
+    </div>;
+    return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
+      {uploaded}
+      <button type="button" className="nd-post-carousel-arrow is-previous" aria-label="Previous media" disabled={activeIndex===0} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.max(0,index-1));}}><Icon name="chevron-left" size={22}/></button>
+      <button type="button" className="nd-post-carousel-arrow is-next" aria-label="Next media" disabled={activeIndex===slides.length-1} onClick={event=>{event.stopPropagation();setActiveIndex(index=>Math.min(slides.length-1,index+1));}}><Icon name="chevron-right" size={22}/></button>
+      <span className="nd-post-carousel-count" aria-live="polite">{activeIndex+1} / {slides.length}</span>
+      <div className="nd-post-carousel-dots" aria-label="Choose media">{slides.map((item,index)=><button type="button" key={item.id||index} aria-label={"Show media "+(index+1)} aria-current={activeIndex===index?"true":undefined} className={activeIndex===index?"is-active":""} onClick={event=>{event.stopPropagation();setActiveIndex(index);}}/>)}</div>
+    </div>:uploaded;
+  }
+  const m=post.media;
+  if(m==="match") return <div className="nd-media nd-media-match"><span>LIVE MATCHDAY</span><strong>{post.headline}</strong></div>;
+  if(m==="product") return <div className="nd-media nd-media-product"><div className="nd-lamp-art"><i/><b/></div><span>{post.account||post.title||"Product"}</span></div>;
+  if(m==="hotel") return <div className="nd-media nd-media-hotel"><small>{post.location||post.category||post.account}</small><strong>{post.title||post.headline||post.caption}</strong></div>;
+  if(m==="music") return <div className="nd-media nd-media-music"><b>▶</b><strong>{post.title}</strong><div className="nd-wave">{Array.from({length:25},(_,i)=><i key={i} style={{height:(8+(i*11)%24)+"px"}}/>)}</div></div>;
+  if(m==="event") return <div className="nd-media nd-media-event"><small>{post.eventDate||post.venue||post.location||post.category}</small><strong>{post.title||post.headline||post.caption}</strong><span>{post.venue||post.location||""}</span></div>;
+  if(m==="service") return <div className="nd-media nd-media-service"><strong>{post.title||post.headline||post.caption}</strong></div>;
+  if(m==="education") return <div className="nd-media nd-media-education"><small>{post.category||post.account}</small><strong>{post.title||post.headline||post.caption}</strong></div>;
+  return null;
+}
+function CaptionText({value=""}){
+  const parts=String(value||"").split(/(#[\\p{L}\\p{N}_]+|@[a-zA-Z0-9_.]+)/gu);
+  return <>{parts.map((part,index)=>{
+    if(part.startsWith("#"))return <a key={index} className="nd-caption-hashtag" href={"#/hashtag/"+encodeURIComponent(part.slice(1))}>{part}</a>;
+    if(part.startsWith("@"))return <a key={index} className="nd-caption-mention" href={"#/u/"+encodeURIComponent(part.slice(1))}>{part}</a>;
+    return <span key={index}>{part}</span>;
+  })}</>;
+}
+
+function stripPostOverlayCopy(value,title,price,unit){
+  const text=String(value||"").trim();
+  if(!text)return "";
+  const normalise=value=>String(value||"").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").toLowerCase().trim();
+  const rawPrice=String(price||"").trim();
+  const groupedPrice=Number(price)>0?Number(price).toLocaleString("en-US"):rawPrice;
+  const formattedPrice=Number(price)>0?groupedPrice+" RWF":rawPrice;
+  const candidates=[
+    title,rawPrice,groupedPrice,formattedPrice,
+    [title,rawPrice].filter(Boolean).join(" "),
+    [title,rawPrice,unit].filter(Boolean).join(" "),
+    [title,rawPrice].filter(Boolean).join(" · "),
+    [title,rawPrice].filter(Boolean).join(" | "),
+    [title,groupedPrice].filter(Boolean).join(" "),
+    [title,formattedPrice].filter(Boolean).join(" "),
+    [title,formattedPrice,unit].filter(Boolean).join(" "),
+    [title,formattedPrice].filter(Boolean).join(" · "),
+    [title,formattedPrice].filter(Boolean).join(" | ")
+  ].map(normalise).filter(Boolean);
+  const segments=text.split(/\r?\n+|(?<=\s)[|•·—–](?=\s)/g).map(segment=>segment.trim()).filter(Boolean);
+  return segments.filter(segment=>!candidates.includes(normalise(segment))).join(" · ").trim();
+}
+function PostCard({ post, mediaItems = [], liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
+  const firstMedia=Array.isArray(post.mediaItems)?post.mediaItems[0]:Array.isArray(post.media)?post.media[0]:null;
+  const hasMediaSurface=!!(firstMedia?.url||firstMedia?.mediaUrl||firstMedia?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl);
+  const hasPrice=post.price!==undefined&&post.price!==null&&Number(post.price)>0;
+  const [captionExpanded,setCaptionExpanded]=useState(false);
+  const [detailsOpen,setDetailsOpen]=useState(false);
+  const [relativeNow,setRelativeNow]=useState(0);
+  useEffect(()=>{const refresh=()=>setRelativeNow(Date.now());refresh();const timer=window.setInterval(refresh,60000);return()=>window.clearInterval(timer);},[]);
+  const parseCount=value=>{
+    if(typeof value==="number")return value;
+    const match=String(value||"0").replace(/,/g,"").trim().match(/^([\d.]+)\s*([KMB])?$/i);
+    if(!match)return 0;
+    const multiplier=({K:1e3,M:1e6,B:1e9})[String(match[2]||"").toUpperCase()]||1;
+    return Number(match[1])*multiplier;
+  };
+  const likeCount=parseCount(post.likes)+(liked?1:0);
+  const commentCount=parseCount(post.comments);
+  const relativeTime=formatPostRelativeTime(post.createdAt,relativeNow)||post.relativeTime||"2h";
+  const isOwn=!!post.own||!!checkOwnPost?.(post)||String(post.accountId||post.creatorId||post.ownerId||"")===String(viewerId);
+  const isFollowing=!!following[resolveFollowId(post.account)];
+  const rawRatio=Number(post.mediaWidth||post.width||firstMedia?.width||firstMedia?.mediaWidth)/Number(post.mediaHeight||post.height||firstMedia?.height||firstMedia?.mediaHeight);
+  const mediaRatio=Number.isFinite(rawRatio)&&rawRatio>0?Math.min(2,Math.max(9/16,rawRatio)):(post.type==="product"&&!hasMediaSurface?1:4/5);
+  const formatCount=value=>Math.max(0,Number(value)||0).toLocaleString("en-US");
+  const title=String(post.title||post.headline||"").trim();
+  const subtitle=String(post.subtitle||(post.type==="music"?(post.description||post.detail||""):"")).trim();
+  const unit=post.priceUnit||post.unit||(post.type==="hotel"?"/ night":post.type==="product"?"/ unit":"");
+  const caption=stripPostOverlayCopy(post.caption,title,post.price,unit);
+  const description=stripPostOverlayCopy(post.description,title,post.price,unit);
+  const detailDescription=stripPostOverlayCopy(post.detail,title,post.price,unit);
+  const hasRating=post.rating!==undefined&&post.rating!==null&&Number.isFinite(Number(post.rating))&&Number(post.rating)>0;
+  const reviewCount=post.reviewCount||post.reviewsCount||post.ratingCount;
+  const detailLocation=post.location||post.venue||String(post.detail||"").split("·").slice(1).join("·").trim();
+  const detailChips=[
+    ...(Array.isArray(post.amenities)?post.amenities:[]),
+    ...(Array.isArray(post.features)?post.features:[]),
+    ...(post.stock!==undefined&&post.stock!==null?[String(post.stock)+" in stock"]:[]),
+    ...(post.category?[post.category]:[]),
+    ...(detailLocation?[detailLocation]:[])
+  ].map(value=>String(value||"").trim()).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index);
+  const specs=String(post.specs||post.specification||"").trim();
+  const hasDetails=!!(post.subtitle||description||detailDescription||specs||hasRating||detailLocation||(Array.isArray(post.amenities)&&post.amenities.length)||(Array.isArray(post.features)&&post.features.length)||(post.stock!==undefined&&post.stock!==null));
+  const detailsId="nd-post-details-"+String(post.id||"post").replace(/[^a-zA-Z0-9_-]/g,"-");
+  const primaryByType={
+    product:["order","Order"],hotel:["book","Book"],event:["register","Register"],
+    service:["quote","Get quote"],education:["enrol","Enrol"]
+  };
+  const primary=primaryByType[post.type]||null;
+  const links=(Array.isArray(post.links)?post.links:Array.isArray(post.linkButtons)?post.linkButtons:[]).slice(0,5);
+  const linkType=value=>{
+    const label=String(value.type||value.label||value.title||"link").toLowerCase();
+    if(label.includes("spotify"))return "spotify";
+    if(label.includes("youtube music"))return "youtubeMusic";
+    if(label.includes("apple music"))return "appleMusic";
+    if(label.includes("soundcloud"))return "soundcloud";
+    if(label.includes("youtube"))return "youtube";
+    if(label.includes("whatsapp"))return "whatsapp";
+    if(label.includes("call")||label.includes("phone"))return "call";
+    if(label.includes("direction"))return "directions";
+    if(label.includes("website"))return "website";
+    return "link";
+  };
+  const actionClick=(type,label)=>{
+    if(type==="chat")return onAsk?.(post);
+    if(type==="details"){setDetailsOpen(value=>!value);return;}
+    if(type==="listen"){
+      if(post.song?.url&&isSafeUrl(post.song.url,"https:"))return window.open(post.song.url,"_blank","noopener,noreferrer");
+      return onAction?.(post,"Listen");
+    }
+    const action=({order:"Order",book:"Book",register:"Register",quote:"Get quote",enrol:"Enrol"})[type]||label;
+    return onAction?.(post,action);
+  };
+  const [pollVote,setPollVote]=useState(()=>post.poll?.votes?.[viewerId]??null);
+  const [pollClock,setPollClock]=useState(0);
+  const pollEnded=!!(post.poll?.endsAt&&Date.now()>=Number(post.poll.endsAt));
+  useEffect(()=>{if(!post.poll?.endsAt)return;const timer=window.setInterval(()=>setPollClock(Date.now()),10000);return()=>window.clearInterval(timer);},[post.poll?.endsAt]);
+  const pollVotes=post.poll?.votes||{};
+  const pollCounts=(post.poll?.options||[]).map((option,index)=>Object.values(pollVotes).filter(value=>Number(value)===index).length);
+  const pollTotal=pollCounts.reduce((sum,value)=>sum+value,0);
+  const vote=index=>{if(pollVote!==null||pollEnded)return;setPollVote(index);onVote?.(post,index);};
+  const onFollow=()=>onAction?.(post,isFollowing?"Unfollow":"Follow");
+  const mediaHasOverlay=!!title;
+  const showHeader=!hasPrice||hasMediaSurface;
+  const showTopScrim=showHeader||hasPrice;
+  return <article className="nd-post-card" data-post-id={post.id}>
+    <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
+      <Media post={post} mediaItems={mediaItems} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
+      {showTopScrim?<div className="nd-post-scrim-top" aria-hidden="true"/>:null}
+      {mediaHasOverlay?<div className="nd-post-scrim-bottom" aria-hidden="true"/>:null}
+      {showHeader?<header className="nd-post-head nd-post-head-overlay">
+        <Avatar initials={post.initials} tone={post.tone} photo={post.creatorAvatar||post.avatar||post.profilePhoto} size="post"/>
+        <div className="nd-post-who">
+          <strong><a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")} aria-label={"Open "+post.account+" profile"}>{post.account}</a>{post.verified?<Verified/>:null}{relativeTime?<time> · {relativeTime}</time>:null}</strong>
+          {!isOwn?<button type="button" className={"nd-post-follow-pill"+(isFollowing?" is-following":"")} aria-label={(isFollowing?"Unfollow ":"Follow ")+post.account} aria-pressed={isFollowing} onClick={onFollow}>{isFollowing?"Following":"Follow"}</button>:null}
+        </div>
+        <button type="button" className="nd-post-media-dots" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><span className="nd-post-media-menu-mark" aria-hidden="true"><i/><i/></span></button>
+      </header>:null}
+      {hasPrice&&!hasMediaSurface?<button type="button" className="nd-post-media-dots nd-post-media-dots-business" onClick={event=>onMenu(post,event.currentTarget.closest(".nd-post-card"))} aria-label="More post options"><span className="nd-post-media-menu-mark" aria-hidden="true"><i/><i/></span></button>:null}
+      {mediaHasOverlay?<div className="nd-post-media-detail" aria-label="Post title and price">
+        <strong>{title}</strong>
+        {hasPrice?<div className="nd-post-media-price"><b><Money value={post.price}/></b>{unit?<span>{unit}</span>:null}</div>:subtitle?<span>{subtitle}</span>:null}
+      </div>:null}
+    </div>
+    <div className="nd-post-actions nd-post-action-rows">
+      <div className="nd-post-social-actions">
+        <button className={liked?"is-liked":""} onClick={()=>onLike(post.id)} aria-label={"Like post, "+formatCount(likeCount)+" likes"} aria-pressed={!!liked}><Icon name="heart" size={22} filled={liked}/>{(post.postOptions?.hideLikes||post.postOptions?.hideLikeCount||post.hideLikes||post.showLikeCount===false)?null:<span className="t-count">{formatCount(likeCount)}</span>}</button>
+        {(post.postOptions?.commentsOn===false||post.postOptions?.commentsEnabled===false||post.commentsEnabled===false||post.commentsOff===true)?null:<button onClick={()=>onComments(post)} aria-label={"Comments, "+formatCount(commentCount)}><Icon name="comment" size={21}/><span className="t-count">{formatCount(commentCount)}</span></button>}
+        <button onClick={()=>onShare(post)} aria-label="Share post"><Icon name="share" size={21}/></button>
+      </div>
+      <div className="nd-post-category-actions" aria-label="Post actions">
+        {!hasPrice&&post.type==="music"?<ActionIcon type="listen" label={"Listen to "+(post.song?.title||title||"song")} onClick={()=>actionClick("listen","Listen")}/>:null}
+        {hasDetails?<button type="button" className="nd-post-action-text is-details-action" aria-expanded={detailsOpen} aria-controls={detailsId} onClick={()=>setDetailsOpen(value=>!value)}>{detailsOpen?"Hide details":"Details"}</button>:null}
+        {hasPrice&&primary?<ActionIcon type={primary[0]} label={primary[1]} textOnly onClick={()=>actionClick(primary[0],primary[1])}/>:null}
+        {hasPrice?<ActionIcon type="chat" label={"Chat with "+post.account} onClick={()=>onAsk?.(post)}/>:null}
+      </div>
+    </div>
+    {post.audio?<a className="nd-post-audio-label" href={"#/audio/"+encodeURIComponent(post.audio.id||post.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/><span>{post.audio.title||"Original audio"} · {post.audio.artist||"Original audio"}</span></a>:null}
+    {caption?<p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={caption}/></p>:null}
+    {caption.length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
+    {links.length?<div className="nd-post-link-actions" aria-label="Post links">{links.map((link,index)=>{
+      const type=linkType(link),href=String(link.url||link.href||"");
+      return <ActionIcon key={link.id||"link-"+index} type={type} label={String(link.label||link.title||link.type||"Open link")} href={isSafeUrl(href,"https:")?href:undefined} disabled={!isSafeUrl(href,"https:")}/>;
+    })}</div>:null}
+    {hasDetails?<section className={"nd-post-details"+(detailsOpen?" is-open":"")} id={detailsId} aria-labelledby={detailsId+"-heading"} aria-hidden={!detailsOpen}>
+      <h3 id={detailsId+"-heading"} className="nd-visually-hidden">{title||"Post details"}</h3>
+      <div className="nd-post-details-clip"><div className="nd-post-details-inner">
+        {(hasRating||specs)?<div className="nd-post-details-meta">
+          {hasRating?<div><strong>★ {Number(post.rating).toFixed(1)}</strong>{Number(reviewCount)>0?<span>· {formatCount(reviewCount)} reviews</span>:null}</div>:null}
+          {specs?<span>{specs}</span>:null}
+        </div>:null}
+        {detailChips.length?<div className="nd-post-detail-chips">{detailChips.map((chip,index)=><span key={chip+"-"+index}>{chip}</span>)}</div>:null}
+        {post.subtitle?<p>{post.subtitle}</p>:null}{description?<p>{description}</p>:detailDescription&&!detailLocation?<p>{detailDescription}</p>:null}
+      </div></div>
+    </section>:null}
+    {post.tags?.length?<div className="nd-post-tags">{post.tags.map(tag=><a key={tag.handle||tag} href={"#/u/"+encodeURIComponent(tag.handle||tag)}>@{tag.handle||tag}</a>)}</div>:null}
+    {post.location&&!hasPrice?<a className="nd-post-location" href={"#/place/"+encodeURIComponent(post.location)}><Icon name="info" size={14}/>{post.location}</a>:null}
+    {post.aiAssisted?<span className="nd-ai-generated-chip">AI-generated</span>:null}
+    {post.prompt?.text?<div className="nd-post-prompt"><b>{post.prompt.text}</b><button type="button" onClick={()=>onComments(post)}>Reply</button></div>:null}
+    {post.poll?.question?<div className="nd-post-poll"><strong>{post.poll.question}</strong>{pollEnded?<small>Ended</small>:null}{(post.poll.options||[]).map((option,index)=><button key={index} type="button" className={pollVote===index?"is-selected":""} disabled={pollEnded||pollVote!==null} onClick={()=>vote(index)}><span>{option}</span>{pollVote!==null||pollEnded?<i style={{width:(pollTotal?pollCounts[index]/pollTotal*100:0)+"%"}}/>:null}{pollVote!==null||pollEnded?<b>{pollTotal?Math.round(pollCounts[index]/pollTotal*100):0}%</b>:null}</button>)}{pollVote!==null?<small>{pollTotal} votes</small>:null}</div>:null}
+  </article>;
+}
+
+function PostOptionsList({post,isOwner=false,isSaved=false,following=false,downloadDisabled=false,downloadReason="",onSelect=()=>{}}) {
+  const isVideo=!!post?.isReel||String(post?.mediaType||"").startsWith("video/")||!!post?.videoUrl||(post?.mediaItems||[]).some(item=>String(item.type||"").startsWith("video/"));
+  const customLinks=Array.isArray(post?.links)?post.links:Array.isArray(post?.linkButtons)?post.linkButtons:[];
+  const items=[
+    {label:"Why am I seeing this?",value:"why"},
+    {label:"Show more like this",value:"more"},
+    {label:"Show less",value:"less"},
+    {label:"Mute topic",value:"mute"},
+    {label:isVideo?(isSaved?"Unsave reel":"Save reel"):(isSaved?"Unsave":"Save"),value:"save"},
+    {label:"Download",value:"download",disabled:downloadDisabled,reason:downloadReason},
+    {label:isVideo?"Share reel":"Share to…",value:"share"},
+    {label:isVideo?"Copy reel link":"Copy link",value:"copy"},
+    {label:following?"Unfollow":"Follow",value:"follow"},
+    ...customLinks.map((link,index)=>({label:"Open "+String(link.label||link.title||link.type||"link"),value:"open-link:"+index})),
+    ...(isVideo?[{label:"Open in Reels",value:"reels"}]:[]),
+    {label:isVideo?"Report reel":"Report",value:"report",danger:true}
+  ];
+  const ownerItems=isOwner?[
+    {label:"Edit",value:"edit"},
+    {label:"Hide like count",value:"hide-likes"},
+    {label:"Turn off comments",value:"turn-off-comments"},
+    {label:"Pin to profile",value:"pin"},
+    {label:"Archive",value:"archive"},
+    {label:"Delete",value:"delete",danger:true}
+  ]:[];
+  return <div className="nd-post-options-list" role="list">
+    {items.map(item=><button type="button" key={item.value} disabled={!!item.disabled} className={item.danger?"is-danger":""} title={item.reason||undefined} onClick={()=>onSelect(item.value)}><span>{item.label}</span>{item.reason?<small>{item.reason}</small>:null}</button>)}
+    {ownerItems.length?<><div className="nd-post-options-divider">Owner options</div>{ownerItems.map(item=><button type="button" key={item.value} className={item.danger?"is-danger":""} onClick={()=>onSelect(item.value)}>{item.label}</button>)}</>:null}
+  </div>;
+}
+
+function AnchoredMenuOverlay({menu,onClose}) {
+  const [rect,setRect]=useState(null);
+  useEffect(()=>{
+    const update=()=>{
+      const anchor=menu?.anchor;
+      if(!anchor?.isConnected){onClose();return;}
+      const box=anchor.getBoundingClientRect();
+      const width=Math.max(240,Math.min(420,box.width,window.innerWidth-24));
+      const height=Math.max(220,Math.min(box.height,window.innerHeight-32));
+      const left=Math.max(12,Math.min(window.innerWidth-width-12,box.left+(box.width-width)/2));
+      const top=Math.max(16,Math.min(window.innerHeight-height-16,box.top));
+      setRect({left,top,width,height});
+    };
+    update();
+    window.addEventListener("resize",update);
+    window.addEventListener("scroll",update,true);
+    return()=>{window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);};
+  },[menu?.anchor,onClose]);
+  if(!rect)return null;
+  return <div className="nd-anchored-menu-backdrop" onMouseDown={onClose} onTouchStart={onClose}>
+    <section className="nd-anchored-menu-spotlight" role="dialog" aria-modal="true" aria-labelledby="nd-anchored-menu-title" data-post-id={menu.postId} style={{left:rect.left,top:rect.top,width:rect.width,height:rect.height,boxShadow:"0 0 0 100vmax rgba(0,0,0,.36)"}} onMouseDown={event=>event.stopPropagation()} onTouchStart={event=>event.stopPropagation()}>
+      <header><strong id="nd-anchored-menu-title">{menu.title||"Post options"}</strong><button type="button" aria-label="Close post options" onClick={onClose}><Icon name="close" size={20}/></button></header>
+      <div className="nd-anchored-menu-body">{menu.render?.()}</div>
+    </section>
+  </div>;
+}
+
+function DevTypographyPage() {
+  const sample = [
+    "Paragraph text with **bold lead-ins**, *italic emphasis*, and `inline code`.",
+    "",
+    "- Bullet item one",
+    "- Bullet item two",
+    "",
+    "1. Numbered item one",
+    "2. Numbered item two",
+    "",
+    "```js",
+    "const wrapped = \"A deliberately long code sample that should wrap instead of forcing horizontal scrolling.\";",
+    "console.log(wrapped);",
+    "```",
+    "",
+    "[Secure link](https://example.com)",
+    "",
+    "> A short blockquote to verify the long-form rhythm."
+  ].join("\n");
+  return <main className="nd-type-dev-page">
+    {["light", "dark"].map(theme => <section className="nd-type-demo" data-demo-theme={theme} key={theme}>
+      <h1 className="t-appbar">Typography preview · {theme}</h1>
+      <div className="t-title">Page title / Customize with AI</div>
+      <div className="t-section">Group label</div>
+      <div className="t-row">Settings row label <span className="t-value">Right-hand value</span></div>
+      <div className="t-note">AI handled · Human handoff available</div>
+      <div className="t-btn">Primary button text</div>
+      <div className="t-chip">Chip label</div>
+      <div className="t-meta">2m · Timestamp</div>
+      <div className="t-count">1,204</div>
+      <input className="t-input" placeholder="Composer input at 16px or larger" aria-label="Typography composer sample"/>
+      <RichText source={sample}/>
+    </section>)}
+  </main>;
+}
+export default function SocialExperience({ user, supabase, onSignOut, busy }) {
+  const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
+  const storageAccountId = String(user?.id || user?.email || "guest");
+  const [remoteFlags, setRemoteFlags] = useState(DEFAULT_FLAGS);
+  const FLAGS = { ...DEFAULT_FLAGS, ...remoteFlags };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health", { headers: { accept: "application/json" } }).then(response => response.ok ? response.json() : null).then(payload => { if (active && payload?.flags) setRemoteFlags({ ...DEFAULT_FLAGS, ...payload.flags }); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
+  const [threadsLoaded,setThreadsLoaded]=useState(false);
+  useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
+  const [route,setRoute]=useState("/home"),[routeReady,setRouteReady]=useState(false),[toast,setToast]=useState(""),[sheet,setSheet]=useState(null),[anchoredMenu,setAnchoredMenu]=useState(null),[popoverMenu,setPopoverMenu]=useState(null),[reportReason,setReportReason]=useState("");
+  const [appearance,setAppearance]=useState("system"),[appearanceReady,setAppearanceReady]=useState(false);
+  useEffect(()=>{
+    const root=document.documentElement,media=window.matchMedia("(prefers-color-scheme: dark)");
+    let saved="system";
+    try{saved=window.localStorage.getItem("nodemia.theme")||window.localStorage.getItem("nodemia.appearance")||"system";}catch(error){}
+    if(!["system","light","dark"].includes(saved))saved="system";
+    const resolved=saved==="system"?(media.matches?"dark":"light"):saved;
+    root.dataset.theme=resolved;root.style.colorScheme=resolved;
+    const meta=document.querySelector('meta[name="theme-color"]');
+    const bg=getComputedStyle(root).getPropertyValue("--bg").trim()||getComputedStyle(root).getPropertyValue("--nd-page-bg").trim();
+    if(meta&&bg)meta.setAttribute("content",bg);
+    setAppearance(saved);setAppearanceReady(true);
+  },[]);
+  useEffect(()=>{
+    if(!appearanceReady)return;
+    const root=document.documentElement;
+    const media=window.matchMedia("(prefers-color-scheme: dark)");
+    const apply=()=>{
+      const resolved=appearance==="system"?(media.matches?"dark":"light"):appearance;
+      root.dataset.theme=resolved;root.style.colorScheme=resolved;
+      const meta=document.querySelector('meta[name="theme-color"]');
+      const bg=getComputedStyle(root).getPropertyValue("--bg").trim()||getComputedStyle(root).getPropertyValue("--nd-page-bg").trim();
+      if(meta&&bg)meta.setAttribute("content",bg);
+      if(process.env.NODE_ENV!=="production")checkThemeContrast();
+    };
+    const onStorage=event=>{if(event.key!=="nodemia.theme"||!event.newValue)return;if(["system","light","dark"].includes(event.newValue)&&event.newValue!==appearance)setAppearance(event.newValue);};
+    try{window.localStorage.setItem("nodemia.theme",appearance);window.localStorage.setItem("nodemia.appearance",appearance);}catch(error){}
+    apply();
+    if(appearance==="system")media.addEventListener?.("change",apply);
+    window.addEventListener("storage",onStorage);
+    return()=>{media.removeEventListener?.("change",apply);window.removeEventListener("storage",onStorage);};
+  },[appearance,appearanceReady]);
+  const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
+  const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
+  const [audioReuseAllowed,setAudioReuseAllowed]=useState(()=>{try{return window.localStorage.getItem("nodemia.audioReuseAllowed")!=="false";}catch(e){return true;}});
+  const [audioReuseLoaded,setAudioReuseLoaded]=useState(false);
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
+
+  const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState(()=>Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true]))),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
+  const followingRef=useRef(following);
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[followAnnouncement,setFollowAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{
+    const defaults=SMOKE_MOOD_BOARD_FIXTURES?DEFAULT_MOOD_BOARDS:[];
+    try{
+      const stored=window.localStorage.getItem("nodemia.moodBoards");
+      if(stored===null)return defaults;
+      const parsed=JSON.parse(stored);
+      const legacySeed=Array.isArray(parsed)&&parsed.length===DEFAULT_MOOD_BOARDS.length&&parsed.every((board,index)=>board?.id===DEFAULT_MOOD_BOARDS[index].id&&board?.name===DEFAULT_MOOD_BOARDS[index].name);
+      if(!SMOKE_MOOD_BOARD_FIXTURES&&legacySeed)return [];
+      return Array.isArray(parsed)?parsed:defaults;
+    }catch(e){return defaults;}
+  }),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
+  const [storyPalette,setStoryPalette]=useState({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
+  const [storyPaletteLayers,setStoryPaletteLayers]=useState({a:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"},b:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"}});
+  const [storyPaletteActive,setStoryPaletteActive]=useState("a");
+  useEffect(()=>{
+    const onStoryPop=()=>{
+      if(storyHistoryRef.current){
+        storyHistoryRef.current=false;
+        closeStoryViewer("",true);
+      }
+    };
+    window.addEventListener("popstate",onStoryPop);
+    return()=>window.removeEventListener("popstate",onStoryPop);
+  },[]);
+  useEffect(()=>{
+    if(!story)return;
+    let cancelled=false,videoFrame=0,videoTimer=0,videoSampledAt=0,video=null;
+    const fallback={top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true};
+    const currentId=String(story.id||story.mediaItemId||story.name);
+    const media=story.mediaUrl?{url:story.mediaUrl,type:story.mediaType,thumb:story.mediaThumb||""}:mediaItems.find(row=>row.id===story.mediaItemId);
+    const sourceUrl=String(media?.url||media?.thumb||story.mediaThumb||"");
+    const previousSource=storyPaletteSourceRef.current.get(currentId);
+    if(previousSource&&previousSource!==sourceUrl){
+      storyPaletteCache.delete(currentId);
+      setStory(current=>current?.id===story.id?{...current,palette:undefined}:current);
+    }
+    const cached=story.palette&&story.palette.sourceUrl===sourceUrl?story.palette:storyPaletteCache.get(currentId);
+    const rgb=value=>{
+      try{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const ctx=canvas.getContext("2d");ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);}catch{return [0,0,0];}
+    };
+    const noticeablyChanged=(a,b)=>{
+      if(!a||!b)return true;
+      return ["top","bottom","frame"].some(key=>{
+        const x=rgb(a[key]),y=rgb(b[key]);
+        return Math.sqrt((x[0]-y[0])**2+(x[1]-y[1])**2+(x[2]-y[2])**2)>=12;
+      });
+    };
+    const commit=raw=>{
+      if(cancelled)return;
+      const palette=raw?.neutral?fallback:{top:raw.top,bottom:raw.bottom,frame:raw.frame,neutral:false};
+      const saved={...palette,sourceUrl};
+      storyPaletteSourceRef.current.set(currentId,sourceUrl);
+      storyPaletteCache.set(currentId,saved);
+      if(noticeablyChanged(storyPaletteRef.current,palette)){
+        storyPaletteRef.current=palette;
+        setStoryPalette(palette);
+        const nextActive=storyPaletteActiveRef.current==="a"?"b":"a";
+        storyPaletteActiveRef.current=nextActive;
+        setStoryPaletteLayers(previous=>({...previous,[nextActive]:{top:palette.top,bottom:palette.bottom}}));
+        setStoryPaletteActive(nextActive);
+      }
+      setStory(current=>{
+        if(current?.id!==story.id)return current;
+        if(current.palette?.sourceUrl===sourceUrl&&current.palette?.top===saved.top&&current.palette?.bottom===saved.bottom&&current.palette?.frame===saved.frame)return current;
+        return {...current,palette:saved};
+      });
+      setStoryGroup(items=>{
+        let changed=false;
+        const next=items.map(item=>{
+          if(String(item.id||item.mediaItemId||item.name)!==currentId)return item;
+          if(item.palette?.sourceUrl===sourceUrl&&item.palette?.top===saved.top&&item.palette?.bottom===saved.bottom&&item.palette?.frame===saved.frame)return item;
+          changed=true;return {...item,palette:saved};
+        });
+        return changed?next:items;
+      });
+    };
+    const sample=element=>{try{commit(getStoryPalette(story,element,fallback));}catch{commit(fallback);}};
+    const samplePoster=()=>{
+      if(!media?.thumb&&!story.mediaThumb)return;
+      const image=new Image();
+      image.onload=()=>sample(image);
+      image.src=media?.thumb||story.mediaThumb;
+    };
+    const image=document.querySelector(".nd-story-media img");
+    video=storyVideoRef.current;
+    if(story.textStory||story.kind==="text")sample(null);
+    else if(video){
+      if(video.readyState>=2)sample(video);else samplePoster();
+      const onReady=()=>{if(video.readyState>=2)sample(video);};
+      video.addEventListener("loadeddata",onReady,{once:true});
+      const nextVideoFrame=now=>{
+        if(cancelled)return;
+        if(!document.hidden&&!video.paused&&video.readyState>=2&&now-videoSampledAt>=1500){
+          videoSampledAt=now;sample(video);
+        }
+        if(typeof video.requestVideoFrameCallback==="function")videoFrame=video.requestVideoFrameCallback(nextVideoFrame);
+      };
+      if(typeof video.requestVideoFrameCallback==="function"&&!storyMenuOpen&&!storyHeld&&!storyManualPaused&&!storyInputFocused&&storyWindowActive){
+        videoFrame=video.requestVideoFrameCallback(nextVideoFrame);
+      }else if(!storyMenuOpen&&!storyHeld&&!storyManualPaused&&!storyInputFocused&&storyWindowActive){
+        videoTimer=window.setInterval(()=>{if(!document.hidden&&!video.paused&&video.readyState>=2){videoSampledAt=Date.now();sample(video);}},1500);
+      }
+      return()=>{
+        cancelled=true;video.removeEventListener("loadeddata",onReady);
+        if(videoFrame&&typeof video.cancelVideoFrameCallback==="function")video.cancelVideoFrameCallback(videoFrame);
+        if(videoTimer)window.clearInterval(videoTimer);
+      };
+    }else if(image){
+      const onImage=()=>sample(image);
+      if(image.complete&&image.naturalWidth)onImage();
+      else image.addEventListener("load",onImage,{once:true});
+      return()=>{cancelled=true;image.removeEventListener("load",onImage);};
+    }else if(sourceUrl){
+      const preload=new Image();
+      preload.onload=()=>sample(preload);
+      preload.onerror=()=>commit(fallback);
+      preload.src=sourceUrl;
+    }else commit(getStoryPalette(story,null,fallback));
+    return()=>{cancelled=true;};
+  },[story?.id,story?.mediaUrl,story?.mediaItemId,story?.mediaType,story?.textStory,storyIndex,storyAccountIndex,storyMenuOpen,storyHeld,storyManualPaused,storyInputFocused,storyWindowActive]);
+  useEffect(()=>{
+    if(!story)return;
+    const nextItem=storyGroup[storyIndex+1]||storyAccounts[storyAccountIndex+1]?.items?.[firstUnseenIndex(storyAccounts[storyAccountIndex+1])];
+    if(!nextItem)return;
+    const nextId=String(nextItem.id||nextItem.mediaItemId||nextItem.name);
+    const media=nextItem.mediaUrl?{url:nextItem.mediaUrl,type:nextItem.mediaType,thumb:nextItem.mediaThumb}:mediaItems.find(row=>row.id===nextItem.mediaItemId);
+    const sourceUrl=String(media?.url||media?.thumb||nextItem.mediaThumb||"");
+    const cached=storyPaletteCache.get(nextId);
+    if((nextItem.palette?.sourceUrl===sourceUrl||cached?.sourceUrl===sourceUrl)||!sourceUrl||String(media?.type||"").startsWith("video"))return;
+    let cancelled=false;
+    const image=new Image();
+    image.onload=()=>{
+      if(cancelled)return;
+      const fallback={top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true};
+      const value=getStoryPalette(nextItem,image,fallback);
+      const saved={...value,sourceUrl};
+      storyPaletteCache.set(nextId,saved);
+      storyPaletteSourceRef.current.set(nextId,sourceUrl);
+      setStoryGroup(items=>items.map(item=>String(item.id||item.mediaItemId||item.name)===nextId?{...item,palette:saved}:item));
+    };
+    image.src=sourceUrl;
+    return()=>{cancelled=true;image.onload=null;};
+  },[story?.id,storyIndex,storyAccountIndex,storyGroup]);
+  useEffect(()=>{
+    if(!story)return;
+    const viewport=window.visualViewport;
+    const overlay=document.querySelector(".nd-story-overlay");
+    if(!overlay)return;
+    const update=()=>{
+      const height=Math.max(1,viewport?.height||window.innerHeight||1);
+      const offset=Math.max(0,viewport?.offsetTop||0);
+      overlay.style.setProperty("--story-visual-height",height+"px");
+      overlay.style.setProperty("--story-visual-offset",offset+"px");
+    };
+    update();
+    viewport?.addEventListener("resize",update);
+    viewport?.addEventListener("scroll",update);
+    window.addEventListener("resize",update);
+    return()=>{
+      viewport?.removeEventListener("resize",update);
+      viewport?.removeEventListener("scroll",update);
+      window.removeEventListener("resize",update);
+      overlay.style.removeProperty("--story-visual-height");
+      overlay.style.removeProperty("--story-visual-offset");
+    };
+  },[!!story]);
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
+  const [incomingCall,setIncomingCall]=useState(null),[activeCall,setActiveCall]=useState(null),[localCallStream,setLocalCallStream]=useState(null),[remoteCallStream,setRemoteCallStream]=useState(null),[callBusy,setCallBusy]=useState(false),[callError,setCallError]=useState(""),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(true),[callSpeakerEnabled,setCallSpeakerEnabled]=useState(true),[callElapsed,setCallElapsed]=useState(0);
+  const [chatSearchOpen,setChatSearchOpen]=useState(false);
+  const attachmentThreadRef=useRef("");
+  const chatAttachmentsRef=useRef([]);
+  const callPeerRef=useRef(null),callSessionRef=useRef(null),callRoleRef=useRef(""),callLocalStreamRef=useRef(null),callSeenSignalsRef=useRef(new Set()),callQueuedCandidatesRef=useRef([]);
+  const callRemoteVideoRef=useRef(null),callRemoteAudioRef=useRef(null),callLocalVideoRef=useRef(null);
+  useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
+  useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
+  useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
+  useEffect(()=>{
+    if(!FLAGS.calls||!user?.id||!supabase?.channel)return;
+    let active=true;
+    const refreshInbox=async()=>{
+      try{
+        const {data,error}=await supabase.auth.getSession();
+        const token=data?.session?.access_token;
+        if(error||!token)return;
+        const response=await fetch("/api/calls",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!active||!response.ok)return;
+        const incoming=(payload.calls||[]).find(item=>item.callee_id===user.id&&item.status==="ringing");
+        setIncomingCall(incoming||null);
+      }catch(error){}
+    };
+    void refreshInbox();
+    const inbox=supabase.channel("nodemia-call-inbox:"+user.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_sessions",filter:"callee_id=eq."+user.id},()=>{void refreshInbox();})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"callee_id=eq."+user.id},()=>{void refreshInbox();})
+      .subscribe();
+    const timer=window.setInterval(()=>{void refreshInbox();},7000);
+    return()=>{active=false;window.clearInterval(timer);try{supabase.removeChannel(inbox);}catch(error){}};
+  },[FLAGS.calls,user?.id,supabase]);
+  useEffect(()=>{
+    if(!FLAGS.calls||!activeCall?.id||!supabase?.channel)return;
+    let alive=true;
+    const channel=supabase.channel("nodemia-call:"+activeCall.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:"call_id=eq."+activeCall.id},event=>{if(alive)void processCallSignal(event.new);})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"id=eq."+activeCall.id},event=>{
+        if(!alive||event.new?.id!==activeCall.id)return;
+        if(ACTIVE_CALL_STATUSES.includes(event.new.status))setActiveCall(current=>current?.id===event.new.id?{...current,...event.new}:current);
+        else void finishCallUi();
+      }).subscribe();
+    const timer=window.setInterval(async()=>{
+      try{
+        const result=await callRequest("/api/calls/"+encodeURIComponent(activeCall.id));
+        if(!alive)return;
+        if(ACTIVE_CALL_STATUSES.includes(result.call?.status))setActiveCall(current=>current?.id===activeCall.id?{...current,...result.call}:current);
+        else await finishCallUi();
+      }catch(error){}
+    },8000);
+    return()=>{alive=false;window.clearInterval(timer);try{supabase.removeChannel(channel);}catch(error){}};
+  },[FLAGS.calls,activeCall?.id,supabase]);
+  useEffect(()=>{
+    if(!activeCall?.accepted_at){setCallElapsed(0);return;}
+    const tick=()=>setCallElapsed(Math.max(0,Math.floor((Date.now()-Date.parse(activeCall.accepted_at))/1000)));
+    tick();const timer=window.setInterval(tick,1000);return()=>window.clearInterval(timer);
+  },[activeCall?.accepted_at]);
+  useEffect(()=>{
+    if(callRemoteVideoRef.current&&remoteCallStream)callRemoteVideoRef.current.srcObject=remoteCallStream;
+    if(callRemoteAudioRef.current&&remoteCallStream)callRemoteAudioRef.current.srcObject=remoteCallStream;
+    if(callLocalVideoRef.current&&localCallStream)callLocalVideoRef.current.srcObject=localCallStream;
+  },[remoteCallStream,localCallStream]);
+  const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
+  const [createDraft,setCreateDraft]=useState(()=>createEmptyDraft());
+  const [createDraftReady,setCreateDraftReady]=useState(false);
+  const [createAiSuggestion,setCreateAiSuggestion]=useState(null),[createAiSuggestionDismissed,setCreateAiSuggestionDismissed]=useState(false);
+  const createPublishLockRef=useRef(false);
+  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
+  const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
+  const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
+  const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
+  useEffect(()=>{
+    const isCreateDetails=route.startsWith("/create")||
+      (DESKTOP_MODE&&(sheet?.kind==="create"||sheet?.kind==="create-details")&&createDraft.step==="details");
+    const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
+    const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
+    const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
+    if(!FLAGS.aiAgent||!isCreateDetails||!hasContext){
+      setCreateAiSuggestion(null);
+      setCreateAiSuggestionDismissed(false);
+      return;
+    }
+    const controller=new AbortController();
+    setCreateAiSuggestion(null);
+    const timer=window.setTimeout(async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token||controller.signal.aborted)return;
+        const response=await fetch("/api/ai/classify-post",{
+          method:"POST",
+          signal:controller.signal,
+          headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},
+          body:JSON.stringify({
+            caption:createCaption,
+            hashtags,
+            audioTitle:createSong.title||"",
+            imageAlt
+          })
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok||controller.signal.aborted)return;
+        if(payload.suggestion?.confidence>=0.7){
+          setCreateAiSuggestion(payload.suggestion);
+          setCreateAiSuggestionDismissed(false);
+        }
+      }catch(error){}
+    },700);
+    return()=>{window.clearTimeout(timer);controller.abort();};
+  },[FLAGS.aiAgent,route,sheet?.kind,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase,DESKTOP_MODE]);
+
+  async function uploadAudioFromCreate(file,options={}){
+    const uploaded=await uploadAudioFile(file,user?.id||storageAccountId,options);
+    setMediaItems(rows=>[uploaded,...rows.filter(item=>item.id!==uploaded.id)]);
+    return uploaded;
+  }
+  async function reportAudioAsset(mediaId){
+    const id=String(mediaId||"");if(!id)throw new Error("The audio media reference is missing.");
+    if(!supabase?.rpc)throw new Error("Audio reporting requires an authenticated connection.");
+    const {error}=await supabase.rpc("report_audio_asset",{p_media_id:id,p_reason:"Potential copyright or reuse-rights concern"});
+    if(error)throw error;
+    stopSharedAudio();
+    try{const reported=JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]");if(!reported.includes(id))window.localStorage.setItem("nodemia.audio.takedown",JSON.stringify([...reported,id]));}catch(error){}
+    setMediaItems(rows=>rows.map(item=>String(item.id)===id||String(item.mediaId)===id?{...item,audioTakedown:true}:item));
+    setPostsAdded(rows=>rows.map(post=>post.audio&&String(post.audio.id||post.audio.mediaRef)===id?{...post,audio:{...post.audio,audioTakedown:true,takedown:true}}:post));
+    setUserStories(rows=>rows.map(item=>item.audio&&String(item.audio.id||item.audio.mediaRef)===id?{...item,audio:{...item.audio,audioTakedown:true,takedown:true}}:item));
+  }
+
+  useEffect(()=>{saveSharedPosts(storageAccountId,postsAdded);},[postsAdded,storageAccountId]);
+  useEffect(()=>{writeSocialBucket(storageAccountId,"media-dimensions",mediaDimensions);},[mediaDimensions,storageAccountId]);
+  useEffect(()=>{saveSavedPostIds(storageAccountId,Object.keys(saved).filter(id=>saved[id]));},[saved,storageAccountId]);
+  useEffect(()=>{savePostDrafts(storageAccountId,postDrafts);},[postDrafts,storageAccountId]);
+  useEffect(()=>{
+    let active=true;
+    setCreateDraftReady(false);
+    loadCreateDraft(storageAccountId).then(saved=>{
+      if(!active)return;
+      if(saved&&Array.isArray(saved.items)){
+        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+        setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
+        setCreateType(saved.details?.kind||"ordinary");
+        setCreateCaption(saved.details?.caption||"");
+        setCreateTitle(saved.details?.title||"");
+        setCreateLocation(saved.details?.location||"Kigali, Rwanda");
+        setCreatePrice(saved.details?.price||"75000");
+      }else setCreateDraft(createEmptyDraft());
+      setCreateDraftReady(true);
+    }).catch(error=>{console.warn("Could not restore create draft:",error);if(active)setCreateDraftReady(true);});
+    return()=>{active=false;};
+  },[storageAccountId]);
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const timer=window.setTimeout(()=>saveCreateDraft(storageAccountId,createDraft).catch(error=>console.warn("Create draft autosave failed:",error)),500);
+    return()=>window.clearTimeout(timer);
+  },[createDraft,createDraftReady,storageAccountId]);
+
+  useEffect(()=>{saveScheduledPosts(storageAccountId,scheduledPosts);},[scheduledPosts,storageAccountId]);
+  useEffect(()=>{saveHiddenPostIds(storageAccountId,hiddenPostIds);},[hiddenPostIds,storageAccountId]);
+  useEffect(()=>{saveMutedTopics(storageAccountId,mutedTopics);},[mutedTopics,storageAccountId]);
+  useEffect(()=>{saveAudienceSettings(storageAccountId,{...createAudienceSettings,closeFriends:createCloseFriends});},[createAudienceSettings,createCloseFriends,storageAccountId]);
+  useEffect(()=>{savePostOptions(storageAccountId,postOptionsStore);},[postOptionsStore,storageAccountId]);
+  useEffect(()=>{saveNotificationItems(storageAccountId,notificationRows);},[notificationRows,storageAccountId]);
+  useEffect(()=>{saveOrders(storageAccountId,orders);},[orders,storageAccountId]);
+  useEffect(()=>{saveBookings(storageAccountId,bookings);},[bookings,storageAccountId]);
+  useEffect(()=>{saveCartItems(storageAccountId,cart);},[cart,storageAccountId]);
+  useEffect(()=>{saveFollowerHandles(storageAccountId,followerHandles);},[followerHandles,storageAccountId]);
+  useEffect(()=>{setCart(getCartItems(storageAccountId));setOrders(getOrders(storageAccountId));setBookings(getBookings(storageAccountId));setFollowerHandles(getFollowerHandles(storageAccountId));setNotificationRows(getNotificationItems(storageAccountId));},[storageAccountId]);
+  useEffect(()=>{setNotificationRows(getNotificationItems(storageAccountId));setUnread([...NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id),...getNotificationItems(storageAccountId).filter(n=>n.unread).map(n=>n.id)]);},[storageAccountId]);
+  useEffect(()=>{setPostsAdded(getSharedPosts(storageAccountId));setSaved(Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true])));setPostDrafts(getPostDrafts(storageAccountId));setScheduledPosts(getScheduledPosts(storageAccountId));setHiddenPostIds(getHiddenPostIds(storageAccountId));setMutedTopics(getMutedTopics(storageAccountId));setCreateAudienceSettings(getAudienceSettings(storageAccountId));setCreateCloseFriends(getAudienceSettings(storageAccountId).closeFriends||[]);setPostOptionsStore(getPostOptions(storageAccountId));},[storageAccountId]);
+  useEffect(()=>{const publishDue=()=>{const now=Date.now();const due=scheduledPosts.filter(item=>Number(new Date(item.scheduledAt).getTime())<=now);if(!due.length)return;const ids=new Set(due.map(item=>item.id));setPostsAdded(rows=>[...due.map(({scheduledAt,status,...post})=>({...post,status:"published",publishedAt:now})),...rows]);setScheduledPosts(rows=>rows.filter(item=>!ids.has(item.id)));};publishDue();const timer=window.setInterval(publishDue,60000);return()=>window.clearInterval(timer);},[scheduledPosts]);
+  useEffect(()=>{
+    const now=Date.now();
+    const expired=userStories.filter(item=>item.expiresAt&&Number(item.expiresAt)<=now);
+    expired.forEach(item=>{
+      if(item.mediaItemId&&!Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(item.mediaItemId)))releaseMediaReference(item.mediaItemId).catch(error=>console.warn("Could not release expired story media:",error));
+    });
+    setUserStories(rows=>rows.filter(item=>!item.expiresAt||Number(item.expiresAt)>now));
+  },[]);
+
+  const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
+  const [accountType,setAccountType]=useState(()=>{try{return localStorage.getItem("nodemia.accountType")==="Business"?"Business":"Individual";}catch(e){return "Individual";}}),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEFAULT_PROFILE.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEFAULT_PROFILE.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEFAULT_PROFILE.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEFAULT_PROFILE.bio;}catch(e){return user?.user_metadata?.bio||DEFAULT_PROFILE.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
+  useEffect(()=>{
+    if(!user?.id)return;
+    const metadata=user.user_metadata||{};
+    let storedOwner="",storedName="",storedHandle="",storedBio="",storedWebsite="",storedAccountType="";
+    try{
+      storedOwner=window.localStorage.getItem("nodemia.profileSettingsOwner")||"";
+      if(storedOwner===String(user.id)){
+        storedName=window.localStorage.getItem("nodemia.profileName")||"";
+        storedHandle=window.localStorage.getItem("nodemia.handle")||"";
+        storedBio=window.localStorage.getItem("nodemia.profileBio")||"";
+        storedWebsite=window.localStorage.getItem("nodemia.profileWebsite")||"";
+        storedAccountType=window.localStorage.getItem("nodemia.accountType")||"";
+      }
+    }catch(error){}
+    const sameOwner=storedOwner===String(user.id);
+    const nextName=(sameOwner?storedName:"")||metadata.full_name||metadata.name||user.email?.split("@")[0]||DEFAULT_PROFILE.name;
+    const nextHandle=(sameOwner?storedHandle:"")||metadata.username||user.email?.split("@")[0]||"";
+    if(nextName)setProfileName(nextName);
+    if(nextHandle)setHandle(nextHandle);
+    setProfileBio(sameOwner?storedBio:String(metadata.bio||""));
+    setDomainName(sameOwner?storedWebsite:String(metadata.website||""));
+    setProfilePhoto(String(metadata.avatar_url||""));
+    setAccountType(sameOwner&&["Business","Individual"].includes(storedAccountType)?storedAccountType:metadata.account_type==="Business"?"Business":"Individual");
+  },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.bio,user?.user_metadata?.website,user?.user_metadata?.avatar_url,user?.user_metadata?.account_type]);
+  const searchRealProfiles=useCallback(async query=>{
+    const needle=normalizeSearch(query).slice(0,24);
+    if(!user?.id||needle.length<2)return [];
+    const {data,error}=await supabase?.auth?.getSession?.()||{};
+    const token=data?.session?.access_token;
+    if(error||!token)return [];
+    const response=await fetch("/api/profiles?q="+encodeURIComponent(needle),{
+      method:"GET",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+    });
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)return [];
+    return (Array.isArray(payload.profiles)?payload.profiles:[]).map(person=>({
+      id:person.id,name:person.displayName||person.handle,handle:person.handle,
+      initials:person.initials||"N",tone:person.tone||"forest",kind:"person"
+    }));
+  },[supabase,user?.id]);
+  const [directoryPeople,setDirectoryPeople]=useState([]);
+  useEffect(()=>{
+    const query=normalizeSearch(exploreQuery);
+    if(!user?.id||query.length<2){setDirectoryPeople([]);return;}
+    const controller=new AbortController();
+    const timer=window.setTimeout(async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token||controller.signal.aborted)return;
+        const response=await fetch("/api/profiles?q="+encodeURIComponent(query),{
+          method:"GET",
+          signal:controller.signal,
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok||controller.signal.aborted)return;
+        setDirectoryPeople(Array.isArray(payload.profiles)?payload.profiles:[]);
+      }catch(error){
+        if(!controller.signal.aborted)setDirectoryPeople([]);
+      }
+    },250);
+    return()=>{window.clearTimeout(timer);controller.abort();};
+  },[exploreQuery,user?.id,supabase]);
+  useEffect(()=>{try{localStorage.setItem("nodemia.accountType",accountType);}catch(e){}},[accountType]);
+  const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
+  const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
+  const [profilePhoto,setProfilePhoto]=useState(()=>{try{return localStorage.getItem("nodemia.profilePhoto")||user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}catch(e){return user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}}),[profileShadowIntensity,setProfileShadowIntensity]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowIntensity");return Math.max(0,Math.min(100,saved===null?Number(user?.user_metadata?.profile_shadow_intensity??45):Number(saved)||0));}catch(e){return Math.max(0,Math.min(100,Number(user?.user_metadata?.profile_shadow_intensity??45)));}}),[profileShadowBlur,setProfileShadowBlur]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowBlur");return Math.max(8,Math.min(60,saved===null?Number(user?.user_metadata?.profile_shadow_blur??26):Number(saved)||8));}catch(e){return Math.max(8,Math.min(60,Number(user?.user_metadata?.profile_shadow_blur??26)));}}),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
+  const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[chatStoryVisible,setChatStoryVisible]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
+  useEffect(()=>{setSidebarExpanded(document.documentElement.dataset.sidebar==="open");},[]);
+  const [reelReturnRoute,setReelReturnRoute]=useState("/home"),[reelReturnScrollTop,setReelReturnScrollTop]=useState(0),[reelStartPost,setReelStartPost]=useState(null);
+  const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
+  const exploreSentinelRef=useRef(null);
+  const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteActiveRef=useRef("a"),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
+  const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1",status:"Draft"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful"),[profileContentReady,setProfileContentReady]=useState(false);
+  const [siteState,setSiteState]=useState(null),[siteSlug,setSiteSlug]=useState(()=>String(handle||"creator").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30)),[siteSections,setSiteSections]=useState(["profile","about","posts","catalogue","contact"]),[siteIndexable,setSiteIndexable]=useState(false),[siteDomainInput,setSiteDomainInput]=useState(""),[siteRollbackId,setSiteRollbackId]=useState(""),[siteSelectedPostIds,setSiteSelectedPostIds]=useState(()=>postsAdded.map(post=>String(post.id)).filter(Boolean)),[siteSelectedProductIds,setSiteSelectedProductIds]=useState([]),[siteSaving,setSiteSaving]=useState(false),[siteError,setSiteError]=useState(""),[siteNotice,setSiteNotice]=useState("");
+  const sitePublishKeyRef=useRef("");
+  useEffect(()=>{
+    if(!user?.id){setProfileContentReady(false);return;}
+    let active=true;
+    const controller=new AbortController();
+    setProfileContentReady(false);
+    (async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Profile content is unavailable.");
+        const response=await fetch("/api/profiles/content",{method:"GET",cache:"no-store",signal:controller.signal,headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error("Profile content could not be loaded.");
+        if(!active)return;
+        const remotePosts=Array.isArray(payload.posts)?payload.posts:[];
+        const remoteProducts=Array.isArray(payload.products)?payload.products:[];
+        setPostsAdded(current=>{
+          const merged=new Map();
+          [...remotePosts,...current].forEach(post=>{if(post?.id)merged.set(String(post.id),post);});
+          return [...merged.values()].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
+        });
+        setProductItems(current=>{
+          const merged=new Map();
+          [...remoteProducts,...current].forEach(product=>{if(product?.id)merged.set(String(product.id),product);});
+          return [...merged.values()];
+        });
+        setProfileContentReady(true);
+      }catch(error){
+        if(active&&!controller.signal.aborted)console.warn("Nodemia profile content sync is unavailable.");
+      }
+    })();
+    return()=>{active=false;controller.abort();};
+  },[user?.id,supabase]);
+  useEffect(()=>{
+    if(!user?.id||!profileContentReady)return;
+    let active=true;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token||!active)return;
+        const ownedPosts=postsAdded.filter(post=>isOwnPost(post)&&post.status!=="draft"&&post.status!=="scheduled");
+        const response=await fetch("/api/profiles/content",{
+          method:"PUT",
+          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+          body:JSON.stringify({posts:ownedPosts,products:productItems})
+        });
+        if(!response.ok)throw new Error("Profile content could not be saved.");
+      }catch(error){
+        if(active)console.warn("Nodemia profile content sync failed.");
+      }
+    },500);
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[user?.id,profileContentReady,postsAdded,productItems,supabase]);
+
+  useEffect(()=>{
+    if(!FLAGS.publishSite||!String(route||"").startsWith("/publish"))return;
+    let active=true;
+    (async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Sign in again to manage your website.");
+        const response=await fetch("/api/sites/state",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||"Could not load website settings.");
+        if(!active)return;
+        setSiteState(payload);
+        if(payload.site?.draftSlug)setSiteSlug(payload.site.draftSlug);
+        if(payload.draftDesign?.sections)setSiteSections(payload.draftDesign.sections);
+        if(typeof payload.draftDesign?.seo?.indexable==="boolean")setSiteIndexable(payload.draftDesign.seo.indexable);
+      }catch(error){if(active)setSiteError(error.message||"Could not load website settings.");}
+    })();
+    return()=>{active=false;};
+  },[FLAGS.publishSite,route,user?.id,supabase]);
+  const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
+  useEffect(()=>{
+    const current=normalizeRoutePath(route).split("?")[0];
+    if(current!=="/home"){setFeedHeaderHidden(false);return;}
+    const page=document.querySelector(".nd-home-feed-column .nd-main-page");
+    if(!page){setFeedHeaderHidden(false);return;}
+    let previous=page.scrollTop;
+    let latest=previous;
+    let frame=0;
+    const handleScroll=()=>{
+      latest=page.scrollTop;
+      if(frame)return;
+      frame=window.requestAnimationFrame(()=>{
+        frame=0;
+        const currentTop=latest;
+        const delta=currentTop-previous;
+        if(currentTop<=8){setFeedHeaderHidden(false);previous=currentTop;return;}
+        if(delta>=9){setFeedHeaderHidden(true);previous=currentTop;}
+        else if(delta<=-9){setFeedHeaderHidden(false);previous=currentTop;}
+      });
+    };
+    page.addEventListener("scroll",handleScroll,{passive:true});
+    return()=>{
+      page.removeEventListener("scroll",handleScroll);
+      if(frame)window.cancelAnimationFrame(frame);
+    };
+  },[route]);
+
+  useEffect(()=>{
+    if(!FLAGS.aiAgent||!user?.id||!supabase?.auth?.getSession){
+      setAssistantConversations([]);
+      setAssistantMessages([]);
+      setAssistantConversationId("");
+      return;
+    }
+    let active=true;
+    assistantDirectModeRef.current=false;
+    (async()=>{
+      const {data,error}=await supabase.auth.getSession();
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to load saved AI chats.");
+      const cleanupKey="nodemia.ai.demoChatsCleared.v1."+user.id;
+      let cleanupDone=false;
+      try{cleanupDone=window.localStorage.getItem(cleanupKey)==="true";}catch(error){}
+      if(!cleanupDone){
+        const cleanupResponse=await fetch("/api/ai",{method:"DELETE",headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const cleanupPayload=await cleanupResponse.json().catch(()=>({}));
+        if(!cleanupResponse.ok)throw new Error(cleanupPayload.error||"Demo AI chats could not be cleared.");
+        if(!active)return;
+        try{
+          window.localStorage.setItem(cleanupKey,"true");
+          window.localStorage.removeItem("nodemia.ai.active."+user.id);
+        }catch(error){}
+        setAssistantMessages([]);
+        setAssistantConversationId("");
+        setAssistantConversations([]);
+      }
+      const response=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
+      if(!active)return;
+      const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
+      setAssistantConversations(conversations);
+      let savedId="";
+      try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
+      if(!savedId||!conversations.some(item=>item.id===savedId))return;
+      const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      });
+      const historyPayload=await historyResponse.json().catch(()=>({}));
+      if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
+      if(!active)return;
+      setAssistantConversationId(savedId);
+      setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
+        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+      })));
+    })().catch(async error=>{
+      if(!active)return;
+      try{
+        let savedId="";
+        try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
+        const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"history",conversationId:savedId}
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"Direct AI history is unavailable.");
+        }
+        if(!active)return;
+        assistantDirectModeRef.current=true;
+        setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
+        if(directData?.conversation){
+          setAssistantConversationId(directData.conversation.id);
+          setAssistantMessages((Array.isArray(directData.messages)?directData.messages:[]).map(item=>({
+            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+          })));
+        }else{
+          setAssistantConversationId("");
+          setAssistantMessages([]);
+        }
+      }catch(directError){
+        if(active){
+          const rawError=String(directError?.message||error?.message||"");
+          const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
+            ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
+            :(rawError||"Saved AI chats could not be loaded.");
+          notify(safeError);
+        }
+      }
+    }).finally(()=>{
+    });
+    return()=>{active=false;};
+  },[FLAGS.aiAgent,user?.id,supabase]);
+
+  useEffect(()=>{
+    let active=true;setAudioReuseLoaded(false);
+    try{setAudioReuseAllowed(window.localStorage.getItem("nodemia.audioReuseAllowed")!=="false");}catch(error){}
+    if(!user?.id||!supabase?.from){setAudioReuseLoaded(true);return()=>{active=false;};}
+    supabase.from("profiles").select("audio_reuse_allowed").eq("id",user.id).maybeSingle()
+      .then(({data,error})=>{if(!active)return;if(!error&&typeof data?.audio_reuse_allowed==="boolean")setAudioReuseAllowed(data.audio_reuse_allowed);setAudioReuseLoaded(true);})
+      .catch(()=>{if(active)setAudioReuseLoaded(true);});
+    return()=>{active=false;};
+  },[user?.id,supabase]);
+  useEffect(()=>{
+    if(!audioReuseLoaded)return;
+    try{window.localStorage.setItem("nodemia.audioReuseAllowed",String(audioReuseAllowed));}catch(error){}
+    if(user?.id&&supabase?.from)supabase.from("profiles").update({audio_reuse_allowed:audioReuseAllowed}).eq("id",user.id)
+      .then(({error})=>{if(error)console.warn("Could not save audio reuse preference:",error);});
+  },[audioReuseAllowed,audioReuseLoaded,user?.id,supabase]);
+  const audioOriginalSources=useMemo(()=>{
+    const tracks=[];let reported=new Set();
+    try{reported=new Set(JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]").map(String));}catch(error){}
+    // A creator can always reuse audio from their own videos. This preference
+    // controls whether other people may reuse those videos.
+    for(const item of mediaItems){
+      if(item.kind!=="video"||item.audioTakedown||!item.url)continue;
+      const id=String(item.mediaId||item.id||"");if(!id||reported.has(id))continue;
+      tracks.push({id,mediaRef:id,url:item.url,title:item.audioTitle||"Original audio",artist:profileName||"Original audio",
+        durationSec:Number(item.durationSec||item.duration)||0,source:"original",license:"user-owned",coverKey:"waveform:original"});
+    }
+    for(const post of [...POSTS,...postsAdded]){
+      const audience=String(post.audience||post.postOptions?.audience||"Everyone").toLowerCase();
+      if(audience!=="everyone"||post.postOptions?.allowAudioReuse===false||post.audioReuseAllowed===false)continue;
+      const items=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:[];
+      const video=items.find(item=>String(item.type||"").startsWith("video/"))||(String(post.mediaType||"").startsWith("video/")?post:null);
+      if(!video)continue;
+      const id=String(video.mediaId||video.id||post.mediaId||"");if(!id||reported.has(id))continue;
+      const media=mediaItems.find(item=>String(item.id)===id||String(item.mediaId)===id);
+      if(media?.audioTakedown)continue;
+      const url=media?.url||video.url||video.mediaUrl||post.videoUrl||"";if(!url)continue;
+      const owner=String(post.accountId||post.ownerId||"");if(owner&&owner===String(user?.id||storageAccountId))continue;
+      tracks.push({id,mediaRef:id,url,title:post.audio?.title||"Original audio",artist:post.account||post.handle||"Original audio",
+        durationSec:Number(video.durationSec||video.duration||post.mediaDuration)||0,source:"original",license:"reuse",coverKey:"waveform:original"});
+    }
+    return tracks.filter((track,index,rows)=>rows.findIndex(item=>item.id===track.id)===index);
+  },[mediaItems,postsAdded,profileName,storageAccountId,user?.id,audioReuseAllowed]);
+
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    setCreateDraft(current=>{
+      const known=new Map();
+      (current.items||[]).forEach(item=>{known.set(String(item.id),item);known.set(String(item.mediaRef||item.id),item);});
+      const items=selectedMedia.map(id=>{
+        const previous=known.get(String(id));if(previous)return previous;
+        const media=mediaItems.find(row=>String(row.id)===String(id));
+        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
+      }).filter(Boolean);
+      const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
+      if(same)return current;
+      return {...current,items,updatedAt:Date.now()};
+    });
+  },[selectedMedia,mediaItems,createType,createDraftReady]);
+  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set());
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false};
+    setCreateDraft(current=>JSON.stringify(current.details||{})===JSON.stringify(details)?current:{...current,details,updatedAt:Date.now()});
+  },[createDraftReady,createType,createCaption,createTitle,createLocation,createPrice,createStock,createAudience,createAiLabel,createOptions]);
+  useEffect(()=>{
+    if(typeof window==="undefined")return;
+    const audit=()=>auditMediaStorage();
+    window.nodemiaMediaAudit=audit;
+    return()=>{
+      if(window.nodemiaMediaAudit===audit)delete window.nodemiaMediaAudit;
+    };
+  },[]);
+
+  const [assistantMinimized,setAssistantMinimized]=useState(false);
+  const assistantReturnRoute=useRef("/home");
+  const assistantRequestRef=useRef(false);
+  const assistantDirectModeRef=useRef(false);
+
+  const overlayStateRef=useRef(null);
+  const sheetFocusRef=useRef(null);
+  const wasSheetOpenRef=useRef(false);
+  overlayStateRef.current={sheet,anchoredMenu,story,storyDialog,storyMenuOpen,assistantMenu,globalError,businessOverlayOpen,businessOverlayClose};
+  const username=user?.user_metadata?.username || user?.email?.split("@")[0] || handle;
+  useEffect(()=>{const root=document.getElementById("overlay-root");if(root)setOverlayRoot(root);},[]);
+  const overlayOpen=!!(sheet||anchoredMenu||(story&&!storyAddMode)||globalError||businessOverlayOpen);
+  useEffect(()=>{
+    if(!overlayRoot||!overlayOpen)return;
+    const app=document.querySelector(".nd-app-shell");
+    const nav=app?.querySelector(".nd-unified-nav-wrap");
+    const active=document.activeElement;
+    const scrollY=window.scrollY||0;
+    const body=document.body;
+    const saved={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width,overflow:body.style.overflow,paddingRight:body.style.paddingRight};
+    const scrollbarGap=Math.max(0,window.innerWidth-document.documentElement.clientWidth);
+    const appHidden=app?.getAttribute("aria-hidden"),navHidden=nav?.getAttribute("aria-hidden");
+    const appInert=!!app?.inert,navInert=!!nav?.inert;
+    if(app){app.inert=true;app.setAttribute("aria-hidden","true");}
+    if(nav){nav.inert=true;nav.setAttribute("aria-hidden","true");}
+    body.style.position="fixed";body.style.top="-"+scrollY+"px";body.style.left="0";body.style.right="0";body.style.width="100%";body.style.overflow="hidden";if(scrollbarGap)body.style.paddingRight=scrollbarGap+"px";
+    const viewport=window.visualViewport;
+    const updateKeyboard=()=>{const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty("--kb-inset",inset+"px");};
+    updateKeyboard();viewport?.addEventListener("resize",updateKeyboard);viewport?.addEventListener("scroll",updateKeyboard);
+    const getScope=()=> overlayRoot.querySelector(".nd-anchored-menu-spotlight")||(overlayStateRef.current?.storyMenuOpen?overlayRoot.querySelector(".nd-story-owner-menu"):null)||overlayRoot.querySelector(".nd-bottom-sheet")||overlayRoot.querySelector(".nd-business-sheet")||overlayRoot.querySelector(".nd-assistant-card")||overlayRoot.querySelector(".nd-story-dialog")||overlayRoot.querySelector(".nd-story-full")||overlayRoot.querySelector(".nd-error-card")||overlayRoot;
+    const frame=window.requestAnimationFrame(()=>{
+      const scope=getScope();
+      const target=scope.querySelector('[autofocus],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]');
+      target?.focus?.({preventScroll:true});
+    });
+    const onKeyDown=event=>{
+      const activeState=overlayStateRef.current||{};
+      if(event.key==="Escape"){
+        event.preventDefault();
+        if(activeState.sheet){requestCloseSheet();}
+        else if(activeState.anchoredMenu){const anchor=activeState.anchoredMenu.anchor;setAnchoredMenu(null);window.requestAnimationFrame(()=>anchor?.focus?.({preventScroll:true}));}
+        else if(activeState.storyDialog)setStoryDialog("");
+        else if(activeState.storyMenuOpen)closeStoryMenu();
+        else if(activeState.story){closeStoryViewer();}
+        else if(activeState.businessOverlayOpen)activeState.businessOverlayClose?.();
+        else if(activeState.globalError)setGlobalError(null);
+        return;
+      }
+      if(event.key==="Tab"){
+        const scope=getScope();
+        const nodes=Array.from(scope.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(node=>node.getClientRects().length);
+        if(!nodes.length){event.preventDefault();return;}
+        const first=nodes[0],last=nodes[nodes.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+      }
+    };
+    document.addEventListener("keydown",onKeyDown,true);
+    return ()=>{
+      window.cancelAnimationFrame(frame);document.removeEventListener("keydown",onKeyDown,true);
+      viewport?.removeEventListener("resize",updateKeyboard);viewport?.removeEventListener("scroll",updateKeyboard);
+      document.documentElement.style.removeProperty("--kb-inset");
+      if(app){app.inert=appInert;if(appHidden===null)app.removeAttribute("aria-hidden");else app.setAttribute("aria-hidden",appHidden);}
+      if(nav){nav.inert=navInert;if(navHidden===null)nav.removeAttribute("aria-hidden");else nav.setAttribute("aria-hidden",navHidden);}
+      Object.assign(body.style,saved);window.scrollTo(0,scrollY);
+      if(active&&active.isConnected)window.requestAnimationFrame(()=>active.focus?.({preventScroll:true}));
+    };
+  },[overlayRoot,overlayOpen,sheet?.kind,storyMenuOpen,businessOverlayOpen]);
+
+  const initials=(profileName||username||"N").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  function notify(s){if(story){announceStory(String(s||""));return;}setToast(String(s||""));window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),2200);}
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
+  function showStoryHeartBurst(id){
+    setStoryBurstId(id);
+    window.clearTimeout(storyBurstTimerRef.current);
+    storyBurstTimerRef.current=window.setTimeout(()=>setStoryBurstId(current=>current===id?"":current),650);
+  }
+  function toggleStoryLike(){
+    if(!story)return;
+    const id=story.id||story.mediaItemId||story.name;
+    const nextLiked=!storyLikes[id];
+    setStoryLikes(rows=>({...rows,[id]:nextLiked}));
+    if(nextLiked)showStoryHeartBurst(id);
+  }
+  function announceStory(message){setStoryAnnouncement("");window.requestAnimationFrame(()=>setStoryAnnouncement(message));}
+  function markStorySeen(item){
+    if(!item)return;
+    const id=item.id||item.mediaItemId||item.name;
+    setStorySeen(rows=>({...rows,[id]:true}));
+    if(item.own&&item.mediaItemId)setUserStories(rows=>rows.map(row=>row.id===item.id?{...row,seen:true}:row));
+  }
+  function setCurrentStoryItem(group,index,accountIndex=storyAccountIndex){
+    const items=Array.isArray(group?.items)?group.items:[];
+    if(!items.length)return;
+    const nextIndex=Math.max(0,Math.min(items.length-1,index));
+    const next=items[nextIndex];
+    storyGenerationRef.current+=1;
+    storyAdvancedRef.current=-1;
+    setStoryAccountIndex(accountIndex);
+    setStoryGroup(items);
+    setStoryIndex(nextIndex);
+    setStory(next);
+    setStoryVideoProgress(0);
+    setStoryHeld(false);
+    setStoryManualPaused(false);
+    setStoryInputFocused(false);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
+    markStorySeen(next);
+    announceStory("Story by "+(next.own?"you":next.name||"account")+", "+(nextIndex+1)+" of "+items.length+".");
+  }
+  function closeStoryViewer(message="",fromPop=false){
+    if(storyHistoryRef.current&&!fromPop){
+      try{window.history.back();return;}catch(error){}
+    }
+    storyHistoryRef.current=false;
+    window.clearTimeout(storyHoldTimerRef.current);
+    window.clearTimeout(storySwipeTimerRef.current);
+    window.clearTimeout(storyTapRef.current.timer);
+    setStoryDrag({x:0,y:0,active:false,transition:false});
+    setStoryHeld(false);
+    setStoryInputFocused(false);
+    setStoryMenuOpen(false);
+    setStoryDialog("");
+    setStoryAddMode(false);
+    setStory(null);
+    setStoryGroup([]);
+    setStoryIndex(0);
+    setStoryVideoProgress(0);
+    if(message)announceStory(message);
+    go("/home");
+  }
+  function firstUnseenIndex(group){
+    const items=Array.isArray(group?.items)?group.items:[];
+    const index=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
+    return index>=0?index:0;
+  }
+  function switchStoryAccount(direction,swipe=false){
+    const nextAccountIndex=storyAccountIndex+direction;
+    const reduceMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    window.clearTimeout(storySwipeTimerRef.current);
+    if(nextAccountIndex<0){
+      if(!swipe){
+        setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+        return;
+      }
+      setStoryDrag({x:Math.min(120,window.innerWidth*.22),y:0,active:false,transition:true});
+      storySwipeTimerRef.current=window.setTimeout(()=>setStoryDrag({x:0,y:0,active:false,transition:true}),reduceMotion?0:250);
+      return;
+    }
+    if(nextAccountIndex>=storyAccounts.length){
+      if(direction>0&&swipe&&!reduceMotion){
+        setStoryManualPaused(true);
+        setStoryDrag({x:-window.innerWidth,y:0,active:false,transition:true});
+        storySwipeTimerRef.current=window.setTimeout(()=>closeStoryViewer(),250);
+      }else if(direction>0)closeStoryViewer();
+      else setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const nextGroup=storyAccounts[nextAccountIndex];
+    const nextIndex=direction>0?firstUnseenIndex(nextGroup):nextGroup.items.length-1;
+    setCurrentStoryItem(nextGroup,nextIndex,nextAccountIndex);
+    if(swipe&&!reduceMotion){
+      setStoryDrag({x:direction>0?window.innerWidth:-window.innerWidth,y:0,active:false,transition:false});
+      window.requestAnimationFrame(()=>setStoryDrag({x:0,y:0,active:false,transition:true}));
+    }else{
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+    }
+  }
+  function openStoryGroup(group){
+    const items=Array.isArray(group?.items)?group.items:[group];
+    if(group?.own&&!items.length){
+      startStoryPicker("home");
+      return;
+    }
+    const accountIndex=Math.max(0,storyAccounts.findIndex(account=>account.id===group?.id));
+    const firstUnseen=items.findIndex(item=>!(storySeen[item.id]??!!item.seen));
+    setStoryMenuOpen(false);
+    setStoryDialog("");
+    setStoryInputFocused(false);
+    setStoryWindowActive(!document.hidden);
+    if(!storyHistoryRef.current){
+      try{window.history.pushState({...window.history.state,nodemiaStoryViewer:true},"",window.location.href);storyHistoryRef.current=true;}catch(error){}
+    }
+    setCurrentStoryItem({...group,items},firstUnseen>=0?firstUnseen:0,accountIndex);
+  }
+  function advanceStory(expectedId=story?.id,expectedGeneration=storyGenerationRef.current){
+    if(!story||expectedId!==story.id||expectedGeneration!==storyGenerationRef.current||storyAdvancedRef.current===expectedGeneration)return;
+    storyAdvancedRef.current=expectedGeneration;
+    const nextIndex=storyIndex+1;
+    if(nextIndex<storyGroup.length){
+      setCurrentStoryItem({items:storyGroup},nextIndex,storyAccountIndex);
+      return;
+    }
+    switchStoryAccount(1,false);
+  }
+  function previousStory(){
+    if(!story)return;
+    if(storyIndex>0){
+      setCurrentStoryItem({items:storyGroup},storyIndex-1,storyAccountIndex);
+      return;
+    }
+    if(storyAccountIndex>0){
+      switchStoryAccount(-1,false);
+      return;
+    }
+    setCurrentStoryItem(storyAccounts[storyAccountIndex]||{items:storyGroup},0,storyAccountIndex);
+  }
+  function handleStoryZoneTap(clientX,width){
+    const zone=clientX<width/3?"previous":"next";
+    const now=Date.now();
+    if(storyTapRef.current.timer&&now-storyTapRef.current.last<300){
+      window.clearTimeout(storyTapRef.current.timer);storyTapRef.current.timer=null;storyTapRef.current.last=0;likeStory();return;
+    }
+    window.clearTimeout(storyTapRef.current.timer);
+    storyTapRef.current.last=now;
+    const storyId=story?.id,token=storyGenerationRef.current;
+    storyTapRef.current.timer=window.setTimeout(()=>{
+      storyTapRef.current.timer=null;storyTapRef.current.last=0;
+      if(zone==="previous")previousStory();
+      else advanceStory(storyId,token);
+    },300);
+  }
+  function beginStoryPointer(event){
+    if(!story||storyMenuOpen||sheet||storyDialog||storyAddMode||event.target?.closest?.("button,input,textarea,select,.nd-story-reply-form,.nd-story-owner-menu"))return;
+    if(event.pointerType==="mouse"&&event.button!==0)return;
+    const target=event.currentTarget;
+    storyGestureRef.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,time:Date.now(),held:false,moved:false};
+    setStoryDrag({x:0,y:0,active:true,transition:false});
+    try{target.setPointerCapture?.(event.pointerId);}catch(error){}
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyHoldTimerRef.current=window.setTimeout(()=>{
+      if(storyGestureRef.current&&!storyGestureRef.current.moved){
+        storyGestureRef.current.held=true;
+        setStoryHeld(true);
+      }
+    },200);
+  }
+  function moveStoryPointer(event){
+    const gesture=storyGestureRef.current;
+    if(!gesture||gesture.pointerId!==event.pointerId)return;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+    gesture.lastX=event.clientX;gesture.lastY=event.clientY;
+    if(Math.abs(dx)>8||Math.abs(dy)>8){
+      gesture.moved=true;
+      window.clearTimeout(storyHoldTimerRef.current);
+    }
+    setStoryDrag({x:dx,y:dy,active:true,transition:false});
+  }
+  function endStoryPointer(event){
+    const gesture=storyGestureRef.current;
+    if(!gesture||gesture.pointerId!==event.pointerId)return;
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyGestureRef.current=null;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,elapsed=Date.now()-gesture.time;
+    if(gesture.held){
+      setStoryHeld(false);
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const fastFlick=elapsed<220;
+    const horizontal=Math.abs(dx)>60||(fastFlick&&Math.abs(dx)>42);
+    const vertical=Math.abs(dy)>120||(fastFlick&&Math.abs(dy)>70);
+    if(horizontal&&Math.abs(dx)>1.5*Math.abs(dy)){
+      switchStoryAccount(dx<0?1:-1,true);
+      return;
+    }
+    if(vertical&&dy>0){
+      closeStoryViewer();
+      return;
+    }
+    if(gesture.moved){
+      setStoryDrag({x:0,y:0,active:false,transition:true});
+      return;
+    }
+    const rect=event.currentTarget.getBoundingClientRect();
+    handleStoryZoneTap(event.clientX-rect.left,rect.width);
+    setStoryDrag({x:0,y:0,active:false,transition:false});
+  }
+  function cancelStoryPointer(){
+    window.clearTimeout(storyHoldTimerRef.current);
+    storyGestureRef.current=null;
+    setStoryHeld(false);
+    setStoryDrag({x:0,y:0,active:false,transition:true});
+  }
+  function toggleStoryPlayback(){
+    setStoryManualPaused(value=>!value);
+    const video=storyVideoRef.current;
+    if(video){if(video.paused)video.play().catch(()=>{});else video.pause();}
+  }
+  function toggleStoryMute(){
+    const next=!storyMuted;setSharedAudioMuted(next);setStoryMuted(next);setHomeVideoMuted(next);
+    if(storyVideoRef.current)storyVideoRef.current.muted=next;
+  }
+  function startStoryPicker(origin="home"){
+    setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
+    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
+    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
+    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
+  }
+  function closeStoryMenu(restoreFocus=true){
+    setStoryMenuOpen(false);
+    if(restoreFocus)window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
+  }
+  function addStoryToBoard(boardId){
+    if(!story?.mediaItemId){setStoryDialog("");announceStory("This story has no saved media to add.");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());return;}
+    const current=moodBoardMedia[boardId]||[];
+    if(!current.includes(story.mediaItemId)){
+      setMoodBoardMedia(rows=>({...rows,[boardId]:[...(rows[boardId]||[]),story.mediaItemId]}));
+      setMoodMediaIds(ids=>ids.includes(story.mediaItemId)?ids:[...ids,story.mediaItemId]);
+      announceStory("Story added to "+(moodBoards.find(board=>board.id===boardId)?.name||"Mood board")+".");
+    }
+    setStoryDialog("");
+    window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());
+  }
+  function dismissStoryDialog(){setStoryDialog("");window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus());}
+  function requestAddToMoodBoards(){
+    closeStoryMenu(true);
+    if(moodBoards.length>1){
+      openSheet({title:"Add to Mood boards",render:()=> <div className="nd-story-board-picker">{moodBoards.map(board=><button type="button" key={board.id} onClick={()=>{setSheet(null);addStoryToBoard(board.id);}}>{board.name}</button>)}</div>,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())});
+      return;
+    }
+    if(moodBoards[0])addStoryToBoard(moodBoards[0].id);
+  }
+  function removeCurrentStory(){
+    if(!story)return;
+    setSheet(null);
+    const current=story;
+    const nextItems=storyGroup.filter(item=>item.id!==current.id);
+    setStoryMenuOpen(false);setStoryDialog("");
+    setUserStories(rows=>rows.filter(item=>item.id!==current.id));
+    if(current.mediaItemId){
+      const media=mediaItems.find(item=>item.id===current.mediaItemId);
+      const stillUsedByStory=userStories.some(item=>item.id!==current.id&&item.mediaItemId===current.mediaItemId);
+      const stillUsedByPost=postsAdded.some(post=>post.mediaUrl===media?.url||(post.mediaItems||[]).some(item=>item.id===current.mediaItemId));
+      const stillSavedToBoard=Object.values(moodBoardMedia).some(ids=>(ids||[]).includes(current.mediaItemId));
+      if(!stillUsedByStory&&!stillUsedByPost&&!stillSavedToBoard){
+        releaseMediaReference(current.mediaItemId).catch(error=>console.warn("Could not release deleted story media:",error));
+        if(media?.url?.startsWith("blob:"))URL.revokeObjectURL(media.url);
+        if(media?.thumb?.startsWith("blob:")&&media.thumb!==media.url)URL.revokeObjectURL(media.thumb);
+        setMediaItems(items=>items.filter(item=>item.id!==current.mediaItemId));
+        setMoodMediaIds(ids=>ids.filter(id=>id!==current.mediaItemId));
+        try{
+          const request=indexedDB.open("nodemia-media",1);
+          request.onsuccess=()=>{const db=request.result;if(db.objectStoreNames.contains("items")){const tx=db.transaction("items","readwrite");tx.objectStore("items").delete(current.mediaItemId);tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();}else db.close();};
+        }catch(error){}
+      }
+    }
+    if(nextItems.length){
+      const nextIndex=Math.min(storyIndex,nextItems.length-1);
+      setCurrentStoryItem({items:nextItems},nextIndex,storyAccountIndex);
+      announceStory("Story deleted.");
+      window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()));
+    }else{
+      closeStoryViewer("Story deleted.");
+    }
+  }
+  function handleStoryTap(advanceSingle=true){
+    const now=Date.now();
+    if(storyTapRef.current.timer&&now-storyTapRef.current.last<300){
+      window.clearTimeout(storyTapRef.current.timer);storyTapRef.current.timer=null;storyTapRef.current.last=0;likeStory();return;
+    }
+    window.clearTimeout(storyTapRef.current.timer);
+    storyTapRef.current.last=now;
+    storyTapRef.current.timer=window.setTimeout(()=>{
+      storyTapRef.current.timer=null;storyTapRef.current.last=0;
+      if(advanceSingle)advanceStory();
+    },300);
+  }
+  function go(p){
+    const target=normalizeRoutePath(p);
+    if(popoverMenu)closeMenu();
+    setGlobalError(null);
+    setRoute(target);
+    const nextHash="#"+target;
+    if(window.location.hash!==nextHash)window.location.hash=nextHash;
+  }
+  function beginCreateFlow(format="post"){
+    const normalized=format==="ordinary"?"post":format;
+    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
+    setCreateType("ordinary");
+    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
+    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+  }
+  function changeCreateFlowStep(nextStep){
+    setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
+    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+  }
+
+    function openAssistant(){
+      const current=normalizeRoutePath(route).split("?")[0];
+      if(current==="/publish")return;
+      setAssistantMenu(false);
+      if(DESKTOP_MODE){if(current!=="/assistant")assistantReturnRoute.current=current;setAssistantMinimized(false);setSheet(null);go("/assistant");return;}
+      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)} busy={assistantBusy}/>});
+    }
+  function minimizeAssistant(){
+    if(!DESKTOP_MODE)return;
+    setAssistantMinimized(true);setAssistantMenu(false);setSheet(null);
+    go(assistantReturnRoute.current&&assistantReturnRoute.current!=="/assistant"?assistantReturnRoute.current:"/home");
+  }
+  function reopenAssistant(){
+    const current=normalizeRoutePath(route).split("?")[0];
+    if(current!=="/assistant")assistantReturnRoute.current=current;
+    setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
+  }
+  async function restoreAssistantConversation(conversationId){
+    if(!conversationId||assistantBusy)return;
+    try{
+      let payload=null;
+      let useDirectFunction=false;
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Sign in again to open this conversation.");
+        const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
+          cache:"no-store",
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+        });
+        const serverPayload=await response.json().catch(()=>({}));
+        if(response.ok){
+          payload=serverPayload;
+          assistantDirectModeRef.current=false;
+        }else if(response.status>=500){
+          useDirectFunction=true;
+        }else{
+          throw new Error(serverPayload.error||"This conversation could not be opened.");
+        }
+      }catch(error){
+        if(/sign in again/i.test(String(error?.message||"")))throw error;
+        useDirectFunction=true;
+      }
+
+      if(useDirectFunction||assistantDirectModeRef.current){
+        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"history",conversationId}
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"The conversation could not be loaded directly.");
+        }
+        payload=directPayload;
+        assistantDirectModeRef.current=true;
+      }
+
+      if(!payload?.conversation)throw new Error("Conversation not found.");
+      setAssistantConversationId(conversationId);
+      setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
+        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+      })));
+      try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
+      setAssistantMenu(false);
+      go("/assistant");
+    }catch(error){
+      notify(error?.message||"This conversation could not be opened.");
+    }
+  }
+
+  async function submitAssistant(text,retryMessageId=""){
+    const prompt=String(text||"").trim().slice(0,4000);
+    if(!prompt||assistantRequestRef.current)return;
+    const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
+
     if(retryMessageId){
       setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
     }else{
