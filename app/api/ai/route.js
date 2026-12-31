@@ -283,7 +283,7 @@ export async function POST(request) {
       }
     } catch (error) {
       if (error instanceof SiteError) throw error;
-      const detail = String(error?.message || error?.name || "network error").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 180);
+      const detail = String(error?.message || error?.name || "network error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
       console.error("[Nodemia AI] Supabase provider request failed:", {
         provider: requestedProvider,
         name: String(error?.name || "Error").slice(0, 60),
