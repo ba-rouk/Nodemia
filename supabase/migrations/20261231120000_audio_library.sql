@@ -172,10 +172,14 @@ revoke all on table public.media_audio_reports from anon,authenticated;
 create or replace function public.register_audio_asset(p_media_id text,p_duration_sec real,p_license text,p_title text default 'Audio',p_artist text default 'Original audio')
 returns boolean language plpgsql security definer set search_path=public,pg_temp
 as $function$
-declare v_owner uuid:=auth.uid();
+declare v_owner uuid:=auth.uid();v_recent integer;
 begin
  if auth.role()<>'service_role' and v_owner is null then raise exception 'Authentication required'; end if;
  if p_duration_sec is null or p_duration_sec<=0 or p_duration_sec>600 then raise exception 'Audio duration must be 10 minutes or less'; end if;
+ if auth.role()<>'service_role' then
+   select count(*) into v_recent from public.media where owner_id=v_owner and kind='audio' and created_at>now()-interval '1 hour';
+   if v_recent>=30 then raise exception 'Audio upload rate limit exceeded'; end if;
+ end if;
  if p_license not in ('demo','user-owned','licensed','reuse') then raise exception 'Invalid audio license'; end if;
  update public.media set duration_sec=p_duration_sec,audio_license=p_license,audio_title=left(coalesce(p_title,'Audio'),120),audio_artist=left(coalesce(p_artist,'Original audio'),120),audio_reuse_allowed=true,audio_takedown=false
  where id=p_media_id and kind='audio' and (auth.role()='service_role' or owner_id=v_owner);
