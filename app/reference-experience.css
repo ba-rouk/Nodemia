@@ -5403,3 +5403,106 @@ html body .nd-app-shell .nd-thread-page .nd-chat-composer .nd-composer-icon svg 
 .nr-reel-empty-state{display:flex;min-height:60vh;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;color:var(--nd-ink);text-align:center}
 .nr-reel-empty-state p{max-width:260px;margin:0;color:var(--nd-muted);font-size:.8125rem}
 .nr-reel-empty-state button{min-height:42px;padding:0 22px;border:0;border-radius:999px;background:var(--nd-green);color:var(--nd-white);font-weight:700}
+
+/* Floating feed controls with direction-aware header collapse. Home only. */
+.nr-home-page .nr-home-sticky-stack {
+  position: sticky !important;
+  top: env(safe-area-inset-top, 0px) !important;
+  z-index: 80 !important;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: visible;
+  isolation: isolate;
+  background: transparent !important;
+}
+.nr-home-page .nr-home-sticky-stack > .nr-site-header,
+.nr-home-page .nr-home-sticky-stack > .nr-chip-row.nr-sticky-chips {
+  position: relative !important;
+  top: auto !important;
+  flex: 0 0 auto;
+  transition: transform 230ms cubic-bezier(.2,.72,.2,1) !important;
+  will-change: transform;
+}
+.nr-home-page .nr-home-sticky-stack > .nr-site-header {
+  box-sizing: border-box;
+  min-height: 54px !important;
+  height: 54px !important;
+  margin: 6px 12px 2px !important;
+  padding: 4px 12px !important;
+  border: 1px solid color-mix(in srgb,var(--divider) 78%,transparent) !important;
+  border-radius: 24px !important;
+  background: color-mix(in srgb,var(--bg) 82%,transparent) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,.22) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.18);
+  backdrop-filter: blur(16px) saturate(1.18);
+}
+.nr-home-page .nr-home-sticky-stack .nr-site-header-inner {
+  min-height: 42px !important;
+  height: 42px !important;
+}
+.nr-home-page .nr-home-sticky-stack .nr-site-wordmark {
+  font-size: 1.125rem !important;
+  line-height: 1 !important;
+}
+.nr-home-page .nr-home-sticky-stack .nr-home-create,
+.nr-home-page .nr-home-sticky-stack .nr-site-tools button {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+}
+.nr-home-page .nr-home-sticky-stack > .nr-chip-row.nr-sticky-chips {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 49px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 6px 12px 8px !important;
+  gap: 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.nr-home-page .nr-home-sticky-stack .nr-chip-row .nr-chip {
+  min-height: 34px !important;
+  height: 34px !important;
+  border: 1px solid color-mix(in srgb,var(--divider) 88%,transparent) !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb,var(--bg) 83%,transparent) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,.20) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  backdrop-filter: blur(14px) saturate(1.12);
+}
+.nr-home-page .nr-home-sticky-stack .nr-chip-row .nr-chip.is-active {
+  border-color: color-mix(in srgb,var(--nd-green) 72%,transparent) !important;
+  background: color-mix(in srgb,var(--nd-green) 20%,var(--bg)) !important;
+  box-shadow: 0 5px 18px rgba(16,185,129,.18) !important;
+}
+.nr-home-page .nr-home-sticky-stack.is-header-hidden > .nr-site-header {
+  transform: translate3d(0,calc(-100% - 6px),0) !important;
+}
+.nr-home-page .nr-home-sticky-stack.is-header-hidden > .nr-chip-row.nr-sticky-chips {
+  transform: translate3d(0,calc(-1 * var(--header-h) - 8px),0) !important;
+}
+@media (min-width:700px) {
+  .nr-home-page .nr-home-sticky-stack > .nr-site-header {
+    width: min(var(--feed-w),calc(100% - 32px)) !important;
+    max-width: var(--feed-w) !important;
+    margin-inline: auto !important;
+  }
+  .nr-home-page .nr-home-sticky-stack > .nr-chip-row.nr-sticky-chips {
+    width: min(var(--feed-w),calc(100% - 32px)) !important;
+    max-width: var(--feed-w) !important;
+    margin-inline: auto !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nr-home-page .nr-home-sticky-stack > .nr-site-header,
+  .nr-home-page .nr-home-sticky-stack > .nr-chip-row.nr-sticky-chips {
+    transition: none !important;
+    will-change: auto !important;
+  }
+}
