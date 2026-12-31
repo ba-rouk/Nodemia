@@ -7,7 +7,7 @@ export interface Track {
   artist: string;
   url?: string;
   durationSec: number;
-  source: "demo" | "upload" | "original" | "catalogue";
+  source: "demo" | "upload" | "original" | "catalogue" | "library";
   license: AudioLicense;
   coverKey?: string;
   startSec?: number;
