@@ -19,9 +19,9 @@ function json(payload, status = 200) {
 function errorJson(error) {
   const status = Number(error?.status) || 500;
   const message = status >= 500
-    ? "Nodemia AI is temporarily unavailable. Try again."
+    ? String(error?.extra?.publicMessage || "Nodemia AI is temporarily unavailable. Try again.")
     : String(error?.message || "The request could not be completed.");
-  return json({ error: message }, status);
+  return json({ error: message, code: String(error?.code || "AI_REQUEST_FAILED").slice(0, 40) }, status);
 }
 
 function cleanMessage(value) {
@@ -236,6 +236,8 @@ export async function POST(request) {
     }
 
     let providerPayload = null;
+    const requestedProvider = process.env.NODEMIA_AI_PROVIDER === "groq" ? "groq" : "gemini";
+    const providerStartedAt = Date.now();
     try {
       const upstream = await fetch(supabaseUrl + "/functions/v1/nodemia-ai", {
         method: "POST",
@@ -245,24 +247,56 @@ export async function POST(request) {
           "Content-Type": "application/json",
           Accept: "application/json"
         },
-        body: JSON.stringify({
-          messages,
-          provider: process.env.NODEMIA_AI_PROVIDER === "groq" ? "groq" : "gemini"
-        }),
-        signal: AbortSignal.timeout(41000),
+        body: JSON.stringify({ messages, provider: requestedProvider }),
+        signal: AbortSignal.timeout(45000),
         cache: "no-store"
       });
       const payload = await upstream.json().catch(() => null);
       if (upstream.ok) {
         providerPayload = payload;
       } else {
-        console.error("[Nodemia AI] Supabase provider chain failed:", {
+        const providerError = String(payload?.error || payload?.message || "Provider returned no error detail").slice(0, 220);
+        console.error("[Nodemia AI] Supabase provider rejected the request:", {
           status: upstream.status,
-          error: String(payload?.error || "Unknown provider error").slice(0, 180)
+          provider: requestedProvider,
+          code: String(payload?.code || payload?.error?.code || "").slice(0, 60),
+          detail: providerError,
+          elapsedMs: Date.now() - providerStartedAt
         });
+        if (upstream.status === 401 || upstream.status === 403) {
+          throw new SiteError("Nodemia AI authorization failed. Refresh your session and sign in again.", upstream.status);
+        }
+        if (upstream.status === 429) {
+          throw new SiteError("Nodemia AI is busy right now. Please try again shortly.", 429);
+        }
+        if (/configure (?:gemini|groq)_api_key|api key missing|not configured/i.test(providerError)) {
+          throw new SiteError("Nodemia AI is not configured. The provider API key or model is missing on the AI service.", 503, {
+            publicMessage: "Nodemia AI is not configured on the server. Check its provider API key and model settings."
+          });
+        }
+        if (upstream.status >= 500) {
+          throw new SiteError("Nodemia AI provider service returned HTTP " + upstream.status + ".", 503, {
+            publicMessage: "Nodemia AI is temporarily busy. Please try again shortly."
+          });
+        }
+        throw new SiteError("Nodemia AI provider rejected the request with HTTP " + upstream.status + ".", 502);
       }
     } catch (error) {
-      console.error("[Nodemia AI] Supabase provider request failed:", error?.name || "network error");
+      if (error instanceof SiteError) throw error;
+      const detail = String(error?.message || error?.name || "network error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
+      console.error("[Nodemia AI] Supabase provider request failed:", {
+        provider: requestedProvider,
+        name: String(error?.name || "Error").slice(0, 60),
+        code: String(error?.code || "").slice(0, 40),
+        detail,
+        elapsedMs: Date.now() - providerStartedAt
+      });
+      const timedOut = error?.name === "TimeoutError" || /timeout|timed out/i.test(detail);
+      throw new SiteError(
+        timedOut ? "Nodemia AI provider request timed out." : "Nodemia AI provider connection failed.",
+        timedOut ? 504 : 503,
+        { publicMessage: timedOut ? "Nodemia AI is taking too long to respond. Please try again." : "Nodemia AI could not reach its provider service. Please try again." }
+      );
     }
 
     let proposal = normalizeAiProposal(providerPayload?.proposalCall);
@@ -408,6 +442,15 @@ export async function POST(request) {
         .eq("status", "pending");
     }
     if (error instanceof SiteError || error instanceof AiInputError) return errorJson(error);
-    return errorJson(new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503));
+    const detail = String(error?.message || error?.name || "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
+    console.error("[Nodemia AI] API request failed:", {
+      name: String(error?.name || "Error").slice(0, 60),
+      code: String(error?.code || "").slice(0, 40),
+      status: Number(error?.status) || 0,
+      detail
+    });
+    return errorJson(new SiteError("Nodemia AI request failed.", 503, {
+      publicMessage: "Nodemia AI is temporarily unavailable. Please try again shortly."
+    }));
   }
 }

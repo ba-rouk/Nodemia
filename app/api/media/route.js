@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { jsonBody, requireUser } from "../../../lib/sites/server.js";
 
 export const runtime = "nodejs";
@@ -9,8 +10,10 @@ const JSON_HEADERS = {
 };
 const QUOTA_BYTES = 256 * 1024 * 1024;
 
-function respond(payload, status = 200) {
-  return Response.json(payload, { status, headers: JSON_HEADERS });
+function respond(payload, status = 200, requestId = "") {
+  const headers = { ...JSON_HEADERS };
+  if (requestId) headers["X-Request-Id"] = requestId;
+  return Response.json(payload, { status, headers });
 }
 
 function safeText(value, max = 180) {
@@ -50,23 +53,40 @@ function statusForError(error) {
   return 503;
 }
 
-function errorResponse(error, action) {
+function redact(value) {
+  return safeText(value, 240)
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/(api[_-]?key|secret|token|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]");
+}
+
+function errorResponse(error, action, requestId) {
   const status = statusForError(error);
-  const detail = safeText(error?.message, 180);
+  const detail = redact(error?.message || error?.details || error?.hint);
+  const code = safeText(error?.code, 40);
+  const statusCode = Number(error?.statusCode || error?.status) || status;
   console.error("[Nodemia media API] Request failed:", {
+    requestId,
     action,
     status,
-    code: safeText(error?.code, 40),
-    detail
+    statusCode,
+    code,
+    detail,
+    details: redact(error?.details),
+    hint: redact(error?.hint)
   });
-  const message = status >= 500
-    ? "Media storage is temporarily unavailable. Retry the upload."
-    : detail || "The media request could not be completed.";
-  return respond({ error: message }, status);
+  let message = detail || "The media request could not be completed.";
+  if (status === 401) message = "Your session has expired. Sign in again before uploading.";
+  else if (status === 403) message = "Your account is not allowed to upload this media.";
+  else if (status === 413) message = "This file exceeds Nodemia's upload or storage quota.";
+  else if (status === 429) message = "Too many uploads are being processed. Try again in a minute.";
+  else if (status >= 500 && ["PGRST202","42883"].includes(code)) message = "The media reservation service is not configured. Contact support.";
+  else if (status >= 500) message = "Media storage is temporarily unavailable. Please try again.";
+  return respond({ error: message, code: code || "MEDIA_REQUEST_FAILED", requestId }, status, requestId);
 }
 
 export async function POST(request) {
   let action = "unknown";
+  const requestId = safeText(request.headers.get("x-request-id"), 80) || randomUUID();
   try {
     const { client, user } = await requireUser(request, "media.mutate", 40, 60);
     const body = await jsonBody(request, 256 * 1024);
@@ -112,7 +132,7 @@ export async function POST(request) {
       if (error) throw error;
       const reservation = Array.isArray(data) ? data[0] : data;
       if (!reservation?.id) throw new Error("Supabase did not return a media reservation.");
-      return respond({ reservation });
+      return respond({ reservation, requestId }, 200, requestId);
     }
 
     if (action === "complete" || action === "fail") {
@@ -134,7 +154,7 @@ export async function POST(request) {
           p_error: safeText(body.error || "Media upload failed.", 500)
         });
         if (error) throw error;
-        return respond({ ok: Boolean(data) });
+        return respond({ ok: Boolean(data), requestId }, 200, requestId);
       }
 
       const variants = cleanVariants(body.variants, user.id);
@@ -149,11 +169,59 @@ export async function POST(request) {
         p_status: status
       });
       if (error) throw error;
-      return respond({ ok: data === true });
+      return respond({ ok: data === true, requestId }, 200, requestId);
     }
 
     throw Object.assign(new Error("Unknown media operation."), { status: 400 });
   } catch (error) {
-    return errorResponse(error, action);
+    return errorResponse(error, action, requestId);
+  }
+}
+
+export async function GET(request) {
+  const requestId = safeText(request.headers.get("x-request-id"), 80) || randomUUID();
+  try {
+    const { client, user } = await requireUser(request, "media.health", 10, 60);
+    const [bucketResult, rpcResult] = await Promise.all([
+      client.storage.getBucket("nodemia-media"),
+      client.rpc("reserve_media", {
+        p_owner_id: user.id,
+        p_id: "health-check",
+        p_kind: "__health_check__",
+        p_mime: "application/octet-stream",
+        p_bytes_original: 1,
+        p_sha256: null,
+        p_object_key: "media/" + user.id + "/health-check",
+        p_original_key: null,
+        p_batch_id: "health-check",
+        p_variants: [{ name: "feed", key: "media/" + user.id + "/health-check", mime: "application/octet-stream", bytes: 1 }],
+        p_reserved_bytes: 1,
+        p_quota_bytes: QUOTA_BYTES
+      })
+    ]);
+    const bucketReady = !bucketResult.error && !!bucketResult.data?.id;
+    const rpcMessage = String(rpcResult.error?.message || "");
+    const reservationRpcReady = !rpcResult.error || /unsupported media kind/i.test(rpcMessage);
+    const ok = bucketReady && reservationRpcReady;
+    if (!ok) {
+      console.error("[Nodemia media API] Health check failed:", {
+        requestId,
+        bucketStatus: Number(bucketResult.error?.statusCode || bucketResult.error?.status) || 0,
+        bucketCode: safeText(bucketResult.error?.code, 40),
+        bucketDetail: redact(bucketResult.error?.message),
+        reservationRpcCode: safeText(rpcResult.error?.code, 40),
+        reservationRpcDetail: redact(rpcMessage)
+      });
+    }
+    return respond({
+      ok,
+      provider: "supabase-storage",
+      bucket: "nodemia-media",
+      bucketReady,
+      reservationRpcReady,
+      requestId
+    }, ok ? 200 : 503, requestId);
+  } catch (error) {
+    return errorResponse(error, "health", requestId);
   }
 }
