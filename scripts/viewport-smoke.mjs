@@ -505,7 +505,6 @@ try {
     })));
     throw new Error("Product option missing. Details DOM: " + JSON.stringify(detailsDom));
   }
-  if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
   if (!(await productKind.isDisabled())) throw new Error("Product kind should remain locked until a business profile is created.");
   if (await page.getByRole("button", { name: "Add song" }).count()) {
     throw new Error("Product creation must not offer Add song.");
@@ -525,16 +524,6 @@ try {
   const postMenuButtons = page.locator('button[aria-label="More post options"]');
   const postMenuCount = await postMenuButtons.count();
   if (postMenuCount) {
-    if (!postMenuCount) {
-      const homeAudit = await page.evaluate(() => ({
-        url: location.href,
-        homeVisible: !!document.querySelector(".nr-home-workspace"),
-        staticHomePosts: document.querySelectorAll(".nr-post").length,
-        dynamicFeedPosts: document.querySelectorAll(".nd-post-card").length,
-        bodyText: (document.body?.innerText || "").slice(0, 1800)
-      }));
-      throw new Error("Home post menu is missing after discarding Create: " + JSON.stringify(homeAudit));
-    }
     const productMenu = postMenuButtons.first();
     try {
       await productMenu.click({ timeout: 5000 });
