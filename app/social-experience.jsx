@@ -20,7 +20,7 @@ import ReferenceExperience from "./reference-experience";
 import CreateStudioSteps from "./create-studio-steps";
 import { uploadAudioFile } from "../lib/audio/upload";
 import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
-import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
+import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, getCreateDraftBlob, deleteCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
@@ -2290,91 +2290,45 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
 
+      const requestOptions={
+        method:"POST",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({
+          message:prompt,
+          conversationId:assistantConversationId||null,
+          clientMessageId
+        }),
+        cache:"no-store",
+        signal:AbortSignal.timeout(55000)
+      };
       let payload=null;
-      let useDirectFunction=true;
-      if(!useDirectFunction){
-        const requestOptions={
-          method:"POST",
-          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
-          body:JSON.stringify({
-            message:prompt,
-            conversationId:assistantConversationId||null,
-            clientMessageId
-          }),
-          cache:"no-store"
-        };
-        let response=null;
-        for(let attempt=0;attempt<2;attempt++){
-          try{
-            response=await fetch("/api/ai",requestOptions);
-            break;
-          }catch(error){
-            if(attempt===1){
-              console.warn("[Nodemia AI] Render API could not be reached; using Supabase directly.");
-              useDirectFunction=true;
-              break;
-            }
-            await new Promise(resolve=>window.setTimeout(resolve,650));
+      let lastNetworkError=null;
+      for(let attempt=0;attempt<2;attempt++){
+        let response;
+        try{
+          response=await fetch("/api/ai",requestOptions);
+        }catch(error){
+          lastNetworkError=error;
+          if(attempt===0){
+            await new Promise(resolve=>window.setTimeout(resolve,700));
+            continue;
           }
+          throw new Error("Nodemia AI took too long to respond. Your message is safe to retry.");
         }
-        if(response){
-          const serverPayload=await response.json().catch(()=>({}));
-          if(response.ok){
-            payload=serverPayload;
-          }else if(response.status>=500){
-            console.warn("[Nodemia AI] Render AI route returned a server error; using Supabase directly.",response.status);
-            useDirectFunction=true;
-          }else{
-            throw new Error(serverPayload.error||"Nodemia AI could not process this message.");
-          }
-        }else if(!useDirectFunction){
-          useDirectFunction=true;
+        const serverPayload=await response.json().catch(()=>({}));
+        if(response.ok){
+          payload=serverPayload;
+          break;
         }
+        if(attempt===0&&[429,502,503,504].includes(response.status)){
+          await new Promise(resolve=>window.setTimeout(resolve,700));
+          continue;
+        }
+        throw new Error(serverPayload.error||("Nodemia AI could not process this message (HTTP "+response.status+")."));
       }
-
-      if(useDirectFunction){
-        const directHistory=assistantMessages
-          .filter(item=>!item.isError)
-          .map(item=>({id:item.id,role:item.role==="assistant"?"assistant":"user",content:String(item.text||"")}))
-          .filter(item=>item.content);
-        const lastMessage=directHistory[directHistory.length-1];
-        if(!lastMessage||lastMessage.id!==clientMessageId){
-          directHistory.push({id:clientMessageId,role:"user",content:prompt});
-        }
-        const functionUrl=String(supabase?.supabaseUrl||"").replace(/\/+$/,"")+"/functions/v1/nodemia-ai";
-        const publicKey=String(supabase?.supabaseKey||"");
-        if(!/^https:\/\//i.test(functionUrl)||!publicKey){
-          throw new Error("Nodemia AI connection is not configured correctly. Refresh the app and sign in again.");
-        }
-        const directResponse=await fetch(functionUrl,{
-          method:"POST",
-          cache:"no-store",
-          headers:{
-            Authorization:"Bearer "+token,
-            apikey:publicKey,
-            "Content-Type":"application/json",
-            Accept:"application/json"
-          },
-          body:JSON.stringify({
-            messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
-            provider:"groq",
-            persist:true,
-            conversationId:assistantConversationId||null,
-            clientMessageId
-          })
-        });
-        const directPayload=await directResponse.json().catch(()=>({}));
-        if(!directResponse.ok){
-          const detail=String(directPayload?.error||directPayload?.message||"").trim();
-          throw new Error(detail||"Nodemia AI Edge Function returned HTTP "+directResponse.status+".");
-        }
-        payload={
-          ...directPayload,
-          proposal:normalizeAiProposal(directPayload?.proposalCall)||directPayload?.proposal||null
-        };
-        assistantDirectModeRef.current=true;
-      }else{
-        assistantDirectModeRef.current=false;
+      if(!payload){
+        if(lastNetworkError)throw new Error("Nodemia AI took too long to respond. Your message is safe to retry.");
+        throw new Error("Nodemia AI is temporarily unavailable. Please try again.");
       }
 
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
@@ -2384,25 +2338,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setAssistantConversationId(conversationId);
         try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
       }
+      assistantDirectModeRef.current=false;
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
         {id:payload?.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload?.proposal||payload?.assistantMessage?.proposal||null}
       ]);
-      if(!useDirectFunction){
-        try{
-          const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
-          const listPayload=await listResponse.json().catch(()=>({}));
-          if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
-        }catch(historyError){
-          console.warn("[Nodemia AI] Reply was saved, but conversation list refresh failed.");
-        }
-      }else if(Array.isArray(payload?.conversations)){
-        setAssistantConversations(payload.conversations);
+      try{
+        const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+        const listPayload=await listResponse.json().catch(()=>({}));
+        if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
+      }catch(historyError){
+        console.warn("[Nodemia AI] Reply was saved, but conversation list refresh failed.");
       }
     }catch(error){
       const rawError=String(error?.message||"");
-      const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-        ?"Nodemia AI's direct service could not be reached. Check your connection and retry."
+      const safeError=/failed to fetch|fetch failed|network|load failed|timeout|timed out/i.test(rawError)
+        ?"Nodemia AI could not reach its server. Your message is safe to retry."
         :(rawError||"Nodemia AI is temporarily unavailable. Try again.");
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
@@ -2564,6 +2515,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           }));
         }
         const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
+        if(localPreviewId){
+          uploadStage="saving a local recovery copy";
+          try{
+            await saveCreateDraftBlob(storageAccountId,localPreviewId,file);
+          }catch(recoveryError){
+            console.warn("[Nodemia media] Local retry copy unavailable.",{
+              code:String(recoveryError?.code||"").slice(0,60),
+              message:String(recoveryError?.message||"").slice(0,120)
+            });
+          }
+        }
         uploadStage="reserving storage space";
         const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
         metadata.id=String(reservation.id||metadata.id);
@@ -2620,6 +2582,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const next=rows.map(id=>id===localPreviewId?item.id:id);
           return next.includes(item.id)?next:next.length<LIMITS.itemsPerPost?[...next,item.id]:next;
         });
+        if(localPreviewId){
+          try{await deleteCreateDraftBlob(storageAccountId,localPreviewId);}catch(recoveryError){
+            console.warn("[Nodemia media] Uploaded file retry copy could not be cleared.",String(recoveryError?.message||"").slice(0,120));
+          }
+        }
         if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
       }catch(error){
         if(reservedMediaId&&markReservationFailed){
@@ -2659,20 +2626,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return addedIds;
   }
 
-  function retryMediaUpload(mediaId){
+  async function retryMediaUpload(mediaId){
     const item=mediaItems.find(row=>row.id===mediaId);
-    const file=item?.sourceFile;
+    let file=item?.sourceFile;
     if(!(file instanceof File)){
-      notify("Choose the photo again to retry this upload.");
+      try{
+        const recovered=await getCreateDraftBlob(storageAccountId,mediaId);
+        if(recovered)file=recovered instanceof File?recovered:new File([recovered],item?.name||"media-upload",{type:item?.mime||recovered.type||"application/octet-stream"});
+      }catch(error){
+        console.warn("[Nodemia media] Saved retry copy could not be opened.",String(error?.message||"").slice(0,120));
+      }
+    }
+    if(!(file instanceof Blob)){
+      notify("The saved upload copy is unavailable. Choose the file again.");
       return;
     }
-    const duplicateKey=[String(file.name||""),Number(file.size)||0,Number(file.lastModified)||0].join(":");
+    const retryFile=file instanceof File?file:new File([file],item?.name||"media-upload",{type:item?.mime||file.type||"application/octet-stream"});
+    const duplicateKey=[String(retryFile.name||""),Number(retryFile.size)||0,Number(retryFile.lastModified)||0].join(":");
     selectedUploadKeysRef.current.delete(duplicateKey);
     const nextSelection=selectedMedia.filter(id=>id!==mediaId);
     setSelectedMedia(nextSelection);
     setMediaItems(rows=>rows.filter(row=>row.id!==mediaId));
-    if(String(item.url||"").startsWith("blob:"))URL.revokeObjectURL(item.url);
-    void importMediaFiles([file],{existingSelection:nextSelection});
+    if(String(item?.url||"").startsWith("blob:"))URL.revokeObjectURL(item.url);
+    void importMediaFiles([retryFile],{existingSelection:nextSelection});
+    try{await deleteCreateDraftBlob(storageAccountId,mediaId);}catch(error){}
   }
 
   function importMedia(event){
