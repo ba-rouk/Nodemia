@@ -89,7 +89,7 @@ assert.match(app,/assistantConversationId/);
 assert.match(app,/nodemia\.ai\.demoChatsCleared\.v1/);
 assert.match(app,/nd-assistant-user-text/);
 assert.match(app,/data-feed-header-hidden/);
-assert.match(styles,/addEventListener\("scroll",handleScroll,\{passive:true\}\)/);
+assert.match(app,/addEventListener\("scroll",handleScroll,\{passive:true\}\)/);
 assert.match(styles,/translate3d/);
 assert.match(styles,/prefers-reduced-motion/);
 assert.match(app,/restoreAssistantConversation/);
