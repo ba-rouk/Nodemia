@@ -442,7 +442,7 @@ export default function CreateStudioSteps({
       </div>
       <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
       <input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
-      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p><p>Original photos are uploaded without re-encoding. Embedded EXIF metadata, including GPS location if present, is retained.</p>{mediaFileErrors.map(row=><small key={row.id}>{row.name}: {row.message}</small>)}</div>
+      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p><p>Original photos stay untouched while selecting and editing. Compression happens only after you publish.</p>{mediaFileErrors.map(row=><small key={row.id}>{row.name}: {row.message}</small>)}</div>
       <footer className="nd-create-dialog-footer nd-studio-step-footer"><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next</button></footer>
     </>:null}
 
