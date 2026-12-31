@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const calls = read("lib/calls/actions.js");
+const callMigration = read("supabase/migrations/20261231170000_calls.sql");
+const aiRoute = read("app/api/ai/route.js");
+const aiAgent = read("lib/ai/agent.js");
+const sites = read("lib/sites/server.js");
+const audioMigration = read("supabase/migrations/20261231120000_audio_library.sql");
+const publishMigration = read("supabase/migrations/20261231150000_publish_sites.sql");
+const social = read("app/social-experience.jsx");
+const styles = read("app/social-experience.css");
+const flags = read("app/api/health/route.js");
+const callRoutes = [
+  "app/api/calls/route.js",
+  "app/api/calls/[callId]/route.js",
+  "app/api/calls/[callId]/signals/route.js"
+].map(read);
+
+const checks = [
+  ["all call handlers authenticate and apply per-action rate limits", (calls.match(/requireUser\(request, "calls\./g) || []).length === 5],
+  ["call endpoints use the Node runtime and are dynamic", callRoutes.every(route => route.includes('runtime = "nodejs"') && route.includes('dynamic = "force-dynamic"'))],
+  ["call rows and signals are participant-scoped with RLS", callMigration.includes("enable row level security") && callMigration.includes("call_sessions_participant_read") && callMigration.includes("call_signals_participant_read")],
+  ["call start serializes participant conflicts", callMigration.includes("pg_advisory_xact_lock")],
+  ["call signaling validates SDP and ICE payload limits", calls.includes("sdp.length>24000") && calls.includes("candidate.length>2048")],
+  ["TURN credentials are generated only on the server", calls.includes("TURN_SHARED_SECRET") && calls.includes("createHmac") && !social.includes("TURN_SHARED_SECRET")],
+  ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
+  ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
+  ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
+  ["AI credentials do not appear in browser code", !social.includes("OPENAI_API_KEY") && !social.includes("SUPABASE_SERVICE_ROLE_KEY")],
+  ["AI route sends no executable tool definitions", !aiRoute.includes("tools:") && !aiRoute.includes("tool_choice")],
+  ["site API uses durable IP and owner rate limits", sites.includes("consume_site_rate_limit") && sites.includes("owner:" + "scope")],
+  ["audio upload and reporting limits exist in the database", audioMigration.includes("v_recent>=30") && audioMigration.includes("v_recent>=5")],
+  ["site publishing finalization is atomic and idempotent", publishMigration.includes("finalize_site_publish") && publishMigration.includes("unique(owner_id,idempotency_key)")],
+  ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
+  ["shared studio and call styling support reduced motion", styles.includes("@media (prefers-reduced-motion: reduce)") && styles.includes(".nd-call-layer")],
+  ["new assistant messages render as React text nodes", social.includes("assistant-page-message") && !social.includes("assistantReply.innerHTML")],
+  ["all create/call/AI endpoints have finite request limits", aiRoute.includes("jsonBody(request, 24 * 1024)") && calls.includes("jsonBody(request, 32*1024)") && calls.includes("jsonBody(request,4096)")]
+];
+for (const [name, passed] of checks) {
+  assert.equal(passed, true, name);
+  process.stdout.write("PASS " + name + "\n");
+}
+process.stdout.write("Platform hardening smoke passed: " + checks.length + " checks.\n");
