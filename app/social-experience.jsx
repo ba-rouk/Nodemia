@@ -13,6 +13,7 @@ import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../l
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
 import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
@@ -1660,6 +1661,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     let active=true;
     setAssistantHistoryBusy(true);
+    assistantDirectModeRef.current=false;
     (async()=>{
       const {data,error}=await supabase.auth.getSession();
       const token=data?.session?.access_token;
@@ -1699,13 +1701,39 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
       })));
-    })().catch(error=>{
-      if(active){
-        const rawError=String(error?.message||"");
-        const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-          ?"Could not load saved AI chats. Check your connection and try again."
-          :(rawError||"Saved AI chats could not be loaded.");
-        notify(safeError);
+    })().catch(async error=>{
+      if(!active)return;
+      try{
+        let savedId="";
+        try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(storageError){}
+        const {data:directData,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"history",conversationId:savedId}
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"Direct AI history is unavailable.");
+        }
+        if(!active)return;
+        assistantDirectModeRef.current=true;
+        setAssistantConversations(Array.isArray(directData?.conversations)?directData.conversations:[]);
+        if(directData?.conversation){
+          setAssistantConversationId(directData.conversation.id);
+          setAssistantMessages((Array.isArray(directData.messages)?directData.messages:[]).map(item=>({
+            id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+          })));
+        }else{
+          setAssistantConversationId("");
+          setAssistantMessages([]);
+        }
+      }catch(directError){
+        if(active){
+          const rawError=String(directError?.message||error?.message||"");
+          const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
+            ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
+            :(rawError||"Saved AI chats could not be loaded.");
+          notify(safeError);
+        }
       }
     }).finally(()=>{
       if(active)setAssistantHistoryBusy(false);
@@ -1789,6 +1817,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [assistantMinimized,setAssistantMinimized]=useState(false);
   const assistantReturnRoute=useRef("/home");
   const assistantRequestRef=useRef(false);
+  const assistantDirectModeRef=useRef(false);
 
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
@@ -2193,14 +2222,44 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function restoreAssistantConversation(conversationId){
     if(!conversationId||assistantBusy)return;
     try{
-      const {data,error}=await supabase?.auth?.getSession?.()||{};
-      const token=data?.session?.access_token;
-      if(error||!token)throw new Error("Sign in again to open this conversation.");
-      const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
-        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
-      });
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"This conversation could not be opened.");
+      let payload=null;
+      let useDirectFunction=false;
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Sign in again to open this conversation.");
+        const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
+          cache:"no-store",
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+        });
+        const serverPayload=await response.json().catch(()=>({}));
+        if(response.ok){
+          payload=serverPayload;
+          assistantDirectModeRef.current=false;
+        }else if(response.status>=500){
+          useDirectFunction=true;
+        }else{
+          throw new Error(serverPayload.error||"This conversation could not be opened.");
+        }
+      }catch(error){
+        if(/sign in again/i.test(String(error?.message||"")))throw error;
+        useDirectFunction=true;
+      }
+
+      if(useDirectFunction||assistantDirectModeRef.current){
+        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{action:"history",conversationId}
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"The conversation could not be loaded directly.");
+        }
+        payload=directPayload;
+        assistantDirectModeRef.current=true;
+      }
+
+      if(!payload?.conversation)throw new Error("Conversation not found.");
       setAssistantConversationId(conversationId);
       setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
@@ -2233,47 +2292,107 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const {data,error}=await supabase?.auth?.getSession?.()||{};
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
-      const requestOptions={
-        method:"POST",
-        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
-        body:JSON.stringify({
-          message:prompt,
-          conversationId:assistantConversationId||null,
-          clientMessageId
-        }),
-        cache:"no-store"
-      };
-      let response=null;
-      for(let attempt=0;attempt<2;attempt++){
-        try{
-          response=await fetch("/api/ai",requestOptions);
-          break;
-        }catch(error){
-          if(attempt===1)throw error;
-          await new Promise(resolve=>window.setTimeout(resolve,650));
+
+      let payload=null;
+      let useDirectFunction=assistantDirectModeRef.current;
+      if(!useDirectFunction){
+        const requestOptions={
+          method:"POST",
+          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+          body:JSON.stringify({
+            message:prompt,
+            conversationId:assistantConversationId||null,
+            clientMessageId
+          }),
+          cache:"no-store"
+        };
+        let response=null;
+        for(let attempt=0;attempt<2;attempt++){
+          try{
+            response=await fetch("/api/ai",requestOptions);
+            break;
+          }catch(error){
+            if(attempt===1){
+              console.warn("[Nodemia AI] Render API could not be reached; using Supabase directly.");
+              useDirectFunction=true;
+              break;
+            }
+            await new Promise(resolve=>window.setTimeout(resolve,650));
+          }
+        }
+        if(response){
+          const serverPayload=await response.json().catch(()=>({}));
+          if(response.ok){
+            payload=serverPayload;
+          }else if(response.status>=500){
+            console.warn("[Nodemia AI] Render AI route returned a server error; using Supabase directly.",response.status);
+            useDirectFunction=true;
+          }else{
+            throw new Error(serverPayload.error||"Nodemia AI could not process this message.");
+          }
+        }else if(!useDirectFunction){
+          useDirectFunction=true;
         }
       }
-      if(!response)throw new Error("Nodemia AI did not respond. Please retry shortly.");
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"Nodemia AI is temporarily unavailable. Try again.");
-      const reply=String(payload.reply||payload.assistantMessage?.content||"").trim();
+
+      if(useDirectFunction){
+        const directHistory=assistantMessages
+          .filter(item=>!item.isError)
+          .map(item=>({id:item.id,role:item.role==="assistant"?"assistant":"user",content:String(item.text||"")}))
+          .filter(item=>item.content);
+        const lastMessage=directHistory[directHistory.length-1];
+        if(!lastMessage||lastMessage.id!==clientMessageId){
+          directHistory.push({id:clientMessageId,role:"user",content:prompt});
+        }
+        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{
+            messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
+            provider:"gemini",
+            persist:true,
+            conversationId:assistantConversationId||null,
+            clientMessageId
+          }
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"The direct Nodemia AI service could not be reached.");
+        }
+        payload={
+          ...directPayload,
+          proposal:normalizeAiProposal(directPayload?.proposalCall)||directPayload?.proposal||null
+        };
+        assistantDirectModeRef.current=true;
+      }else{
+        assistantDirectModeRef.current=false;
+      }
+
+      const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw new Error("Nodemia AI did not return a usable response. Try again.");
-      const conversationId=String(payload.conversationId||"");
+      const conversationId=String(payload?.conversationId||"");
       if(conversationId){
         setAssistantConversationId(conversationId);
         try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
       }
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
-        {id:payload.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload.proposal||payload.assistantMessage?.proposal||null}
+        {id:payload?.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload?.proposal||payload?.assistantMessage?.proposal||null}
       ]);
-      const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
-      const listPayload=await listResponse.json().catch(()=>({}));
-      if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
+      if(!useDirectFunction){
+        try{
+          const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+          const listPayload=await listResponse.json().catch(()=>({}));
+          if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
+        }catch(historyError){
+          console.warn("[Nodemia AI] Reply was saved, but conversation list refresh failed.");
+        }
+      }else if(Array.isArray(payload?.conversations)){
+        setAssistantConversations(payload.conversations);
+      }
     }catch(error){
       const rawError=String(error?.message||"");
       const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-        ?"Nodemia AI's service did not respond. Please retry shortly."
+        ?"Nodemia AI's direct service could not be reached. Check your connection and retry."
         :(rawError||"Nodemia AI is temporarily unavailable. Try again.");
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
@@ -2364,6 +2483,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       selectedUploadKeysRef.current.add(duplicateKey);
       let reservedMediaId="";
       let markReservationFailed=false;
+      let uploadStage="validating the file";
       const uploadedKeys=[];
       try{
         const mime=String(file.type||"").toLowerCase();
@@ -2380,6 +2500,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
 
         let metadata,storedObjects=[];
+        uploadStage=isImage?"preparing your photo":"preparing your video";
         if(isImage){
           const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
           storedObjects=prepared.objects;
@@ -2417,16 +2538,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           }));
         }
         const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
+        uploadStage="reserving storage space";
         const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
         metadata.id=String(reservation.id||metadata.id);
-        await saveCreateDraftBlob(storageAccountId,metadata.id,file);
+        const reusableReservation=reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
+        if(!reusableReservation&&reservation.status!=="failed"){
+          reservedMediaId=metadata.id;
+          markReservationFailed=true;
+        }
+        uploadStage="saving a local recovery copy";
+        try{
+          await saveCreateDraftBlob(storageAccountId,metadata.id,file);
+        }catch(recoveryError){
+          console.warn("[Nodemia media] Local recovery copy unavailable; continuing with cloud upload.",{
+            code:String(recoveryError?.code||"").slice(0,60),
+            message:String(recoveryError?.message||"").slice(0,120)
+          });
+        }
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
-        if(reservation.duplicate&&["ready","uploaded"].includes(reservation.status)){
+        if(reusableReservation){
           metadata.status=reservation.status;
         }else{
           if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
-          reservedMediaId=metadata.id;
-          markReservationFailed=true;
+          uploadStage="uploading to Supabase Storage";
           for(const object of storedObjects){
             await putObject(object.key,object.blob,{
               contentType:object.contentType,
@@ -2434,12 +2568,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             });
             uploadedKeys.push(object.key);
           }
+          uploadStage="saving the media record";
           await putMediaRecord(metadata);
           reservedMediaId="";
           markReservationFailed=false;
           uploadedKeys.length=0;
         }
 
+        uploadStage="verifying the uploaded media";
         const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
         const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
         const thumbVariant=variantByName.thumb;
@@ -2464,16 +2600,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             console.warn("Could not clean up a failed media upload:",cleanupError);
           })));
         }
-        console.warn("Nodemia media selection failed.");
+        const rawError=String(error?.message||"").replace(/\s+/g," ").trim().slice(0,180);
+        console.error("[Nodemia media] Upload failed:",{
+          stage:uploadStage,
+          name:String(error?.name||"Error").slice(0,60),
+          code:String(error?.code||"").slice(0,60),
+          statusCode:String(error?.statusCode||error?.status||"").slice(0,20),
+          message:rawError
+        });
+        const networkFailure=/failed to fetch|fetch failed|network|load failed|timed out|timeout/i.test(rawError);
         const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
           error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
           error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
+          error?.code==="MEDIA_IMAGE_DECODE_FAILED"?(rawError||"This image format could not be read. Choose a JPEG or PNG photo."):
           error?.message==="Only photos and videos can be added."?error.message:
           error?.message==="Videos must be 90 seconds or shorter."?error.message:
-          "Failed to upload media.";
+          networkFailure?"Connection to media storage failed during "+uploadStage+". Check your connection and retry.":
+          rawError?"Could not complete media upload while "+uploadStage+". "+rawError:
+          "Could not complete media upload while "+uploadStage+".";
         setCreateErrors(rows=>({...rows,media:message}));
         selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:message==="Failed to upload media."?"":file.name||"Selected file",message}]);
+        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name||"Selected file",message}]);
       }
     }
     return addedIds;
