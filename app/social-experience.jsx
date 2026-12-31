@@ -1483,9 +1483,64 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const chatStoriesRef=useRef(null),chatTouchRef=useRef(null);
   const exploreSentinelRef=useRef(null);
   const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteActiveRef=useRef("a"),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
-  const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
+  const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1",status:"Draft"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful"),[profileContentReady,setProfileContentReady]=useState(false);
   const [siteState,setSiteState]=useState(null),[siteSlug,setSiteSlug]=useState(()=>String(handle||"creator").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30)),[siteSections,setSiteSections]=useState(["profile","about","posts","catalogue","contact"]),[siteIndexable,setSiteIndexable]=useState(false),[siteDomainInput,setSiteDomainInput]=useState(""),[siteRollbackId,setSiteRollbackId]=useState(""),[siteSelectedPostIds,setSiteSelectedPostIds]=useState(()=>postsAdded.map(post=>String(post.id)).filter(Boolean)),[siteSelectedProductIds,setSiteSelectedProductIds]=useState([]),[siteSaving,setSiteSaving]=useState(false),[siteError,setSiteError]=useState(""),[siteNotice,setSiteNotice]=useState("");
   const sitePublishKeyRef=useRef("");
+  useEffect(()=>{
+    if(!user?.id){setProfileContentReady(false);return;}
+    let active=true;
+    const controller=new AbortController();
+    setProfileContentReady(false);
+    (async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Profile content is unavailable.");
+        const response=await fetch("/api/profiles/content",{method:"GET",cache:"no-store",signal:controller.signal,headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error("Profile content could not be loaded.");
+        if(!active)return;
+        const remotePosts=Array.isArray(payload.posts)?payload.posts:[];
+        const remoteProducts=Array.isArray(payload.products)?payload.products:[];
+        setPostsAdded(current=>{
+          const merged=new Map();
+          [...remotePosts,...current].forEach(post=>{if(post?.id)merged.set(String(post.id),post);});
+          return [...merged.values()].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
+        });
+        setProductItems(current=>{
+          const merged=new Map();
+          [...remoteProducts,...current].forEach(product=>{if(product?.id)merged.set(String(product.id),product);});
+          return [...merged.values()];
+        });
+        setProfileContentReady(true);
+      }catch(error){
+        if(active&&!controller.signal.aborted)console.warn("Nodemia profile content sync is unavailable.");
+      }
+    })();
+    return()=>{active=false;controller.abort();};
+  },[user?.id,supabase]);
+  useEffect(()=>{
+    if(!user?.id||!profileContentReady)return;
+    let active=true;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token||!active)return;
+        const ownedPosts=postsAdded.filter(post=>isOwnPost(post)&&post.status!=="draft"&&post.status!=="scheduled");
+        const response=await fetch("/api/profiles/content",{
+          method:"PUT",
+          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+          body:JSON.stringify({posts:ownedPosts,products:productItems})
+        });
+        if(!response.ok)throw new Error("Profile content could not be saved.");
+      }catch(error){
+        if(active)console.warn("Nodemia profile content sync failed.");
+      }
+    },500);
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[user?.id,profileContentReady,postsAdded,productItems,supabase]);
+
   useEffect(()=>{
     if(!FLAGS.publishSite||!String(route||"").startsWith("/publish"))return;
     let active=true;
@@ -3696,8 +3751,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="details"){title=p.title||"Post details";body=<><Media post={p} mediaItems={mediaItems}/><p>{p.description||p.caption}</p>{p.price?<b><Money value={p.price}/></b>:null}<div className="nd-inline-actions"><Button onClick={()=>postAction(p,"Buy")}>Continue</Button><Button variant="outline" onClick={()=>{setSheet(null);askPost(p);}}>Ask seller</Button></div></>;}
     else if(sheet.kind==="new-feed"){title="Create saved feed";body=<><Field label="Describe your feed" value={aiPrompt} onChange={setAiPrompt} placeholder="Premier League and gospel music"/><Button className="nd-full" onClick={()=>{const x=aiPrompt.trim()||"My custom feed";setFeedModes(v=>v.includes(x)?v:[...v,x]);setActiveFeed(x);setSheet(null);notify("Saved feed created.");}}>Create feed</Button></>;}
     else if(sheet.kind==="approval"){title=sheet.title||"Review proposal";body=<><div className="nd-approval-block"><small>WHAT WILL CHANGE</small><RichText source={"Before: "+(sheet.before||"Current configuration")} className="nd-approval-rich-text"/><RichText source={"After: "+(sheet.after||"Requested configuration")} className="nd-approval-rich-text"/></div><div className="nd-approval-block"><small>ACTOR</small><p>nodemia AI proposal · You remain in control</p></div><Callout warning><RichText source={sheet.risk||"Review impact before approving. You can discard or adjust this proposal."} className="nd-approval-rich-text"/></Callout><AIReplyActions messageId={"approval-"+String(sheet.title||"proposal")} sourceText={["Before: "+(sheet.before||"Current configuration"),"After: "+(sheet.after||"Requested configuration"),sheet.risk||"Review impact before approving."].join("\n\n")}/><div className="nd-inline-actions"><Button onClick={approve}>Implement</Button><Button variant="outline" onClick={()=>setSheet(null)}>Edit</Button><Button variant="ghost" onClick={()=>{setSheet(null);notify("Proposal discarded.");}}>Discard</Button></div></>;}
-    else if(sheet.kind==="product-editor"){title=sheet.product?"Edit product":"Add product";body=<><Field label="Title" value={productForm.title||sheet.product?.title||""} onChange={v=>setProductForm(f=>({...f,title:v}))}/><Field label="Description" value={productForm.description||sheet.product?.description||""} onChange={v=>setProductForm(f=>({...f,description:v}))}/><Field label="Price (RWF)" value={productForm.price||String(sheet.product?.price||"")} onChange={v=>setProductForm(f=>({...f,price:v}))}/><Field label="Stock" value={productForm.stock||"1"} onChange={v=>setProductForm(f=>({...f,stock:v}))}/><div className="nd-setting-row"><b>Publish / Draft</b><Toggle checked onChange={()=>notify("Product publish status changed.")}/></div><Button className="nd-full" onClick={()=>{setProductItems(v=>[...v,{id:"new-"+Date.now(),title:productForm.title||"New product",description:productForm.description,price:Number(productForm.price)||0,stock:Number(productForm.stock)||1,status:"Draft",category:"New"}]);setProductForm({title:"",description:"",price:"",stock:"1"});setSheet(null);notify("Product saved as draft.");}}>Save draft</Button></>;}
-    else if(sheet.kind==="accounts"){title="Account";body=<><div className="nd-collection-row"><span>{profileName||username}</span><b>@{username}</b></div><Button onClick={()=>go("/onboarding/type")}>Add business profile</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Account settings</button></>;} 
+    else if(sheet.kind==="product-editor"){title=sheet.product?"Edit product":"Add product";body=<><Field label="Title" value={productForm.title??sheet.product?.title??""} onChange={v=>setProductForm(f=>({...f,title:v}))}/><Field label="Description" value={productForm.description??sheet.product?.description??""} onChange={v=>setProductForm(f=>({...f,description:v}))}/><Field label="Price (RWF)" value={productForm.price??String(sheet.product?.price??"")} onChange={v=>setProductForm(f=>({...f,price:v}))}/><Field label="Stock" value={productForm.stock??String(sheet.product?.stock??"1")} onChange={v=>setProductForm(f=>({...f,stock:v}))}/><label className="nd-field"><span>Profile visibility</span><select value={productForm.status||sheet.product?.status||"Draft"} onChange={event=>setProductForm(f=>({...f,status:event.target.value}))}><option value="Draft">Draft</option><option value="Published">Published</option></select></label><Button className="nd-full" onClick={()=>{const product={id:sheet.product?.id||"product-"+Date.now(),title:productForm.title.trim()||"New product",description:productForm.description,price:Number(productForm.price)||0,stock:Number(productForm.stock)||0,status:productForm.status||"Draft",category:sheet.product?.category||"Product"};setProductItems(rows=>sheet.product?rows.map(row=>row.id===sheet.product.id?product:row):[product,...rows]);setProductForm({title:"",description:"",price:"",stock:"1",status:"Draft"});setSheet(null);notify(product.status==="Published"?"Product published to your profile.":"Product saved as a draft.");}}>{productForm.status==="Published"?"Publish product":"Save product"}</Button></>;} else if(sheet.kind==="accounts"){title="Account";body=<><div className="nd-collection-row"><span>{profileName||username}</span><b>@{username}</b></div><Button onClick={()=>go("/onboarding/type")}>Add business profile</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Account settings</button></>;} 
     else if(sheet.kind==="edit-profile"){title="Edit profile";body=<><div className="nd-photo-edit-row nd-profile-identity-edit"><div className="nd-photo-edit-preview">{profilePhoto?<img src={profilePhoto} alt="Current profile photo"/>:<Avatar initials={initials}/>}</div><div><b>{profileName}</b><small>@{handle}</small><Button variant="soft" onClick={()=>openPhotoPicker("profile","gallery")}>Change photo</Button></div></div><Field label="Website" value={domainName} onChange={setDomainName} hint="Your website or portfolio link."/><label className="nd-profile-gender-field">Gender<select value={profileGender} onChange={e=>{setProfileGender(e.target.value);try{localStorage.setItem("nodemia.profileGender",e.target.value);}catch(err){}}}><option>Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option></select></label><label className="nd-setting-row"><b>Show account suggestions on profiles</b><input type="checkbox" checked={showAccountSuggestions} onChange={e=>{setShowAccountSuggestions(e.target.checked);try{localStorage.setItem("nodemia.showAccountSuggestions",String(e.target.checked));}catch(err){}}}/></label><Button className="nd-full" onClick={()=>{try{localStorage.setItem("nodemia.profileGender",profileGender);localStorage.setItem("nodemia.showCommunityBadge",String(showCommunityBadge));localStorage.setItem("nodemia.aiProfileBadge",String(aiProfileBadge));localStorage.setItem("nodemia.showAccountSuggestions",String(showAccountSuggestions));}catch(e){}const before=profileName+" · @"+username;setSheet(null);openSheet("approval",{title:"Save profile changes",action:"profile",before,after:profileName+" · @"+handle,risk:"These changes update your account profile metadata."});}}>Save changes</Button></>;}
     else if(sheet.kind==="share-profile"){title="Share profile";body=<><p>{handle}.nodemia.com</p><Button className="nd-full" onClick={()=>notify("Profile link copied in the demo.")}>Copy profile link</Button><Button variant="outline" className="nd-full" onClick={()=>go("/site/"+handle)}>Open public site</Button></>;}
     else if(sheet.kind==="catalogue"){title="Product catalogue";body=productItems.filter(item=>item.status==="Published").map(item=><button className="nd-collection-row" key={item.id} onClick={()=>{setSheet(null);askPost({id:item.id,type:"product",account:profileName,title:item.title,description:item.description,price:item.price});}}>{item.title}<span><Money value={item.price}/></span></button>);if(!productItems.some(item=>item.status==="Published"))body=<Empty title="No published products yet" text="Publish a product from Business Studio to show it here."/>;}
@@ -4684,14 +4738,46 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>;
   }
 
-  function Studio(){const sub=route.split("/")[2];if(sub==="chat-buttons")return <StudioChatButtons/>;
-    if(!sub)return <div className="nd-page nd-business-studio-page"><Header title="Business Studio" subtitle="Manage your business activity." onMenu={()=>openSheet("menu")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button><div className="nd-stat-grid">{[["Profile visits","2,840","+12%"],["Enquiries","38","+8%"],["Orders","16","+3"],["Revenue","1.24M","RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b><em>{x[2]}</em></Card>)}</div><Title title="Needs attention"/>{["2 enquiries need a human reply","Minimal Desk Lamp stock is low","1 booking request is pending"].map(x=><div className="nd-list-row nd-business-attention-row" key={x}><i className="nd-alert-dot"/>{x}<b>›</b></div>)}<Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(m=><button key={m.id} onClick={()=>go("/studio/"+m.id)}><span>{m.icon}</span><b>{m.title}</b><small>{m.detail}</small></button>)}</div></div>;
-    if(sub==="products")return <div className="nd-page"><Header title="Products & catalogue" subtitle="Manage items, variants, stock and policies." action="+ Add" onAction={()=>openSheet("product-editor")}/>{productItems.map(p=><Card key={p.id}><div className="nd-row-between"><b>{p.title}</b><span className="nd-status">{p.status}</span></div><p>{p.category} · {p.stock} in stock</p><strong><Money value={p.price}/></strong><Button variant="soft" onClick={()=>openSheet("product-editor",{product:p})}>Edit</Button></Card>)}<Callout>Approved catalogue data is the source of truth for AI product answers.</Callout></div>;
-    if(sub==="agent")return <div className="nd-page"><Header title="AI sales agent" subtitle="You control what the agent can say and do." onBack={()=>go("/studio")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><div className="nd-setting-row"><div><b>AI sales agent</b><small>Answer catalogue and policy questions.</small></div><Toggle checked={agentOn} onChange={setAgentOn}/></div><Title title="Tone"/><div className="nd-choice-chips">{["Helpful","Professional","Friendly","Concise"].map(x=><Chip key={x} active={agentTone===x} onClick={()=>setAgentTone(x)}>{x}</Chip>)}</div><Title title="Knowledge sources"/>{["Catalogue","Returns and delivery policies","Availability","Published website"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x!=="Published website"} onChange={()=>notify("Knowledge source changed.")}/></div>)}<Callout warning>The business retains control of prices, availability and fulfilment.</Callout><Title title="Escalation rules"/>{["Customer asks for a human","Refund or complaint","Out-of-stock request","Custom product request"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked onChange={()=>notify("Escalation rule changed.")}/></div>)}<Button variant="soft" onClick={()=>{setChat(chatItems[1]);go("/chat/mossgrove");}}>Test chat</Button></div>;
-    if(sub==="orders")return <div className="nd-page"><Header title="Orders & payments" subtitle="Sample order records."/><div className="nd-scroll-chips">{ORDER_STATUSES.map(x=><Chip key={x} active={studioStatus===x} onClick={()=>setStudioStatus(x)}>{x}</Chip>)}</div>{[{id:"ND-1042",name:"Nadine M.",item:"Minimal Desk Lamp",amount:75000,status:"Paid"},{id:"ND-1041",name:"Eric N.",item:"Arc Side Chair",amount:245000,status:"Packed"},{id:"ND-1040",name:"Aline K.",item:"Soko Desk Tray",amount:32000,status:"New"}].filter(x=>studioStatus==="All"||x.status===studioStatus).map(o=><Card key={o.id}><div className="nd-row-between"><b>{o.id}</b><span className="nd-status">{o.status}</span></div><p>{o.item} · {o.name}</p><b><Money value={o.amount}/></b><div className="nd-inline-actions"><Button variant="soft" onClick={()=>notify("Order marked fulfilled in demo.")}>Mark fulfilled</Button><Button variant="outline" onClick={()=>openSheet("approval",{title:"Refund "+o.id,risk:"Refunds are simulated. No payment is processed."})}>Refund</Button></div></Card>)}</div>;
-    if(sub==="bookings")return <div className="nd-page"><Header title="Bookings" subtitle="Availability calendar and reservation requests."/><Card><Title title="Availability calendar" action="Edit hours" onAction={()=>notify("Availability editor opened.")}/><div className="nd-calendar">Mon　Tue　Wed　Thu　Fri　Sat　Sun<br/><b>22　23　24　25　26　27　28</b></div><div className="nd-setting-row"><b>Accept bookings</b><Toggle checked onChange={()=>notify("Booking availability changed.")}/></div></Card>{["Lake View Suite · 21 Dec","Design consultation · 22 Dec","Studio visit · 23 Dec"].map(x=><div className="nd-list-row" key={x}>{x}<div><Button onClick={()=>notify("Booking confirmed in demo.")}>Confirm</Button><Button variant="outline" onClick={()=>notify("Booking declined in demo.")}>Decline</Button></div></div>)}</div>;
-    if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Create drafts from approved catalogue content."/><Card><span className="nd-status">Draft campaign</span><h3>Light up focused work</h3><p>Introduce the Minimal Desk Lamp and highlight its warm finish.</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve campaign draft",risk:"Approval is required before scheduling or publishing."})}>Approve</Button><Button variant="outline" onClick={()=>notify("Draft edited.")}>Edit</Button><Button variant="soft" onClick={()=>notify("Schedule picker opened.")}>Schedule</Button></div></Card></div>;
-    if(sub==="analytics")return <div className="nd-page"><Header title="Analytics" subtitle="Sample business performance."/><div className="nd-tabs">{["7 days","30 days","90 days"].map(x=><button key={x} className={filter===x?"is-active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div><Card><Title title="Visits"/><div className="nd-bars">{[32,45,38,64,52,79,71].map((x,i)=><i key={i} style={{height:x+"%"}}/>)}</div></Card><div className="nd-stat-grid">{[["Engagement","8.4%"],["Enquiries","38"],["Conversion","3.2%"],["Sales","1.24M RWF"]].map(x=><Card key={x[0]}><small>{x[0]}</small><b>{x[1]}</b></Card>)}</div><Card><Title title="Conversion funnel"/>{["Visits · 2,840","Enquiries · 38","Orders · 16"].map((x,i)=><div className="nd-progress-row" key={x}>{x}<i style={{width:[100,44,24][i]+"%"}}/></div>)}</Card></div>;
+  function Studio(){
+    const sub=route.split("/")[2];
+    if(sub==="chat-buttons")return <StudioChatButtons/>;
+    const publishedPosts=postsAdded.filter(post=>post.status!=="draft"&&post.status!=="scheduled");
+    const publishedProducts=productItems.filter(product=>product.status==="Published");
+    if(!sub)return <div className="nd-page nd-business-studio-page">
+      <Header title="Business Studio" subtitle="Manage your business activity." onMenu={()=>openSheet("menu")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/>
+      <Button variant="soft" onClick={()=>go("/studio/chat-buttons")}>Chat buttons & automations</Button>
+      <div className="nd-stat-grid">{[["Published posts",publishedPosts.length],["Published products",publishedProducts.length],["Orders",orders.length],["Bookings",bookings.length]].map(([label,value])=><Card key={label}><small>{label}</small><b>{value}</b></Card>)}</div>
+      <Title title="Needs attention"/>{orders.length||bookings.length?<div className="nd-list-row"><span>{orders.length} order requests · {bookings.length} booking requests</span><b>›</b></div>:<p className="nd-profile-section-empty">No pending activity yet.</p>}
+      <Title title="Business modules"/><div className="nd-module-grid">{STUDIO_MODULES.map(module=><button key={module.id} onClick={()=>go("/studio/"+module.id)}><span>{module.icon}</span><b>{module.title}</b><small>{module.detail}</small></button>)}</div>
+    </div>;
+    if(sub==="products")return <div className="nd-page"><Header title="Products & catalogue" subtitle="Manage your products and their public visibility." action="+ Add" onAction={()=>{setProductForm({title:"",description:"",price:"",stock:"1",status:"Draft"});openSheet("product-editor");}}/>
+      {productItems.map(product=><Card key={product.id}><div className="nd-row-between"><b>{product.title}</b><span className="nd-status">{product.status}</span></div><p>{product.category||"Product"} · {product.stock??0} in stock</p><strong><Money value={product.price}/></strong><Button variant="soft" onClick={()=>{setProductForm({title:product.title||"",description:product.description||"",price:String(product.price??""),stock:String(product.stock??1),status:product.status||"Draft"});openSheet("product-editor",{product});}}>Edit</Button></Card>)}
+      {!productItems.length?<Empty title="No products yet" text="Add your first product to make it available on your profile." action="Add product" onAction={()=>{setProductForm({title:"",description:"",price:"",stock:"1",status:"Draft"});openSheet("product-editor");}}/>:null}
+    </div>;
+    if(sub==="agent")return <div className="nd-page"><Header title="AI sales agent" subtitle="You control what the agent can say and do." onBack={()=>go("/studio")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/>
+      <div className="nd-setting-row"><div><b>AI sales agent</b><small>Answer catalogue and policy questions.</small></div><Toggle checked={agentOn} onChange={setAgentOn}/></div>
+      <Title title="Tone"/><div className="nd-choice-chips">{["Helpful","Professional","Friendly","Concise"].map(value=><Chip key={value} active={agentTone===value} onClick={()=>setAgentTone(value)}>{value}</Chip>)}</div>
+      <Title title="Knowledge sources"/>{["Catalogue","Returns and delivery policies","Availability","Published website"].map(value=><div className="nd-setting-row" key={value}><b>{value}</b><Toggle checked={value!=="Published website"} onChange={()=>notify("Knowledge source changed.")}/></div>)}
+      <Callout warning>The business retains control of prices, availability and fulfilment.</Callout>
+      <Title title="Escalation rules"/>{["Customer asks for a human","Refund or complaint","Out-of-stock request","Custom product request"].map(value=><div className="nd-setting-row" key={value}><b>{value}</b><Toggle checked onChange={()=>notify("Escalation rule changed.")}/></div>)}
+      <Button variant="soft" onClick={()=>chatItems[0]?openChat(chatItems[0]):notify("No conversations yet. Start a customer conversation to test the agent.")}>Test an existing conversation</Button>
+    </div>;
+    if(sub==="orders")return <div className="nd-page"><Header title="Orders & payments" subtitle="Order requests received by this account."/>
+      <div className="nd-scroll-chips">{["All",...ORDER_STATUSES].filter((value,index,array)=>array.indexOf(value)===index).map(value=><Chip key={value} active={studioStatus===value} onClick={()=>setStudioStatus(value)}>{value}</Chip>)}</div>
+      {orders.filter(order=>studioStatus==="All"||order.status===studioStatus).map(order=><Card key={order.id}><div className="nd-row-between"><b>{order.reference||order.id}</b><span className="nd-status">{order.status}</span></div><strong>{order.title}</strong><p>{order.account} · {order.customer}</p><Money value={order.amount}/><small>{order.deliveryArea} · {order.createdAt?new Date(order.createdAt).toLocaleString():""}</small></Card>)}
+      {!orders.length?<Empty title="No orders yet" text="Order requests for your products will appear here."/>:null}
+    </div>;
+    if(sub==="bookings")return <div className="nd-page"><Header title="Bookings" subtitle="Booking and availability requests received by this account."/>
+      {bookings.map(item=><Card key={item.id}><div className="nd-row-between"><b>{item.title}</b><span className="nd-status">{item.status}</span></div><p>{item.account}</p><p>{item.checkIn} — {item.checkOut} · {item.guests} guests</p></Card>)}
+      {!bookings.length?<Empty title="No bookings yet" text="Booking requests will appear here."/>:null}
+    </div>;
+    if(sub==="content")return <div className="nd-page"><Header title="Content studio" subtitle="Your saved content drafts." onAction={()=>go("/create/media")} action="+ Create"/>
+      {postDrafts.map(draft=><Card key={draft.id}><span className="nd-status">Draft</span><h3>{draft.title||draft.caption||"Untitled draft"}</h3><p>{draft.caption||"No caption added."}</p><Button variant="soft" onClick={()=>go("/create/details")}>Continue editing</Button></Card>)}
+      {!postDrafts.length?<Empty title="No content drafts" text="Save a post draft and it will appear here." action="Create post" onAction={()=>go("/create/media")}/>:null}
+    </div>;
+    if(sub==="analytics")return <div className="nd-page"><Header title="Analytics" subtitle="Account activity totals. Detailed traffic analytics are not connected yet."/>
+      <div className="nd-stat-grid">{[["Published posts",publishedPosts.length],["Reels",publishedPosts.filter(post=>post.format==="reel").length],["Products",publishedProducts.length],["Orders",orders.length],["Bookings",bookings.length]].map(([label,value])=><Card key={label}><small>{label}</small><b>{value}</b></Card>)}</div>
+    </div>;
     return <div className="nd-page"><Header title="Studio integrations" subtitle="Connect the services your business uses."/><Button onClick={()=>go("/integrations")}>Open integrations and developer</Button></div>;
   }
 
@@ -4875,8 +4961,8 @@ function Publishing(){
     <div className="nd-inline-actions"><Button variant="outline" onClick={()=>setDomainStep(v=>Math.max(0,v-1))}>Back</Button><Button onClick={()=>setDomainStep(v=>Math.min(3,v+1))}>{domainStep===3?"Done":"Continue"}</Button></div>
     <Button variant="soft" className="nd-full" onClick={()=>go("/publish")}>Back to preview</Button>
   </div>;
-  if(route==="/publish/preview")return <PublicSite handle={username} onChat={()=>{setChat(chatItems[0]);go("/chat/"+chatItems[0].id);}}/>;
-  const chatCreator=()=>{setChat(chatItems[0]);setContextPost(null);go("/chat/"+chatItems[0].id);};
+  if(route==="/publish/preview")return <PublicSite handle={username} onChat={()=>{if(chatItems[0])openChat(chatItems[0]);else go("/messages");}}/>;
+  const chatCreator=()=>{if(chatItems[0]){setContextPost(null);openChat(chatItems[0]);}else go("/messages");};
   const bookCreator=()=>notify("Booking requests are a visual preview only; connect a booking provider to accept real bookings.");
   const publishNotice=()=>notify("Live publishing is not connected yet. Complete real DNS/SSL verification and connect the publishing backend first.");
   return <div className="nd-page nd-publish-page">
@@ -5318,7 +5404,7 @@ function PublicSite({handle:publicHandle,onChat}){
     if(routePath.startsWith("/settings"))return Settings();
     if(routePath==="/cart")return Cart();
     if(routePath==="/followers"||routePath==="/following"||routePath==="/tagged"||routePath==="/drafts"||routePath==="/scheduled"||routePath.startsWith("/audio")||routePath.startsWith("/hashtag/")||routePath.startsWith("/place/")||routePath==="/orders"||routePath==="/bookings"||routePath==="/analytics"||routePath==="/domain"||routePath==="/help"||routePath==="/about"||routePath==="/terms"||routePath==="/privacy"||routePath==="/catalogue")return ExtraPages();
-    if(routePath.startsWith("/site/"))return PublicSite({handle:routePath.split("/")[2],onChat:()=>openChat(chatItems[0])});
+    if(routePath.startsWith("/site/"))return PublicSite({handle:routePath.split("/")[2],onChat:()=>{if(chatItems[0])openChat(chatItems[0]);else go("/messages");}});
     return ExtraPages();
   }
 
