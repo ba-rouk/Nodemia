@@ -421,6 +421,13 @@ Deno.serve(async (req: Request) => {
     if (!user?.id) return json({ error: "Your session is not valid. Sign in again." }, 401);
 
     const body = await req.json().catch(() => ({}));
+    const serviceRoleKey = String(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+    if (body?.action === "history") {
+      if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
+      const history = await directHistory(supabaseUrl, serviceRoleKey, user.id, String(body?.conversationId || ""));
+      return json(history);
+    }
+
     const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
     const messages = rawMessages.slice(-12).map((item: any) => ({
       role: item?.role === "assistant" ? "assistant" : "user",
@@ -432,6 +439,32 @@ Deno.serve(async (req: Request) => {
     }
     if (messages.reduce((total: number, item: any) => total + item.content.length, 0) > 16000) {
       return json({ error: "This conversation is too long. Start a new chat." }, 413);
+    }
+
+    const directMode = body?.persist === true;
+    let directMessage: any = null;
+    if (directMode) {
+      if (!serviceRoleKey) return json({ error: "Direct AI conversation storage is not configured." }, 503);
+      const latestMessage = messages[messages.length - 1].content;
+      directMessage = await prepareDirectMessage(
+        supabaseUrl,
+        serviceRoleKey,
+        user.id,
+        latestMessage,
+        String(body?.clientMessageId || ""),
+        String(body?.conversationId || "")
+      );
+      if (directMessage.existingReply) {
+        return json({
+          conversationId: directMessage.conversationId,
+          userMessage: directMessage.userMessage,
+          assistantMessage: directMessage.existingReply,
+          reply: directMessage.existingReply.content,
+          proposal: directMessage.existingReply.proposal || null,
+          duplicate: true,
+          persisted: true,
+        });
+      }
     }
 
     const geminiKey = String(Deno.env.get("GEMINI_API_KEY") || "").trim();
@@ -462,11 +495,12 @@ Deno.serve(async (req: Request) => {
           { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages) : Promise.reject(new Error("GROQ_API_KEY missing")) },
         ];
 
+    let providerResult: any = null;
     for (const attempt of attempts) {
       try {
-        const result = await attempt.run();
-        console.info("[Nodemia AI] Provider succeeded:", { provider: result.provider, model: result.model });
-        return json(result);
+        providerResult = await attempt.run();
+        console.info("[Nodemia AI] Provider succeeded:", { provider: providerResult.provider, model: providerResult.model });
+        break;
       } catch (error) {
         console.warn("[Nodemia AI] Provider attempt failed:", {
           provider: attempt.provider,
@@ -475,15 +509,46 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    console.error("[Nodemia AI] All configured providers failed.", {
-      geminiConfigured: !!geminiKey,
-      groqConfigured: !!groqKey,
-    });
-    return json({
-      error: geminiKey || groqKey
-        ? "Gemini and Groq are unavailable right now. Please retry shortly."
-        : "Configure GEMINI_API_KEY or GROQ_API_KEY in Supabase Edge Function secrets.",
-    }, 503);
+    if (!providerResult) {
+      console.error("[Nodemia AI] All configured providers failed.", {
+        geminiConfigured: !!geminiKey,
+        groqConfigured: !!groqKey,
+      });
+      return json({
+        error: geminiKey || groqKey
+          ? "Gemini and Groq are unavailable right now. Please retry shortly."
+          : "Configure GEMINI_API_KEY or GROQ_API_KEY in Supabase Edge Function secrets.",
+      }, 503);
+    }
+
+    if (directMessage) {
+      const saved = await persistDirectReply(
+        supabaseUrl,
+        serviceRoleKey,
+        user.id,
+        directMessage,
+        String(body?.clientMessageId || ""),
+        providerResult
+      );
+      const usage = providerResult.usage || {};
+      await adminRest(supabaseUrl, serviceRoleKey, "ai_usage_events?on_conflict=user_message_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify({
+          owner_id: user.id,
+          conversation_id: saved.conversationId,
+          user_message_id: saved.userMessage.id,
+          assistant_message_id: saved.assistantMessage.id,
+          model: [providerResult.provider, providerResult.model].filter(Boolean).join(":").slice(0, 120) || "supabase-nodemia-ai",
+          input_tokens: Math.max(0, Number(usage.input_tokens) || 0),
+          output_tokens: Math.max(0, Number(usage.output_tokens) || 0),
+          total_tokens: Math.max(0, Number(usage.input_tokens) || 0) + Math.max(0, Number(usage.output_tokens) || 0),
+        }),
+      });
+      return json({ ...providerResult, ...saved, persisted: true, duplicate: false });
+    }
+
+    return json(providerResult);
   } catch (_error) {
     return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
   }
