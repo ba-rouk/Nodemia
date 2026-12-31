@@ -743,6 +743,9 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const slide=slides[activeIndex]||null;
   const slideRef=String(slide?.mediaId||slide?.id||"");
   const storedMedia=slideRef?mediaItems.find(item=>String(item.id)===slideRef||String(item.mediaId)===slideRef):null;
+  const audioRef=String(post.audio?.mediaRef||post.audio?.id||"");
+  const storedAudio=audioRef?mediaItems.find(item=>String(item.id)===audioRef||String(item.mediaId)===audioRef):null;
+  const audio=storedAudio?.audioTakedown?{...post.audio,audioTakedown:true,takedown:true}:post.audio;
   const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||storedMedia?.url||post.mediaUrl||post.videoUrl||post.imageUrl||"";
   const isVideo=String(slide?.type||storedMedia?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
   const width=Number(slide?.width||slide?.mediaWidth||storedMedia?.width||post.mediaWidth||post.width||0);
@@ -754,7 +757,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const style=ratio?{"--nd-media-aspect":ratio}:isVideo?{"--nd-media-aspect":"4 / 5"}:undefined;
   if(url){
     const uploaded=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")+(isCover?" is-media-cover":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||storedMedia?.thumb||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} audio={post.audio||null} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<><img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>{post.audio?<AudioImagePlayer audio={post.audio} muted={videoMuted} onMutedChange={onVideoMute} candidateId={"post-"+String(post.id)+"-"+activeIndex}/>:null}</>}
+      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||storedMedia?.thumb||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} audio={audio||null} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<><img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>{audio?<AudioImagePlayer audio={audio} muted={videoMuted} onMutedChange={onVideoMute} candidateId={"post-"+String(post.id)+"-"+activeIndex}/>:null}</>}
     </div>;
     return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
       {uploaded}
