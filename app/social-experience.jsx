@@ -2512,9 +2512,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function retryMediaUpload(mediaId){if(createPublishLockRef.current)return;const item=mediaItems.find(row=>String(row.id)===String(mediaId)||String(row.localDraftId)===String(mediaId));if(!item){notify('The saved file is no longer available in this draft.');return;}await publishMock();}
   function handleHomeMediaPicked(files){createPendingStartRef.current={format:'post',story:false,origin:'home'};void handleNativeCreateFiles(files);}
   async function handleNativeCreateFiles(inputFiles){
-    const files=Array.from(inputFiles||[]),start=createPendingStartRef.current;createPendingStartRef.current=null;if(!files.length)return;
-    if(start){const format=start.format==='ordinary'?'post':(start.format||'post');setStoryAddMode(!!start.story);setStoryAddOrigin(start.origin||'home');setAddStoryToMood(!start.story);setSelectedMedia([]);setCreateCaption('');setCreateTitle('');setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});selectedUploadKeysRef.current.clear();setCreateType('ordinary');setCreateDraft(createEmptyDraft(format,false));setCreateUploadStarted(false);setEditingPostId('');setEditingDraftId('');setCreateShareDestinations([]);setCreateTags([]);setCreateSong({title:'',url:''});setSheet(null);}
-    const added=await importMediaFiles(files,{replaceSelection:!!start});if(added.length){setCreateDraft(current=>({...current,step:'edit',updatedAt:Date.now()}));go('/create/edit');}
+    const files=Array.from(inputFiles||[]),start=createPendingStartRef.current;createPendingStartRef.current=null;
+    if(!files.length)return;
+    if(start){
+      const format=start.format==='ordinary'?'post':(start.format||'post');
+      setStoryAddMode(!!start.story);setStoryAddOrigin(start.origin||'home');setStoryDialog('');
+      setAddStoryToMood(!!start.story?false:true);setSelectedMedia([]);setCreateCaption('');setCreateTitle('');
+      setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});selectedUploadKeysRef.current.clear();
+      setCreateType('ordinary');setCreateDraft(createEmptyDraft(format,false));setCreateUploadStarted(false);
+      setEditingPostId('');setEditingDraftId('');setEditingPostMedia(null);setCreateShareDestinations([]);
+      setCreateTags([]);setCreateSong({title:'',url:''});setCreatePoll({question:'',options:['',''],duration:'1 day'});setCreatePrompt('');
+      setCreateVariants('');setCreateAmenities(['Wi-Fi','Breakfast','Lake view']);setCreateEventDate('');setCreateTicketPrice('');
+      setCreateArtist('');setCreateStartingPrice('');setCreatePrice('75000');setCreateStock('8');setCreateLocation('Kigali, Rwanda');
+      setCreateAudience('Everyone');setCreateAiLabel(false);setCreateProductDisplayPlacement('media-overlay');
+      setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:'',pin:false});
+      setSheet(null);
+    }
+    const added=await importMediaFiles(files,{replaceSelection:!!start});
+    if(added.length){
+      setCreateDraft(current=>({...current,step:'edit',updatedAt:Date.now()}));
+      go('/create/edit');
+    }
   }
   useEffect(()=>{
     const read=()=>{
