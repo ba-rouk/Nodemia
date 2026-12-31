@@ -247,7 +247,7 @@ export async function POST(request) {
         },
         body: JSON.stringify({
           messages,
-          provider: process.env.NODEMIA_AI_PROVIDER === "groq" ? "groq" : "gemini"
+          provider: process.env.NODEMIA_AI_PROVIDER === "gemini" ? "gemini" : "groq"
         }),
         signal: AbortSignal.timeout(41000),
         cache: "no-store"
