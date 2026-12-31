@@ -2164,7 +2164,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function beginCreateFlow(format="post",options={}){
     const normalized=format==="ordinary"?"post":format;
     createPendingStartRef.current={format:normalized,story:!!options.story||normalized==="story",origin:options.origin||"home"};
-    openPicker("photos",files=>{void handleNativeCreateFiles(files);});
+    openPicker("photos",files=>{void handleNativeCreateFiles(files);},()=>{createPendingStartRef.current=null;});
   }
   function changeCreateFlowStep(nextStep){
     setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
