@@ -25,9 +25,16 @@ await mobile.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await mobile.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await mobile.route("**/api/profiles/content",async route=>{
+  const payload=route.request().method()==="GET"
+    ?{posts:[],products:[]}
+    :{ok:true,posts:0,products:0};
+  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify(payload)});
+});
 const page=await mobile.newPage();
 page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
 page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text());});
+page.on("response",response=>{if(response.status()>=400)failures.push("HTTP "+response.status()+": "+response.url());});
 try{
   await page.goto(baseURL+"/home",{waitUntil:"domcontentloaded"});
   await page.waitForSelector(".nr-home-workspace",{timeout:15000});
