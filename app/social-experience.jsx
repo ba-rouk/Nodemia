@@ -2087,10 +2087,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(storyVideoRef.current)storyVideoRef.current.muted=next;
   }
   function startStoryPicker(origin="home"){
-    setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
-    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
+    closeStoryMenu(false);
+    openPicker("photos",files=>beginCreateWithFiles(files,"story",route,origin));
   }
   function closeStoryMenu(restoreFocus=true){
     setStoryMenuOpen(false);
@@ -2169,16 +2167,57 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
-  function beginCreateFlow(format="post"){
+  function beginCreateWithFiles(files,format="post",originRoute=route,storyOrigin=""){
+    const picked=Array.from(files||[]);
+    if(!picked.length)return;
     const normalized=format==="ordinary"?"post":format;
-    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
-    setCreateType("ordinary");
-    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
-    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+    createOriginRouteRef.current=normalizeRoutePath(originRoute||"/home");
+    setStoryAddMode(normalized==="story");
+    setStoryAddOrigin(storyOrigin||"home");
+    setStoryMenuOpen(false);setStoryDialog("");
+    setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);setMediaUploadStates({});
+    selectedUploadKeysRef.current.clear();
+    setCreateType("ordinary");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);
+    setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false});
+    setCreateAudience("Everyone");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setAddStoryToMood(normalized==="story"?false:true);
+    setCreateDraft(createEmptyDraft(normalized,false));setCreateDraftReady(true);
+    setSheet(null);
+    void importMediaFiles(picked,{replaceSelection:true}).then(accepted=>{
+      if(accepted.length)go("/create/edit");
+      else notify("No supported photos or videos were selected.");
+    }).catch(error=>notify(error?.message||"The selected media could not be prepared."));
+  }
+  function beginCreateFlow(format="post"){
+    const originRoute=route;
+    openPicker("photos",files=>beginCreateWithFiles(files,format,originRoute));
   }
   function changeCreateFlowStep(nextStep){
-    setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
-    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+    const target=nextStep==="edit"?"edit":"details";
+    setCreateDraft(current=>({...current,step:target,updatedAt:Date.now()}));
+    go("/create/"+target);
+  }
+  function discardCreateFlow(){
+    const ids=new Set(selectedMedia.map(String));
+    mediaItems.filter(item=>ids.has(String(item.id))).forEach(item=>{
+      [item.localPreviewUrl,item.localThumbUrl,item.url,item.thumb].forEach(url=>{
+        if(typeof url==="string"&&url.startsWith("blob:")){try{URL.revokeObjectURL(url);}catch(error){}}
+      });
+      void deleteCreateDraftBlob(storageAccountId,item.id).catch(()=>{});
+    });
+    setMediaItems(rows=>rows.filter(item=>!ids.has(String(item.id))));
+    setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);
+    setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setMediaFileErrors([]);
+    setMediaUploadStates({});setEditingDraftId("");setEditingPostId("");setStoryAddMode(false);
+    setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});
+    setSheet(null);go(createOriginRouteRef.current||"/home");
+  }
+  function requestCreateClose(){
+    const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length);
+    if(!dirty){discardCreateFlow();return;}
+    openSheet("ui-dialog",{title:"Discard post?",message:"Your selected media and edits will be discarded. Keep editing or discard this post.",actions:[
+      {label:"Keep editing",variant:"outline"},
+      {label:"Discard",variant:"danger",onClick:discardCreateFlow}
+    ]});
   }
 
     function openAssistant(){
@@ -2683,19 +2722,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function handleHomeMediaPicked(files){
-    setCreateDraft(createEmptyDraft("post",false));
-    setStoryAddMode(false);
-    setStoryDialog("");
-    setCreateType("ordinary");
-    setCreateCaption("");
-    setCreateTitle("");
-    setMultiSelect(true);
-    setSelectedMedia([]);
-    setCreateErrors({});
-    setMediaFileErrors([]);
-    selectedUploadKeysRef.current.clear();
-    go("/create/media");
-    void importMediaFiles(files,{replaceSelection:true});
+    beginCreateWithFiles(files,"post",route);
   }
 
   useEffect(()=>{
