@@ -4778,7 +4778,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   border:0!important;
   outline:0!important;
   box-shadow:none!important;
-  background:color-mix(in srgb,var(--bg) 88%,#000 12%)!important;
+  background:var(--surface-2)!important;
 }
 .nd-assistant-composer:focus-within {
   border:0!important;
