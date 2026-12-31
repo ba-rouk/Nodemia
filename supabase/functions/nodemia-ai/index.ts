@@ -594,7 +594,13 @@ Deno.serve(async (req: Request) => {
     }
 
     return json(providerResult);
-  } catch (_error) {
-    return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
+  } catch (error) {
+    const detail = String(error instanceof Error ? error.message : "unknown error").slice(0, 180);
+    console.error("[Nodemia AI] Function request failed:", detail);
+    const isDirectRequest = body?.persist === true || body?.action === "history";
+    const safeDetail = isDirectRequest && !/service.?role|secret.?key|authorization|bearer|jwt/i.test(detail)
+      ? detail
+      : "Nodemia AI is temporarily unavailable. Try again.";
+    return json({ error: safeDetail }, 503);
   }
 });
