@@ -2289,7 +2289,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }
 
       if(useDirectFunction||assistantDirectModeRef.current){
+        const {data:directSession,error:directSessionError}=await supabase.auth.getSession();
+        const directToken=directSession?.session?.access_token;
+        if(directSessionError||!directToken)throw new Error("Sign in again to open this conversation.");
         const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          headers:{Authorization:"Bearer "+directToken},
           body:{action:"history",conversationId}
         });
         if(directError){
