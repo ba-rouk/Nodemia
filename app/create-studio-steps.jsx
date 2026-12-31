@@ -85,16 +85,21 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
   }
   const source=blob||item?.url||item?.thumb;
   if(!source)throw new Error("The original image is unavailable.");
-  if(mode==="preview"&&isUnmodifiedImageEdit(edit)){
+  if(mode==="preview"){
     const ownsUrl=source instanceof Blob;
+    const url=ownsUrl?URL.createObjectURL(source):String(source);
     return {
       kind:"image",
-      url:ownsUrl?URL.createObjectURL(source):String(source),
+      url,
       width:Number(item?.width)||0,
       height:Number(item?.height)||0,
       matrix,
       ownsUrl,
-      original:true
+      original:true,
+      style:isUnmodifiedImageEdit(edit)?{}:{
+        transform:"rotate("+angle+"deg) scaleX("+(edit.flipX?-1:1)+")",
+        filter:"url(#nodemia-studio-filter)"
+      }
     };
   }
   const objectUrl=source instanceof Blob?URL.createObjectURL(source):"";
@@ -106,7 +111,7 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
     const sy=Math.round(Math.max(0,Math.min(.999,Number(crop.y)||0))*sh);
     const cw=Math.max(1,Math.round(Math.max(.001,Math.min(1-sx/sw,Number(crop.w)||1))*sw));
     const ch=Math.max(1,Math.round(Math.max(.001,Math.min(1-sy/sh,Number(crop.h)||1))*sh));
-    const scale=mode==="preview"?Math.min(1,1440/Math.max(cw,ch)):1;
+    const scale=mode==="export"?Math.min(1,2048/Math.max(cw,ch)):1;
     const rotated=angle%180!==0;
     const width=Math.max(1,Math.round((rotated?ch:cw)*scale));
     const height=Math.max(1,Math.round((rotated?cw:ch)*scale));
@@ -130,9 +135,29 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
       data[p]=clamp(out[0]*shade);data[p+1]=clamp(out[1]*shade);data[p+2]=clamp(out[2]*shade);data[p+3]=clamp(out[3]);
     }
     context.putImageData(imageData,0,0);
-    const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",.92));
+    const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",mode==="export"?.84:.92));
     return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix,ownsUrl:true,original:false};
   } finally { if(objectUrl)URL.revokeObjectURL(objectUrl); }
+}
+
+export async function prepareEditedImageForUpload(file, edit = {}) {
+  if (!(file instanceof Blob)) throw new Error("The original photo is unavailable.");
+  const result = await renderEdited(
+    { type: file.type || "image/jpeg", name: file.name || "photo", edit },
+    { mode: "export", blob: file }
+  );
+  try {
+    let blob = result.blob || file;
+    if (isUnmodifiedImageEdit(edit) && blob.size >= file.size) blob = file;
+    return {
+      blob,
+      width: Number(result.width) || 0,
+      height: Number(result.height) || 0,
+      wasCompressed: blob !== file
+    };
+  } finally {
+    if (result.ownsUrl && result.url) URL.revokeObjectURL(result.url);
+  }
 }
 
 function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trimOnly=false,mediaDuration=90,onUploadAudio,onReportAudio,onDone,onCancel,ownerId="local-owner"}){
@@ -435,7 +460,7 @@ export default function CreateStudioSteps({
     {step==="edit"?<>
       <div className="nd-studio-canvas-region">
         {active?<div className="nd-studio-canvas" onPointerDown={()=>setHeld(true)} onPointerUp={()=>setHeld(false)} onPointerLeave={()=>setHeld(false)}>
-          {isVideo?<video src={active.url} poster={active.thumb} muted playsInline style={preview?.style||{}}/>:<img src={held?(active.url||active.thumb):(preview?.url||active.url||active.thumb)} alt={active.name||"Media editor preview"}/>}
+          {isVideo?<video src={active.url} poster={active.thumb} muted playsInline style={preview?.style||{}}/>:<img src={held?(active.url||active.thumb):(preview?.url||active.url||active.thumb)} alt={active.name||"Media editor preview"} style={held?{}:(preview?.style||{})}/>}
           {(edit.texts||[]).map(layer=><div key={layer.id} className={"nd-studio-text nd-studio-text--"+layer.style} style={{left:layer.x+"%",top:layer.y+"%",fontSize:layer.size+"px",color:layer.color,textAlign:layer.align,fontWeight:layer.font==="inter-bold"?700:layer.font==="inter-extrabold"?800:400,fontFamily:layer.font==="mono"?"var(--font-mono, monospace)":"var(--font-ui)"}}>{layer.text}</div>)}
           <div className="nd-studio-canvas-controls"><button type="button" aria-label="Undo edit" disabled={!(history[active.id]?.past||[]).length} onClick={undo}><Icon name="undo" size={17}/></button><button type="button" aria-label="Redo edit" disabled={!(history[active.id]?.future||[]).length} onClick={redo}><Icon name="redo" size={17}/></button></div>
         </div>:<p>No media selected.</p>}
