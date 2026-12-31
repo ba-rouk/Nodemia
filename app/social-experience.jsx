@@ -3149,10 +3149,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {storyMedia?.url?
               <div className="nd-story-media">
                 {isVideo?
-                  <video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
+                  <><video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
                     playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
                     onLoadedMetadata={event=>{const el=event.currentTarget;const ratio=el.videoWidth/el.videoHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}
-                    onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/><StoryVideoAudioBridge videoRef={storyVideoRef} audio={story.audio} muted={storyMuted} active={!paused}/>
+                    onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/><StoryVideoAudioBridge videoRef={storyVideoRef} audio={story.audio} muted={storyMuted} active={!paused}/></>
                   :<><img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={event=>{const el=event.currentTarget;const ratio=el.naturalWidth/el.naturalHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}/>{story.audio?<AudioImagePlayer audio={story.audio} muted={storyMuted} onMutedChange={next=>{setStoryMuted(next);setHomeVideoMuted(next);}} candidateId={"story-"+String(storyId)}/>:null}</>}
               </div>:
               <div className={"nd-story-content nd-story-"+(story.tone||"forest")} style={{background:"linear-gradient(145deg,var(--story-bg-top),var(--story-bg-bottom))"}}>
