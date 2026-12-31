@@ -24,6 +24,7 @@ await mobile.addInitScript(({session})=>{
   localStorage.setItem("nodemia.shell","mobile");
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
+await mobile.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 const page=await mobile.newPage();
 page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
 page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text());});
@@ -323,6 +324,7 @@ await desktop.addInitScript(({session})=>{
   localStorage.setItem("nodemia.shell","desktop");
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
+await desktop.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 const desktopPage=await desktop.newPage();
 desktopPage.on("pageerror",error=>failures.push("desktop pageerror: "+(error.stack||error.message)));
 desktopPage.on("console",message=>{if(message.type()==="error")failures.push("desktop console: "+message.text());});

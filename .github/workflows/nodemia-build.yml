@@ -59,3 +59,5 @@ jobs:
         env:
           SMOKE_BASE_URL: http://127.0.0.1:3000
         run: node scripts/section-16-smoke.mjs
+      - name: Check audio contracts and server limits
+        run: npm run test:audio

@@ -8,6 +8,8 @@ const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1280,height:800}});
 await context.addInitScript(({session})=>{localStorage.setItem('sb-build-check-auth-token',JSON.stringify(session));localStorage.setItem('nodemia.shell','desktop');if(!localStorage.getItem('nodemia.appearance'))localStorage.setItem('nodemia.appearance','light');},{session});
 const page=await context.newPage();
+await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
 const failures=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
@@ -29,7 +31,7 @@ try{
   await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
   const portalDark=await page.locator('#overlay-root .nd-bottom-sheet').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
   if(portalDark.bg==='rgb(255, 255, 255)')throw new Error('Portal sheet did not inherit dark theme: '+JSON.stringify(portalDark));
-  await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
+  await page.locator('.nd-studio-header button[aria-label="Close create flow"]').click();
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options');
   await page.getByRole('radio',{name:/Light/}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -59,14 +61,24 @@ try{
       }));
       throw new Error('Selected media did not appear: ' + JSON.stringify(state));
     }
-    await page.locator('.nd-create-dialog-footer button').click();
+    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).first().click();
+    await page.waitForSelector('.nd-studio-formats');
+    await page.getByRole('group',{name:'Choose post type'}).getByRole('button',{name:'Post'}).click();
+    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).click();
+    await page.waitForSelector('.nd-create-flow--edit');
+    await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
     await page.waitForSelector('.nd-create-details-page');
-    await page.locator('.nd-create-type-chips button').filter({hasText:'Product'}).click();
+    const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
+    if(!(await productKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
+    await page.getByRole('button',{name:'Switch to a business profile'}).click();
+    await page.getByRole('button',{name:/Mossgrove Studio · Business/}).click();
+    if(await productKind.isDisabled())throw new Error('Product kind must unlock after switching to a business profile.');
+    await productKind.click();
     await page.waitForSelector('.nd-product-placement-field');
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
     await page.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
-    await page.getByRole('radio',{name:/On media/}).click();
+    await page.getByRole('radio',{name:/On the image/}).click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Share',exact:true}).click();
@@ -85,7 +97,7 @@ try{
     await card.getByRole('button',{name:'More post options'}).click();await page.waitForSelector('#overlay-root .nd-anchored-menu-spotlight');
     await page.locator('#overlay-root .nd-anchored-menu-spotlight').getByRole('button',{name:'Edit',exact:true}).click();
     await page.waitForSelector('.nd-product-placement-field');
-    const selected=await page.getByRole('radio',{name:/On media/}).getAttribute('aria-checked');
+    const selected=await page.getByRole('radio',{name:/On the image/}).getAttribute('aria-checked');
     if(selected!=='true')throw new Error('Edit did not restore the required on-media business presentation for '+id);
     await page.getByRole('button',{name:'Share',exact:true}).click();
     const updated=page.locator('.nd-post-card[data-post-id="'+id+'"]');await updated.waitFor({state:'visible',timeout:12000});
