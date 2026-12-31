@@ -17,6 +17,8 @@ const styles = read("app/social-experience.css");
 const flags = read("app/api/health/route.js");
 const mediaStorage = read("lib/media/client-storage.js");
 const mockData = read("lib/mock-data.js");
+const socialData = read("lib/social-data.js");
+const followSuggestions = read("lib/follow-suggestions.js");
 const profileApi = read("app/api/profiles/[username]/route.js");
 const profileDirectoryApi = read("app/api/profiles/route.js");
 const profileUi = read("app/social-experience.jsx");
@@ -37,9 +39,9 @@ const checks = [
   ["media uploads retry transient network failures and use resumable fallback", mediaStorage.includes("retryNetworkRequest") && mediaStorage.includes("isTransientNetworkFailure") && mediaStorage.includes("uploadWithTus(normalized, body")],
   ["all media upload surfaces hide raw encoding and network errors", profileUi.includes('"Failed to upload media."') && profileUi.includes('error:"Failed to upload media. Retry or remove this file."') && !profileUi.includes('error?.message||"Upload failed. Retry or remove this file."') && !profileUi.includes('error?.message||"Can\'t read this file"')],
   ["profile endpoints authenticate viewers and look up real accounts", profileApi.includes('requireUser(request,"profiles.read"') && profileApi.includes("getUserById") && profileDirectoryApi.includes('requireUser(request,"profiles.search"')],
-  ["seeded demo profiles, posts, chats and products are removed", mockData.includes("export const PEOPLE = [];") && mockData.includes("export const POSTS = [];") && mockData.includes("export const CHATS = [];") && mockData.includes("export const PRODUCTS = [];")],
+  ["demo account fixtures are disabled outside CI", mockData.includes('const SMOKE_FIXTURES_ENABLED = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";') && mockData.includes("export const PEOPLE = SMOKE_FIXTURES_ENABLED ? SMOKE_PEOPLE : [];") && mockData.includes("export const POSTS = SMOKE_FIXTURES_ENABLED ? SMOKE_POSTS : [];") && !mockData.includes("export const DEMO_USER") && socialData.includes("const CONTACT_SEEDS = SMOKE_FIXTURES_ENABLED ? [") && followSuggestions.includes("const FOLLOW_CANDIDATES = SMOKE_FIXTURES_ENABLED ? [")],
   ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
-  ["Reels no longer display seeded demo accounts or sample clips", referenceProfileUi.includes("const REEL_ITEMS = [];") && !referenceProfileUi.includes("Blender Foundation sample")],
+  ["sample Reels are available only in CI", referenceProfileUi.includes('const REEL_ITEMS = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true" ? SMOKE_REEL_ITEMS : [];')],
   ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
   ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
