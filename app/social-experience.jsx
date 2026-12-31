@@ -1436,6 +1436,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
   const [accountType,setAccountType]=useState(()=>{try{return localStorage.getItem("nodemia.accountType")==="Business"?"Business":"Individual";}catch(e){return "Individual";}}),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
+  useEffect(()=>{
+    if(!user?.id)return;
+    const metadata=user.user_metadata||{};
+    let storedName="",storedHandle="";
+    try{
+      storedName=window.localStorage.getItem("nodemia.profileName")||"";
+      storedHandle=window.localStorage.getItem("nodemia.handle")||"";
+    }catch(error){}
+    const nextName=storedName||metadata.full_name||metadata.name||"";
+    const nextHandle=storedHandle||metadata.username||user.email?.split("@")[0]||"";
+    if(nextName)setProfileName(nextName);
+    if(nextHandle)setHandle(nextHandle);
+  },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username]);
   useEffect(()=>{try{localStorage.setItem("nodemia.accountType",accountType);}catch(e){}},[accountType]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
@@ -3281,7 +3294,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setScheduledPosts(rows=>[scheduled,...rows]);
       notify("Your post is scheduled. It will publish when the scheduled time arrives.");
     }else{
-      setPostsAdded(rows=>editingPostId?rows.map(item=>item.id===editingPostId?{...item,...post,id:editingPostId,updatedAt:now}:item):[post,...rows]);
+      const nextPosts=editingPostId?postsAdded.map(item=>item.id===editingPostId?{...item,...post,id:editingPostId,updatedAt:now}:item):[post,...postsAdded];
+      saveSharedPosts(storageAccountId,nextPosts);
+      setPostsAdded(nextPosts);
       const taggedNotifications=createTags.map((tag,index)=>({id:"tag-"+now+"-"+index,kind:"tagged",title:"You were tagged in a post",detail:profileName+" tagged you in a post.",postId:post.id,handle:tag.handle,createdAt:now,unread:true}));
       if(taggedNotifications.length){setNotificationRows(rows=>[...taggedNotifications,...rows].slice(0,200));setUnread(rows=>[...taggedNotifications.map(item=>item.id),...rows]);}
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
