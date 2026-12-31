@@ -1454,16 +1454,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   useEffect(()=>{
     if(!user?.id)return;
     const metadata=user.user_metadata||{};
-    let storedName="",storedHandle="";
+    let storedName="",storedHandle="",storedPhotoId="";
     try{
       storedName=window.localStorage.getItem("nodemia.profileName")||"";
       storedHandle=window.localStorage.getItem("nodemia.handle")||"";
+      storedPhotoId=window.localStorage.getItem("nodemia.profilePhotoId")||"";
     }catch(error){}
     const nextName=storedName||metadata.full_name||metadata.name||"";
     const nextHandle=storedHandle||metadata.username||user.email?.split("@")[0]||"";
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
-  },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username]);
+    if(!storedPhotoId&&metadata.avatar_url)setProfilePhoto(metadata.avatar_url);
+  },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.avatar_url]);
   const searchRealProfiles=useCallback(async query=>{
     const needle=normalizeSearch(query).slice(0,24);
     if(!user?.id||needle.length<2)return [];
