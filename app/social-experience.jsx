@@ -2249,31 +2249,44 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function restoreAssistantConversation(conversationId){
     if(!conversationId||assistantBusy)return;
     try{
-      const {data:sessionData, error:sessionError}=await supabase?.auth?.getSession?.()||{};
+      const {data:sessionData,error:sessionError}=await supabase?.auth?.getSession?.()||{};
       const token=sessionData?.session?.access_token;
       if(sessionError||!token)throw new Error("Sign in again to open this conversation.");
-      const {data,error}=await supabase.functions.invoke("nodemia-ai",{
-        headers:{Authorization:"Bearer "+token},
-        body:{action:"history",conversationId}
-      });
-      if(error){
-        const status=Number(error?.context?.status||error?.status||0);
-        let detail="";
-        try{
-          const response=error?.context;
-          if(response&&typeof response.clone==="function"){
-            const payload=await response.clone().json().catch(()=>({}));
-            detail=String(payload?.error||payload?.message||"");
-          }
-        }catch(parseError){}
-        throw new Error((status?"Edge Function HTTP "+status+": ":"")+(detail||error.message||"This conversation could not be opened."));
+
+      let conversationData=null;
+      if(assistantDirectModeRef.current){
+        const {data,error}=await supabase.functions.invoke("nodemia-ai",{
+          headers:{Authorization:"Bearer "+token},
+          body:{action:"history",conversationId}
+        });
+        if(error){
+          const status=Number(error?.context?.status||error?.status||0);
+          let detail="";
+          try{
+            const response=error?.context;
+            if(response&&typeof response.clone==="function"){
+              const payload=await response.clone().json().catch(()=>({}));
+              detail=String(payload?.error||payload?.message||"");
+            }
+          }catch(parseError){}
+          throw new Error((status?"Edge Function HTTP "+status+": ":"")+(detail||error.message||"This conversation could not be opened."));
+        }
+        conversationData=data;
+      }else{
+        const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
+          cache:"no-store",
+          headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||"This conversation could not be opened.");
+        conversationData=payload;
       }
-      if(!data?.conversation)throw new Error("Conversation not found.");
+
+      if(!conversationData?.conversation)throw new Error("Conversation not found.");
       setAssistantConversationId(conversationId);
-      setAssistantMessages((Array.isArray(data.messages)?data.messages:[]).map(item=>({
+      setAssistantMessages((Array.isArray(conversationData.messages)?conversationData.messages:[]).map(item=>({
         id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
       })));
-      assistantDirectModeRef.current=true;
       try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(storageError){}
       setAssistantMenu(false);
       go("/assistant");
