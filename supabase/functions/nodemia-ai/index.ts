@@ -143,13 +143,13 @@ async function callGemini(apiKey: string, model: string, messages: any[]) {
           })),
         }],
         toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-        generationConfig: { temperature: 0.7, maxOutputTokens: 900 },
+        generationConfig: { maxOutputTokens: 900, thinkingConfig: { thinkingLevel: "LOW" } },
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(12000),
     },
   );
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Gemini provider request failed.");
+  if (!response.ok) throw new Error("Gemini HTTP " + response.status + " " + String(payload?.error?.status || payload?.error?.code || "provider_error"));
   const proposalCallResult = geminiProposal(payload);
   const reply = geminiReply(payload)
     || (proposalCallResult ? "I prepared a proposal for you to review. Nothing has been changed." : "");
@@ -179,10 +179,10 @@ async function callGroq(apiKey: string, model: string, messages: any[]) {
       temperature: 0.7,
       max_tokens: 900,
     }),
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(12000),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Groq provider request failed.");
+  if (!response.ok) throw new Error("Groq HTTP " + response.status + " " + String(payload?.error?.code || payload?.error?.type || "provider_error"));
   const proposalCallResult = groqProposal(payload);
   const reply = groqReply(payload)
     || (proposalCallResult ? "I prepared a proposal for you to review. Nothing has been changed." : "");
