@@ -32,7 +32,11 @@ const checks = [
   ["trim clip length is constrained by media duration", studio.includes("Math.min(clipSec,maxDuration)") && studio.includes("function cycleClip")],
   ["audio is integrated into story and post viewers", social.includes("StoryVideoAudioBridge") && social.includes("AudioImagePlayer") && social.includes("syncAudioWithVideo")],
   ["published reels use the shared media and audio player", social.includes("<Media post={activeReel}") && social.includes("function Reels(){")],
-  ["own original video audio follows the reuse preference", social.includes("if(audioReuseAllowed)for(const item of mediaItems)")],
+  ["own original video audio remains available when reuse is disabled", social.includes("for(const item of mediaItems)") && !social.includes("if(audioReuseAllowed)for(const item of mediaItems)")],
+  ["audio picker waits for metadata before seeking and starting playback", studio.includes("loadedmetadata") && studio.includes("audio.currentTime=begin")],
+  ["trim volume values are preserved in the create draft", studio.includes("setVolumeAdded(nextAdded)") && studio.includes("setVolumeOriginal(nextOriginal)") && studio.includes("volumeAdded:nextAdded,volumeOriginal:nextOriginal")],
+  ["reported selected audio cannot be saved back into the draft", studio.includes("setSelectedTrack(null);setTrimOpen(false)")],
+  ["image audio resumes after a hidden tab becomes visible", player.includes('document.addEventListener("visibilitychange",onVisibility)') && player.includes("audio.play().catch(()=>{})")],
   ["audio sheet has immersive token-based styling and 44 px controls", css.includes(".nd-audio-sheet{position:fixed") && css.includes("height:44px") && css.includes("background:var(--studio-bg)")],
 ];
 

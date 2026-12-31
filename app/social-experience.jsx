@@ -1370,7 +1370,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const audioOriginalSources=useMemo(()=>{
     const tracks=[];let reported=new Set();
     try{reported=new Set(JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]").map(String));}catch(error){}
-    if(audioReuseAllowed)for(const item of mediaItems){
+    // A creator can always reuse audio from their own videos. This preference
+    // controls whether other people may reuse those videos.
+    for(const item of mediaItems){
       if(item.kind!=="video"||item.audioTakedown||!item.url)continue;
       const id=String(item.mediaId||item.id||"");if(!id||reported.has(id))continue;
       tracks.push({id,mediaRef:id,url:item.url,title:item.audioTitle||"Original audio",artist:profileName||"Original audio",
