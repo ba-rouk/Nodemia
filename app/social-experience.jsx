@@ -36,6 +36,7 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
+const SMOKE_FIXTURES_ENABLED = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";
 const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
 function createEmptyDraft(format = "post", dialogMode = false) {
   return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
@@ -1286,15 +1287,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(SMOKE_FIXTURES_ENABLED?CHATS:[]),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
   const [incomingCall,setIncomingCall]=useState(null),[activeCall,setActiveCall]=useState(null),[localCallStream,setLocalCallStream]=useState(null),[remoteCallStream,setRemoteCallStream]=useState(null),[callBusy,setCallBusy]=useState(false),[callError,setCallError]=useState(""),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(true),[callSpeakerEnabled,setCallSpeakerEnabled]=useState(true),[callElapsed,setCallElapsed]=useState(0);
   const [chatSearchOpen,setChatSearchOpen]=useState(false);
   const attachmentThreadRef=useRef("");
   const chatAttachmentsRef=useRef([]);
+  const threadsAccountRef=useRef("");
   const callPeerRef=useRef(null),callSessionRef=useRef(null),callRoleRef=useRef(""),callLocalStreamRef=useRef(null),callSeenSignalsRef=useRef(new Set()),callQueuedCandidatesRef=useRef([]);
   const callRemoteVideoRef=useRef(null),callRemoteAudioRef=useRef(null),callLocalVideoRef=useRef(null);
-  useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
-  useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
+  useEffect(()=>{
+    let savedThreads=getThreads(storageAccountId,SMOKE_FIXTURES_ENABLED?CHATS:[]);
+    if(!SMOKE_FIXTURES_ENABLED){
+      const resetKey="nodemia.demo.inboxChatsCleared.v1."+storageAccountId;
+      let reset=false;
+      try{reset=window.localStorage.getItem(resetKey)==="true";}catch(error){}
+      if(!reset){
+        savedThreads=[];
+        saveThreads(storageAccountId,[]);
+        try{window.localStorage.setItem(resetKey,"true");}catch(error){}
+      }
+    }
+    setChatItems(savedThreads);
+    setThreadDrafts(getThreadDrafts(storageAccountId));
+    threadsAccountRef.current=storageAccountId;
+    setThreadsLoaded(true);
+  },[storageAccountId]);
+  useEffect(()=>{if(threadsLoaded&&threadsAccountRef.current===storageAccountId)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   useEffect(()=>{
     if(!FLAGS.calls||!user?.id||!supabase?.channel)return;

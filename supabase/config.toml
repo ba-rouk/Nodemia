@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.username-signup]
 verify_jwt = false
+
+[functions.nodemia-ai]
+verify_jwt = true

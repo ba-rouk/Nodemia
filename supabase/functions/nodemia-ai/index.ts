@@ -78,9 +78,9 @@ function proposalCall(name: unknown, args: unknown) {
 }
 
 function geminiProposal(payload: any) {
-  const parts = payload?.candidates?.[0]?.content?.parts;
-  const part = (Array.isArray(parts) ? parts : []).find((item: any) => item?.functionCall?.name);
-  return part ? proposalCall(part.functionCall.name, part.functionCall.args) : null;
+  const steps = Array.isArray(payload?.steps) ? payload.steps : [];
+  const step = steps.find((item: any) => item?.type === "function_call" && item?.name);
+  return step ? proposalCall(step.name, step.arguments) : null;
 }
 
 function groqProposal(payload: any) {
@@ -106,9 +106,11 @@ function messageText(value: any): string {
 }
 
 function geminiReply(payload: any): string {
-  const parts = payload?.candidates?.[0]?.content?.parts;
-  return (Array.isArray(parts) ? parts : [])
-    .filter((part: any) => typeof part?.text === "string")
+  const steps = Array.isArray(payload?.steps) ? payload.steps : [];
+  return steps
+    .filter((step: any) => step?.type === "model_output" && Array.isArray(step?.content))
+    .flatMap((step: any) => step.content)
+    .filter((part: any) => part?.type === "text" && typeof part?.text === "string")
     .map((part: any) => part.text)
     .join("\n")
     .trim()
@@ -120,41 +122,50 @@ function groqReply(payload: any): string {
 }
 
 async function callGemini(apiKey: string, model: string, messages: any[]) {
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents: messages.map((item: any) => ({
-          role: item.role === "assistant" ? "model" : "user",
-          parts: [{ text: item.content }],
-        })),
-        tools: [{
-          functionDeclarations: AI_PROPOSAL_TOOLS.map((tool) => ({
-            name: tool.name,
-            description: tool.description,
-            parameters: {
-              type: tool.parameters.type,
-              properties: tool.parameters.properties,
-              required: tool.parameters.required,
-            },
-          })),
-        }],
-        toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-        generationConfig: { temperature: 0.7, maxOutputTokens: 900 },
-      }),
-      signal: AbortSignal.timeout(45000),
-    },
-  );
+  const input = messages.map((item: any) => ({
+    type: item.role === "assistant" ? "model_output" : "user_input",
+    content: [{ type: "text", text: item.content }],
+  }));
+  const tools = AI_PROPOSAL_TOOLS.map((tool) => ({
+    type: "function",
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+  }));
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      input,
+      system_instruction: SYSTEM_INSTRUCTION,
+      tools,
+      store: false,
+      generation_config: { max_output_tokens: 900 },
+    }),
+    signal: AbortSignal.timeout(45000),
+  });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Gemini provider request failed.");
+  if (!response.ok) {
+    const error = new Error("Gemini provider request failed.");
+    (error as any).status = response.status;
+    throw error;
+  }
   const proposalCallResult = geminiProposal(payload);
   const reply = geminiReply(payload)
     || (proposalCallResult ? "I prepared a proposal for you to review. Nothing has been changed." : "");
   if (!reply) throw new Error("Gemini returned no text.");
-  return { reply, proposalCall: proposalCallResult, provider: "gemini", model };
+  const usage = payload?.usage || {};
+  return {
+    reply,
+    proposalCall: proposalCallResult,
+    provider: "gemini",
+    model: String(payload?.model || model),
+    usage: {
+      input_tokens: Number(usage.total_input_tokens) || 0,
+      output_tokens: Number(usage.total_output_tokens) || 0,
+    },
+  };
 }
 
 async function callGroq(apiKey: string, model: string, messages: any[]) {
@@ -182,12 +193,26 @@ async function callGroq(apiKey: string, model: string, messages: any[]) {
     signal: AbortSignal.timeout(45000),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Groq provider request failed.");
+  if (!response.ok) {
+    const error = new Error("Groq provider request failed.");
+    (error as any).status = response.status;
+    throw error;
+  }
   const proposalCallResult = groqProposal(payload);
   const reply = groqReply(payload)
     || (proposalCallResult ? "I prepared a proposal for you to review. Nothing has been changed." : "");
   if (!reply) throw new Error("Groq returned no text.");
-  return { reply, proposalCall: proposalCallResult, provider: "groq", model };
+  const usage = payload?.usage || {};
+  return {
+    reply,
+    proposalCall: proposalCallResult,
+    provider: "groq",
+    model: String(payload?.model || model),
+    usage: {
+      input_tokens: Number(usage.prompt_tokens) || 0,
+      output_tokens: Number(usage.completion_tokens) || 0,
+    },
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -233,31 +258,53 @@ Deno.serve(async (req: Request) => {
     const groqModel = String(Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b").trim();
     const requestedProvider = body?.provider === "groq" ? "groq" : "gemini";
 
-    if (requestedProvider === "groq" && groqKey) {
-      try {
-        return json(await callGroq(groqKey, groqModel, messages));
-      } catch (_error) {
-        if (!geminiKey) return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
+    if (requestedProvider === "groq") {
+      if (groqKey) {
+        try {
+          return json(await callGroq(groqKey, groqModel, messages));
+        } catch (error) {
+          console.error("[nodemia-ai] Groq provider failed:", {
+            status: Number((error as any)?.status) || 0,
+            name: error instanceof Error ? error.name : "UnknownError",
+          });
+        }
       }
+      if (geminiKey) {
+        try {
+          return json(await callGemini(geminiKey, geminiModel, messages));
+        } catch (error) {
+          console.error("[nodemia-ai] Gemini fallback failed:", {
+            status: Number((error as any)?.status) || 0,
+            name: error instanceof Error ? error.name : "UnknownError",
+          });
+        }
+      }
+      return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
     }
 
     if (geminiKey) {
       try {
         return json(await callGemini(geminiKey, geminiModel, messages));
-      } catch (_error) {
-        // Fall through to Groq when Gemini is unavailable or its model is rejected.
+      } catch (error) {
+        console.error("[nodemia-ai] Gemini provider failed:", {
+          status: Number((error as any)?.status) || 0,
+          name: error instanceof Error ? error.name : "UnknownError",
+        });
       }
     }
 
     if (groqKey) {
       try {
         return json(await callGroq(groqKey, groqModel, messages));
-      } catch (_error) {
-        return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
+      } catch (error) {
+        console.error("[nodemia-ai] Groq fallback failed:", {
+          status: Number((error as any)?.status) || 0,
+          name: error instanceof Error ? error.name : "UnknownError",
+        });
       }
     }
 
-    return json({ error: "Add GEMINI_API_KEY or GROQ_API_KEY to the Supabase Edge Function Secrets." }, 503);
+    return json({ error: "Nodemia AI is temporarily unavailable. Check GEMINI_API_KEY and GROQ_API_KEY in Supabase Function Secrets." }, 503);
   } catch (_error) {
     return json({ error: "Nodemia AI is temporarily unavailable. Try again." }, 503);
   }

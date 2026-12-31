@@ -210,6 +210,58 @@ try {
   if(mobileHomeHierarchy.categoryHeight>48||mobileHomeHierarchy.chipHeight>34||mobileHomeHierarchy.storyWidth<70||mobileHomeHierarchy.storyHeight<70)
     throw new Error("Mobile Home hierarchy should keep categories compact and story tiles larger: "+JSON.stringify(mobileHomeHierarchy));
 
+  const feedHeaderMotion=await page.evaluate(async()=>{
+    const viewport=document.querySelector(".nd-app-viewport");
+    const home=document.querySelector(".nr-home-page");
+    const header=home?.querySelector(".nr-site-header");
+    const categories=home?.querySelector(".nr-chip-row.nr-sticky-chips");
+    if(!viewport||!home||!header||!categories)return {supported:false,reason:"Live feed header elements were not found."};
+    const maxScroll=viewport.scrollHeight-viewport.clientHeight;
+    if(maxScroll<180)return {supported:false,reason:"Feed fixtures do not provide enough scrollable content.",maxScroll};
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    viewport.scrollTop=0;
+    await frame();
+    const topVisible=home.dataset.headerHidden!=="true";
+    const reservedHeight=viewport.scrollHeight;
+    viewport.scrollTop=140;
+    await frame();
+    const downHidden=home.dataset.headerHidden==="true";
+    const hiddenCategoryTop=categories.getBoundingClientRect().top;
+    const hiddenHeaderStyle=getComputedStyle(header);
+    const hiddenCategoryStyle=getComputedStyle(categories);
+    const hiddenHeight=viewport.scrollHeight;
+    for(let index=0;index<8;index++){
+      viewport.scrollTop+=index%2===0?4:-4;
+      await frame();
+    }
+    const stableDuringSmallReversals=home.dataset.headerHidden==="true";
+    viewport.scrollTop=112;
+    await frame();
+    const shownOnUp=home.dataset.headerHidden!=="true";
+    const shownHeaderStyle=getComputedStyle(header);
+    viewport.scrollTop=0;
+    await frame();
+    const shownAtTop=home.dataset.headerHidden!=="true";
+    return {
+      supported:true,
+      maxScroll,
+      topVisible,
+      downHidden,
+      hiddenCategoryTop,
+      stableDuringSmallReversals,
+      shownOnUp,
+      shownAtTop,
+      reservedHeight,
+      hiddenHeight,
+      headerTransition:shownHeaderStyle.transitionProperty,
+      headerTransform:shownHeaderStyle.transform,
+      categoryTransform:hiddenCategoryStyle.transform,
+      hiddenHeaderTransform:hiddenHeaderStyle.transform
+    };
+  });
+  if(!feedHeaderMotion.supported||!feedHeaderMotion.topVisible||!feedHeaderMotion.downHidden||!feedHeaderMotion.stableDuringSmallReversals||!feedHeaderMotion.shownOnUp||!feedHeaderMotion.shownAtTop||feedHeaderMotion.hiddenCategoryTop>8||Math.abs(feedHeaderMotion.hiddenHeight-feedHeaderMotion.reservedHeight)>1||!feedHeaderMotion.headerTransition.includes("transform")||feedHeaderMotion.hiddenHeaderTransform==="none"||feedHeaderMotion.categoryTransform==="none")
+    throw new Error("Feed header motion flickered, jumped or failed to replace the header: "+JSON.stringify(feedHeaderMotion));
+
   const typePage=await context.newPage();
   try {
     await typePage.goto(baseURL + "/?dev=1#/dev/type", { waitUntil: "domcontentloaded" });
