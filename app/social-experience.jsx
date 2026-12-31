@@ -2223,7 +2223,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function go(p){
     let target=normalizeRoutePath(p);
-    if(target==="/create/media"){
+    if(target==="/create"||target==="/create/media"){
       beginCreateFlow(createDraft?.format||"post",createType);
       return;
     }
@@ -4693,7 +4693,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function Ai(){return <div className="nd-page"><Header title="nodemia AI" subtitle="Your feed and profile, under your control." onMenu={()=>openSheet("menu")} onNew={()=>setAiPrompt("")} onMore={()=>openSheet("menu")}/><div className="nd-ai-greeting"><span>✦</span><h2>Hey {profileName.split(" ")[0]||"there"}.</h2><p>What would you like to shape today?</p></div><form className="nd-ai-ask" onSubmit={e=>{e.preventDefault();if(aiPrompt.trim())openSheet("approval",{title:"AI proposal",action:"feed",before:"Current feed mix",after:aiPrompt,risk:"This changes your mock feed preference only."});}}><AIInput value={aiPrompt} onChange={setAiPrompt}/><button type="button" aria-label="Dictate AI prompt" onClick={()=>notify("Voice input is available in the AI assistant composer.")}><Icon name="mic"/></button><button type="submit" aria-label="Submit AI prompt"><Icon name="arrow-up"/></button></form><div className="nd-suggestion-chips">{["Show only football","Music this week","Local businesses near me","Customize my profile","Draft a post","Why this post?"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Title title="Saved feeds" action="+ New" onAction={()=>openSheet("new-feed")}/>{feedModes.map((x,i)=><div className="nd-feed-row" key={x}><button onClick={()=>{setActiveFeed(x);go("/home");}}>{activeFeed===x?"●":"○"}</button><b>{x}</b><Toggle checked={i!==3} onChange={()=>notify("Feed toggled locally.")}/><button onClick={()=>setAiPrompt("Edit "+x)}>Edit</button><button onClick={()=>setFeedModes(v=>v.filter(y=>y!==x))}>×</button></div>)}<Title title="Feed tuner"/><Callout>Excluded topics</Callout><div className="nd-choice-chips">{aiExcluded.map(x=><Chip key={x} onClick={()=>setAiExcluded(v=>v.filter(y=>y!==x))}>{x} ×</Chip>)}<Chip onClick={()=>setAiExcluded(v=>[...v,"Celebrity news"])}>+ Add</Chip></div><div className="nd-range-label"><span>Following</span><b>{discovery}% Discovery</b></div><input className="nd-range" type="range" min="0" max="100" value={discovery} onChange={e=>setDiscovery(Number(e.target.value))}/><div className="nd-choice-chips">{["Reels","Photos","Text","Products"].map(x=><Chip key={x} active={aiFormats.includes(x)} onClick={()=>setAiFormats(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Card><b>AI proposal</b><p>Your feed is currently balanced toward followed accounts with additional discovery.</p><div className="nd-inline-actions"><Button onClick={()=>{go("/home");notify("Feed settings applied in mock mode.")}}>Apply</Button><Button variant="outline" onClick={()=>setDiscovery(70)}>Adjust</Button><Button variant="ghost" onClick={()=>setDiscovery(50)}>Undo</Button></div></Card></div>;}
 
   function Create(){
-    if(route==="/create"){go("/create/media");return null;}
+    if(route==="/create"||route==="/create/media"||route==="/create/format"){go("/home");return null;}
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
     const taggedIds=new Set(createTags.map(item=>item.handle||item.id));
