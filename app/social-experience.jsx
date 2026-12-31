@@ -2261,47 +2261,107 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const {data,error}=await supabase?.auth?.getSession?.()||{};
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
-      const requestOptions={
-        method:"POST",
-        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
-        body:JSON.stringify({
-          message:prompt,
-          conversationId:assistantConversationId||null,
-          clientMessageId
-        }),
-        cache:"no-store"
-      };
-      let response=null;
-      for(let attempt=0;attempt<2;attempt++){
-        try{
-          response=await fetch("/api/ai",requestOptions);
-          break;
-        }catch(error){
-          if(attempt===1)throw error;
-          await new Promise(resolve=>window.setTimeout(resolve,650));
+
+      let payload=null;
+      let useDirectFunction=assistantDirectModeRef.current;
+      if(!useDirectFunction){
+        const requestOptions={
+          method:"POST",
+          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+          body:JSON.stringify({
+            message:prompt,
+            conversationId:assistantConversationId||null,
+            clientMessageId
+          }),
+          cache:"no-store"
+        };
+        let response=null;
+        for(let attempt=0;attempt<2;attempt++){
+          try{
+            response=await fetch("/api/ai",requestOptions);
+            break;
+          }catch(error){
+            if(attempt===1){
+              console.warn("[Nodemia AI] Render API could not be reached; using Supabase directly.");
+              useDirectFunction=true;
+              break;
+            }
+            await new Promise(resolve=>window.setTimeout(resolve,650));
+          }
+        }
+        if(response){
+          const serverPayload=await response.json().catch(()=>({}));
+          if(response.ok){
+            payload=serverPayload;
+          }else if(response.status>=500){
+            console.warn("[Nodemia AI] Render AI route returned a server error; using Supabase directly.",response.status);
+            useDirectFunction=true;
+          }else{
+            throw new Error(serverPayload.error||"Nodemia AI could not process this message.");
+          }
+        }else if(!useDirectFunction){
+          useDirectFunction=true;
         }
       }
-      if(!response)throw new Error("Nodemia AI did not respond. Please retry shortly.");
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"Nodemia AI is temporarily unavailable. Try again.");
-      const reply=String(payload.reply||payload.assistantMessage?.content||"").trim();
+
+      if(useDirectFunction){
+        const directHistory=assistantMessages
+          .filter(item=>!item.isError)
+          .map(item=>({id:item.id,role:item.role==="assistant"?"assistant":"user",content:String(item.text||"")}))
+          .filter(item=>item.content);
+        const lastMessage=directHistory[directHistory.length-1];
+        if(!lastMessage||lastMessage.id!==clientMessageId){
+          directHistory.push({id:clientMessageId,role:"user",content:prompt});
+        }
+        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
+          body:{
+            messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
+            provider:"gemini",
+            persist:true,
+            conversationId:assistantConversationId||null,
+            clientMessageId
+          }
+        });
+        if(directError){
+          let details="";
+          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
+          throw new Error(details||directError.message||"The direct Nodemia AI service could not be reached.");
+        }
+        payload={
+          ...directPayload,
+          proposal:normalizeAiProposal(directPayload?.proposalCall)||directPayload?.proposal||null
+        };
+        assistantDirectModeRef.current=true;
+      }else{
+        assistantDirectModeRef.current=false;
+      }
+
+      const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw new Error("Nodemia AI did not return a usable response. Try again.");
-      const conversationId=String(payload.conversationId||"");
+      const conversationId=String(payload?.conversationId||"");
       if(conversationId){
         setAssistantConversationId(conversationId);
         try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
       }
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
-        {id:payload.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload.proposal||payload.assistantMessage?.proposal||null}
+        {id:payload?.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload?.proposal||payload?.assistantMessage?.proposal||null}
       ]);
-      const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
-      const listPayload=await listResponse.json().catch(()=>({}));
-      if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
+      if(!useDirectFunction){
+        try{
+          const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+          const listPayload=await listResponse.json().catch(()=>({}));
+          if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
+        }catch(historyError){
+          console.warn("[Nodemia AI] Reply was saved, but conversation list refresh failed.");
+        }
+      }else if(Array.isArray(payload?.conversations)){
+        setAssistantConversations(payload.conversations);
+      }
     }catch(error){
       const rawError=String(error?.message||"");
       const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-        ?"Nodemia AI's service did not respond. Please retry shortly."
+        ?"Nodemia AI's direct service could not be reached. Check your connection and retry."
         :(rawError||"Nodemia AI is temporarily unavailable. Try again.");
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
