@@ -2513,6 +2513,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             cacheControl:"public, max-age=31536000, immutable"
           }));
         }
+        if(!localPreviewId)localPreviewId=metadata.id;
         const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
         if(localPreviewId){
           uploadStage="saving a local recovery copy";
@@ -2627,11 +2628,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   async function retryMediaUpload(mediaId){
     const item=mediaItems.find(row=>row.id===mediaId);
+    const failedUpload=mediaFileErrors.find(row=>row.mediaId===mediaId);
+    const originalName=item?.name||failedUpload?.name||"media-upload";
+    const originalMime=item?.mime||"";
     let file=item?.sourceFile;
     if(!(file instanceof File)){
       try{
         const recovered=await getCreateDraftBlob(storageAccountId,mediaId);
-        if(recovered)file=recovered instanceof File?recovered:new File([recovered],item?.name||"media-upload",{type:item?.mime||recovered.type||"application/octet-stream"});
+        if(recovered)file=recovered instanceof File?recovered:new File([recovered],originalName,{type:originalMime||recovered.type||"application/octet-stream"});
       }catch(error){
         console.warn("[Nodemia media] Saved retry copy could not be opened.",String(error?.message||"").slice(0,120));
       }
@@ -2640,7 +2644,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       notify("The saved upload copy is unavailable. Choose the file again.");
       return;
     }
-    const retryFile=file instanceof File?file:new File([file],item?.name||"media-upload",{type:item?.mime||file.type||"application/octet-stream"});
+    const retryFile=file instanceof File?file:new File([file],originalName,{type:originalMime||file.type||"application/octet-stream"});
     const duplicateKey=[String(retryFile.name||""),Number(retryFile.size)||0,Number(retryFile.lastModified)||0].join(":");
     selectedUploadKeysRef.current.delete(duplicateKey);
     const nextSelection=selectedMedia.filter(id=>id!==mediaId);
@@ -2650,7 +2654,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     void importMediaFiles([retryFile],{existingSelection:nextSelection});
     try{await deleteCreateDraftBlob(storageAccountId,mediaId);}catch(error){}
   }
-
   function importMedia(event){
     const files=Array.from(event.target.files||[]);
     event.target.value="";
