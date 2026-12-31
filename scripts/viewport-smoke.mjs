@@ -456,7 +456,12 @@ try {
     }));
     throw new Error("Selected media did not appear after file upload: " + JSON.stringify(state));
   }
+  await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).first().click();
+  await page.waitForSelector(".nd-studio-formats", { timeout: 8000 });
+  await page.getByRole("group", { name: "Choose post type" }).getByRole("button", { name: "Post" }).click();
   await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).click();
+  await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
+  await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
   await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
   await page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" }).click();
   if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Price" }).isVisible())) {
@@ -468,7 +473,7 @@ try {
   if (await page.getByRole("button", { name: "Add song" }).count()) {
     throw new Error("Product creation must not offer Add song.");
   }
-  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Ordinary" }).click();
+  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Just sharing" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
   await page.locator(".nd-sheet-head button[aria-label='Close']").click();
