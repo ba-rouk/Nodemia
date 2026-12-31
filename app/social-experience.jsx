@@ -1466,6 +1466,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(Object.prototype.hasOwnProperty.call(metadata,"bio"))setProfileBio(String(metadata.bio||""));
     if(Object.prototype.hasOwnProperty.call(metadata,"website"))setDomainName(String(metadata.website||""));
     if(metadata.avatar_url)setProfilePhoto(metadata.avatar_url);
+    setAccountType(metadata.account_type==="Business"?"Business":"Individual");
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.bio,user?.user_metadata?.website,user?.user_metadata?.avatar_url]);
   const searchRealProfiles=useCallback(async query=>{
     const needle=normalizeSearch(query).slice(0,24);
