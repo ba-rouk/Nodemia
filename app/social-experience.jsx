@@ -2294,7 +2294,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
 
       let payload=null;
-      let useDirectFunction=assistantDirectModeRef.current;
+      let useDirectFunction=true;
       if(!useDirectFunction){
         const requestOptions={
           method:"POST",
@@ -2347,7 +2347,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
           body:{
             messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
-            provider:"gemini",
+            provider:"groq",
             persist:true,
             conversationId:assistantConversationId||null,
             clientMessageId
@@ -2500,14 +2500,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }
 
         let metadata,storedObjects=[];
-        uploadStage=isImage?"preparing your photo":"preparing your video";
+        uploadStage=isImage?"preparing your original photo":"preparing your video";
         if(isImage){
-          const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
-          storedObjects=prepared.objects;
+          const sha256=await sha256Blob(file);
+          const id=await makeMediaId(ownerId,sha256);
+          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
+          const dimensions=await inspectImageDimensions(file);
+          storedObjects=[{key:originalKey,blob:file,contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}];
           metadata={
-            id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
-            width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
-            bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
+            id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
+            width:dimensions.width,height:dimensions.height,bytesOriginal:file.size,
+            bytesStored:file.size,sha256,
+            variants:[
+              {name:"original",key:originalKey,mime:file.type,width:dimensions.width,height:dimensions.height,bytes:file.size},
+              {name:"feed",key:originalKey,mime:file.type,width:dimensions.width,height:dimensions.height,bytes:file.size},
+              {name:"thumb",key:originalKey,mime:file.type,width:dimensions.width,height:dimensions.height,bytes:file.size}
+            ],
             posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
           };
         }else{
