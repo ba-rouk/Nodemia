@@ -210,6 +210,52 @@ try {
   if(mobileHomeHierarchy.categoryHeight>48||mobileHomeHierarchy.chipHeight>34||mobileHomeHierarchy.storyWidth<70||mobileHomeHierarchy.storyHeight<70)
     throw new Error("Mobile Home hierarchy should keep categories compact and story tiles larger: "+JSON.stringify(mobileHomeHierarchy));
 
+  const feedHeaderMotion=await page.evaluate(async()=>{
+    const stack=document.querySelector(".nr-home-sticky-stack");
+    const root=document.querySelector(".nd-app-viewport");
+    const useRoot=!!root&&/(auto|scroll)/.test(getComputedStyle(root).overflowY)&&root.scrollHeight>root.clientHeight+1;
+    const target=useRoot?root:window;
+    const read=()=>target===window?(window.scrollY||document.documentElement.scrollTop||0):target.scrollTop;
+    const write=value=>{if(target===window)window.scrollTo(0,value);else target.scrollTop=value;};
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(!stack)return {supported:false,reason:"feed toolbar not found"};
+    const start=read();
+    const max=target===window
+      ?Math.max(0,document.documentElement.scrollHeight-window.innerHeight)
+      :Math.max(0,target.scrollHeight-target.clientHeight);
+    const down=Math.min(max,start+180);
+    if(down-start<60)return {supported:false,reason:"feed content did not overflow enough to test"};
+    const reservedHeight=stack.getBoundingClientRect().height;
+    write(down);
+    await frame();
+    const hiddenAfterDown=stack.classList.contains("is-header-hidden");
+    for(const value of [down-3,down+2,down-2,down+3,down]){
+      write(value);
+      await frame();
+    }
+    const stayedHiddenAfterSmallReversals=stack.classList.contains("is-header-hidden");
+    const heightWhileHidden=stack.getBoundingClientRect().height;
+    write(Math.max(start,down-70));
+    await frame();
+    const shownAfterUp=!stack.classList.contains("is-header-hidden");
+    write(start);
+    await frame();
+    const shownAtTop=!stack.classList.contains("is-header-hidden");
+    return {
+      supported:true,
+      hiddenAfterDown,
+      stayedHiddenAfterSmallReversals,
+      shownAfterUp,
+      shownAtTop,
+      reservedHeight,
+      heightWhileHidden,
+      noLayoutJump:Math.abs(reservedHeight-heightWhileHidden)<1
+    };
+  });
+  if(feedHeaderMotion.supported&&(!feedHeaderMotion.hiddenAfterDown||!feedHeaderMotion.stayedHiddenAfterSmallReversals||!feedHeaderMotion.shownAfterUp||!feedHeaderMotion.shownAtTop||!feedHeaderMotion.noLayoutJump))
+    throw new Error("Feed header motion flickered or changed reserved layout during rapid scroll direction changes: "+JSON.stringify(feedHeaderMotion));
+  if(!feedHeaderMotion.supported)console.warn("Feed header motion check skipped: "+feedHeaderMotion.reason);
+
   const typePage=await context.newPage();
   try {
     await typePage.goto(baseURL + "/?dev=1#/dev/type", { waitUntil: "domcontentloaded" });
