@@ -1470,7 +1470,48 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{active=false;};
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]),[assistantHistoryBusy,setAssistantHistoryBusy]=useState(false);
+  useEffect(()=>{
+    if(!FLAGS.aiAgent||!user?.id||!supabase?.auth?.getSession){
+      setAssistantConversations([]);
+      setAssistantMessages([]);
+      setAssistantConversationId("");
+      setAssistantHistoryBusy(false);
+      return;
+    }
+    let active=true;
+    setAssistantHistoryBusy(true);
+    (async()=>{
+      const {data,error}=await supabase.auth.getSession();
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to load saved AI chats.");
+      const response=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
+      if(!active)return;
+      const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
+      setAssistantConversations(conversations);
+      let savedId="";
+      try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
+      if(!savedId||!conversations.some(item=>item.id===savedId))return;
+      const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      });
+      const historyPayload=await historyResponse.json().catch(()=>({}));
+      if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
+      if(!active)return;
+      setAssistantConversationId(savedId);
+      setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
+        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+      })));
+    })().catch(error=>{
+      if(active)notify(error?.message||"Saved AI chats could not be loaded.");
+    }).finally(()=>{
+      if(active)setAssistantHistoryBusy(false);
+    });
+    return()=>{active=false;};
+  },[FLAGS.aiAgent,user?.id,supabase]);
+
   useEffect(()=>{
     let active=true;setAudioReuseLoaded(false);
     try{setAudioReuseAllowed(window.localStorage.getItem("nodemia.audioReuseAllowed")!=="false");}catch(error){}
@@ -1948,46 +1989,85 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(current!=="/assistant")assistantReturnRoute.current=current;
     setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
   }
-  async function submitAssistant(text){
+  async function restoreAssistantConversation(conversationId){
+    if(!conversationId||assistantBusy)return;
+    try{
+      const {data,error}=await supabase?.auth?.getSession?.()||{};
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to open this conversation.");
+      const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"This conversation could not be opened.");
+      setAssistantConversationId(conversationId);
+      setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
+        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+      })));
+      try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
+      setAssistantMenu(false);
+      go("/assistant");
+    }catch(error){
+      notify(error?.message||"This conversation could not be opened.");
+    }
+  }
+
+  async function submitAssistant(text,retryMessageId=""){
     const prompt=String(text||"").trim().slice(0,4000);
     if(!prompt||assistantRequestRef.current)return;
-    const now=Date.now();
-    const userMessage={id:"user-"+now,role:"user",text:prompt};
-    setAssistantMessages(current=>[...current,userMessage]);
+    const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||("ai-"+Date.now()+"-"+Math.random().toString(36).slice(2,10)));
+    const userMessage={id:clientMessageId,role:"user",text:prompt};
+    if(retryMessageId){
+      setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
+    }else{
+      setAssistantMessages(current=>[...current,userMessage]);
+    }
     if(!FLAGS.aiAgent){
-      setAssistantMessages(current=>[...current,{id:"disabled-"+now,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable the Nodemia AI feature and configure its server-side provider to connect it."}]);
+      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable the Nodemia AI feature and configure its server-side provider to connect it."}]);
       return;
     }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
     try{
-      const conversation=[...assistantMessages,userMessage]
-        .filter(item=>!item.isError&&typeof item.text==="string"&&item.text.trim())
-        .slice(-12)
-        .map(item=>({
-          role:item.role==="assistant"||item.from==="assistant"||item.isAI===true?"assistant":"user",
-          content:String(item.text).slice(0,4000)
-        }));
       const {data,error}=await supabase?.auth?.getSession?.()||{};
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again before using nodemia AI.");
       const response=await fetch("/api/ai",{
         method:"POST",
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
-        body:JSON.stringify({messages:conversation})
+        body:JSON.stringify({
+          message:prompt,
+          conversationId:assistantConversationId||null,
+          clientMessageId
+        })
       });
       const payload=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(payload.error||"Nodemia AI is temporarily unavailable. Try again.");
-      const reply=String(payload.reply||"").trim();
+      const reply=String(payload.reply||payload.assistantMessage?.content||"").trim();
       if(!reply)throw new Error("Nodemia AI did not return a usable response. Try again.");
-      setAssistantMessages(current=>[...current,{id:"assistant-"+Date.now(),role:"assistant",text:reply}]);
+      const conversationId=String(payload.conversationId||"");
+      if(conversationId){
+        setAssistantConversationId(conversationId);
+        try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
+      }
+      setAssistantMessages(current=>[
+        ...current.filter(item=>item.id!=="error-"+clientMessageId),
+        {id:payload.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload.proposal||payload.assistantMessage?.proposal||null}
+      ]);
+      const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+      const listPayload=await listResponse.json().catch(()=>({}));
+      if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
     }catch(error){
-      setAssistantMessages(current=>[...current,{id:"assistant-error-"+Date.now(),role:"assistant",isError:true,text:error?.message||"Nodemia AI is temporarily unavailable. Try again."}]);
+      setAssistantMessages(current=>[
+        ...current.filter(item=>item.id!=="error-"+clientMessageId),
+        {id:"error-"+clientMessageId,role:"assistant",isError:true,text:error?.message||"Nodemia AI is temporarily unavailable. Try again.",retryPrompt:prompt,retryId:clientMessageId}
+      ]);
     }finally{
       assistantRequestRef.current=false;
       setAssistantBusy(false);
     }
   }
+
   async function inspectVideoFile(file){
     const sourceUrl=URL.createObjectURL(file);
     try{
@@ -3226,7 +3306,56 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdTriggeredRef.current=false;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);holdTimer.current=null;holdTriggeredRef.current=true;setFabProgress(0);openAssistant();}},60);}
   function endHold(event){if(holdTimer.current)window.clearInterval(holdTimer.current);holdTimer.current=null;setFabProgress(0);if(event?.type==="pointerleave")holdTriggeredRef.current=false;}
   function openAssistantFromTap(){if(holdTriggeredRef.current){holdTriggeredRef.current=false;return;}openAssistant();}
-  function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle,website:domainName,gender:profileGender,show_community_badge:showCommunityBadge,ai_generated_profile_badge:aiProfileBadge,show_account_suggestions:showAccountSuggestions}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
+  function approve(){
+    const a=sheet;
+    if(a?.action==="ai-proposal"){
+      const proposal=a.proposal||{};
+      if(proposal.type==="post_draft"){
+        const businessKinds=["product","hotel","event","service","education"];
+        if(businessKinds.includes(proposal.kind)&&accountType!=="Business"){
+          notify("Switch to a business profile before using this business post draft.");
+          return;
+        }
+        setSheet(null);
+        setCreateType(proposal.kind||"ordinary");
+        setCreateCaption(proposal.caption||"");
+        setCreateTitle(proposal.title||"");
+        if(proposal.price)setCreatePrice(proposal.price);
+        if(proposal.location)setCreateLocation(proposal.location);
+        if(proposal.artist)setCreateArtist(proposal.artist);
+        if(proposal.eventDate)setCreateEventDate(proposal.eventDate);
+        if(proposal.price&&proposal.kind==="event")setCreateTicketPrice(proposal.price);
+        if(proposal.price&&proposal.kind==="service")setCreateStartingPrice(proposal.price);
+        setCreateDraft(current=>({...current,format:"post",step:"details",updatedAt:Date.now()}));
+        go("/create/details");
+        notify("Draft loaded. Review it before sharing.");
+        return;
+      }
+      if(proposal.type==="feed_preferences"){
+        setSheet(null);
+        setAiExcluded(Array.isArray(proposal.excludedTopics)?proposal.excludedTopics:[]);
+        setDiscovery(Math.max(0,Math.min(100,Number(proposal.discovery)||0)));
+        setAiFormats(Array.isArray(proposal.formats)?proposal.formats:[]);
+        go("/ai");
+        notify("Feed proposal applied to the controls. Review the settings before leaving.");
+        return;
+      }
+      if(proposal.type==="profile_copy"){
+        setSheet(null);
+        if(proposal.displayName)setProfileName(proposal.displayName);
+        setProfileBio(proposal.bio||"");
+        go("/profile");
+        notify("Profile copy filled in. Review and save it from your profile settings.");
+        return;
+      }
+      notify("This proposal format is not supported.");
+      return;
+    }
+    setSheet(null);
+    if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}
+    if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle,website:domainName,gender:profileGender,show_community_badge:showCommunityBadge,ai_generated_profile_badge:aiProfileBadge,show_account_suggestions:showAccountSuggestions}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}
+    notify("Approved in this mock session.");
+  }
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
   function saveCroppedPhoto(){
@@ -3972,13 +4101,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   function AssistantPage(){
     return <div className="nd-page nd-assistant-page">
-      <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>setAssistantMessages([])} disabled={assistantBusy}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
+      <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>{setAssistantMessages([]);setAssistantConversationId("");try{window.localStorage.removeItem("nodemia.ai.active."+user.id);}catch(error){}}} disabled={assistantBusy}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
       <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
-        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small><p className={message.isError?"nd-assistant-error-text":""}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}
+        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>{assistantHistoryBusy?"Loading saved conversations…":"Start a conversation with nodemia AI."}</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small><p className={message.isError?"nd-assistant-error-text":""}>{message.text}</p>{message.proposal?<div className="nd-assistant-page-proposal"><b>Proposal · review required</b><p>{message.proposal.title||message.proposal.displayName||message.proposal.caption||"Suggested settings are ready for review."}</p><button type="button" onClick={()=>openSheet("approval",{title:"Review AI proposal",action:"ai-proposal",proposal:message.proposal,before:"No changes have been applied.",after:message.proposal.caption||message.proposal.bio||message.proposal.title||message.proposal.displayName||"Review the proposed settings.",risk:"Nothing is saved or published until you approve. Publishing remains a manual action."})}>Review proposal</button></div>:null}{message.isError&&message.retryPrompt?<button type="button" className="nd-assistant-page-retry" onClick={()=>void submitAssistant(message.retryPrompt,message.retryId)} disabled={assistantBusy}>Retry</button>:null}{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}
       </div>
       <p className="nd-assistant-page-notice t-note">AI replies may be inaccurate. Review drafts before sharing. Nodemia AI cannot publish or change account data.</p>
       {assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}
-      {assistantMenu?<div className="nd-assistant-page-menu">{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
+      {assistantMenu?<div className="nd-assistant-page-menu">{assistantConversations.length?<div className="nd-assistant-recent-chats"><b>Recent chats</b>{assistantConversations.slice(0,8).map(conversation=><button type="button" key={conversation.id} onClick={()=>void restoreAssistantConversation(conversation.id)}>{conversation.title||"New chat"}</button>)}</div>:null}{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
       <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)} busy={assistantBusy}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
     </div>;
   }
