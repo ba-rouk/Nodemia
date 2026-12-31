@@ -4800,7 +4800,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const formatBytes=value=>{const n=Number(value)||0;if(n<1024)return n+" B";if(n<1024*1024)return (n/1024).toFixed(1)+" KB";return (n/(1024*1024)).toFixed(2)+" MB";};
       const retryable=progress.stage==="Failed"||progress.stage==="Cancelled";
       const cancellable=progress.stage==="Compressing"||progress.stage==="Uploading";
-      return <div className="nd-create-upload-row" key={localId}>
+      return <div className="nd-create-upload-row" key={localId} data-stage={progress.stage} data-before-bytes={before} data-after-bytes={Number.isFinite(after)?after:""}>
         <div className="nd-create-upload-row-title"><b>{item?.name||"Media item"}</b><span>{progress.stage}</span></div>
         <progress max="100" value={Math.max(0,Math.min(100,Number(progress.progress)||0))}/>
         <small>{before?formatBytes(before):"Original size unavailable"}{Number.isFinite(after)?" → "+formatBytes(after):""}</small>
