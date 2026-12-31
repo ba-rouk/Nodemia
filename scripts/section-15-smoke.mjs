@@ -23,6 +23,7 @@ await context.route("**/api/profiles/content", async route => {
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
 const failures=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
+page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options',{timeout:10000});
