@@ -1363,7 +1363,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
   useEffect(()=>{
-    const isCreateDetails=false;
+    const isCreateDetails=route==="/create/details"&&selectedMedia.length>0&&selectedMedia.every(id=>{
+      const item=mediaItems.find(row=>String(row.id)===String(id));
+      return ["ready","uploaded"].includes(item?.status);
+    });
     const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
     const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
     const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
@@ -1399,7 +1402,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       }catch(error){}
     },700);
     return()=>{window.clearTimeout(timer);controller.abort();};
-  },[FLAGS.aiAgent,route,sheet?.kind,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase,DESKTOP_MODE]);
+  },[FLAGS.aiAgent,route,selectedMedia,mediaItems,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase]);
 
   async function uploadAudioFromCreate(file,options={}){
     const uploaded=await uploadAudioFile(file,user?.id||storageAccountId,options);
@@ -1452,7 +1455,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           if(!active){restoredUrls.forEach(url=>URL.revokeObjectURL(url));return;}
           const rows=restored.filter(Boolean);
           setMediaItems(current=>[...rows,...current.filter(item=>!rows.some(restoredItem=>String(restoredItem.id)===String(item.id)))]);
-          setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+          setCreateDraft({...createEmptyDraft(),...saved});
           setSelectedMedia(rows.map(item=>item.id));
           setCreateType(saved.details?.kind||"ordinary");
           setCreateCaption(saved.details?.caption||saved.caption||"");
