@@ -143,11 +143,31 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
   const rows=sourceRows.filter(track=>!query||[track.title,track.artist,track.source].join(" ").toLowerCase().includes(query.toLowerCase()));
   const bars=peaks.length?peaks:Array.from({length:48},(_,i)=>.18+((i*19)%62)/100);
   function playPreview(track,start=0,clip=10,timeout=10000){
-    stopPreview();if(!track?.url){setError("This audio is not playable.");return;}
-    const audio=new Audio(track.url),begin=Math.max(0,Number(start)||0),end=Math.min(Number(track.durationSec)||clip,begin+clip);
-    audio.preload="auto";audio.volume=.9;audio.currentTime=begin;
-    const loop=()=>{if(audio.currentTime>=end-.04)audio.currentTime=begin;};audio.addEventListener("timeupdate",loop);previewRef.current=audio;
-    audio.play().then(()=>setPlaying(true)).catch(()=>setError("Your browser blocked audio playback."));
+    stopPreview();
+    if(!track?.url){setError("This audio is not playable.");return;}
+    const audio=new Audio(track.url);
+    const declaredDuration=Math.max(.5,Number(track.durationSec)||Number(clip)||10);
+    const begin=Math.max(0,Math.min(declaredDuration-.1,Number(start)||0));
+    const requestedClip=Math.max(.5,Number(clip)||10);
+    const end=Math.min(declaredDuration,begin+requestedClip);
+    let started=false;
+    audio.preload="metadata";audio.volume=.9;previewRef.current=audio;
+    const loop=()=>{
+      const actualEnd=Number.isFinite(audio.duration)&&audio.duration>0?Math.min(end,audio.duration):end;
+      if(audio.currentTime>=actualEnd-.04)audio.currentTime=begin;
+    };
+    const startPlayback=()=>{
+      if(started||previewRef.current!==audio)return;
+      started=true;
+      const actualEnd=Number.isFinite(audio.duration)&&audio.duration>0?Math.min(end,audio.duration):end;
+      if(begin>=actualEnd-.05){setError("This audio clip is outside the track duration.");stopPreview();return;}
+      audio.currentTime=begin;
+      audio.play().then(()=>setPlaying(true)).catch(()=>setError("Your browser blocked audio playback."));
+    };
+    audio.addEventListener("loadedmetadata",startPlayback,{once:true});
+    audio.addEventListener("timeupdate",loop);
+    audio.addEventListener("error",()=>setError("This audio could not be played."));
+    if(audio.readyState>=1)startPlayback();
     if(timeout>0)previewTimer.current=window.setTimeout(stopPreview,timeout);
   }
   function selectTrack(track){
@@ -163,7 +183,16 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
     try{const uploaded=await onUploadAudio(file,{license:"user-owned",title:file.name.replace(/\.[^.]+$/,""),artist:"Original audio",onProgress:setProgress});const track={...audioTrackFromMedia(uploaded),source:"upload",license:"user-owned"};setGenerated(rows=>[track,...rows.filter(item=>item.id!==track.id)]);setRightsAccepted(false);selectTrack(track);}
     catch(error){setError(error?.message||"Audio upload failed.");}finally{setUploading(false);setProgress(0);}
   }
-  async function report(track){if(!onReportAudio||!track?.id)return;stopPreview();try{await onReportAudio(track.mediaRef||track.id);setGenerated(rows=>rows.filter(item=>item.id!==track.id));setError("Audio reported and muted.");}catch(error){setError(error?.message||"Audio report failed.");}}
+  async function report(track){
+    if(!onReportAudio||!track?.id)return;
+    stopPreview();
+    try{
+      await onReportAudio(track.mediaRef||track.id);
+      setGenerated(rows=>rows.filter(item=>item.id!==track.id));
+      if(String(selectedTrack?.id)===String(track.id)){setSelectedTrack(null);setTrimOpen(false);}
+      setError("Audio reported and muted.");
+    }catch(error){setError(error?.message||"Audio report failed.");}
+  }
   function done(){if(!selectedTrack)return;stopPreview();onDone({id:selectedTrack.id,title:selectedTrack.title,artist:selectedTrack.artist,source:selectedTrack.source||"library",coverKey:selectedTrack.coverKey||"waveform:audio",startSec,clipSec:Math.min(clipSec,maxDuration),volumeAdded,volumeOriginal,license:selectedTrack.license,mediaRef:selectedTrack.mediaRef||selectedTrack.id,url:selectedTrack.url,durationSec:Number(selectedTrack.durationSec)||0});}
   return <div className="nd-audio-sheet" role="dialog" aria-modal="true" aria-label="Choose audio">
     <div className="nd-audio-sheet-handle" aria-hidden="true"/>
@@ -326,7 +355,14 @@ export default function CreateStudioSteps({
     if(tool===id){setTool("");return;}
     setToolOriginal(JSON.parse(JSON.stringify(edit)));setTool(id);
   }
-  function saveSelectedAudio(audio){setDraft(current=>({...current,audio:{...audio,volumeAdded,volumeOriginal}}));setAudioOpen(false);setAudioMenuOpen(false);setTool("");}
+  function saveSelectedAudio(audio){
+    const nextAdded=Math.max(0,Math.min(100,Number(audio?.volumeAdded??100)));
+    const nextOriginal=Math.max(0,Math.min(100,Number(audio?.volumeOriginal??100)));
+    setVolumeAdded(nextAdded);
+    setVolumeOriginal(nextOriginal);
+    setDraft(current=>({...current,audio:{...audio,volumeAdded:nextAdded,volumeOriginal:nextOriginal}}));
+    setAudioOpen(false);setAudioMenuOpen(false);setTool("");
+  }
   const format=draft?.format||"post";
   const helper=format==="reel"?"One vertical video, up to 1:30.":format==="story"?"Disappears after 24 hours.":"Appears on your profile and in feeds. Up to 10 photos or videos.";
   const supportsVideoMatrix=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
@@ -334,7 +370,7 @@ export default function CreateStudioSteps({
   return <div className={"nd-create-flow"+(step==="edit"?" nd-create-flow--edit":"")+(draft?.dialogMode?" nd-create-flow--dialog":"")}>
     <header className="nd-studio-header">
       <button type="button" aria-label={step==="select"?"Close create flow":"Go back"} onClick={()=>step==="select"?onClose():onBack(step==="edit"?"format":"select")}><Icon name={step==="select"?"close":"back"} size={22}/></button>
-      <>{step==="edit"&&flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button><small>Suggested audio</small>{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>{step==="select"?"Create":step==="format"?"Choose type":"Edit"}</strong>}</>
+      <>{step==="edit"&&flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button>{(audioTracks.length||audioSources.length)?<small>Suggested audio</small>:null}{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>{step==="select"?"Create":step==="format"?"Choose type":"Edit"}</strong>}</>
       <div className="nd-studio-header-actions">
         <button type="button" aria-label="Save draft" className="nd-studio-save" onClick={onSaveDraft}><Icon name="more" size={20}/></button>
         {step==="select"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("format")}>Next ({selected.length})</button>:
