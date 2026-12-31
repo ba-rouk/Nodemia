@@ -47,7 +47,7 @@ assert.match(edge,/SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(edge,/function directHistory/);
 assert.match(edge,/function prepareDirectMessage/);
 assert.match(edge,/function persistDirectReply/);
-assert.match(edge,/persisted:true/);
+assert.match(edge,/persisted:\\s*true/);
 assert.match(mediaStorage,/uploadDataDuringCreation: true/);
 assert.match(app,/uploadStage/);
 assert.match(app,/Nodemia media\\] Upload failed/);
