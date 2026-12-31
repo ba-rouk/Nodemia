@@ -15,12 +15,12 @@ import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismiss
 import { createOriginalImageAsset, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
-import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
+import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getObject, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
-import CreateStudioSteps from "./create-studio-steps";
+import CreateStudioSteps, { prepareEditedImageForUpload } from "./create-studio-steps";
 import { uploadAudioFile } from "../lib/audio/upload";
 import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
-import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
+import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, getCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
@@ -2502,7 +2502,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
             width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
             bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
-            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
+            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase",sourceOriginal:true
           };
         }else{
           const inspection=await inspectVideoFile(file);
@@ -3551,11 +3551,96 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(!previous.has(id))await adjustMediaReferences(id,1);
     }
   }
+  async function uploadEditedImageForPublish(item){
+    const ownerId=String(user?.id||storageAccountId||"local-owner");
+    const mediaRef=String(item?.mediaId||item?.id||"");
+    if(!mediaRef)throw new Error("The selected photo reference is missing.");
+    let original=await getCreateDraftBlob(storageAccountId,mediaRef).catch(()=>null);
+    if(!original){
+      const variants=Array.isArray(item.variants)?item.variants:[];
+      const source=variants.find(row=>row?.name==="original")||variants.find(row=>row?.name==="feed")||variants.find(row=>row?.key);
+      if(source?.key)original=await getObject(source.key);
+    }
+    if(!(original instanceof Blob))throw new Error("The original photo is no longer available. Choose it again.");
+
+    const draftEdit=createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(mediaRef))?.edit||{};
+    const exported=await prepareEditedImageForUpload(original,draftEdit);
+    const finalBlob=exported.blob||original;
+    if(finalBlob===original)return {...item,sourceOriginal:false};
+
+    const filename=String(item.name||"photo").replace(/\.[^.]+$/,"")+".webp";
+    const finalFile=new File([finalBlob],filename,{type:finalBlob.type||"image/webp",lastModified:Date.now()});
+    const prepared=await createOriginalImageAsset(finalFile,{ownerId});
+    const metadata={
+      id:prepared.id,name:filename,ownerId,kind:"image",status:"ready",mime:finalFile.type,
+      width:exported.width||item.width||0,height:exported.height||item.height||0,
+      bytesOriginal:original.size,bytesStored:finalFile.size,
+      sha256:prepared.sha256,variants:prepared.variants,posterKey:null,refs:0,
+      createdAt:Date.now(),storageMode:"supabase",sourceOriginal:false,editedFrom:mediaRef
+    };
+    const uploadedKeys=[];
+    let reserved=false;
+    try{
+      const reservation=await reserveMediaRecord(metadata,{
+        batchId:"publish-"+metadata.id,
+        reservedBytes:prepared.objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0)
+      });
+      metadata.id=String(reservation.id||metadata.id);
+      if(reservation.status==="failed")throw new Error("The edited photo previously failed to upload. Choose it again and retry.");
+      const reusable=reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
+      if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+      if(!reusable){
+        reserved=true;
+        for(const object of prepared.objects){
+          await putObject(object.key,object.blob,{
+            contentType:object.contentType,
+            cacheControl:"public, max-age=31536000, immutable"
+          });
+          uploadedKeys.push(object.key);
+        }
+        await putMediaRecord(metadata);
+        uploadedKeys.length=0;
+        reserved=false;
+      }
+      const byName=Object.fromEntries(metadata.variants.map(variant=>[variant.name,variant]));
+      const url=await getUrl((byName.feed||byName.large)?.key);
+      if(!url)throw new Error("The edited photo could not be reopened after upload.");
+      const thumb=await getUrl((byName.thumb||byName.feed)?.key);
+      return {
+        ...metadata,mediaId:metadata.id,type:metadata.mime,url,thumb:thumb||url,large:url,
+        duration:Number(item.duration)||0,sourceOriginal:false,originalMediaId:mediaRef
+      };
+    }catch(error){
+      if(reserved){
+        try{await failMediaUpload(metadata.id,error?.message||"Edited photo upload failed.");}catch(cleanupError){}
+      }
+      if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
+      throw error;
+    }
+  }
+
+  async function finalizeEditedImagesForPublish(items){
+    const replacements=new Map();
+    for(const item of items){
+      if(item?.kind!=="image"||!Array.isArray(item.variants)||!item.variants.length)continue;
+      const finalItem=await uploadEditedImageForPublish(item);
+      replacements.set(String(item.id),finalItem);
+    }
+    if(!replacements.size)return items;
+    const finalized=items.map(item=>replacements.get(String(item.id))||item);
+    setMediaItems(rows=>[
+      ...finalized,
+      ...rows.filter(row=>!replacements.has(String(row.id)))
+    ]);
+    setSelectedMedia(finalized.map(item=>item.id));
+    return finalized;
+  }
+
   async function publishMock(){
     if(createPublishLockRef.current)return;
     createPublishLockRef.current=true;
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
-    const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
+    let selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
     if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
@@ -3573,6 +3658,18 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     setCreateErrors({});
     setCreateSaveBusy(true);
+    try{
+      selected=await finalizeEditedImagesForPublish(selected);
+    }catch(error){
+      console.error("[Nodemia media] Final image processing/upload failed:",{
+        name:String(error?.name||"Error").slice(0,60),
+        message:String(error?.message||"").slice(0,180)
+      });
+      setCreateErrors({media:"Failed to upload media."});
+      setCreateSaveBusy(false);
+      createPublishLockRef.current=false;
+      return;
+    }
     const media=selected[0]||editingPostMedia||null;
     if(createDraft.format==="story"){
       const storyMedia=selected.length?selected:[media].filter(Boolean);
