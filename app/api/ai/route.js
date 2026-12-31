@@ -1,12 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  AiInputError,
-  AI_PROPOSAL_TOOLS,
-  SYSTEM_INSTRUCTIONS,
-  extractAiResponseText,
-  normalizeAiMessages,
-  normalizeAiProposal
-} from "../../../lib/ai/agent.js";
+import { AiInputError, normalizeAiMessages } from "../../../lib/ai/agent.js";
 import { SiteError, jsonBody, requireUser } from "../../../lib/sites/server.js";
 
 export const runtime = "nodejs";
@@ -218,8 +211,7 @@ export async function POST(request) {
       ...(previousMessages || []).reverse().map(item => ({ role: item.role, content: item.content })),
       { role: "user", content: message }
     ];
-    let providerPayload = null;
-    let providerFailure = null;
+    let providerPayload;
     try {
       const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
       const publishableKey = String(
@@ -246,6 +238,7 @@ export async function POST(request) {
       if (!edgeResponse.ok) {
         throw new SiteError("The connected Gemini/Groq provider could not complete this request.", 503);
       }
+
       const edgeReply = String(edgePayload?.reply || "").trim();
       if (!edgeReply) throw new SiteError("The connected AI provider returned an empty response.", 502);
       providerPayload = {
@@ -256,52 +249,19 @@ export async function POST(request) {
         proposal: edgePayload.proposal || null
       };
     } catch (error) {
-      providerFailure = error;
+      if (error instanceof SiteError) throw error;
+      throw new SiteError("Nodemia AI could not reach the connected Gemini/Groq provider. Check the Supabase function and try again.", 503);
     }
 
-    if (!providerPayload) {
-      const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
-      if (!apiKey) {
-        throw providerFailure instanceof SiteError
-          ? providerFailure
-          : new SiteError("Nodemia AI is temporarily unavailable. Check the Supabase Gemini/Groq connection and retry.", 503);
-      }
-      const fallbackResponse = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + apiKey,
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
-        body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
-          instructions: SYSTEM_INSTRUCTIONS,
-          input: messages,
-          tools: AI_PROPOSAL_TOOLS,
-          tool_choice: "auto",
-          parallel_tool_calls: false,
-          max_output_tokens: 900,
-          store: false
-        }),
-        signal: AbortSignal.timeout(30000)
-      });
-      if (!fallbackResponse.ok) throw new SiteError("Nodemia AI is temporarily unavailable. Try again.", 503);
-      providerPayload = await fallbackResponse.json().catch(() => null);
-      if (!providerPayload) throw new SiteError("Nodemia AI returned an invalid response. Try again.", 502);
-    }
-
-    const toolCall = (Array.isArray(providerPayload?.output) ? providerPayload.output : [])
-      .find(item => item?.type === "function_call" && AI_PROPOSAL_TOOLS.some(tool => tool.name === item.name));
-    const proposal = providerPayload?.proposal || normalizeAiProposal(toolCall);
-    const reply = String(providerPayload?.reply || extractAiResponseText(providerPayload)
-      || (proposal ? "I prepared a proposal for you to review. Nothing has been changed." : "")).trim();
+    const proposal = providerPayload.proposal || null;
+    const reply = String(providerPayload.reply || "").trim();
     if (!reply) throw new SiteError("Nodemia AI did not return a usable response. Try again.", 502);
 
-    const usage = providerPayload?.usage || {};
+    const usage = providerPayload.usage || {};
     const model = String(
-      providerPayload?.provider
+      providerPayload.provider
         ? providerPayload.provider + "/" + (providerPayload.model || "configured-model")
-        : providerPayload?.model || process.env.OPENAI_MODEL || "gpt-6.3-astra"
+        : providerPayload.model || "configured-model"
     ).slice(0, 120);
     const inputTokens = Math.max(0, Number(usage.input_tokens) || 0);
     const outputTokens = Math.max(0, Number(usage.output_tokens) || 0);
