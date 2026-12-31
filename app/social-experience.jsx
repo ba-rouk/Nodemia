@@ -2450,6 +2450,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       let reservedMediaId="";
       let markReservationFailed=false;
       let uploadStage="validating the file";
+      let localPreviewId="";
+      let localPreviewUrl="";
       const uploadedKeys=[];
       try{
         const mime=String(file.type||"").toLowerCase();
@@ -2465,10 +2467,25 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           throw error;
         }
 
+        if(isImage){
+          localPreviewId="local-image-"+(typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
+          localPreviewUrl=URL.createObjectURL(file);
+          const localPreview={
+            id:localPreviewId,mediaId:localPreviewId,name:file.name||"Selected photo",
+            ownerId,kind:"image",status:"uploading",mime:file.type,type:file.type,
+            width:0,height:0,bytesOriginal:file.size,bytesStored:file.size,
+            url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl,
+            refs:0,createdAt:Date.now(),storageMode:"local-preview"
+          };
+          setMediaItems(rows=>[localPreview,...rows.filter(row=>row.id!==localPreviewId)]);
+          setSelectedMedia(rows=>rows.includes(localPreviewId)?rows:rows.length<LIMITS.itemsPerPost?[...rows,localPreviewId]:rows);
+          addedIds.push(localPreviewId);
+        }
+
         let metadata,storedObjects=[];
         uploadStage=isImage?"preparing your photo":"preparing your video";
         if(isImage){
-          const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
+          const prepared=await createOriginalImageAsset(file,{ownerId});
           storedObjects=prepared.objects;
           metadata={
             id:prepared.id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
@@ -2554,10 +2571,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           duration:Number(metadata.durationSec)||0
         };
         if(!url)throw new Error("The saved media could not be reopened.");
-        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
-        addedIds.push(item.id);
-        setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
+        if(localPreviewId){
+          setMediaItems(rows=>[item,...rows.filter(row=>row.id!==localPreviewId&&row.id!==item.id)]);
+          setSelectedMedia(rows=>rows.map(id=>id===localPreviewId?item.id:id).filter((id,index,all)=>all.indexOf(id)===index));
+          const previewIndex=addedIds.indexOf(localPreviewId);
+          if(previewIndex>=0)addedIds[previewIndex]=item.id;
+          if(localPreviewUrl){
+            URL.revokeObjectURL(localPreviewUrl);
+            localPreviewUrl="";
+          }
+          localPreviewId="";
+        }else{
+          setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+          addedIds.push(item.id);
+          setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
+        }
       }catch(error){
+        if(localPreviewId){
+          setMediaItems(rows=>rows.filter(row=>row.id!==localPreviewId));
+          setSelectedMedia(rows=>rows.filter(id=>id!==localPreviewId));
+          const previewIndex=addedIds.indexOf(localPreviewId);
+          if(previewIndex>=0)addedIds.splice(previewIndex,1);
+          if(localPreviewUrl){
+            URL.revokeObjectURL(localPreviewUrl);
+            localPreviewUrl="";
+          }
+        }
         if(reservedMediaId&&markReservationFailed){
           try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
         }
