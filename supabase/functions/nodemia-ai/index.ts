@@ -446,6 +446,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Use POST for assistant messages." }, 405);
 
+  let requestBody: any = {};
   try {
     const authorization = req.headers.get("Authorization") || "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
@@ -466,6 +467,7 @@ Deno.serve(async (req: Request) => {
     if (!user?.id) return json({ error: "Your session is not valid. Sign in again." }, 401);
 
     const body = await req.json().catch(() => ({}));
+    requestBody = body;
     const serviceRoleKey = String(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
     if (body?.action === "history") {
       if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
@@ -597,7 +599,7 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const detail = String(error instanceof Error ? error.message : "unknown error").slice(0, 180);
     console.error("[Nodemia AI] Function request failed:", detail);
-    const isDirectRequest = body?.persist === true || body?.action === "history";
+    const isDirectRequest = requestBody?.persist === true || requestBody?.action === "history";
     const safeDetail = isDirectRequest && !/service.?role|secret.?key|authorization|bearer|jwt/i.test(detail)
       ? detail
       : "Nodemia AI is temporarily unavailable. Try again.";
