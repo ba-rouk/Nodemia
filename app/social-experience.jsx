@@ -510,7 +510,7 @@ function syncHomeVideoPlayback() {
   winner.play();
 }
 
-function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
+function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, trim=null, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
   const videoRef = useRef(null);
   const wrapRef = useRef(null);
   const recordRef = useRef(null);
@@ -529,6 +529,9 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, onOpe
   if (!recordRef.current) recordRef.current = {ratio:0,userPaused:false,autoplayAllowed:true,video:null,play:null,pause:null};
   mutedRef.current = muted;
 
+  const trimStart=Math.max(0,Number(trim?.startSec)||0);
+  const trimEnd=Number(trim?.endSec)>trimStart?Number(trim.endSec):duration;
+  const playableDuration=duration>0?Math.max(.1,Math.min(duration,trimEnd)-Math.min(duration,trimStart)):0;
   const formatTime = value => {
     const seconds = Math.max(0, Math.floor(Number(value) || 0));
     return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
@@ -711,20 +714,20 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, onOpe
     onBlurCapture={()=>window.setTimeout(()=>{const focused=!!wrapRef.current?.contains(document.activeElement);setHasFocus(focused);if(!focused)scheduleHide();},0)}>
     <video ref={videoRef} className="nd-home-video" src={url} poster={poster||undefined} muted={muted} loop playsInline preload="metadata"
       onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-      onLoadedMetadata={e=>{setDuration(e.currentTarget.duration||0);onMediaDimensions(e.currentTarget.videoWidth,e.currentTarget.videoHeight);}}
-      onTimeUpdate={e=>{setCurrentTime(e.currentTarget.currentTime||0);setDuration(e.currentTarget.duration||0);}}
+      onLoadedMetadata={e=>{const video=e.currentTarget;const fullDuration=video.duration||0;const start=Math.min(Math.max(0,Number(trim?.startSec)||0),Math.max(0,fullDuration-.1));const end=Number(trim?.endSec)>start?Math.min(fullDuration,Number(trim.endSec)):fullDuration;setDuration(fullDuration);if(start>0||video.currentTime>=end){video.currentTime=start;}setCurrentTime(start);onMediaDimensions(video.videoWidth,video.videoHeight);}}
+      onTimeUpdate={e=>{const video=e.currentTarget;const fullDuration=video.duration||0;const start=Math.min(Math.max(0,Number(trim?.startSec)||0),Math.max(0,fullDuration-.1));const end=Number(trim?.endSec)>start?Math.min(fullDuration,Number(trim.endSec)):fullDuration;if(end>start&&video.currentTime>=end-.08){video.currentTime=start;setCurrentTime(start);}else setCurrentTime(video.currentTime||0);setDuration(fullDuration);}}
       onError={()=>{setPlayBlocked(true);setControlsVisible(true);}}/>
     <div className={"nd-home-video-controls"+(controlsVisible||!autoplayAllowed||playBlocked?" is-visible":"")} onClick={e=>e.stopPropagation()}>
       <button type="button" className="nd-home-video-center" aria-label={playing?"Pause video":"Play video"} onClick={togglePlayback}>
         <Icon name={playing?"pause":"play"} size={28}/>
       </button>
       <div className="nd-home-video-bottom">
-        <span className="nd-home-video-time">{formatTime(currentTime)}</span>
-        <input type="range" className="nd-home-video-seek" aria-label="Seek video" min="0" max={duration||0} step="0.1" value={Math.min(currentTime,duration||0)}
+        <span className="nd-home-video-time">{formatTime(Math.max(0,currentTime-trimStart))}</span>
+        <input type="range" className="nd-home-video-seek" aria-label="Seek video" min="0" max={playableDuration||0} step="0.1" value={Math.min(Math.max(0,currentTime-trimStart),playableDuration||0)}
           onPointerDown={()=>{setSeeking(true);revealControls();}} onPointerUp={()=>{setSeeking(false);scheduleHide();}}
           onTouchStart={()=>{setSeeking(true);revealControls();}} onTouchEnd={()=>{setSeeking(false);scheduleHide();}}
-          onChange={e=>{const time=Number(e.target.value);setCurrentTime(time);if(videoRef.current)videoRef.current.currentTime=time;}}/>
-        <span className="nd-home-video-time">{formatTime(duration)}</span>
+          onChange={e=>{const time=trimStart+Number(e.target.value);setCurrentTime(time);if(videoRef.current)videoRef.current.currentTime=time;}}/>
+        <span className="nd-home-video-time">{formatTime(playableDuration||duration)}</span>
         <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
         <button type="button" className="nd-home-video-control" aria-label="Toggle fullscreen" onClick={toggleFullscreen}><Icon name="fullscreen" size={19}/></button>
       </div>
