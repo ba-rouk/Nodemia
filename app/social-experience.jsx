@@ -2438,7 +2438,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function uploadStagedMedia(selectedItems,signal){
     const ownerId=String(user?.id||storageAccountId||'local-owner'),uploaded=[];
     for(const item of selectedItems){
-      if(signal?.aborted)return null;if(['ready','uploaded'].includes(item.status)&&item.mediaId&&item.mediaId!==item.id){uploaded.push(item);continue;}
+      if(signal?.aborted)return null;if(['ready','uploaded'].includes(item.status)&&item.mediaId){uploaded.push(item);continue;}
       const requestId=makeCreateRequestId(),shortId=requestId.slice(0,8);
       const progress=patch=>setMediaUploadProgress(rows=>({...rows,[item.id]:{...(rows[item.id]||{}),name:item.name||'Media item',originalBytes:Number(item.bytesOriginal)||0,requestId:shortId,...patch}}));
       let reservedId='',reservationStarted=false;const uploadedKeys=[];
@@ -2465,7 +2465,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const reservation=await reserveMediaRecord(metadata,{batchId:'create-'+createDraft.id,reservedBytes,requestId,signal});metadata.id=String(reservation.id||metadata.id);
         if(reservation.status==='failed')throw new Error('The storage reservation is marked failed. Retry the upload.');
         const reusable=reservation.duplicate&&['ready','uploaded'].includes(reservation.status);
-        if(!reusable){let totalBytes=objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0),sentBytes=0;for(const object of objects){if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');await putObject(object.key,object.blob,{contentType:object.contentType,cacheControl:object.cacheControl||'private, max-age=0',signal,onProgress:value=>progress({stage:'uploading',percent:Math.round((sentBytes+object.blob.size*(Number(value)||0)/100)/Math.max(1,totalBytes)*100),message:'Uploading to Supabase Storage…'})});sentBytes+=Number(object.blob.size)||0;uploadedKeys.push(object.key);}await putMediaRecord(metadata,{requestId,signal});uploadedKeys.length=0;}
+        if(!reusable){let totalBytes=objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0),sentBytes=0;for(const object of objects){if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');await putObject(object.key,object.blob,{contentType:object.contentType,cacheControl:object.cacheControl||'private, max-age=0',signal,onProgress:value=>progress({stage:'uploading',percent:Math.round((sentBytes+object.blob.size*(Number(value)||0)/100)/Math.max(1,totalBytes)*100),message:'Uploading to Supabase Storage…'})});uploadedKeys.push(object.key);sentBytes+=Number(object.blob.size)||0;if(signal?.aborted)throw new DOMException('Upload cancelled.','AbortError');}await putMediaRecord(metadata,{requestId,signal});uploadedKeys.length=0;}
         else if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         const variants=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant])),primary=metadata.kind==='video'?(variants.original||variants.feed):(variants.feed||variants.large||variants.thumb),thumbVariant=variants.thumb||primary;
         const url=await getUrl(primary?.key),thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl(thumbVariant?.key);if(!url)throw new Error('The uploaded media could not be reopened.');
@@ -2476,7 +2476,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         await deleteCreateDraftBlob(storageAccountId,item.localDraftId||item.id).catch(()=>{});await deleteCreateDraftBlob(storageAccountId,(item.localDraftId||item.id)+':poster').catch(()=>{});
         progress({stage:'done',percent:100,compressedBytes:isImage?uploadBlob.size:source.size,storedBytes:metadata.bytesStored||0,message:'Done'});
       }catch(error){
-        if(reservationStarted&&reservedId&&!signal?.aborted){try{await failMediaUpload(reservedId,error?.message||'Media upload failed.');}catch(cleanupError){}}if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
+        if(reservationStarted&&reservedId){try{await failMediaUpload(reservedId,error?.message||'Media upload failed.');}catch(cleanupError){}}if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
         const cancelled=signal?.aborted||error?.name==='AbortError',message=cancelled?'Upload cancelled.':String(error?.message||'Media upload failed.').slice(0,200);progress({stage:cancelled?'cancelled':'error',error:message,message:'Request '+shortId,requestId:shortId});
         if(!cancelled){setMediaFileErrors(rows=>[{id:'upload-'+item.id,mediaId:item.id,name:item.name||'Media item',message,requestId:shortId},...rows.filter(row=>row.mediaId!==item.id)]);setCreateErrors(rows=>({...rows,media:(item.name||'Media item')+': '+message+' (Ref '+shortId+')'}));}
         return null;
