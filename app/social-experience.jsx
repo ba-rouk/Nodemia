@@ -2688,7 +2688,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           );
           if(hasEdit){
             try{
-              const edited=await renderEdited({...localItem,edit:editRow.edit},{mode:"upload",blob:uploadBlob});
+              const edited=await renderEdited({...localItem,edit:editRow.edit,ownerId:storageAccountId},{mode:"upload",blob:uploadBlob});
               if(edited?.blob instanceof Blob&&edited.blob.size<=source.size){
                 uploadBlob=edited.blob;
                 dimensions={width:Number(edited.width)||dimensions.width,height:Number(edited.height)||dimensions.height};
