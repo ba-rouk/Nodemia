@@ -688,6 +688,14 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, trim=
     };
   }, [url]);
 
+  useEffect(()=>{
+    const video=videoRef.current;
+    if(!video||video.readyState<1)return;
+    const fullDuration=video.duration||0;
+    const start=Math.min(Math.max(0,Number(trim?.startSec)||0),Math.max(0,fullDuration-.1));
+    const end=Number(trim?.endSec)>start?Math.min(fullDuration,Number(trim.endSec)):fullDuration;
+    if(video.currentTime<start||video.currentTime>=end){video.currentTime=start;setCurrentTime(start);}
+  },[url,trim?.startSec,trim?.endSec]);
   useEffect(() => {
     const video = videoRef.current;
     if (video) {
@@ -4133,10 +4141,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       opacity:Math.max(.78,1-Math.max(0,storyDrag.y)/650)
     };
     const onVideoEnd=()=>advanceStory(storyId,storyToken);
+    const storyTrim=story?.edit?.trim||null;
     const onVideoTime=e=>{
-      const duration=Math.min(60,Math.max(1,Number(e.currentTarget.duration)||60));
-      const current=Math.min(60,Math.max(0,Number(e.currentTarget.currentTime)||0));
-      setStoryVideoProgress(Math.min(1,current/duration));
+      const fullDuration=Math.max(1,Number(e.currentTarget.duration)||60);
+      const start=Math.min(Math.max(0,Number(storyTrim?.startSec)||0),Math.max(0,fullDuration-.1));
+      const end=Number(storyTrim?.endSec)>start?Math.min(fullDuration,Number(storyTrim.endSec)):fullDuration;
+      const current=Math.max(0,Number(e.currentTarget.currentTime)||0);
+      if(current>=end-.08){advanceStory(storyId,storyToken);return;}
+      setStoryVideoProgress(Math.min(1,Math.max(0,(current-start)/Math.max(.1,end-start))));
     };
     const storyHandle=String(story.handle||story.accountId||story.id||story.name||"creator").replace(/^@/,"").toLowerCase();
     const storyPost={id:"story-"+String(storyId),type:"ordinary",category:"Story",account:story.name||storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",title:"Story by "+(story.name||storyHandle),caption:story.caption||story.text||"",mediaUrl:storyMedia?.url||"",mediaType:storyMedia?.type||"image",mediaThumb:storyMedia?.thumb||"",audio:story.audio||null,likes:0,comments:0,own:false};
@@ -4189,7 +4201,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
                 {isVideo?
                   <><video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
                     playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
-                    onLoadedMetadata={event=>{const el=event.currentTarget;const ratio=el.videoWidth/el.videoHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}
+                    onLoadedMetadata={event=>{const el=event.currentTarget;const ratio=el.videoWidth/el.videoHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);const fullDuration=el.duration||0;const start=Math.min(Math.max(0,Number(storyTrim?.startSec)||0),Math.max(0,fullDuration-.1));el.currentTime=start;}}
                     onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/><StoryVideoAudioBridge videoRef={storyVideoRef} audio={story.audio} muted={storyMuted} active={!paused}/></>
                   :<><img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={event=>{const el=event.currentTarget;const ratio=el.naturalWidth/el.naturalHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}/>{story.audio?<AudioImagePlayer audio={story.audio} muted={storyMuted} onMutedChange={next=>{setStoryMuted(next);setHomeVideoMuted(next);}} candidateId={"story-"+String(storyId)}/>:null}</>}
               </div>:
