@@ -503,6 +503,18 @@ Deno.serve(async (req: Request) => {
         String(body?.clientMessageId || ""),
         String(body?.conversationId || "")
       );
+      const recentParams = new URLSearchParams({
+        owner_id: "eq." + user.id,
+        role: "eq.user",
+        created_at: "gte." + new Date(Date.now() - 60000).toISOString(),
+        id: "neq." + directMessage.userMessage.id,
+        select: "id",
+        limit: "12",
+      });
+      const recentMessages = await adminRest(supabaseUrl, serviceRoleKey, "ai_messages?" + recentParams.toString());
+      if (Array.isArray(recentMessages) && recentMessages.length >= 12) {
+        return json({ error: "You have reached the Nodemia AI message limit. Try again in a minute." }, 429);
+      }
       if (directMessage.existingReply) {
         return json({
           conversationId: directMessage.conversationId,
