@@ -83,6 +83,7 @@ assert.match(mediaStorage,/AbortSignal\.timeout\(60000\)/);
 assert.match(draftStore,/export async function deleteCreateDraftBlob/);
 assert.match(app,/getCreateDraftBlob/);
 assert.match(app,/saveCreateDraftBlob\(storageAccountId,localPreviewId,file\)/);
+assert.match(app,/if\(!localPreviewId\)localPreviewId=metadata\.id/);
 assert.match(app,/status:"failed",sourceFile:file,uploadError:message/);
 assert.match(app,/async function retryMediaUpload\(mediaId\)/);
 assert.match(app,/Retry upload/);
