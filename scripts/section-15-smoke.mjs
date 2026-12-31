@@ -24,6 +24,7 @@ await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
 const failures=[];
 const createUploadRequests=[];
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
 page.on('request',request=>{
   if(request.url().includes('/api/media')||request.url().includes('/storage/v1/object/'))createUploadRequests.push(request.url());
 });
@@ -69,7 +70,6 @@ try{
   await commentAction.click();await page.getByRole('dialog',{name:'Comments'}).waitFor({state:'visible',timeout:8000});
   await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
 
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
   async function prepareCreateDetails({navigate=true,deepChecks=false}={}) {
     if(navigate)await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.nr-home-workspace');
