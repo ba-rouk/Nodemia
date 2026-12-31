@@ -121,6 +121,17 @@ function groqReply(payload: any): string {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function getServiceRoleCredential() {
+  const legacy = String(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+  if (legacy) return legacy;
+  try {
+    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    return typeof secretKeys?.default === "string" ? secretKeys.default.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 async function adminRest(supabaseUrl: string, serviceKey: string, path: string, init: RequestInit = {}) {
   const response = await fetch(supabaseUrl + "/rest/v1/" + path, {
     ...init,
@@ -470,7 +481,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     requestBody = body;
-    const serviceRoleKey = String(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+    const serviceRoleKey = getServiceRoleCredential();
     if (body?.action === "history") {
       if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
       const history = await directHistory(supabaseUrl, serviceRoleKey, user.id, String(body?.conversationId || ""));
