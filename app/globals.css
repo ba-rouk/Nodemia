@@ -3666,3 +3666,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   outline-offset: 3px;
   border-radius: 4px;
 }
+
+
+/* Nodemia loading mark: the leading letter is emerald in both themes. */
+.loading-wordmark .loading-letter--green { color: var(--emerald, #10B981) !important; }
