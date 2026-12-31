@@ -2497,6 +2497,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       let reservedMediaId="";
       let markReservationFailed=false;
       let uploadStage="validating the file";
+      let localPreviewId="";
+      let localPreviewUrl="";
       const uploadedKeys=[];
       try{
         const mime=String(file.type||"").toLowerCase();
@@ -2510,6 +2512,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 50 MB or smaller.");
           error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
           throw error;
+        }
+        if(isImage){
+          localPreviewId="local-preview-"+batchId+"-"+addedIds.length;
+          localPreviewUrl=URL.createObjectURL(file);
+          const preview={id:localPreviewId,mediaId:localPreviewId,type:file.type,mime:file.type,kind:"image",status:"uploading",name:file.name,url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl};
+          setMediaItems(rows=>[preview,...rows.filter(row=>row.id!==localPreviewId)]);
+          setSelectedMedia(rows=>rows.length<LIMITS.itemsPerPost?[...rows,localPreviewId]:rows);
         }
 
         let metadata,storedObjects=[];
@@ -2608,10 +2617,19 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           duration:Number(metadata.durationSec)||0
         };
         if(!url)throw new Error("The saved media could not be reopened.");
-        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id)]);
+        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id&&row.id!==localPreviewId)]);
         addedIds.push(item.id);
-        setSelectedMedia(rows=>rows.includes(item.id)?rows:rows.length<LIMITS.itemsPerPost?[...rows,item.id]:rows);
+        setSelectedMedia(rows=>{
+          const next=rows.map(id=>id===localPreviewId?item.id:id);
+          return next.includes(item.id)?next:next.length<LIMITS.itemsPerPost?[...next,item.id]:next;
+        });
+        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
       }catch(error){
+        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
+        if(localPreviewId){
+          setMediaItems(rows=>rows.filter(row=>row.id!==localPreviewId));
+          setSelectedMedia(rows=>rows.filter(id=>id!==localPreviewId));
+        }
         if(reservedMediaId&&markReservationFailed){
           try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
         }
