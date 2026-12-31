@@ -1796,7 +1796,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return {...current,items,updatedAt:Date.now()};
     });
   },[selectedMedia,mediaItems,createType,createDraftReady]);
-  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set()),createPickerInputRef=useRef(null),createPendingStartRef=useRef(null),createUploadControllerRef=useRef(null);
+  const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set()),createPendingStartRef=useRef(null),createUploadControllerRef=useRef(null);
   useEffect(()=>{
     if(!createDraftReady)return;
     const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false};
@@ -2188,8 +2188,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function beginCreateFlow(format="post",options={}){
     const normalized=format==="ordinary"?"post":format;
     createPendingStartRef.current={format:normalized,story:!!options.story||normalized==="story",origin:options.origin||"home"};
-    const input=createPickerInputRef.current;
-    if(input){input.value="";input.click();}
+    openPicker("photos",files=>{void handleNativeCreateFiles(files);});
   }
   function changeCreateFlowStep(nextStep){
     setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
@@ -5500,6 +5499,7 @@ function PublicSite({handle:publicHandle,onChat}){
     if(referenceScreen)return <ReferenceExperience
       route={routePath}
       onNavigate={go}
+      onStartCreate={beginCreateFlow}
       onOpenAI={openAssistant}
       onNotify={notify}
       onOpenSheet={ui.openSheet}
