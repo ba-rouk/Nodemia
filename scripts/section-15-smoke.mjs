@@ -143,7 +143,7 @@ try{
     await page.waitForSelector('.nd-product-placement-field');
     const selected=await page.getByRole('radio',{name:/On the image/}).getAttribute('aria-checked');
     if(selected!=='true')throw new Error('Edit did not restore the required on-media business presentation for '+id);
-    await page.getByRole('button',{name:'Share',exact:true}).click();
+    await page.getByRole('button',{name:'Upload',exact:true}).click();
     const updated=page.locator('.nd-post-card[data-post-id="'+id+'"]');await updated.waitFor({state:'visible',timeout:12000});
     if(await page.locator('.nd-post-card[data-post-id="'+id+'"]').count()!==1)throw new Error('Editing created a duplicate post instead of updating '+id);
     if(!(await updated.locator('.nd-post-media-detail').isVisible())||await updated.locator('.nd-product-details-below').count())throw new Error('Edited business post must retain title-and-price media overlay.');
