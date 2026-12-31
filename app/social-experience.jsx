@@ -18,7 +18,7 @@ import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, delete
 import ReferenceExperience from "./reference-experience";
 import CreateStudioSteps from "./create-studio-steps";
 import { uploadAudioFile } from "../lib/audio/upload";
-import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted } from "../lib/audio/shared-player";
+import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
 import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
@@ -730,8 +730,9 @@ function StoryVideoAudioBridge({ videoRef, audio, muted=true, active=true }) {
   useEffect(()=>{
     const video=videoRef?.current;
     if(!active||!audio||!video)return;
+    video.volume=Math.max(0,Math.min(1,Number(audio.volumeOriginal??100)/100));
     return syncAudioWithVideo(video,audio,muted);
-  },[videoRef,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted,active]);
+  },[videoRef,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,audio?.volumeOriginal,muted,active]);
   return null;
 }
 
@@ -1273,6 +1274,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(!supabase?.rpc)throw new Error("Audio reporting requires an authenticated connection.");
     const {error}=await supabase.rpc("report_audio_asset",{p_media_id:id,p_reason:"Potential copyright or reuse-rights concern"});
     if(error)throw error;
+    stopSharedAudio();
     try{const reported=JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]");if(!reported.includes(id))window.localStorage.setItem("nodemia.audio.takedown",JSON.stringify([...reported,id]));}catch(error){}
     setMediaItems(rows=>rows.map(item=>String(item.id)===id||String(item.mediaId)===id?{...item,audioTakedown:true}:item));
     setPostsAdded(rows=>rows.map(post=>post.audio&&String(post.audio.id||post.audio.mediaRef)===id?{...post,audio:{...post.audio,audioTakedown:true,takedown:true}}:post));
