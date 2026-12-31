@@ -327,5 +327,5 @@ try{
   const overlayId=await startProduct('Section 15 Lamp Overlay',12900);
   await editProduct(overlayId);
   if(failures.length)throw new Error('Browser errors: '+failures.join(' | '));
-  console.log(JSON.stringify({passed:true,dark,profileDark,portalDark,overlayId,checks:['theme applies to Home/Profile/nav/portal','theme persists after reload','business title and price stay on media','stock and remaining product details open in the drawer','edit preserves the post id and media presentation']}));
+  console.log(JSON.stringify({passed:true,dark,profileDark,editorDark,overlayId,checks:['theme applies to Home/Profile/nav/Create editor','theme persists after reload','business title and price stay on media','stock and remaining product details open in the drawer','edit preserves the post id and media presentation']}));
 } finally {await browser.close();}
