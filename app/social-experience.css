@@ -4676,3 +4676,185 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 .nd-assistant-page-retry{margin-top:8px;background:transparent;color:var(--text)}
 .nd-assistant-page-proposal button:focus-visible,.nd-assistant-page-retry:focus-visible,.nd-assistant-recent-chats button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.nd-assistant-page-proposal *,.nd-assistant-page-retry,.nd-assistant-recent-chats *{animation:none!important;transition:none!important}}
+
+
+/* Feed-only floating header and categories; the page keeps their layout space. */
+.nd-main-page .nd-home-top {
+  position:sticky;
+  top:0;
+  z-index:25;
+  height:calc(58px + env(safe-area-inset-top));
+  min-height:calc(58px + env(safe-area-inset-top));
+  margin:8px 12px 5px;
+  padding:env(safe-area-inset-top) 12px 0;
+  border:1px solid color-mix(in srgb,var(--nd-literal-color-004) 72%,transparent);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--nd-literal-color-005) 82%,transparent);
+  box-shadow:0 4px 16px rgba(0,0,0,.22);
+  -webkit-backdrop-filter:blur(18px);
+  backdrop-filter:blur(18px);
+  transform:translate3d(0,0,0);
+  transition:transform 220ms ease,opacity 220ms ease;
+  will-change:transform;
+}
+.nd-main-page .nd-home-top .nd-top-icon {
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:transparent;
+}
+.nd-main-page .nd-home-top .nd-wordmark { font-size:1.3rem; }
+.nd-main-page .nd-feed-modes {
+  top:calc(66px + env(safe-area-inset-top));
+  z-index:24;
+  gap:8px;
+  padding:8px 14px 12px;
+  background:transparent;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  transform:translate3d(0,0,0);
+  transition:transform 220ms ease;
+  will-change:transform;
+}
+.nd-main-page .nd-feed-modes .nd-chip,
+.nd-main-page .nd-feed-modes .nd-add-mode {
+  min-height:34px;
+  flex:0 0 auto;
+  padding:0 14px;
+  border:1px solid color-mix(in srgb,var(--nd-literal-color-004) 62%,transparent);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--nd-literal-color-005) 82%,transparent);
+  color:var(--nd-ink);
+  box-shadow:0 4px 16px rgba(0,0,0,.18);
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+}
+.nd-main-page .nd-feed-modes .nd-chip.is-active {
+  border-color:var(--nd-green);
+  background:var(--nd-green);
+  color:var(--nd-literal-color-003);
+  box-shadow:0 4px 16px color-mix(in srgb,var(--nd-green) 22%,transparent);
+}
+.nd-main-page[data-feed-header-hidden="true"] .nd-home-top {
+  transform:translate3d(0,calc(-100% - 12px),0);
+  opacity:0;
+  pointer-events:none;
+}
+.nd-main-page[data-feed-header-hidden="true"] .nd-feed-modes {
+  transform:translate3d(0,calc(-1 * (66px + env(safe-area-inset-top))),0);
+}
+
+/* Nodemia AI: user bubbles right, assistant prose left, no assistant container. */
+.nd-assistant-page-conversation,
+.nd-assistant-sheet-conversation {
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.nd-assistant-page-message,
+.nd-assistant-message {
+  display:flex;
+  width:100%;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  margin:0;
+}
+.nd-assistant-page-message.is-user,
+.nd-assistant-message.is-user { align-items:flex-end; }
+.nd-assistant-page-message>small {
+  color:var(--text-muted);
+  font-size:11px;
+}
+.nd-assistant-user-text {
+  display:block;
+  width:fit-content;
+  max-width:min(84%,680px);
+  margin:0;
+  padding:10px 14px;
+  border:0;
+  border-radius:18px 18px 5px 18px;
+  background:var(--emerald,#10B981);
+  color:#fff;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+  box-shadow:0 4px 14px rgba(16,185,129,.14);
+}
+.nd-assistant-plain-text {
+  display:block;
+  width:fit-content;
+  max-width:min(90%,760px);
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--text);
+  line-height:1.65;
+  overflow-wrap:anywhere;
+  box-shadow:none;
+}
+.nd-assistant-page-message.is-assistant .nd-assistant-plain-text,
+.nd-assistant-message.is-assistant .nd-assistant-plain-text { align-self:flex-start; }
+.nd-assistant-error-text { color:var(--danger)!important; }
+.nd-assistant-thinking {
+  display:flex;
+  width:fit-content;
+  align-items:center;
+  gap:7px;
+  margin:4px 0;
+  padding:7px 0;
+  color:var(--text-muted);
+  font-size:13px;
+}
+.nd-assistant-thinking i {
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--emerald,#10B981);
+  animation:nd-ai-thinking-dot 1s ease-in-out infinite;
+}
+.nd-assistant-thinking i:nth-of-type(2) { animation-delay:140ms; }
+.nd-assistant-thinking i:nth-of-type(3) { animation-delay:280ms; }
+@keyframes nd-ai-thinking-dot {
+  0%,60%,100% { opacity:.35; transform:translateY(0); }
+  30% { opacity:1; transform:translateY(-3px); }
+}
+
+/* A clean text bar, without the inherited white outline. */
+.nd-assistant-composer,
+.nd-sheet-footer .nd-assistant-composer {
+  border:0!important;
+  outline:0;
+  border-radius:999px;
+  background:var(--surface-2,var(--nd-literal-color-005));
+  box-shadow:none!important;
+}
+.nd-assistant-composer input,
+.nd-assistant-composer input.t-input,
+.nd-sheet-footer .nd-assistant-composer input {
+  min-width:0;
+  border:0!important;
+  outline:0!important;
+  background:transparent!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+}
+.nd-assistant-composer input:focus,
+.nd-assistant-composer input:focus-visible {
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.nd-assistant-composer:focus-within {
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--emerald,#10B981) 20%,transparent)!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .nd-main-page .nd-home-top,
+  .nd-main-page .nd-feed-modes,
+  .nd-assistant-thinking i {
+    transition:none!important;
+    animation:none!important;
+  }
+}
