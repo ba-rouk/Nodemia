@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
 import MenuPopover from "./menu-popover";
@@ -180,10 +180,24 @@ function AssistantComposer({onSubmit,onMenu,busy=false}) {
   {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send" disabled={busy}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)} disabled={busy}><Icon name="audio-lines" size={24}/></button>:null}
  </form>;
 }
-function NewMessageComposer({contacts,onChoose}) {
+function NewMessageComposer({contacts,onChoose,onSearch}) {
   const [query,setQuery]=useState("");
+  const [remoteContacts,setRemoteContacts]=useState([]);
   const needle=normalizeSearch(query);
-  const matches=(contacts||[]).filter(contact=>!needle||normalizeSearch(contact.name+" "+contact.handle).includes(needle)).slice(0,30);
+  useEffect(()=>{
+    if(needle.length<2){setRemoteContacts([]);return;}
+    let active=true;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const results=await onSearch(needle);
+        if(active)setRemoteContacts(Array.isArray(results)?results:[]);
+      }catch(error){if(active)setRemoteContacts([]);}
+    },250);
+    return()=>{active=false;window.clearTimeout(timer);};
+  },[needle,onSearch]);
+  const combined=[...(contacts||[]),...remoteContacts];
+  const deduped=[...new Map(combined.map(contact=>[String(contact.id),contact])).values()];
+  const matches=deduped.filter(contact=>!needle||normalizeSearch(contact.name+" "+contact.handle).includes(needle)).slice(0,30);
   return <div className="nd-new-message-picker">
     <label className="nd-new-message-search"><span>To</span><input aria-label="Search people and businesses" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search people and businesses…" autoComplete="off"/></label>
     <div className="nd-new-message-results">
@@ -195,6 +209,7 @@ function NewMessageComposer({contacts,onChoose}) {
     </div>
   </div>;
 }
+
 function FloatingAssistantLauncher({onOpen}) {
   const [position,setPosition]=useState(null);
   const positionRef=useRef(null),pointerRef=useRef(null),suppressClickRef=useRef(false);
@@ -1449,6 +1464,23 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(nextName)setProfileName(nextName);
     if(nextHandle)setHandle(nextHandle);
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username]);
+  const searchRealProfiles=useCallback(async query=>{
+    const needle=normalizeSearch(query).slice(0,24);
+    if(!user?.id||needle.length<2)return [];
+    const {data,error}=await supabase?.auth?.getSession?.()||{};
+    const token=data?.session?.access_token;
+    if(error||!token)return [];
+    const response=await fetch("/api/profiles?q="+encodeURIComponent(needle),{
+      method:"GET",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+    });
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)return [];
+    return (Array.isArray(payload.profiles)?payload.profiles:[]).map(person=>({
+      id:person.id,name:person.displayName||person.handle,handle:person.handle,
+      initials:person.initials||"N",tone:person.tone||"forest",kind:"person"
+    }));
+  },[supabase,user?.id]);
   const [directoryPeople,setDirectoryPeople]=useState([]);
   useEffect(()=>{
     const query=normalizeSearch(exploreQuery);
@@ -3025,7 +3057,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       try{
         added.push(await validateChatAttachment(file));
       }catch(error){
-        added.push({id:"invalid-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:error?.message||"Can't read this file",progress:0});
+        added.push({id:"invalid-"+Date.now()+"-"+added.length,name:file.name||"Selected file",mime:file.type||"",bytes:file.size||0,kind:"file",status:"invalid",error:"Failed to upload media.",progress:0});
       }
     }
     setChatAttachmentLimitError(limitReached?"You can add up to 10":"");
@@ -3060,7 +3092,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       });
       setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,uploadedMedia:uploaded,status:"ready",progress:100,error:""}:row));
     }catch(error){
-      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:error?.message||"Upload failed. Retry or remove this file.",progress:0}:row));
+      setChatAttachments(rows=>rows.map(row=>row.id===id?{...row,status:"failed",error:"Failed to upload media. Retry or remove this file.",progress:0}:row));
     }
   }
   async function sendChatWithAttachments(activeChat,text,attachedPost){
@@ -3289,7 +3321,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(createDraft.format==="story"){
       const storyMedia=selected.length?selected:[media].filter(Boolean);
       try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
-      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+      catch(error){setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
       const now=Date.now();
       const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000,audio:createDraft.audio||null}));
       setUserStories(rows=>[...rows,...storyItems]);
@@ -3364,7 +3396,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
     const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
     try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
-    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+    catch(error){setCreateErrors({media:"Failed to upload media."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
@@ -3532,7 +3564,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             console.warn("Could not clean up failed profile media:",cleanupError);
           })));
         }
-        notify(error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":error?.message||"The photo could not be saved.");
+        notify(error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":"Failed to upload media.");
       }
     };
     image.onerror=()=>notify("Unable to crop this image.");
@@ -3728,7 +3760,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="new-message"){
       title="New message";
       const contacts=getContacts(chatItems,{id:user?.id,handle:username,username,name:profileName,fullName:user?.user_metadata?.full_name});
-      body=<NewMessageComposer contacts={contacts} onChoose={contact=>{
+      body=<NewMessageComposer contacts={contacts} onSearch={searchRealProfiles} onChoose={contact=>{
         const existing=chatItems.find(item=>String(item.id)===String(contact.id))||chatItems.find(item=>String(item.name||"").trim().toLowerCase()===String(contact.name||"").trim().toLowerCase());
         const conversation=existing||{id:String(contact.id||("new-"+Date.now())),name:contact.name,initials:contact.initials||String(contact.name||"ND").slice(0,2).toUpperCase(),tone:contact.tone||"forest",preview:"Start a conversation",time:"Now",unread:0,kind:contact.kind||"person",messages:[]};
         if(!existing)setChatItems(rows=>[conversation,...rows]);
