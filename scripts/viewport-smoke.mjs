@@ -94,6 +94,11 @@ await context.addInitScript(({ savedSession }) => {
 }, { savedSession: session });
 
 const page = await context.newPage();
+await context.route("https://build-check.supabase.co/rest/v1/profiles**", route => route.fulfill({
+  status: 200,
+  contentType: "application/json",
+  body: "[]"
+}));
 const failures = [];
 page.on("pageerror", error => failures.push("pageerror: " + error.stack));
 page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
@@ -456,9 +461,43 @@ try {
     }));
     throw new Error("Selected media did not appear after file upload: " + JSON.stringify(state));
   }
+  await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).first().click();
+  await page.waitForSelector(".nd-studio-formats", { timeout: 8000 });
+  await page.getByRole("group", { name: "Choose post type" }).getByRole("button", { name: "Post" }).click();
   await page.locator(".nd-create-dialog-footer").getByRole("button", { name: "Next" }).click();
+  await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
+  await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
   await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
-  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Product" }).click();
+  const detailsAudit = await page.locator(".nd-create-details-page").first().evaluate(node => ({
+    format: node.getAttribute("data-create-format"),
+    storyOnly: node.classList.contains("nd-story-create-details"),
+    hasTypeChips: !!node.querySelector(".nd-create-type-chips"),
+    text: (node.innerText || "").slice(0, 900)
+  }));
+  if (detailsAudit.format !== "post" || !detailsAudit.hasTypeChips) {
+    throw new Error("Create flow did not preserve Post details after Edit: " + JSON.stringify(detailsAudit));
+  }
+  const productKind = page.locator(".nd-create-type-chips button").filter({ hasText: "Product" }).first();
+  const productCount = await productKind.count();
+  if (productCount !== 1) {
+    const detailsDom = await page.locator(".nd-create-details-page").evaluateAll(nodes => nodes.map(node => ({
+      format: node.getAttribute("data-create-format"),
+      visible: !!(node.offsetWidth || node.offsetHeight || node.getClientRects().length),
+      classes: node.className,
+      typeButtons: Array.from(node.querySelectorAll(".nd-create-type-chips button")).map(button => ({
+        text: button.textContent,
+        disabled: button.disabled,
+        hidden: button.hidden,
+        ariaHidden: button.getAttribute("aria-hidden")
+      }))
+    })));
+    throw new Error("Product option missing. Details DOM: " + JSON.stringify(detailsDom));
+  }
+  if (!(await productKind.isDisabled())) throw new Error("Product kind should be locked on an individual account.");
+  await page.getByRole("button", { name: "Switch to a business profile" }).click();
+  await page.getByRole("button", { name: /Mossgrove Studio · Business/ }).click();
+  if (await productKind.isDisabled()) throw new Error("Product kind should unlock after switching to a business profile.");
+  await productKind.click();
   if (!(await page.locator(".nd-create-fields .nd-field").filter({ hasText: "Price" }).isVisible())) {
     throw new Error("Product creation does not show its price field.");
   }
@@ -468,7 +507,7 @@ try {
   if (await page.getByRole("button", { name: "Add song" }).count()) {
     throw new Error("Product creation must not offer Add song.");
   }
-  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Ordinary" }).click();
+  await page.locator(".nd-create-type-chips").getByRole("button", { name: "Just sharing" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
   await page.locator(".nd-sheet-head button[aria-label='Close']").click();

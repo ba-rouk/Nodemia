@@ -16,6 +16,10 @@ import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image
 import { LIMITS } from "../lib/media/limits";
 import { adjustMediaReferences, auditMediaStorage, configureMediaStorage, deleteMediaRecord, deleteObject, failMediaUpload, getMediaRecords, getUrl, getChatAttachmentUrl, getChatAttachmentPreviewUrl, deleteChatAttachmentObject, putMediaRecord, putObject, reserveMediaRecord } from "../lib/media/client-storage";
 import ReferenceExperience from "./reference-experience";
+import CreateStudioSteps from "./create-studio-steps";
+import { uploadAudioFile } from "../lib/audio/upload";
+import { syncAudioWithVideo, updateVisibleAudioCandidate, removeVisibleAudioCandidate, setSharedAudioMuted, stopSharedAudio } from "../lib/audio/shared-player";
+import { saveCreateDraft, loadCreateDraft, saveCreateDraftBlob, clearCreateDraft } from "../lib/create-draft-store";
 import { buildPostMessage, getButtonSets, getPostTemplates, savePostTemplates, getThreads, saveThreads, getThreadDrafts, saveThreadDrafts, getApprovedCatalogue, matchTrigger, isSafeUrl, addOwnerNotification, getBusinessTypePreset, BUSINESS_TYPE_PRESETS, validateButtonSet, publishButtonSet, rollbackButtonSet, unpublishButtonSet, aiProvider, normaliseTriggerText, saveButtonSets } from "../lib/chat-buttons";
 import { renderBusinessMessage } from "./business-message";
 import {
@@ -32,6 +36,10 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
+const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
+function createEmptyDraft(format = "post", dialogMode = false) {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
+}
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
   "image/jpeg","image/png","image/webp","image/gif","image/avif","image/svg+xml","image/heic","image/heif",
@@ -92,14 +100,14 @@ const PROFILE_PHOTO_SEED = "data:image/svg+xml;charset=UTF-8," + encodeURICompon
 const OTHER_PROFILE_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1F7A5C"/><stop offset="1" stop-color="#0A2A1E"/></linearGradient></defs><rect width="640" height="640" fill="url(#bg)"/><circle cx="90" cy="120" r="110" fill="#E8F0EC" opacity=".14"/><path d="M80 640c24-160 110-226 240-226s216 66 240 226" fill="#F28C28"/><ellipse cx="320" cy="272" rx="135" ry="158" fill="#9b6549"/><path d="M180 268c-9-124 49-207 151-207 107 0 152 81 129 218-36-66-85-96-151-96-48 0-91 26-129 85Z" fill="#17251e"/><circle cx="271" cy="270" r="10" fill="#17251e"/><circle cx="370" cy="270" r="10" fill="#17251e"/><path d="M278 367c25 22 58 22 84 0" stroke="#542f25" stroke-width="12" fill="none" stroke-linecap="round"/></svg>');
 
 const POST_TYPES = Object.freeze({
-  ordinary: { label: "Ordinary", title: false, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true },
+  ordinary: { label: "Just sharing", title: false, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true },
   story: { label: "Story", title: false, song: true, songRequired: false, tags: true, poll: false, prompt: false, location: true, expiresHours: 24 },
   product: { label: "Product", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: false, priceRequired: true, stockRequired: true, variants: true },
-  hotel: { label: "Hotel", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, locationRequired: true, priceRequired: true, amenities: true },
+  hotel: { label: "Stay", title: true, titleRequired: true, song: false, tags: false, poll: false, prompt: false, location: true, locationRequired: true, priceRequired: true, amenities: true },
   music: { label: "Music", title: true, titleRequired: false, song: true, songRequired: true, tags: true, poll: true, prompt: true, artist: true },
   event: { label: "Event", title: true, titleRequired: true, song: true, songRequired: false, tags: true, poll: true, prompt: true, location: true, locationRequired: true, dateTime: true, ticketPrice: true },
   service: { label: "Service", title: true, titleRequired: false, song: false, tags: false, poll: false, prompt: false, location: true, startingPrice: true },
-  education: { label: "Education", title: true, titleRequired: true, song: false, tags: true, poll: true, prompt: true, priceOptional: true }
+  education: { label: "Course", title: true, titleRequired: true, song: false, tags: true, poll: true, prompt: true, priceOptional: true }
 });
 const RWANDA_PLACES = ["Kigali","Rubavu","Musanze","Huye","Rusizi","Nyungwe","Akagera","Kayonza","Rwamagana","Nyagatare","Nyanza","Gisenyi","Kibuye","Lake Kivu","Kigali Convention Centre","Kigali Innovation City"];
 const HOTEL_AMENITIES = ["Wi-Fi","Breakfast","Lake view","Parking","Pool","Restaurant","Airport pickup"];
@@ -151,7 +159,7 @@ class RouteErrorBoundary extends React.Component {
   }
 }
 
-function AssistantComposer({onSubmit,onMenu}) {
+function AssistantComposer({onSubmit,onMenu,busy=false}) {
  const [draft,setDraft]=useState("");
  const [speechAvailable,setSpeechAvailable]=useState(false);
  const recognitionRef=useRef(null);
@@ -165,11 +173,11 @@ function AssistantComposer({onSubmit,onMenu}) {
   recognitionRef.current=recognition;
   try{recognition.start();}catch{}
  }
- return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text){onSubmit(text);setDraft("");}}}>
-  <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu}><Icon name="plus" size={24}/></button>
-  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off"/>
-  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)}><Icon name="mic" size={24}/></button>:null}
-  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send"><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={24}/></button>:null}
+ return <form className="nd-assistant-composer" onSubmit={event=>{event.preventDefault();const text=draft.trim();if(text&&!busy){onSubmit(text);setDraft("");}}}>
+  <button type="button" className="icon-btn icon-btn--soft" aria-label="More actions" onClick={onMenu} disabled={busy}><Icon name="plus" size={24}/></button>
+  <input className="t-input" key="stable-ai-popup-input" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Ask nodemia AI" aria-label="Ask nodemia AI" autoComplete="off" disabled={busy}/>
+  {speechAvailable?<button type="button" className="icon-btn icon-btn--soft" aria-label="Dictate text" title="Dictate text" onClick={()=>dictate(false)} disabled={busy}><Icon name="mic" size={24}/></button>:null}
+  {draft.trim()?<button type="submit" className="icon-btn icon-btn--solid" aria-label="Send" title="Send" disabled={busy}><Icon name="arrow-up" size={24}/></button>:speechAvailable?<button type="button" className="icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)} disabled={busy}><Icon name="audio-lines" size={24}/></button>:null}
  </form>;
 }
 function NewMessageComposer({contacts,onChoose}) {
@@ -478,7 +486,7 @@ function syncHomeVideoPlayback() {
   winner.play();
 }
 
-function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
+function HomeVideo({ url, poster, ratio, muted, onMutedChange, audio=null, onOpenInReels=()=>{}, onMediaDimensions=()=>{} }) {
   const videoRef = useRef(null);
   const wrapRef = useRef(null);
   const recordRef = useRef(null);
@@ -655,9 +663,18 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
 
   useEffect(() => {
     const video = videoRef.current;
-    if (video) video.muted = muted;
+    if (video) {
+      video.muted = muted;
+      if (audio) video.volume = Math.max(0,Math.min(1,Number(audio.volumeOriginal ?? 100)/100));
+    }
     if (recordRef.current) recordRef.current.autoplayAllowed = autoplayAllowed;
-  }, [muted,autoplayAllowed]);
+  }, [muted,autoplayAllowed,audio?.volumeOriginal]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!audio || !playing || !video) return;
+    return syncAudioWithVideo(video,audio,muted);
+  }, [url,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted,playing]);
 
   useEffect(() => {
     scheduleHide();
@@ -684,22 +701,55 @@ function HomeVideo({ url, poster, ratio, muted, onMutedChange, onOpenInReels=()=
           onTouchStart={()=>{setSeeking(true);revealControls();}} onTouchEnd={()=>{setSeeking(false);scheduleHide();}}
           onChange={e=>{const time=Number(e.target.value);setCurrentTime(time);if(videoRef.current)videoRef.current.currentTime=time;}}/>
         <span className="nd-home-video-time">{formatTime(duration)}</span>
-        <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();onMutedChange(!muted);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
+        <button type="button" className="nd-home-video-control" aria-label={muted?"Unmute video":"Mute video"} onClick={e=>{e.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);revealControls();}}><Icon name={muted?"volumeMute":"volume"} size={19}/></button>
         <button type="button" className="nd-home-video-control" aria-label="Toggle fullscreen" onClick={toggleFullscreen}><Icon name="fullscreen" size={19}/></button>
       </div>
     </div>
   </div>;
 }
 
-function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, onMediaDimensions=()=>{} }) {
+function AudioImagePlayer({ audio, muted=true, onMutedChange=()=>{}, candidateId="" }) {
+  const rootRef=useRef(null);
+  useEffect(()=>{
+    const node=rootRef.current;
+    if(!node||!audio)return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries)updateVisibleAudioCandidate(candidateId,audio,muted,entry.intersectionRatio);
+    },{root:node.closest(".nd-app-viewport")||null,threshold:[0,.2,.4,.6,.8,1]});
+    observer.observe(node);
+    return()=>{observer.disconnect();removeVisibleAudioCandidate(candidateId);};
+  },[candidateId,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,muted]);
+  return <div ref={rootRef} className="nd-audio-image-toggle">
+    <button type="button" aria-label={muted?"Unmute audio":"Mute audio"} onClick={event=>{event.stopPropagation();const next=!muted;setSharedAudioMuted(next);onMutedChange(next);}}>
+      <Icon name={muted?"volumeMute":"volume"} size={18}/>
+    </button>
+  </div>;
+}
+
+function StoryVideoAudioBridge({ videoRef, audio, muted=true, active=true }) {
+  useEffect(()=>{
+    const video=videoRef?.current;
+    if(!active||!audio||!video)return;
+    video.volume=Math.max(0,Math.min(1,Number(audio.volumeOriginal??100)/100));
+    return syncAudioWithVideo(video,audio,muted);
+  },[videoRef,audio?.id,audio?.startSec,audio?.clipSec,audio?.volumeAdded,audio?.volumeOriginal,muted,active]);
+  return null;
+}
+
+function Media({ post, mediaItems = [], videoMuted = true, onVideoMute = () => {}, onOpenReels=()=>{}, onMediaDimensions=()=>{} }) {
   const slides=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:[];
   const [activeIndex,setActiveIndex]=useState(0);
   useEffect(()=>{setActiveIndex(0);},[post.id,slides.length]);
   const slide=slides[activeIndex]||null;
-  const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl||"";
-  const isVideo=String(slide?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
-  const width=Number(slide?.width||slide?.mediaWidth||post.mediaWidth||post.width||0);
-  const height=Number(slide?.height||slide?.mediaHeight||post.mediaHeight||post.height||0);
+  const slideRef=String(slide?.mediaId||slide?.id||"");
+  const storedMedia=slideRef?mediaItems.find(item=>String(item.id)===slideRef||String(item.mediaId)===slideRef):null;
+  const audioRef=String(post.audio?.mediaRef||post.audio?.id||"");
+  const storedAudio=audioRef?mediaItems.find(item=>String(item.id)===audioRef||String(item.mediaId)===audioRef):null;
+  const audio=storedAudio?.audioTakedown?{...post.audio,audioTakedown:true,takedown:true}:post.audio;
+  const url=slide?.url||slide?.mediaUrl||slide?.imageUrl||storedMedia?.url||post.mediaUrl||post.videoUrl||post.imageUrl||"";
+  const isVideo=String(slide?.type||storedMedia?.type||post.mediaType||"").startsWith("video")||!!slide?.videoUrl||(!slide&&!!post.videoUrl);
+  const width=Number(slide?.width||slide?.mediaWidth||storedMedia?.width||post.mediaWidth||post.width||0);
+  const height=Number(slide?.height||slide?.mediaHeight||storedMedia?.height||post.mediaHeight||post.height||0);
   const ratio=width>0&&height>0?width+" / "+height:undefined;
   const numericRatio=width>0&&height>0?width/height:0;
   const frameRatio=numericRatio?Math.min(2,Math.max(9/16,numericRatio)):0;
@@ -707,7 +757,7 @@ function Media({ post, videoMuted = true, onVideoMute = () => {}, onOpenReels=()
   const style=ratio?{"--nd-media-aspect":ratio}:isVideo?{"--nd-media-aspect":"4 / 5"}:undefined;
   if(url){
     const uploaded=<div className={"nd-media nd-media-uploaded"+(isVideo?" is-video":"")+(isCover?" is-media-cover":"")} style={style}>
-      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>}
+      {isVideo?<HomeVideo url={url} poster={slide?.thumb||slide?.poster||storedMedia?.thumb||post.mediaThumb||post.imageUrl||undefined} ratio={ratio||"4 / 5"} muted={videoMuted} onMutedChange={onVideoMute} audio={audio||null} onOpenInReels={time=>onOpenReels(post,time)} onMediaDimensions={(w,h)=>onMediaDimensions(w,h,activeIndex)}/>:<><img src={url} alt={post.title||post.headline||"Post media"} width={width||undefined} height={height||undefined} loading="lazy" onLoad={event=>onMediaDimensions(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight,activeIndex)}/>{audio?<AudioImagePlayer audio={audio} muted={videoMuted} onMutedChange={onVideoMute} candidateId={"post-"+String(post.id)+"-"+activeIndex}/>:null}</>}
     </div>;
     return slides.length>1?<div className="nd-post-media-carousel" aria-label={"Post media, "+slides.length+" items"}>
       {uploaded}
@@ -758,7 +808,7 @@ function stripPostOverlayCopy(value,title,price,unit){
   const segments=text.split(/\r?\n+|(?<=\s)[|•·—–](?=\s)/g).map(segment=>segment.trim()).filter(Boolean);
   return segments.filter(segment=>!candidates.includes(normalise(segment))).join(" · ").trim();
 }
-function PostCard({ post, liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
+function PostCard({ post, mediaItems = [], liked, saved = false, following = {}, onLike, onToggleSaved = () => {}, onComments, onShare, onMenu, onAction, onAsk, onVote, onOpenReels, videoMuted, onVideoMute, viewerId="viewer", isOwnPost:checkOwnPost, onMediaDimensions=()=>{} }) {
   const firstMedia=Array.isArray(post.mediaItems)?post.mediaItems[0]:Array.isArray(post.media)?post.media[0]:null;
   const hasMediaSurface=!!(firstMedia?.url||firstMedia?.mediaUrl||firstMedia?.imageUrl||post.mediaUrl||post.videoUrl||post.imageUrl);
   const hasPrice=post.price!==undefined&&post.price!==null&&Number(post.price)>0;
@@ -843,7 +893,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
   const showTopScrim=showHeader||hasPrice;
   return <article className="nd-post-card" data-post-id={post.id}>
     <div className={"nd-post-media-stage"+(hasMediaSurface?" has-media":" is-text-only")} style={{"--post-media-ratio":String(mediaRatio),aspectRatio:String(mediaRatio)}}>
-      <Media post={post} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
+      <Media post={post} mediaItems={mediaItems} videoMuted={videoMuted} onVideoMute={onVideoMute} onOpenReels={onOpenReels} onMediaDimensions={(width,height,index)=>onMediaDimensions(post,width,height,index)}/>
       {showTopScrim?<div className="nd-post-scrim-top" aria-hidden="true"/>:null}
       {mediaHasOverlay?<div className="nd-post-scrim-bottom" aria-hidden="true"/>:null}
       {showHeader?<header className="nd-post-head nd-post-head-overlay">
@@ -873,6 +923,7 @@ function PostCard({ post, liked, saved = false, following = {}, onLike, onToggle
         {hasPrice?<ActionIcon type="chat" label={"Chat with "+post.account} onClick={()=>onAsk?.(post)}/>:null}
       </div>
     </div>
+    {post.audio?<a className="nd-post-audio-label" href={"#/audio/"+encodeURIComponent(post.audio.id||post.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/><span>{post.audio.title||"Original audio"} · {post.audio.artist||"Original audio"}</span></a>:null}
     {caption?<p className={"nd-post-caption prose"+(captionExpanded?" is-expanded":"")}><strong>{hasPrice?<a href={"#/u/"+encodeURIComponent(post.handle||post.accountId||post.account||"")}>{post.account}</a>:post.account}</strong> <CaptionText value={caption}/></p>:null}
     {caption.length>120?<button type="button" className="nd-post-caption-more" aria-expanded={captionExpanded} onClick={()=>setCaptionExpanded(value=>!value)}>{captionExpanded?"less":"more"}</button>:null}
     {links.length?<div className="nd-post-link-actions" aria-label="Post links">{links.map((link,index)=>{
@@ -994,6 +1045,13 @@ function DevTypographyPage() {
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "demo-account");
+  const [remoteFlags, setRemoteFlags] = useState(DEFAULT_FLAGS);
+  const FLAGS = { ...DEFAULT_FLAGS, ...remoteFlags };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health", { headers: { accept: "application/json" } }).then(response => response.ok ? response.json() : null).then(payload => { if (active && payload?.flags) setRemoteFlags({ ...DEFAULT_FLAGS, ...payload.flags }); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
   const [threadsLoaded,setThreadsLoaded]=useState(false);
   useEffect(()=>{const update=()=>setChatStoryVisible(window.matchMedia("(max-width: 699px)").matches);update();window.addEventListener("resize",update);return()=>window.removeEventListener("resize",update);},[]);
@@ -1032,11 +1090,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[appearance,appearanceReady]);
   const [overlayRoot,setOverlayRoot]=useState(null),[businessOverlayOpen,setBusinessOverlayOpen]=useState(false),[businessOverlayClose,setBusinessOverlayClose]=useState(()=>()=>{});
   const [homeVideoMuted,setHomeVideoMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}});
+  const [audioReuseAllowed,setAudioReuseAllowed]=useState(()=>{try{return window.localStorage.getItem("nodemia.audioReuseAllowed")!=="false";}catch(e){return true;}});
+  const [audioReuseLoaded,setAudioReuseLoaded]=useState(false);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(homeVideoMuted));}catch(e){}},[homeVideoMuted]);
 
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState(()=>Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true]))),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
   const followingRef=useRef(following);
-  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[followAnnouncement,setFollowAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.story.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[followAnnouncement,setFollowAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [storyPalette,setStoryPalette]=useState({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [storyPaletteLayers,setStoryPaletteLayers]=useState({a:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"},b:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"}});
@@ -1193,24 +1253,164 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       overlay.style.removeProperty("--story-visual-offset");
     };
   },[!!story]);
-  useEffect(()=>{try{window.localStorage.setItem("nodemia.story.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
+  useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
   const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
+  const [incomingCall,setIncomingCall]=useState(null),[activeCall,setActiveCall]=useState(null),[localCallStream,setLocalCallStream]=useState(null),[remoteCallStream,setRemoteCallStream]=useState(null),[callBusy,setCallBusy]=useState(false),[callError,setCallError]=useState(""),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(true),[callSpeakerEnabled,setCallSpeakerEnabled]=useState(true),[callElapsed,setCallElapsed]=useState(0);
   const [chatSearchOpen,setChatSearchOpen]=useState(false);
   const attachmentThreadRef=useRef("");
   const chatAttachmentsRef=useRef([]);
+  const callPeerRef=useRef(null),callSessionRef=useRef(null),callRoleRef=useRef(""),callLocalStreamRef=useRef(null),callSeenSignalsRef=useRef(new Set()),callQueuedCandidatesRef=useRef([]);
+  const callRemoteVideoRef=useRef(null),callRemoteAudioRef=useRef(null),callLocalVideoRef=useRef(null);
   useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
+  useEffect(()=>{
+    if(!FLAGS.calls||!user?.id||!supabase?.channel)return;
+    let active=true;
+    const refreshInbox=async()=>{
+      try{
+        const {data,error}=await supabase.auth.getSession();
+        const token=data?.session?.access_token;
+        if(error||!token)return;
+        const response=await fetch("/api/calls",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!active||!response.ok)return;
+        const incoming=(payload.calls||[]).find(item=>item.callee_id===user.id&&item.status==="ringing");
+        setIncomingCall(incoming||null);
+      }catch(error){}
+    };
+    void refreshInbox();
+    const inbox=supabase.channel("nodemia-call-inbox:"+user.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_sessions",filter:"callee_id=eq."+user.id},()=>{void refreshInbox();})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"callee_id=eq."+user.id},()=>{void refreshInbox();})
+      .subscribe();
+    const timer=window.setInterval(()=>{void refreshInbox();},7000);
+    return()=>{active=false;window.clearInterval(timer);try{supabase.removeChannel(inbox);}catch(error){}};
+  },[FLAGS.calls,user?.id,supabase]);
+  useEffect(()=>{
+    if(!FLAGS.calls||!activeCall?.id||!supabase?.channel)return;
+    let alive=true;
+    const channel=supabase.channel("nodemia-call:"+activeCall.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_signals",filter:"call_id=eq."+activeCall.id},event=>{if(alive)void processCallSignal(event.new);})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"id=eq."+activeCall.id},event=>{
+        if(!alive||event.new?.id!==activeCall.id)return;
+        if(ACTIVE_CALL_STATUSES.includes(event.new.status))setActiveCall(current=>current?.id===event.new.id?{...current,...event.new}:current);
+        else void finishCallUi();
+      }).subscribe();
+    const timer=window.setInterval(async()=>{
+      try{
+        const result=await callRequest("/api/calls/"+encodeURIComponent(activeCall.id));
+        if(!alive)return;
+        if(ACTIVE_CALL_STATUSES.includes(result.call?.status))setActiveCall(current=>current?.id===activeCall.id?{...current,...result.call}:current);
+        else await finishCallUi();
+      }catch(error){}
+    },8000);
+    return()=>{alive=false;window.clearInterval(timer);try{supabase.removeChannel(channel);}catch(error){}};
+  },[FLAGS.calls,activeCall?.id,supabase]);
+  useEffect(()=>{
+    if(!activeCall?.accepted_at){setCallElapsed(0);return;}
+    const tick=()=>setCallElapsed(Math.max(0,Math.floor((Date.now()-Date.parse(activeCall.accepted_at))/1000)));
+    tick();const timer=window.setInterval(tick,1000);return()=>window.clearInterval(timer);
+  },[activeCall?.accepted_at]);
+  useEffect(()=>{
+    if(callRemoteVideoRef.current&&remoteCallStream)callRemoteVideoRef.current.srcObject=remoteCallStream;
+    if(callRemoteAudioRef.current&&remoteCallStream)callRemoteAudioRef.current.srcObject=remoteCallStream;
+    if(callLocalVideoRef.current&&localCallStream)callLocalVideoRef.current.srcObject=localCallStream;
+  },[remoteCallStream,localCallStream]);
   const [cart,setCart]=useState(()=>getCartItems(storageAccountId)),[orders,setOrders]=useState(()=>getOrders(storageAccountId)),[bookings,setBookings]=useState(()=>getBookings(storageAccountId)),[followerHandles,setFollowerHandles]=useState(()=>getFollowerHandles(storageAccountId)),[bookingCheckIn,setBookingCheckIn]=useState(""),[bookingCheckOut,setBookingCheckOut]=useState(""),[bookingGuests,setBookingGuests]=useState("2"),[notificationTab,setNotificationTab]=useState("All"),[notificationRows,setNotificationRows]=useState(()=>getNotificationItems(storageAccountId)),[unread,setUnread]=useState(NOTIFICATIONS.filter(n=>n.unread).map(n=>n.id)),[customRequest,setCustomRequest]=useState(false),[customSize,setCustomSize]=useState("M"),[customQuantity,setCustomQuantity]=useState("1"),[customGraphic,setCustomGraphic]=useState("Nodemia");
+  const [createDraft,setCreateDraft]=useState(()=>createEmptyDraft());
+  const [createDraftReady,setCreateDraftReady]=useState(false);
+  const [createAiSuggestion,setCreateAiSuggestion]=useState(null),[createAiSuggestionDismissed,setCreateAiSuggestionDismissed]=useState(false);
+  const createPublishLockRef=useRef(false);
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
+  useEffect(()=>{
+    const isCreateDetails=route.startsWith("/create")||
+      (DESKTOP_MODE&&(sheet?.kind==="create"||sheet?.kind==="create-details")&&createDraft.step==="details");
+    const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
+    const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
+    const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
+    if(!FLAGS.aiAgent||!isCreateDetails||!hasContext){
+      setCreateAiSuggestion(null);
+      setCreateAiSuggestionDismissed(false);
+      return;
+    }
+    const controller=new AbortController();
+    setCreateAiSuggestion(null);
+    const timer=window.setTimeout(async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token||controller.signal.aborted)return;
+        const response=await fetch("/api/ai/classify-post",{
+          method:"POST",
+          signal:controller.signal,
+          headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},
+          body:JSON.stringify({
+            caption:createCaption,
+            hashtags,
+            audioTitle:createSong.title||"",
+            imageAlt
+          })
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok||controller.signal.aborted)return;
+        if(payload.suggestion?.confidence>=0.7){
+          setCreateAiSuggestion(payload.suggestion);
+          setCreateAiSuggestionDismissed(false);
+        }
+      }catch(error){}
+    },700);
+    return()=>{window.clearTimeout(timer);controller.abort();};
+  },[FLAGS.aiAgent,route,sheet?.kind,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase,DESKTOP_MODE]);
+
+  async function uploadAudioFromCreate(file,options={}){
+    const uploaded=await uploadAudioFile(file,user?.id||storageAccountId,options);
+    setMediaItems(rows=>[uploaded,...rows.filter(item=>item.id!==uploaded.id)]);
+    return uploaded;
+  }
+  async function reportAudioAsset(mediaId){
+    const id=String(mediaId||"");if(!id)throw new Error("The audio media reference is missing.");
+    if(!supabase?.rpc)throw new Error("Audio reporting requires an authenticated connection.");
+    const {error}=await supabase.rpc("report_audio_asset",{p_media_id:id,p_reason:"Potential copyright or reuse-rights concern"});
+    if(error)throw error;
+    stopSharedAudio();
+    try{const reported=JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]");if(!reported.includes(id))window.localStorage.setItem("nodemia.audio.takedown",JSON.stringify([...reported,id]));}catch(error){}
+    setMediaItems(rows=>rows.map(item=>String(item.id)===id||String(item.mediaId)===id?{...item,audioTakedown:true}:item));
+    setPostsAdded(rows=>rows.map(post=>post.audio&&String(post.audio.id||post.audio.mediaRef)===id?{...post,audio:{...post.audio,audioTakedown:true,takedown:true}}:post));
+    setUserStories(rows=>rows.map(item=>item.audio&&String(item.audio.id||item.audio.mediaRef)===id?{...item,audio:{...item.audio,audioTakedown:true,takedown:true}}:item));
+  }
 
   useEffect(()=>{saveSharedPosts(storageAccountId,postsAdded);},[postsAdded,storageAccountId]);
   useEffect(()=>{writeSocialBucket(storageAccountId,"media-dimensions",mediaDimensions);},[mediaDimensions,storageAccountId]);
   useEffect(()=>{saveSavedPostIds(storageAccountId,Object.keys(saved).filter(id=>saved[id]));},[saved,storageAccountId]);
   useEffect(()=>{savePostDrafts(storageAccountId,postDrafts);},[postDrafts,storageAccountId]);
+  useEffect(()=>{
+    let active=true;
+    setCreateDraftReady(false);
+    loadCreateDraft(storageAccountId).then(saved=>{
+      if(!active)return;
+      if(saved&&Array.isArray(saved.items)){
+        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false});
+        setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
+        setCreateType(saved.details?.kind||"ordinary");
+        setCreateCaption(saved.details?.caption||"");
+        setCreateTitle(saved.details?.title||"");
+        setCreateLocation(saved.details?.location||"Kigali, Rwanda");
+        setCreatePrice(saved.details?.price||"75000");
+      }else setCreateDraft(createEmptyDraft());
+      setCreateDraftReady(true);
+    }).catch(error=>{console.warn("Could not restore create draft:",error);if(active)setCreateDraftReady(true);});
+    return()=>{active=false;};
+  },[storageAccountId]);
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const timer=window.setTimeout(()=>saveCreateDraft(storageAccountId,createDraft).catch(error=>console.warn("Create draft autosave failed:",error)),500);
+    return()=>window.clearTimeout(timer);
+  },[createDraft,createDraftReady,storageAccountId]);
+
   useEffect(()=>{saveScheduledPosts(storageAccountId,scheduledPosts);},[scheduledPosts,storageAccountId]);
   useEffect(()=>{saveHiddenPostIds(storageAccountId,hiddenPostIds);},[hiddenPostIds,storageAccountId]);
   useEffect(()=>{saveMutedTopics(storageAccountId,mutedTopics);},[mutedTopics,storageAccountId]);
@@ -1235,7 +1435,21 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[]);
 
   const [moodMediaIds,setMoodMediaIds]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.moodMediaIds")||"[]"):[];}catch(e){return [];}});
-  const [accountType,setAccountType]=useState("Individual"),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
+  const [accountType,setAccountType]=useState(()=>{try{return localStorage.getItem("nodemia.accountType")==="Business"?"Business":"Individual";}catch(e){return "Individual";}}),[handle,setHandle]=useState(user?.user_metadata?.username||user?.email?.split("@")[0]||DEMO_USER.handle),[profileName,setProfileName]=useState(()=>{try{return localStorage.getItem("nodemia.profileName")||user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}catch(e){return user?.user_metadata?.full_name||user?.user_metadata?.name||DEMO_USER.name;}}),[profileBio,setProfileBio]=useState(()=>{try{return localStorage.getItem("nodemia.profileBio")||user?.user_metadata?.bio||DEMO_USER.bio;}catch(e){return user?.user_metadata?.bio||DEMO_USER.bio;}}),[interestList,setInterestList]=useState(["Football","Music"]),[showCommunityBadge,setShowCommunityBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showCommunityBadge");return saved===null?user?.user_metadata?.show_community_badge!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_community_badge!==false;}}),[aiProfileBadge,setAiProfileBadge]=useState(()=>{try{const saved=localStorage.getItem("nodemia.aiProfileBadge");return saved===null?!!user?.user_metadata?.ai_generated_profile_badge:saved==="true";}catch(e){return !!user?.user_metadata?.ai_generated_profile_badge;}}),[showAccountSuggestions,setShowAccountSuggestions]=useState(()=>{try{const saved=localStorage.getItem("nodemia.showAccountSuggestions");return saved===null?user?.user_metadata?.show_account_suggestions!==false:saved!=="false";}catch(e){return user?.user_metadata?.show_account_suggestions!==false;}}),[profileGender,setProfileGender]=useState(()=>{try{return localStorage.getItem("nodemia.profileGender")||user?.user_metadata?.gender||"Prefer not to say";}catch(e){return user?.user_metadata?.gender||"Prefer not to say";}});
+  useEffect(()=>{
+    if(!user?.id)return;
+    const metadata=user.user_metadata||{};
+    let storedName="",storedHandle="";
+    try{
+      storedName=window.localStorage.getItem("nodemia.profileName")||"";
+      storedHandle=window.localStorage.getItem("nodemia.handle")||"";
+    }catch(error){}
+    const nextName=storedName||metadata.full_name||metadata.name||"";
+    const nextHandle=storedHandle||metadata.username||user.email?.split("@")[0]||"";
+    if(nextName)setProfileName(nextName);
+    if(nextHandle)setHandle(nextHandle);
+  },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username]);
+  useEffect(()=>{try{localStorage.setItem("nodemia.accountType",accountType);}catch(e){}},[accountType]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
   const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
   const [profilePhoto,setProfilePhoto]=useState(()=>{try{return localStorage.getItem("nodemia.profilePhoto")||user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}catch(e){return user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}}),[profileShadowIntensity,setProfileShadowIntensity]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowIntensity");return Math.max(0,Math.min(100,saved===null?Number(user?.user_metadata?.profile_shadow_intensity??45):Number(saved)||0));}catch(e){return Math.max(0,Math.min(100,Number(user?.user_metadata?.profile_shadow_intensity??45)));}}),[profileShadowBlur,setProfileShadowBlur]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowBlur");return Math.max(8,Math.min(60,saved===null?Number(user?.user_metadata?.profile_shadow_blur??26):Number(saved)||8));}catch(e){return Math.max(8,Math.min(60,Number(user?.user_metadata?.profile_shadow_blur??26)));}}),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
@@ -1246,9 +1460,135 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const exploreSentinelRef=useRef(null);
   const threadMessagesRef=useRef(null),storyTapRef=useRef({last:0,timer:null}),storyBurstTimerRef=useRef(null),storyMenuButtonRef=useRef(null),storyMenuRef=useRef(null),storyVideoRef=useRef(null),storyTimerRef=useRef({storyId:null,remaining:5000,startedAt:0,handle:null}),storyGestureRef=useRef(null),storyHoldTimerRef=useRef(null),storyGenerationRef=useRef(0),storyAdvancedRef=useRef(-1),storySwipeTimerRef=useRef(null),storyHistoryRef=useRef(false),storyPaletteSourceRef=useRef(new Map()),storyPaletteActiveRef=useRef("a"),storyPaletteRef=useRef({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [productItems,setProductItems]=useState(PRODUCTS),[productForm,setProductForm]=useState({title:"",description:"",price:"",stock:"1"}),[agentOn,setAgentOn]=useState(true),[agentTone,setAgentTone]=useState("Helpful");
+  const [siteState,setSiteState]=useState(null),[siteSlug,setSiteSlug]=useState(()=>String(handle||"creator").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30)),[siteSections,setSiteSections]=useState(["profile","about","posts","catalogue","contact"]),[siteIndexable,setSiteIndexable]=useState(false),[siteDomainInput,setSiteDomainInput]=useState(""),[siteRollbackId,setSiteRollbackId]=useState(""),[siteSelectedPostIds,setSiteSelectedPostIds]=useState(()=>postsAdded.map(post=>String(post.id)).filter(Boolean)),[siteSelectedProductIds,setSiteSelectedProductIds]=useState([]),[siteSaving,setSiteSaving]=useState(false),[siteError,setSiteError]=useState(""),[siteNotice,setSiteNotice]=useState("");
+  const sitePublishKeyRef=useRef("");
+  useEffect(()=>{
+    if(!FLAGS.publishSite||!String(route||"").startsWith("/publish"))return;
+    let active=true;
+    (async()=>{
+      try{
+        const {data,error}=await supabase?.auth?.getSession?.()||{};
+        const token=data?.session?.access_token;
+        if(error||!token)throw new Error("Sign in again to manage your website.");
+        const response=await fetch("/api/sites/state",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||"Could not load website settings.");
+        if(!active)return;
+        setSiteState(payload);
+        if(payload.site?.draftSlug)setSiteSlug(payload.site.draftSlug);
+        if(payload.draftDesign?.sections)setSiteSections(payload.draftDesign.sections);
+        if(typeof payload.draftDesign?.seo?.indexable==="boolean")setSiteIndexable(payload.draftDesign.seo.indexable);
+      }catch(error){if(active)setSiteError(error.message||"Could not load website settings.");}
+    })();
+    return()=>{active=false;};
+  },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]),[assistantHistoryBusy,setAssistantHistoryBusy]=useState(false);
+  useEffect(()=>{
+    if(!FLAGS.aiAgent||!user?.id||!supabase?.auth?.getSession){
+      setAssistantConversations([]);
+      setAssistantMessages([]);
+      setAssistantConversationId("");
+      setAssistantHistoryBusy(false);
+      return;
+    }
+    let active=true;
+    setAssistantHistoryBusy(true);
+    (async()=>{
+      const {data,error}=await supabase.auth.getSession();
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to load saved AI chats.");
+      const response=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Saved AI chats could not be loaded.");
+      if(!active)return;
+      const conversations=Array.isArray(payload.conversations)?payload.conversations:[];
+      setAssistantConversations(conversations);
+      let savedId="";
+      try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
+      if(!savedId||!conversations.some(item=>item.id===savedId))return;
+      const historyResponse=await fetch("/api/ai?conversationId="+encodeURIComponent(savedId),{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      });
+      const historyPayload=await historyResponse.json().catch(()=>({}));
+      if(!historyResponse.ok)throw new Error(historyPayload.error||"The saved conversation could not be restored.");
+      if(!active)return;
+      setAssistantConversationId(savedId);
+      setAssistantMessages((Array.isArray(historyPayload.messages)?historyPayload.messages:[]).map(item=>({
+        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+      })));
+    })().catch(error=>{
+      if(active)notify(error?.message||"Saved AI chats could not be loaded.");
+    }).finally(()=>{
+      if(active)setAssistantHistoryBusy(false);
+    });
+    return()=>{active=false;};
+  },[FLAGS.aiAgent,user?.id,supabase]);
+
+  useEffect(()=>{
+    let active=true;setAudioReuseLoaded(false);
+    try{setAudioReuseAllowed(window.localStorage.getItem("nodemia.audioReuseAllowed")!=="false");}catch(error){}
+    if(!user?.id||!supabase?.from){setAudioReuseLoaded(true);return()=>{active=false;};}
+    supabase.from("profiles").select("audio_reuse_allowed").eq("id",user.id).maybeSingle()
+      .then(({data,error})=>{if(!active)return;if(!error&&typeof data?.audio_reuse_allowed==="boolean")setAudioReuseAllowed(data.audio_reuse_allowed);setAudioReuseLoaded(true);})
+      .catch(()=>{if(active)setAudioReuseLoaded(true);});
+    return()=>{active=false;};
+  },[user?.id,supabase]);
+  useEffect(()=>{
+    if(!audioReuseLoaded)return;
+    try{window.localStorage.setItem("nodemia.audioReuseAllowed",String(audioReuseAllowed));}catch(error){}
+    if(user?.id&&supabase?.from)supabase.from("profiles").update({audio_reuse_allowed:audioReuseAllowed}).eq("id",user.id)
+      .then(({error})=>{if(error)console.warn("Could not save audio reuse preference:",error);});
+  },[audioReuseAllowed,audioReuseLoaded,user?.id,supabase]);
+  const audioOriginalSources=useMemo(()=>{
+    const tracks=[];let reported=new Set();
+    try{reported=new Set(JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]").map(String));}catch(error){}
+    // A creator can always reuse audio from their own videos. This preference
+    // controls whether other people may reuse those videos.
+    for(const item of mediaItems){
+      if(item.kind!=="video"||item.audioTakedown||!item.url)continue;
+      const id=String(item.mediaId||item.id||"");if(!id||reported.has(id))continue;
+      tracks.push({id,mediaRef:id,url:item.url,title:item.audioTitle||"Original audio",artist:profileName||"Original audio",
+        durationSec:Number(item.durationSec||item.duration)||0,source:"original",license:"user-owned",coverKey:"waveform:original"});
+    }
+    for(const post of [...POSTS,...postsAdded]){
+      const audience=String(post.audience||post.postOptions?.audience||"Everyone").toLowerCase();
+      if(audience!=="everyone"||post.postOptions?.allowAudioReuse===false||post.audioReuseAllowed===false)continue;
+      const items=Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:[];
+      const video=items.find(item=>String(item.type||"").startsWith("video/"))||(String(post.mediaType||"").startsWith("video/")?post:null);
+      if(!video)continue;
+      const id=String(video.mediaId||video.id||post.mediaId||"");if(!id||reported.has(id))continue;
+      const media=mediaItems.find(item=>String(item.id)===id||String(item.mediaId)===id);
+      if(media?.audioTakedown)continue;
+      const url=media?.url||video.url||video.mediaUrl||post.videoUrl||"";if(!url)continue;
+      const owner=String(post.accountId||post.ownerId||"");if(owner&&owner===String(user?.id||storageAccountId))continue;
+      tracks.push({id,mediaRef:id,url,title:post.audio?.title||"Original audio",artist:post.account||post.handle||"Original audio",
+        durationSec:Number(video.durationSec||video.duration||post.mediaDuration)||0,source:"original",license:"reuse",coverKey:"waveform:original"});
+    }
+    return tracks.filter((track,index,rows)=>rows.findIndex(item=>item.id===track.id)===index);
+  },[mediaItems,postsAdded,profileName,storageAccountId,user?.id,audioReuseAllowed]);
+
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    setCreateDraft(current=>{
+      const known=new Map();
+      (current.items||[]).forEach(item=>{known.set(String(item.id),item);known.set(String(item.mediaRef||item.id),item);});
+      const items=selectedMedia.map(id=>{
+        const previous=known.get(String(id));if(previous)return previous;
+        const media=mediaItems.find(row=>String(row.id)===String(id));
+        return media?{id:media.id,mediaRef:media.mediaId||media.id,kind:media.kind||(String(media.type||"").startsWith("video/")?"video":"image"),width:Number(media.width)||0,height:Number(media.height)||0,durationSec:Number(media.duration||media.durationSec)||0,edit:{v:1,crop:{ratio:"original",x:0,y:0,w:1,h:1},rotate:0,flipX:false,filter:{id:"original",amount:100},adjust:{brightness:0,contrast:0,saturation:0,warmth:0,fade:0,vignette:0},texts:[],overlays:[],trim:null}}:null;
+      }).filter(Boolean);
+      const same=items.length===(current.items||[]).length&&items.every((item,index)=>String(item.mediaRef||item.id)===String(current.items[index]?.mediaRef||current.items[index]?.id));
+      if(same)return current;
+      return {...current,items,updatedAt:Date.now()};
+    });
+  },[selectedMedia,mediaItems,createType,createDraftReady]);
   const holdTimer=useRef(null),holdStart=useRef(0),holdTriggeredRef=useRef(false),selectedUploadKeysRef=useRef(new Set());
+  useEffect(()=>{
+    if(!createDraftReady)return;
+    const details={kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel,allowReplies:createOptions.commentsOn!==false};
+    setCreateDraft(current=>JSON.stringify(current.details||{})===JSON.stringify(details)?current:{...current,details,updatedAt:Date.now()});
+  },[createDraftReady,createType,createCaption,createTitle,createLocation,createPrice,createStock,createAudience,createAiLabel,createOptions]);
   useEffect(()=>{
     if(typeof window==="undefined")return;
     const audit=()=>auditMediaStorage();
@@ -1260,6 +1600,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const [assistantMinimized,setAssistantMinimized]=useState(false);
   const assistantReturnRoute=useRef("/home");
+  const assistantRequestRef=useRef(false);
 
   const overlayStateRef=useRef(null);
   const sheetFocusRef=useRef(null);
@@ -1546,13 +1887,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(video){if(video.paused)video.play().catch(()=>{});else video.pause();}
   }
   function toggleStoryMute(){
-    setStoryMuted(value=>!value);
-    if(storyVideoRef.current)storyVideoRef.current.muted=!storyMuted;
+    const next=!storyMuted;setSharedAudioMuted(next);setStoryMuted(next);setHomeVideoMuted(next);
+    if(storyVideoRef.current)storyVideoRef.current.muted=next;
   }
   function startStoryPicker(origin="home"){
     setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(true);setStoryAddOrigin(origin);
-    setCreateType("story");setSelectedMedia([]);setMultiSelect(false);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
-    go("/create/media");
+    setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setMultiSelect(true);setCreateCaption("");setCreateTitle("");setAddStoryToMood(false);
+    setCreateDraft(createEmptyDraft("story",DESKTOP_MODE));
+    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else go("/create/media");
   }
   function closeStoryMenu(restoreFocus=true){
     setStoryMenuOpen(false);
@@ -1631,12 +1973,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const nextHash="#"+target;
     if(window.location.hash!==nextHash)window.location.hash=nextHash;
   }
+  function beginCreateFlow(format="post"){
+    const normalized=format==="ordinary"?"post":format;
+    setStoryAddMode(false);setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);selectedUploadKeysRef.current.clear();
+    setCreateType("ordinary");
+    setCreateDraft(createEmptyDraft(normalized,DESKTOP_MODE));
+    if(DESKTOP_MODE)setSheet({kind:"create",title:"Create"});else{setSheet(null);go("/create/media");}
+  }
+  function changeCreateFlowStep(nextStep){
+    setCreateDraft(current=>({...current,step:nextStep,updatedAt:Date.now()}));
+    if(!createDraft.dialogMode)go("/create/"+(nextStep==="select"?"media":nextStep));
+  }
+
     function openAssistant(){
       const current=normalizeRoutePath(route).split("?")[0];
       if(current==="/publish")return;
       setAssistantMenu(false);
       if(DESKTOP_MODE){if(current!=="/assistant")assistantReturnRoute.current=current;setAssistantMinimized(false);setSheet(null);go("/assistant");return;}
-      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)}/>});
+      openSheet("assistant",{title:"nodemia AI",footer:<AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(v=>!v)} busy={assistantBusy}/>});
     }
   function minimizeAssistant(){
     if(!DESKTOP_MODE)return;
@@ -1648,7 +2002,85 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(current!=="/assistant")assistantReturnRoute.current=current;
     setAssistantMinimized(false);setAssistantMenu(false);go("/assistant");
   }
-  function submitAssistant(text){setAssistantMessages(v=>[...v,{id:Date.now(),text}]);}
+  async function restoreAssistantConversation(conversationId){
+    if(!conversationId||assistantBusy)return;
+    try{
+      const {data,error}=await supabase?.auth?.getSession?.()||{};
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to open this conversation.");
+      const response=await fetch("/api/ai?conversationId="+encodeURIComponent(conversationId),{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"}
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"This conversation could not be opened.");
+      setAssistantConversationId(conversationId);
+      setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
+        id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
+      })));
+      try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
+      setAssistantMenu(false);
+      go("/assistant");
+    }catch(error){
+      notify(error?.message||"This conversation could not be opened.");
+    }
+  }
+
+  async function submitAssistant(text,retryMessageId=""){
+    const prompt=String(text||"").trim().slice(0,4000);
+    if(!prompt||assistantRequestRef.current)return;
+    const clientMessageId=retryMessageId||(window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,value=>{const random=Math.random()*16|0;return(value==="x"?random:(random&3|8)).toString(16);}));
+    const userMessage={id:clientMessageId,role:"user",text:prompt};
+    if(retryMessageId){
+      setAssistantMessages(current=>current.filter(item=>item.id!=="error-"+retryMessageId));
+    }else{
+      setAssistantMessages(current=>[...current,userMessage]);
+    }
+    if(!FLAGS.aiAgent){
+      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is disabled on this deployment. Enable the Nodemia AI feature and configure its server-side provider to connect it."}]);
+      return;
+    }
+    assistantRequestRef.current=true;
+    setAssistantBusy(true);
+    try{
+      const {data,error}=await supabase?.auth?.getSession?.()||{};
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again before using nodemia AI.");
+      const response=await fetch("/api/ai",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({
+          message:prompt,
+          conversationId:assistantConversationId||null,
+          clientMessageId
+        })
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Nodemia AI is temporarily unavailable. Try again.");
+      const reply=String(payload.reply||payload.assistantMessage?.content||"").trim();
+      if(!reply)throw new Error("Nodemia AI did not return a usable response. Try again.");
+      const conversationId=String(payload.conversationId||"");
+      if(conversationId){
+        setAssistantConversationId(conversationId);
+        try{window.localStorage.setItem("nodemia.ai.active."+user.id,conversationId);}catch(error){}
+      }
+      setAssistantMessages(current=>[
+        ...current.filter(item=>item.id!=="error-"+clientMessageId),
+        {id:payload.assistantMessage?.id||("assistant-"+Date.now()),role:"assistant",text:reply,proposal:payload.proposal||payload.assistantMessage?.proposal||null}
+      ]);
+      const listResponse=await fetch("/api/ai",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+      const listPayload=await listResponse.json().catch(()=>({}));
+      if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
+    }catch(error){
+      setAssistantMessages(current=>[
+        ...current.filter(item=>item.id!=="error-"+clientMessageId),
+        {id:"error-"+clientMessageId,role:"assistant",isError:true,text:error?.message||"Nodemia AI is temporarily unavailable. Try again.",retryPrompt:prompt,retryId:clientMessageId}
+      ]);
+    }finally{
+      assistantRequestRef.current=false;
+      setAssistantBusy(false);
+    }
+  }
+
   async function inspectVideoFile(file){
     const sourceUrl=URL.createObjectURL(file);
     try{
@@ -1783,6 +2215,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
         const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
         metadata.id=String(reservation.id||metadata.id);
+        await saveCreateDraftBlob(storageAccountId,metadata.id,file);
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         if(reservation.duplicate&&["ready","uploaded"].includes(reservation.status)){
           metadata.status=reservation.status;
@@ -1849,6 +2282,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function handleHomeMediaPicked(files){
+    setCreateDraft(createEmptyDraft("post",false));
     setStoryAddMode(false);
     setStoryDialog("");
     setCreateType("ordinary");
@@ -1951,8 +2385,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       };
     });
     const primaryMedia=mediaItems.find(row=>row.id===String(post.mediaId||post.mediaItemId||""))||resolvedItems?.[0]||null;
+    const audioId=String(post.audio?.mediaRef||post.audio?.id||"");
+    const audioMedia=audioId?mediaItems.find(row=>String(row.id)===audioId||String(row.mediaId)===audioId):null;
+    let audioReported=!!(audioMedia?.audioTakedown||post.audio?.takedown||post.audio?.audioTakedown);
+    try{audioReported=audioReported||JSON.parse(window.localStorage.getItem("nodemia.audio.takedown")||"[]").map(String).includes(audioId);}catch(error){}
     return {
       ...post,
+      ...(post.audio?{audio:{...post.audio,url:audioMedia?.url||post.audio.url,audioTakedown:audioReported,takedown:audioReported}}:{}),
       ...(primaryMedia?{
         mediaUrl:primaryMedia.url,
         mediaThumb:primaryMedia.thumb,
@@ -2091,6 +2530,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){
+    if(kind==="create"&&FLAGS.createFlow&&DESKTOP_MODE){beginCreateFlow("post");return;}
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
   }
@@ -2101,7 +2541,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const dirty=!!(selectedMedia.length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length);
     if(createActive&&dirty){
       const discard=()=>{
-        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");
+        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");setCreateDraft(createEmptyDraft());
+        clearCreateDraft(storageAccountId).catch(()=>{});
         setSheet(null);go("/home");
       };
       setSheet({kind:"ui-dialog",title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post?",alert:true,onClose:()=>setSheet(active),actions:[
@@ -2329,6 +2770,114 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(post.audience==="Close friends"&&!isOwnPost(post)&&!(post.closeFriends||[]).includes(username))return false;
     return true;
   }
+  const ACTIVE_CALL_STATUSES=["ringing","accepted"];
+  async function callRequest(path,method="GET",body=null){
+    const {data,error}=await supabase?.auth?.getSession?.()||{};
+    const token=data?.session?.access_token;
+    if(error||!token)throw new Error("Sign in again before making a call.");
+    const response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(payload.error||"Call request failed.");
+    return payload;
+  }
+  async function finishCallUi(){
+    const peer=callPeerRef.current;callPeerRef.current=null;
+    try{peer?.close();}catch(error){}
+    const stream=callLocalStreamRef.current;callLocalStreamRef.current=null;
+    try{stream?.getTracks?.().forEach(track=>track.stop());}catch(error){}
+    callSessionRef.current=null;callRoleRef.current="";callSeenSignalsRef.current.clear();callQueuedCandidatesRef.current=[];
+    setLocalCallStream(null);setRemoteCallStream(null);setActiveCall(null);
+    setCallMuted(false);setCallCameraEnabled(true);setCallSpeakerEnabled(true);setCallBusy(false);
+  }
+  async function postCallSignal(kind,payload){
+    const call=callSessionRef.current;if(!call?.id)return;
+    await callRequest("/api/calls/"+encodeURIComponent(call.id)+"/signals","POST",{kind,payload});
+  }
+  async function flushCallCandidates(){
+    const peer=callPeerRef.current;if(!peer?.remoteDescription)return;
+    const queued=callQueuedCandidatesRef.current.splice(0);
+    for(const signal of queued){try{if(signal.payload?.candidate)await peer.addIceCandidate(new RTCIceCandidate(signal.payload));}catch(error){}}
+  }
+  async function processCallSignal(signal){
+    if(!signal?.id||signal.sender_id===user?.id||callSeenSignalsRef.current.has(signal.id))return;
+    const peer=callPeerRef.current;
+    if(!peer){callQueuedCandidatesRef.current.push(signal);return;}
+    callSeenSignalsRef.current.add(signal.id);
+    try{
+      if(signal.signal_kind==="offer"&&callRoleRef.current==="callee"&&!peer.remoteDescription){
+        await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));
+        await flushCallCandidates();
+        const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
+        await postCallSignal("answer",peer.localDescription.toJSON());
+      }else if(signal.signal_kind==="answer"&&callRoleRef.current==="caller"&&peer.signalingState==="have-local-offer"){
+        await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));await flushCallCandidates();
+      }else if(signal.signal_kind==="ice-candidate"){
+        if(!peer.remoteDescription)callQueuedCandidatesRef.current.push(signal);
+        else if(signal.payload?.candidate)await peer.addIceCandidate(new RTCIceCandidate(signal.payload));
+      }
+    }catch(error){setCallError(error?.message||"The call connection could not be established.");}
+  }
+  async function prepareCallPeer(call,servers){
+    if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined")throw new Error("Calling is not supported by this browser.");
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:call.call_type==="video"?{facingMode:"user"}:false});
+    callLocalStreamRef.current=stream;setLocalCallStream(stream);
+    const peer=new RTCPeerConnection({iceServers:Array.isArray(servers)?servers:[]});callPeerRef.current=peer;
+    stream.getTracks().forEach(track=>peer.addTrack(track,stream));
+    peer.ontrack=event=>setRemoteCallStream(event.streams?.[0]||new MediaStream([event.track]));
+    peer.onicecandidate=event=>{if(event.candidate)postCallSignal("ice-candidate",event.candidate.toJSON()).catch(error=>setCallError(error.message||"Network signaling failed."));};
+    peer.onconnectionstatechange=()=>{if(peer.connectionState==="failed")setCallError("The connection failed. Check network permissions and try again.");};
+    const queued=callQueuedCandidatesRef.current.splice(0);
+    for(const signal of queued){callSeenSignalsRef.current.delete(signal.id);await processCallSignal(signal);}
+    return peer;
+  }
+  async function startNodemiaCall(recipientId,callType){
+    if(!FLAGS.calls||callBusy||activeCall)return;
+    setCallBusy(true);setCallError("");
+    try{
+      const created=await callRequest("/api/calls","POST",{recipientId,callType});
+      callSessionRef.current=created.call;callRoleRef.current="caller";callSeenSignalsRef.current.clear();callQueuedCandidatesRef.current=[];
+      setActiveCall({...created.call,otherUsername:created.otherUsername});
+      const peer=await prepareCallPeer(created.call,created.iceServers);
+      const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+      await postCallSignal("offer",peer.localDescription.toJSON());setCallBusy(false);
+    }catch(error){
+      const message=error?.message||"Could not start the call.";setCallError(message);
+      try{if(callSessionRef.current?.id)await callRequest("/api/calls/"+encodeURIComponent(callSessionRef.current.id),"PATCH",{action:"cancel"});}catch(ignore){}
+      await finishCallUi();notify(message);
+    }
+  }
+  async function acceptNodemiaCall(){
+    if(!incomingCall||callBusy)return;
+    setCallBusy(true);setCallError("");
+    try{
+      const id=incomingCall.id;
+      const accepted=await callRequest("/api/calls/"+encodeURIComponent(id),"PATCH",{action:"accept"});
+      const details=await callRequest("/api/calls/"+encodeURIComponent(id));
+      callSessionRef.current=accepted.call;callRoleRef.current="callee";callSeenSignalsRef.current.clear();callQueuedCandidatesRef.current=[];
+      setActiveCall({...accepted.call,otherUsername:details.otherUsername});setIncomingCall(null);
+      await prepareCallPeer(accepted.call,details.iceServers);
+      const signals=[...(details.signals||[])].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+      for(const signal of signals)await processCallSignal(signal);
+      setCallBusy(false);
+    }catch(error){setCallError(error?.message||"Could not answer the call.");setCallBusy(false);}
+  }
+  async function declineNodemiaCall(){
+    if(!incomingCall)return;const id=incomingCall.id;setCallBusy(true);
+    try{await callRequest("/api/calls/"+encodeURIComponent(id),"PATCH",{action:"reject"});}
+    catch(error){setCallError(error?.message||"Could not decline this call.");}
+    finally{setIncomingCall(null);setCallBusy(false);}
+  }
+  async function endNodemiaCall(){
+    const call=callSessionRef.current||activeCall;
+    try{if(call?.id)await callRequest("/api/calls/"+encodeURIComponent(call.id),"PATCH",{action:call.caller_id===user?.id&&call.status==="ringing"?"cancel":"end"});}
+    catch(error){setCallError(error?.message||"Could not end the call on the server.");}
+    await finishCallUi();
+  }
+  function toggleCallMicrophone(){const next=!callMuted;callLocalStreamRef.current?.getAudioTracks?.().forEach(track=>{track.enabled=!next;});setCallMuted(next);}
+  function toggleCallCamera(){const next=!callCameraEnabled;callLocalStreamRef.current?.getVideoTracks?.().forEach(track=>{track.enabled=next;});setCallCameraEnabled(next);}
+  function toggleCallSpeaker(){setCallSpeakerEnabled(value=>!value);}
+  function callDurationLabel(seconds){return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");}
+
   function openChat(c,p){
     if(p&&isOwnPost(p)){notify("You cannot start a chat with your own account.");return;}
     const currentDraft=(chat?.id===c.id&&chatText.trim())?chatText:(threadDrafts[c.id]||"");
@@ -2639,13 +3188,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
   }
   async function publishMock(){
+    if(createPublishLockRef.current)return;
+    createPublishLockRef.current=true;
     const config=POST_TYPES[createType]||POST_TYPES.ordinary;
     const selected=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
     const errors={};
     if(selected.length>LIMITS.itemsPerPost)errors.media="Choose up to 10 photos or videos.";
     if(selected.some(item=>item.kind==="video"&&Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds))errors.media="Videos must be 90 seconds or shorter.";
-    if(createType==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
-    if(createType==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
+    if(createDraft.format==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/")))errors.media="A Reel must contain exactly one video.";
+    if(createDraft.format==="story"&&!selected.length)errors.media="Choose a photo or video before sharing your story.";
     if(config.titleRequired&&!createTitle.trim())errors.title="A title is required for this post type.";
     if(config.priceRequired&&(!createPrice.trim()||!Number.isFinite(Number(createPrice))||Number(createPrice)<=0))errors.price="Enter a valid price in RWF.";
     if(config.stockRequired&&(!createStock.trim()||!Number.isFinite(Number(createStock))||Number(createStock)<0))errors.stock="Enter a valid stock quantity.";
@@ -2655,34 +3206,34 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(config.song&&createSong.url&&!songService)errors.song="Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.";
     if(config.poll&&createPoll.question&&(!createPoll.question.trim()||createPoll.options.filter(value=>value.trim()).length<2))errors.poll="Add a question and at least two poll options.";
     if(createOptions.scheduleAt&&new Date(createOptions.scheduleAt).getTime()<=Date.now())errors.schedule="Choose a future date and time.";
-    if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);return;}
+    if(Object.keys(errors).length){setCreateErrors(errors);setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     setCreateErrors({});
     setCreateSaveBusy(true);
     const media=selected[0]||editingPostMedia||null;
-    if(createType==="story"){
-      try{await syncMediaReferences([], [media.mediaId||media.id]);}
-      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);return;}
-      const storyItem={id:"story-"+Date.now(),name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:media.mediaId||media.id,mediaType:media.type,mediaWidth:media.width,mediaHeight:media.height,mediaDuration:media.duration||0,fit:cropFill?"cover":"contain",createdAt:Date.now(),expiresAt:Date.now()+24*60*60*1000};
-      setUserStories(rows=>[...rows,storyItem]);
-      if(addStoryToMood){
-        setMoodMediaIds(ids=>ids.includes(media.id)?ids:[...ids,media.id]);
-        const boardId=moodBoards[0]?.id;
-        if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:(rows[boardId]||[]).includes(media.id)?rows[boardId]:[...(rows[boardId]||[]),media.id]}));
-      }
-      const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,storyItem]:[...userStories,storyItem];
+    if(createDraft.format==="story"){
+      const storyMedia=selected.length?selected:[media].filter(Boolean);
+      try{await syncMediaReferences([],storyMedia.map(item=>item.mediaId||item.id));}
+      catch(error){setCreateErrors({media:error?.message||"Could not retain this media for the story."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
+      const now=Date.now();
+      const storyItems=storyMedia.map((item,index)=>({id:"story-"+createDraft.id+"-"+index,name:"My story",accountId:user?.id||username,initials,tone:"mint",seen:false,own:true,mediaItemId:item.mediaId||item.id,mediaType:item.type,mediaWidth:item.width,mediaHeight:item.height,mediaDuration:item.duration||0,fit:"contain",edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,format:"story",createdAt:now+index,expiresAt:now+24*60*60*1000,audio:createDraft.audio||null}));
+      setUserStories(rows=>[...rows,...storyItems]);
+      if(addStoryToMood){const ids=storyMedia.map(item=>item.id);setMoodMediaIds(rows=>Array.from(new Set([...rows,...ids])));const boardId=moodBoards[0]?.id;if(boardId)setMoodBoardMedia(rows=>({...rows,[boardId]:Array.from(new Set([...(rows[boardId]||[]),...ids]))}));}
+      const groupItems=storyAddOrigin==="viewer"&&storyGroup.length?[...storyGroup,...storyItems]:[...userStories,...storyItems];
       if(storyAddOrigin==="viewer"&&storyGroup.length)setCurrentStoryItem({items:groupItems},groupItems.length-1,storyAccountIndex);
-      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);announceStory("Your new story is ready.");go("/home");return;
+      setStoryMenuOpen(false);setStoryDialog("");setStoryAddMode(false);setSelectedMedia([]);setCreateCaption("");setCreateSaveBusy(false);createPublishLockRef.current=false;clearCreateDraft(storageAccountId).catch(()=>{});announceStory("Your new story is ready.");go("/home");return;
     }
     const now=Date.now();
+    const idempotencyKey=String(editingPostId||createDraft.id);
+    if(postsAdded.some(item=>item.idempotencyKey===idempotencyKey)){setCreateSaveBusy(false);createPublishLockRef.current=false;setSheet(null);go("/home");return;}
     const category=createType==="music"?"Music":createType==="event"||createType==="education"?"Tech":["product","hotel","service"].includes(createType)?"Local business":"For you";
     const price=config.priceRequired||config.priceOptional?Number(createPrice||0):config.ticketPrice?Number(createTicketPrice||0):config.startingPrice?Number(createStartingPrice||0):0;
     const song=config.song&&songService?{title:createSong.title.trim(),url:createSong.url.trim(),service:songService,label:"Listen"}:null;
     const poll=config.poll&&createPoll.question.trim()?{question:createPoll.question.trim(),options:createPoll.options.map(value=>value.trim()).filter(Boolean),duration:createPoll.duration,endsAt:now+({"1 hour":3600000,"1 day":86400000,"3 days":259200000,"7 days":604800000}[createPoll.duration]||86400000),votes:{}}:null;
     const post={
-      id:editingPostId||("local-"+now),type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
+      id:editingPostId||("local-"+now),idempotencyKey,format:createDraft.format||"post",isReel:createDraft.format==="reel",kind:createType,type:createType,category,account:profileName,ownerId:user?.id||storageAccountId,accountId:storageAccountId,
       initials,tone:"forest",detail:"Just now"+(config.location&&createLocation?" · "+createLocation:""),verified:false,likes:"0",comments:"0",
       media:createType==="ordinary"?"match":createType,headline:createTitle||createCaption||"A new moment from Nodemia",
-      caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,
+      caption:createCaption.trim(),suggested:false,aiAssisted:createAiLabel,audience:createAudience,audio:createDraft.audio||null,audioReuseAllowed,
       ...(createType==="product"?{productDisplayPlacement:createProductDisplayPlacement==="details-below"?"details-below":"media-overlay"}:{}),
       ...(createAudience==="Close friends"?{closeFriends:[...createCloseFriends]}:{}),
       ...(config.title&&createTitle.trim()?{title:createTitle.trim()}:{}),
@@ -2699,7 +3250,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ...(config.tags&&createTags.length?{tags:createTags.map(item=>({id:item.id,handle:item.handle,name:item.name}))}:{}),
       ...(poll?{poll}:{}),
       ...(config.prompt&&createPrompt.trim()?{prompt:{text:createPrompt.trim()}}:{}),
-      postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,altText:createOptions.altText||[],pinned:!!createOptions.pin},
+      postOptions:{hideLikes:!!createOptions.hideLikes,commentsOn:createOptions.commentsOn!==false,allowDownloads:createOptions.allowDownloads!==false,allowReplies:createOptions.commentsOn!==false,allowAudioReuse:audioReuseAllowed,altText:createOptions.altText||[],pinned:!!createOptions.pin},
       ...(media?.id||media?.mediaId?{
         mediaId:media.mediaId||media.id,
         mediaType:media.type,
@@ -2724,7 +3275,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           width:item.width,
           height:item.height,
           durationSec:Number(item.duration)||0,
-          fit:cropFill?"cover":"contain"
+          edit:createDraft.items?.find(row=>String(row.id)===String(item.id)||String(row.mediaRef)===String(item.id))?.edit||null,
+          fit:"contain"
         }))
       }:{})
     };
@@ -2736,20 +3288,24 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     if(previousPost?.mediaId&&!previousMediaIds.includes(String(previousPost.mediaId)))previousMediaIds.push(String(previousPost.mediaId));
     const nextMediaIds=selected.map(item=>String(item.mediaId||item.id||"")).filter(Boolean);
     try{await syncMediaReferences(previousMediaIds,nextMediaIds);}
-    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);return;}
+    catch(error){setCreateErrors({media:error?.message||"Could not save media references for this post."});setCreateSaveBusy(false);createPublishLockRef.current=false;return;}
     if(createOptions.scheduleAt){
       const scheduled={...post,status:"scheduled",scheduledAt:new Date(createOptions.scheduleAt).toISOString()};
       setScheduledPosts(rows=>[scheduled,...rows]);
       notify("Your post is scheduled. It will publish when the scheduled time arrives.");
     }else{
-      setPostsAdded(rows=>editingPostId?rows.map(item=>item.id===editingPostId?{...item,...post,id:editingPostId,updatedAt:now}:item):[post,...rows]);
+      const nextPosts=editingPostId?postsAdded.map(item=>item.id===editingPostId?{...item,...post,id:editingPostId,updatedAt:now}:item):[post,...postsAdded];
+      saveSharedPosts(storageAccountId,nextPosts);
+      setPostsAdded(nextPosts);
       const taggedNotifications=createTags.map((tag,index)=>({id:"tag-"+now+"-"+index,kind:"tagged",title:"You were tagged in a post",detail:profileName+" tagged you in a post.",postId:post.id,handle:tag.handle,createdAt:now,unread:true}));
       if(taggedNotifications.length){setNotificationRows(rows=>[...taggedNotifications,...rows].slice(0,200));setUnread(rows=>[...taggedNotifications.map(item=>item.id),...rows]);}
       setPostOptionsStore(rows=>({...rows,[post.id]:post.postOptions}));
       notify("Your post is now on Home and your profile.");
     }
-    setSelectedMedia([]);setEditingPostMedia(null);setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
+    setSelectedMedia([]);setEditingPostMedia(null);setCreateDraft(createEmptyDraft());setCreateProductDisplayPlacement("media-overlay");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setSongPanelOpen(false);setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setCreateErrors({});setCreateSaveBusy(false);
     setSheet(null);
+    createPublishLockRef.current=false;
+    clearCreateDraft(storageAccountId).catch(()=>{});
     go("/home");
     if(destinationSnapshot.length&&!createOptions.scheduleAt){
       const url=buildShareLink("post",post.id);
@@ -2765,7 +3321,56 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function startHold(){if(normalizeRoutePath(route).split("?")[0]==="/publish")return;holdTriggeredRef.current=false;holdStart.current=Date.now();holdTimer.current=window.setInterval(()=>{const v=Math.min(1,(Date.now()-holdStart.current)/4000);setFabProgress(v);if(v===1){window.clearInterval(holdTimer.current);holdTimer.current=null;holdTriggeredRef.current=true;setFabProgress(0);openAssistant();}},60);}
   function endHold(event){if(holdTimer.current)window.clearInterval(holdTimer.current);holdTimer.current=null;setFabProgress(0);if(event?.type==="pointerleave")holdTriggeredRef.current=false;}
   function openAssistantFromTap(){if(holdTriggeredRef.current){holdTriggeredRef.current=false;return;}openAssistant();}
-  function approve(){const a=sheet;setSheet(null);if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle,website:domainName,gender:profileGender,show_community_badge:showCommunityBadge,ai_generated_profile_badge:aiProfileBadge,show_account_suggestions:showAccountSuggestions}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}notify("Approved in this mock session.");}
+  function approve(){
+    const a=sheet;
+    if(a?.action==="ai-proposal"){
+      const proposal=a.proposal||{};
+      if(proposal.type==="post_draft"){
+        const businessKinds=["product","hotel","event","service","education"];
+        if(businessKinds.includes(proposal.kind)&&accountType!=="Business"){
+          notify("Switch to a business profile before using this business post draft.");
+          return;
+        }
+        setSheet(null);
+        setCreateType(proposal.kind||"ordinary");
+        setCreateCaption(proposal.caption||"");
+        setCreateTitle(proposal.title||"");
+        if(proposal.price)setCreatePrice(proposal.price);
+        if(proposal.location)setCreateLocation(proposal.location);
+        if(proposal.artist)setCreateArtist(proposal.artist);
+        if(proposal.eventDate)setCreateEventDate(proposal.eventDate);
+        if(proposal.price&&proposal.kind==="event")setCreateTicketPrice(proposal.price);
+        if(proposal.price&&proposal.kind==="service")setCreateStartingPrice(proposal.price);
+        setCreateDraft(current=>({...current,format:"post",step:"details",updatedAt:Date.now()}));
+        go("/create/details");
+        notify("Draft loaded. Review it before sharing.");
+        return;
+      }
+      if(proposal.type==="feed_preferences"){
+        setSheet(null);
+        setAiExcluded(Array.isArray(proposal.excludedTopics)?proposal.excludedTopics:[]);
+        setDiscovery(Math.max(0,Math.min(100,Number(proposal.discovery)||0)));
+        setAiFormats(Array.isArray(proposal.formats)?proposal.formats:[]);
+        go("/ai");
+        notify("Feed proposal applied to the controls. Review the settings before leaving.");
+        return;
+      }
+      if(proposal.type==="profile_copy"){
+        setSheet(null);
+        if(proposal.displayName)setProfileName(proposal.displayName);
+        setProfileBio(proposal.bio||"");
+        go("/profile");
+        notify("Profile copy filled in. Review and save it from your profile settings.");
+        return;
+      }
+      notify("This proposal format is not supported.");
+      return;
+    }
+    setSheet(null);
+    if(a?.action==="publish"){setPublished(true);notify("Publishing state approved in this mock session.");return;}
+    if(a?.action==="profile"&&supabase){supabase.auth.updateUser({data:{full_name:profileName,bio:profileBio,username:handle,website:domainName,gender:profileGender,show_community_badge:showCommunityBadge,ai_generated_profile_badge:aiProfileBadge,show_account_suggestions:showAccountSuggestions}}).then(({error})=>notify(error?error.message:"Profile metadata updated."));return;}
+    notify("Approved in this mock session.");
+  }
   function openPhotoPicker(kind,mode="gallery"){const id="nd-photo-"+kind+"-"+mode;document.getElementById(id)?.click();}
   function handlePhotoFile(kind,e){const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!file.type.startsWith("image/")){notify("Choose an image file.");return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const max=1600,scale=Math.min(1,max/Math.max(image.width,image.height));const w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);const src=canvas.toDataURL("image/jpeg",.85);setCropData({kind,src,zoom:1,x:0,y:0,blur:coverBlur});setSheet({kind:"crop-photo"});};image.onerror=()=>notify("This image could not be opened.");image.src=String(reader.result);};reader.onerror=()=>notify("Unable to read this image.");reader.readAsDataURL(file);}
   function saveCroppedPhoto(){
@@ -2915,7 +3520,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setStoryVideoProgress(Math.min(1,current/duration));
     };
     const storyHandle=String(story.handle||story.accountId||story.id||story.name||"creator").replace(/^@/,"").toLowerCase();
-    const storyPost={id:"story-"+String(storyId),type:"ordinary",category:"Story",account:story.name||storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",title:"Story by "+(story.name||storyHandle),caption:story.caption||story.text||"",mediaUrl:storyMedia?.url||"",mediaType:storyMedia?.type||"image",mediaThumb:storyMedia?.thumb||"",likes:0,comments:0,own:false};
+    const storyPost={id:"story-"+String(storyId),type:"ordinary",category:"Story",account:story.name||storyHandle,initials:story.initials||"ND",tone:story.tone||"forest",title:"Story by "+(story.name||storyHandle),caption:story.caption||story.text||"",mediaUrl:storyMedia?.url||"",mediaType:storyMedia?.type||"image",mediaThumb:storyMedia?.thumb||"",audio:story.audio||null,likes:0,comments:0,own:false};
     const shareDisabled=story.audience==="Close friends"||story.closeFriends===true||story.isCloseFriends===true;
     const storyText=story.text||"A moment shared with the Nodemia community.";
     return <div className="nd-story-overlay" role="dialog" aria-modal="true" aria-label={storyLabel} onClick={()=>closeStoryViewer()} style={{"--story-bg-top":storyPalette.top,"--story-bg-bottom":storyPalette.bottom,"--story-frame-bg":storyPalette.frame}}>
@@ -2950,12 +3555,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             <Avatar initials={story.initials} tone={story.tone} size="xs" photo={story.avatarUrl||story.profilePhoto}/>
             <strong>{story.own?"My story":story.name}</strong><time className="nd-story-creator-time">{story.createdAt?formatPostRelativeTime(story.createdAt,Date.now()):(story.relativeTime||story.time||"3h")}</time>
             <span className="nd-story-header-spacer"/>
-            {isVideo?<button type="button" className="nd-story-control nd-story-mute-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
+            {isVideo||story.audio?<button type="button" className="nd-story-control nd-story-mute-control" aria-label={storyMuted?"Unmute story":"Mute story"} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();toggleStoryMute();}}><Icon name={storyMuted?"volumeMute":"volume"} size={21}/></button>:null}
             <button ref={storyMenuButtonRef} type="button" className="nd-story-owner-menu-trigger" aria-label="Story options" aria-haspopup="menu" aria-expanded={menuOpen} onPointerDown={e=>e.stopPropagation()} onClick={event=>{event.preventDefault();event.stopPropagation();setStoryMenuOpen(value=>!value);}}><Icon name="moreVertical"/></button>
             {menuOpen?<div ref={storyMenuRef} className="nd-story-owner-menu" role="menu" tabIndex={-1} onPointerDown={e=>e.stopPropagation()}>
               {ownStory?<><button type="button" role="menuitem" onClick={()=>startStoryPicker("viewer")}>Add another story</button>
               <button type="button" role="menuitem" onClick={requestAddToMoodBoards}>Add to Mood boards</button>
-              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()),actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button></>:<><button type="button" role="menuitem" onClick={copyStoryLink}>Copy link</button><button type="button" role="menuitem" onClick={openStoryReport}>Report</button>{isVideo?<button type="button" role="menuitem" onClick={()=>{toggleStoryMute();closeStoryMenu(false);}}>{storyMuted?"Unmute":"Mute"}</button>:null}</>}
+              <button type="button" role="menuitem" className="is-danger" onClick={()=>{closeStoryMenu(false);openDialog({title:"Delete this story?",message:"This story will be removed from your tray.",alert:true,onClose:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus()),actions:[{label:"Cancel",variant:"outline",onClick:()=>window.requestAnimationFrame(()=>storyMenuButtonRef.current?.focus())},{label:"Delete",variant:"danger",onClick:removeCurrentStory}]});}}>Delete story</button></>:<><button type="button" role="menuitem" onClick={copyStoryLink}>Copy link</button><button type="button" role="menuitem" onClick={openStoryReport}>Report</button>{isVideo||story.audio?<button type="button" role="menuitem" onClick={()=>{toggleStoryMute();closeStoryMenu(false);}}>{storyMuted?"Unmute":"Mute"}</button>:null}</>}
               <button type="button" role="menuitem" onClick={()=>closeStoryViewer()}>Close</button>
             </div>:null}
           </header>
@@ -2963,11 +3568,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {storyMedia?.url?
               <div className="nd-story-media">
                 {isVideo?
-                  <video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
+                  <><video key={storyId+"-"+storyToken} ref={storyVideoRef} src={storyMedia.url} poster={storyMedia.thumb||undefined}
                     playsInline autoPlay={!paused} muted={storyMuted} preload="auto"
                     onLoadedMetadata={event=>{const el=event.currentTarget;const ratio=el.videoWidth/el.videoHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}
-                    onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/>
-                  :<img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={event=>{const el=event.currentTarget;const ratio=el.naturalWidth/el.naturalHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}/>}
+                    onEnded={onVideoEnd} onTimeUpdate={onVideoTime} onClick={e=>e.stopPropagation()}/><StoryVideoAudioBridge videoRef={storyVideoRef} audio={story.audio} muted={storyMuted} active={!paused}/></>
+                  :<><img src={storyMedia.url} alt="Uploaded story" draggable="false" onLoad={event=>{const el=event.currentTarget;const ratio=el.naturalWidth/el.naturalHeight;el.classList.toggle("is-story-fill",Number.isFinite(ratio)&&Math.abs(ratio-9/16)/(9/16)<=.08);}}/>{story.audio?<AudioImagePlayer audio={story.audio} muted={storyMuted} onMutedChange={next=>{setStoryMuted(next);setHomeVideoMuted(next);}} candidateId={"story-"+String(storyId)}/>:null}</>}
               </div>:
               <div className={"nd-story-content nd-story-"+(story.tone||"forest")} style={{background:"linear-gradient(145deg,var(--story-bg-top),var(--story-bg-bottom))"}}>
                 <strong>{storyText}</strong>
@@ -3008,7 +3613,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     function Sheet(){if(!sheet)return null;const p=sheet.post||POSTS[1];let title=sheet.title||"Details",body=null;
     if(sheet.kind==="create"){
       title="Create new post";
-      if(DESKTOP_MODE){
+      if(FLAGS.createFlow && DESKTOP_MODE){
+        title="Create";
+        body=createDraft.step==="details"?Create():<CreateStudioSteps step={createDraft.step==="format"?"format":createDraft.step==="edit"?"edit":"select"} draft={{...createDraft,dialogMode:true}} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onSaveDraft={()=>saveCreateDraft(storageAccountId,createDraft).then(()=>notify("Draft saved.")).catch(error=>notify(error.message||"Draft could not be saved."))} onClose={requestCloseSheet} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
+      } else if(DESKTOP_MODE){
         body=<div className="nd-create-dialog">
           <div className="nd-create-dialog-modes">{["Post","Story","Reel"].map(item=><button type="button" key={item} className={(createType===(item==="Post"?"ordinary":item.toLowerCase()))?"is-active":""} onClick={()=>setCreateType(item==="Post"?"ordinary":item.toLowerCase())}>{item}</button>)}</div>
           <div className={"nd-create-dropzone"+(multiSelect?" is-dragging":"")} onDragOver={event=>{event.preventDefault();event.currentTarget.classList.add("is-dragging");}} onDragLeave={event=>event.currentTarget.classList.remove("is-dragging")} onDrop={event=>{event.preventDefault();event.currentTarget.classList.remove("is-dragging");importMedia({target:{files:event.dataTransfer.files,value:""}});}}>
@@ -3030,7 +3638,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <div className="nd-create-dialog-footer"><span>{selectedMedia.length} selected</span><Button disabled={!selectedMedia.length||(createType==="reel"&&(selectedMedia.length!==1||!String(mediaItems.find(item=>item.id===selectedMedia[0])?.type||"").startsWith("video/")))} onClick={()=>{setSheet({kind:"create-details",title:"Post details"});}}>Next</Button></div>
         </div>;
       }else{
-        body=<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
+        body=FLAGS.createFlow?<div className="nd-create-menu">{[["Post","post","image"],["Reel","reel","reels"],["Story","story","image"]].map(([label,format,icon])=><button type="button" key={format} onClick={()=>beginCreateFlow(format)}><span><Icon name={icon} size={18}/></span><strong>{label}</strong><b>›</b></button>)}</div>:<div className="nd-create-menu">{["Post","Reel","Story","Live","Product","Service","Event","Booking slot","Highlights","Ad"].map((x,i)=><button key={x} onClick={()=>{setCreateType(x.toLowerCase()==="post"?"ordinary":x.toLowerCase());setSheet(null);go("/create/media");}}><span><Icon name={["image","reels","image","mic","cart","chat","calendar","calendar","bookmark","send"][i]} size={18}/></span><strong>{x}</strong>{i>3?<em>Business</em>:null}<b>›</b></button>)}</div>;
       }
     }
     else if(sheet.kind==="create-details"){title="Create new post";body=Create();}
@@ -3051,7 +3659,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return isAI?<article key={message.id}><RichText source={message.text} /><AIReplyActions messageId={message.id} sourceText={message.text}/></article>:<p className="prose" key={message.id}>{message.text}</p>;})}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"prose"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
@@ -3064,11 +3672,11 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="checkout"){title="Checkout";body=<><Card><b>{p?.title||"Selected item"}</b><p>{p?.account||"Mossgrove Studio"}</p><strong><Money value={sheet.total||p?.price||75000}/></strong></Card><Field label="Customer name" value={profileName} onChange={setProfileName}/><Field label="Delivery area" value={createLocation} onChange={setCreateLocation}/><Button className="nd-full" onClick={()=>{const order={id:"order-"+Date.now(),reference:"ND-"+String(Date.now()).slice(-6),postId:p?.id||"",title:p?.title||p?.headline||"Selected item",account:p?.account||"Seller",amount:Number(sheet.total||p?.price||75000),customer:profileName,deliveryArea:createLocation,status:"Awaiting seller confirmation",createdAt:Date.now()};setOrders(rows=>[order,...rows]);setNotificationRows(rows=>[{id:"order-notice-"+order.id,kind:"order",title:"Order request saved",detail:order.reference+" is awaiting seller confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["order-notice-"+order.id,...rows]);setCart(rows=>rows.filter(item=>item.id!==p?.id));setSheet({kind:"confirmation",order});}}>Review order</Button></>;}
     else if(sheet.kind==="confirmation"){title="Order request saved";body=<div className="nd-order-confirmation"><Icon name="check" size={32}/><strong>{sheet.order?.reference||"Request received"}</strong><p>Your order request is stored in Orders. The seller must confirm availability and delivery. Payment setup will be added in a later release.</p><Button className="nd-full" onClick={()=>{setSheet(null);go("/orders");}}>View orders</Button><Button variant="outline" className="nd-full" onClick={()=>setSheet(null)}>Done</Button></div>;}
     else if(sheet.kind==="booking"){title=sheet.intent==="book"?"Book stay":"Check availability";body=<><Field label="Check-in" type="date" value={bookingCheckIn} onChange={setBookingCheckIn}/><Field label="Check-out" type="date" value={bookingCheckOut} onChange={setBookingCheckOut}/><Field label="Guests" value={bookingGuests} onChange={setBookingGuests}/><Button className="nd-full" onClick={()=>{if(!bookingCheckIn||!bookingCheckOut||new Date(bookingCheckOut)<=new Date(bookingCheckIn)){notify("Choose a valid check-in and check-out range.");return;}const booking={id:"booking-"+Date.now(),postId:p?.id||"",title:p?.title||p?.headline||"Booking request",account:p?.account||"Business",checkIn:bookingCheckIn,checkOut:bookingCheckOut,guests:Number(bookingGuests)||1,status:"Pending",createdAt:Date.now()};setBookings(rows=>[booking,...rows]);setNotificationRows(rows=>[{id:"booking-notice-"+booking.id,kind:"booking",title:sheet.intent==="book"?"Booking request saved":"Availability request sent",detail:booking.title+" is pending confirmation.",createdAt:Date.now(),unread:true},...rows].slice(0,200));setUnread(rows=>["booking-notice-"+booking.id,...rows]);setSheet(null);go("/bookings");}}>{sheet.intent==="book"?"Send booking request":"Request availability"}</Button></>;}
-    else if(sheet.kind==="details"){title=p.title||"Post details";body=<><Media post={p}/><p>{p.description||p.caption}</p>{p.price?<b><Money value={p.price}/></b>:null}<div className="nd-inline-actions"><Button onClick={()=>postAction(p,"Buy")}>Continue</Button><Button variant="outline" onClick={()=>{setSheet(null);askPost(p);}}>Ask seller</Button></div></>;}
+    else if(sheet.kind==="details"){title=p.title||"Post details";body=<><Media post={p} mediaItems={mediaItems}/><p>{p.description||p.caption}</p>{p.price?<b><Money value={p.price}/></b>:null}<div className="nd-inline-actions"><Button onClick={()=>postAction(p,"Buy")}>Continue</Button><Button variant="outline" onClick={()=>{setSheet(null);askPost(p);}}>Ask seller</Button></div></>;}
     else if(sheet.kind==="new-feed"){title="Create saved feed";body=<><Field label="Describe your feed" value={aiPrompt} onChange={setAiPrompt} placeholder="Premier League and gospel music"/><Button className="nd-full" onClick={()=>{const x=aiPrompt.trim()||"My custom feed";setFeedModes(v=>v.includes(x)?v:[...v,x]);setActiveFeed(x);setSheet(null);notify("Saved feed created.");}}>Create feed</Button></>;}
     else if(sheet.kind==="approval"){title=sheet.title||"Review proposal";body=<><div className="nd-approval-block"><small>WHAT WILL CHANGE</small><RichText source={"Before: "+(sheet.before||"Current configuration")} className="nd-approval-rich-text"/><RichText source={"After: "+(sheet.after||"Requested configuration")} className="nd-approval-rich-text"/></div><div className="nd-approval-block"><small>ACTOR</small><p>nodemia AI proposal · You remain in control</p></div><Callout warning><RichText source={sheet.risk||"Review impact before approving. You can discard or adjust this proposal."} className="nd-approval-rich-text"/></Callout><AIReplyActions messageId={"approval-"+String(sheet.title||"proposal")} sourceText={["Before: "+(sheet.before||"Current configuration"),"After: "+(sheet.after||"Requested configuration"),sheet.risk||"Review impact before approving."].join("\n\n")}/><div className="nd-inline-actions"><Button onClick={approve}>Implement</Button><Button variant="outline" onClick={()=>setSheet(null)}>Edit</Button><Button variant="ghost" onClick={()=>{setSheet(null);notify("Proposal discarded.");}}>Discard</Button></div></>;}
     else if(sheet.kind==="product-editor"){title=sheet.product?"Edit product":"Add product";body=<><Field label="Title" value={productForm.title||sheet.product?.title||""} onChange={v=>setProductForm(f=>({...f,title:v}))}/><Field label="Description" value={productForm.description||sheet.product?.description||""} onChange={v=>setProductForm(f=>({...f,description:v}))}/><Field label="Price (RWF)" value={productForm.price||String(sheet.product?.price||"")} onChange={v=>setProductForm(f=>({...f,price:v}))}/><Field label="Stock" value={productForm.stock||"1"} onChange={v=>setProductForm(f=>({...f,stock:v}))}/><div className="nd-setting-row"><b>Publish / Draft</b><Toggle checked onChange={()=>notify("Product publish status changed.")}/></div><Button className="nd-full" onClick={()=>{setProductItems(v=>[...v,{id:"new-"+Date.now(),title:productForm.title||"New product",description:productForm.description,price:Number(productForm.price)||0,stock:Number(productForm.stock)||1,status:"Draft",category:"New"}]);setProductForm({title:"",description:"",price:"",stock:"1"});setSheet(null);notify("Product saved as draft.");}}>Save draft</Button></>;}
-    else if(sheet.kind==="accounts"){title="Account switcher";body=<>{["Ba Rouk · Personal","Mossgrove Studio · Business"].map(x=><button key={x} className="nd-collection-row" onClick={()=>{setAccountType(x.includes("Business")?"Business":"Individual");setSheet(null);notify("Account switched locally.");}}>{x}<b>›</b></button>)}<Button onClick={()=>go("/onboarding/type")}>Add business account</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Go to account settings</button></>;}
+    else if(sheet.kind==="accounts"){title="Account switcher";body=<>{["Ba Rouk · Personal","Mossgrove Studio · Business"].map(x=><button key={x} className="nd-collection-row" onClick={()=>{setAccountType(x.includes("Business")?"Business":"Individual");setSheet(sheet.returnToCreate?{kind:"create",title:"Create"}:null);notify("Account switched locally.");}}>{x}<b>›</b></button>)}<Button onClick={()=>go("/onboarding/type")}>Add business account</Button><button className="nd-sheet-option t-row" onClick={()=>go("/settings/account")}>Go to account settings</button></>;}
     else if(sheet.kind==="edit-profile"){title="Edit profile";body=<><div className="nd-photo-edit-row nd-profile-identity-edit"><div className="nd-photo-edit-preview">{profilePhoto?<img src={profilePhoto} alt="Current profile photo"/>:<Avatar initials={initials}/>}</div><div><b>{profileName}</b><small>@{handle}</small><Button variant="soft" onClick={()=>openPhotoPicker("profile","gallery")}>Change photo</Button></div></div><Field label="Website" value={domainName} onChange={setDomainName} hint="Your website or portfolio link."/><label className="nd-profile-gender-field">Gender<select value={profileGender} onChange={e=>{setProfileGender(e.target.value);try{localStorage.setItem("nodemia.profileGender",e.target.value);}catch(err){}}}><option>Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option></select></label><label className="nd-setting-row"><b>Show account suggestions on profiles</b><input type="checkbox" checked={showAccountSuggestions} onChange={e=>{setShowAccountSuggestions(e.target.checked);try{localStorage.setItem("nodemia.showAccountSuggestions",String(e.target.checked));}catch(err){}}}/></label><Button className="nd-full" onClick={()=>{try{localStorage.setItem("nodemia.profileGender",profileGender);localStorage.setItem("nodemia.showCommunityBadge",String(showCommunityBadge));localStorage.setItem("nodemia.aiProfileBadge",String(aiProfileBadge));localStorage.setItem("nodemia.showAccountSuggestions",String(showAccountSuggestions));}catch(e){}const before=profileName+" · @"+username;setSheet(null);openSheet("approval",{title:"Save profile changes",action:"profile",before,after:profileName+" · @"+handle,risk:"These changes update your account profile metadata."});}}>Save changes</Button></>;}
     else if(sheet.kind==="share-profile"){title="Share profile";body=<><p>{handle}.nodemia.com</p><Button className="nd-full" onClick={()=>notify("Profile link copied in the demo.")}>Copy profile link</Button><Button variant="outline" className="nd-full" onClick={()=>go("/site/"+handle)}>Open public site</Button></>;}
     else if(sheet.kind==="catalogue"){title="Mossgrove catalogue";body=PRODUCTS.map(x=><button className="nd-collection-row" key={x.id} onClick={()=>{setSheet(null);askPost(POSTS[1]);}}>{x.title}<span><Money value={x.price}/></span></button>);}
@@ -3078,7 +3686,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
-    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
+    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className={"nd-bottom-sheet"+(sheet.kind==="create"||sheet.kind==="create-details"?" nd-create-dialog":"")} role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
   function Home(){
@@ -3102,7 +3710,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
             {group.own?<button type="button" className="nd-social-story-add" aria-label="Add another story" onClick={event=>{event.stopPropagation();startStoryPicker("home");}}><Icon name="plus"/></button>:null}
           </div>)}</div>
           <div className="nd-feed-modes">{feedModes.map(x=><Chip key={x} active={activeFeed===x} onClick={()=>setActiveFeed(x)}>{x}</Chip>)}<button className="nd-add-mode" onClick={()=>openSheet("new-feed")}>+</button></div>
-          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} liked={!!liked[p.id]} saved={!!saved[p.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
+          {feedPosts.length?feedPosts.map(p=><PostCard key={p.id} post={p} mediaItems={mediaItems} liked={!!liked[p.id]} saved={!!saved[p.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>):<Empty title="Nothing in this feed yet" text="Switch feed modes or add interests." action="For you" onAction={()=>setActiveFeed("For you")}/>}
         </div>
       </section>
       <aside className="nd-home-notifications" aria-label="Recent notifications">
@@ -3198,6 +3806,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
   function Reels(){
+    const activeReel=postsAdded.find(post=>post.format==="reel"&&canSeePost(post)&&(post.mediaUrl||post.videoUrl||post.mediaItems?.length))||null;
+    const reelAccount=activeReel?.account||"tristanj22";
+    const reelCaption=activeReel?.caption||"Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia";
     return <div className="nd-page nd-reels-page">
       <header className="nd-reels-top">
         <div className="nd-reels-heading">
@@ -3208,7 +3819,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       </header>
       <section className="nd-reels-layout">
         <div className="nd-reel-stage">
-          <div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
+          {activeReel?<div className="nd-reel-media"><Media post={activeReel} mediaItems={mediaItems} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onOpenReels={()=>{}}/></div>:<div className="nd-reel-art" role="img" aria-label="Nodemia reel preview artwork">
             <span>n.</span>
             <div className="nd-reel-copy">
               <small>NODEMIA ORIGINAL</small>
@@ -3216,30 +3827,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
               <p>Ideas in motion.</p>
             </div>
             <i className="nd-reel-play"><Icon name="reels" size={27}/></i>
-          </div>
+          </div>}
           <div className="nd-reel-rail">
-            <button type="button" onClick={()=>notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>223K</b></button>
-            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>531</b></button>
-            <button type="button" onClick={()=>notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
+            <button type="button" onClick={()=>activeReel?toggleLike(activeReel.id):notify("Reel liked in this preview.")} aria-label="Like reel"><Icon name="heart" size={25}/><b>{activeReel?activeReel.likes||"0":"223K"}</b></button>
+            <button type="button" onClick={()=>openSheet("comments")} aria-label="Comments"><Icon name="comment" size={24}/><b>{activeReel?activeReel.comments||"0":"531"}</b></button>
+            <button type="button" onClick={()=>activeReel?notify("Reel reposted."):notify("Repost added in this preview.")} aria-label="Repost">⟳<b>8</b></button>
             <button type="button" onClick={()=>openSheet("share")} aria-label="Share reel"><Icon name="send" size={24}/><b>99</b></button>
-            <button type="button" onClick={()=>notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
-            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu({...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
+            <button type="button" onClick={()=>activeReel?savePost(activeReel):notify("Reel saved in this preview.")} aria-label="Save reel"><Icon name="bookmark" size={24}/><b>Save</b></button>
+            <button type="button" className="nd-reel-more" aria-label="More reel options" title="More reel options" onClick={()=>openPostMenu(activeReel||{...POSTS[1],isReel:true})}><Icon name="ellipsis" size={24}/></button>
           </div>
         </div>
         <div className="nd-reel-footer">
           <div className="nd-reel-author">
-            <Avatar initials="TJ" tone="sunset"/>
-            <strong>tristanj22 <Verified/></strong>
-            <button type="button" aria-pressed={!!following[resolveFollowId("tristanj22")]} onClick={()=>toggleFollow("tristanj22")}>{following[resolveFollowId("tristanj22")]?"Following":"Follow"}</button>
+            <Avatar initials={activeReel?.initials||"TJ"} tone={activeReel?.tone||"sunset"}/>
+            <strong>{reelAccount}{activeReel?.verified?<Verified/>:null}</strong>
+            <button type="button" aria-pressed={!!following[resolveFollowId(reelAccount)]} onClick={()=>toggleFollow(reelAccount)}>{following[resolveFollowId(reelAccount)]?"Following":"Follow"}</button>
           </div>
-          <p>Building programmable social storefronts in light mode. Ideas, products and communities in motion. #nodemia</p>
-          <small>♫ Original audio · tristanj22</small>
-          <button type="button" className="nd-reel-shop" onClick={()=>askPost(POSTS[1])} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>
+          <p>{reelCaption}</p>
+          {activeReel?.audio?<a className="nd-reel-audio-label" href={"#/audio/"+encodeURIComponent(activeReel.audio.id||activeReel.audio.mediaRef||"")}><Icon name="audio-lines" size={14}/>{activeReel.audio.title||"Original audio"} · {activeReel.audio.artist||reelAccount}</a>:<small>♫ Original audio · {reelAccount}</small>}
+          {activeReel?.kind==="product"?<button type="button" className="nd-reel-shop" onClick={()=>askPost(activeReel)} aria-label="Shop featured item"><Icon name="cart" size={18}/> Shop featured item</button>:null}
         </div>
       </section>
     </div>;
   }
-
   function Messages({listOnly=false}={}){
     const showStoryTray=chatStoryVisible;
     const setProgress=value=>{const node=chatStoriesRef.current;if(node)node.style.setProperty("--p",String(Math.max(0,Math.min(1,value))));};
@@ -3309,6 +3919,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Avatar initials={activeChat.initials} tone={activeChat.tone}/>
         <div className="nd-thread-identity"><strong className="t-appbar">{activeChat.name}</strong><small>{activeChat.kind==="business"?"Business · AI sales agent":"Active recently"}</small></div>
         <div className="nd-thread-header-actions icon-pill">
+          {FLAGS.calls?<button type="button" className="icon-btn" disabled={!canCall||callBusy} title={canCall?"Start voice call":"Calls need a linked Nodemia account"} aria-label="Start voice call" onClick={()=>startNodemiaCall(callRecipientId,"audio")}><Icon name="phone" size={21}/></button>:null}
+          {FLAGS.calls?<button type="button" className="icon-btn" disabled={!canCall||callBusy} title={canCall?"Start video call":"Calls need a linked Nodemia account"} aria-label="Start video call" onClick={()=>startNodemiaCall(callRecipientId,"video")}><Icon name="video" size={21}/></button>:null}
           <button type="button" className="icon-btn" onClick={()=>openSheet("new-message")} aria-label="New message" title="New message"><Icon name="square-pen" size={24}/></button>
           <button type="button" className="icon-btn" onClick={()=>openSheet("conversation-details")} aria-label="Conversation details" title="More"><Icon name="ellipsis-vertical" size={24}/></button>
         </div>
@@ -3468,15 +4080,50 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
+  function CallOverlay(){
+    if(!FLAGS.calls)return null;
+    if(activeCall){
+      const video=activeCall.call_type==="video",name=activeCall.otherUsername||"Nodemia user";
+      return <div className="nd-call-layer" role="dialog" aria-modal="true" aria-labelledby="nd-call-title">
+        <div className="nd-call-stage">
+          <header className="nd-call-topbar"><span className="nd-call-live-indicator"/><span>{video?"Video call":"Voice call"}</span><button type="button" aria-label="End call" title="End call" onClick={endNodemiaCall}><Icon name="phone-off" size={20}/></button></header>
+          <div className="nd-call-participant">
+            {video?(remoteCallStream?<video ref={callRemoteVideoRef} autoPlay playsInline muted={!callSpeakerEnabled} aria-label="Remote video"/>:null):(remoteCallStream?<audio ref={callRemoteAudioRef} autoPlay muted={!callSpeakerEnabled} aria-label="Remote caller audio"/>:null)}
+            {video&&localCallStream?<video ref={callLocalVideoRef} autoPlay playsInline muted className="nd-call-local-video" aria-label="Your camera preview"/>:null}
+            {(!video||!remoteCallStream)?<div className="nd-call-avatar" aria-hidden="true">{name.slice(0,1).toUpperCase()}</div>:null}
+            <h1 id="nd-call-title">{name}</h1><p>{activeCall.status==="accepted"?callDurationLabel(callElapsed):"Calling…"}</p>
+            {callBusy?<small>Connecting…</small>:null}{callError?<p className="nd-call-error" role="alert">{callError}</p>:null}
+          </div>
+          <div className="nd-call-controls">
+            <button type="button" aria-label={callMuted?"Unmute microphone":"Mute microphone"} aria-pressed={callMuted} onClick={toggleCallMicrophone}><Icon name={callMuted?"mic-off":"mic"} size={22}/><span>{callMuted?"Unmute":"Mute"}</span></button>
+            {video?<button type="button" aria-label={callCameraEnabled?"Turn camera off":"Turn camera on"} aria-pressed={!callCameraEnabled} onClick={toggleCallCamera}><Icon name={callCameraEnabled?"video":"video-off"} size={22}/><span>Camera</span></button>:null}
+            <button type="button" aria-label={callSpeakerEnabled?"Mute call audio":"Unmute call audio"} aria-pressed={!callSpeakerEnabled} onClick={toggleCallSpeaker}><Icon name={callSpeakerEnabled?"volume-2":"volume-x"} size={22}/><span>Speaker</span></button>
+            <button type="button" className="nd-call-end" aria-label="End call" onClick={endNodemiaCall}><Icon name="phone-off" size={22}/><span>End</span></button>
+          </div>
+        </div>
+      </div>;
+    }
+    if(incomingCall)return <div className="nd-call-incoming-backdrop" role="presentation">
+      <section className="nd-call-incoming" role="alertdialog" aria-modal="true" aria-labelledby="nd-call-incoming-title">
+        <div className="nd-call-avatar" aria-hidden="true">N</div><p>Incoming {incomingCall.call_type==="video"?"video":"voice"} call</p>
+        <h2 id="nd-call-incoming-title">{incomingCall.otherUsername||"Nodemia user"}</h2>
+        {callError?<p className="nd-call-error" role="alert">{callError}</p>:null}
+        <div className="nd-call-incoming-actions"><button type="button" disabled={callBusy} onClick={acceptNodemiaCall}><Icon name="phone" size={20}/>Accept</button><button type="button" className="nd-call-end" disabled={callBusy} onClick={declineNodemiaCall}><Icon name="phone-off" size={20}/>Decline</button></div>
+      </section>
+    </div>;
+    return null;
+  }
+
   function AssistantPage(){
     return <div className="nd-page nd-assistant-page">
-      <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>setAssistantMessages([])}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
+      <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>{setAssistantMessages([]);setAssistantConversationId("");try{window.localStorage.removeItem("nodemia.ai.active."+user.id);}catch(error){}}} disabled={assistantBusy}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
       <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
-        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>Start a conversation with nodemia AI.</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small>{isAI?<><RichText source={message.text}/><AIReplyActions messageId={message.id} sourceText={message.text}/></>:<p>{message.text}</p>}</article>;})}
+        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>{assistantHistoryBusy?"Loading saved conversations…":"Start a conversation with nodemia AI."}</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small><p className={message.isError?"nd-assistant-error-text":""}>{message.text}</p>{message.proposal?<div className="nd-assistant-page-proposal"><b>Proposal · review required</b><p>{message.proposal.title||message.proposal.displayName||message.proposal.caption||"Suggested settings are ready for review."}</p><button type="button" onClick={()=>openSheet("approval",{title:"Review AI proposal",action:"ai-proposal",proposal:message.proposal,before:"No changes have been applied.",after:message.proposal.caption||message.proposal.bio||message.proposal.title||message.proposal.displayName||"Review the proposed settings.",risk:"Nothing is saved or published until you approve. Publishing remains a manual action."})}>Review proposal</button></div>:null}{message.isError&&message.retryPrompt?<button type="button" className="nd-assistant-page-retry" onClick={()=>void submitAssistant(message.retryPrompt,message.retryId)} disabled={assistantBusy}>Retry</button>:null}{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}
       </div>
-      <p className="nd-assistant-page-notice t-note">Messages are kept in this conversation state. Automated assistant replies are not connected in this build.</p>
-      {assistantMenu?<div className="nd-assistant-page-menu">{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
-      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
+      <p className="nd-assistant-page-notice t-note">AI replies may be inaccurate. Review drafts before sharing. Nodemia AI cannot publish or change account data.</p>
+      {assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}
+      {assistantMenu?<div className="nd-assistant-page-menu">{assistantConversations.length?<div className="nd-assistant-recent-chats"><b>Recent chats</b>{assistantConversations.slice(0,8).map(conversation=><button type="button" key={conversation.id} onClick={()=>void restoreAssistantConversation(conversation.id)}>{conversation.title||"New chat"}</button>)}</div>:null}{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
+      <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)} busy={assistantBusy}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
     </div>;
   }
 
@@ -3494,10 +4141,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
+    if(createDraft.format==="story"){
+      const saveStoryDraft=()=>{
+        const draft={id:editingDraftId||createDraft.id,type:"ordinary",format:"story",items:createDraft.items||[],mediaIds:selectedMedia,details:{kind:"ordinary",audience:createAudience,allowReplies:createOptions.commentsOn!==false},updatedAt:Date.now()};
+        setPostDrafts(rows=>[draft,...rows.filter(item=>item.id!==draft.id)]);
+        setEditingDraftId(draft.id);
+        setCreateDraft(current=>({...current,details:draft.details,step:"details",updatedAt:Date.now()}));
+        notify("Draft saved.");
+      };
+      return <div className="nd-page nd-create-details-page nd-story-create-details" data-create-format={createDraft.format}>
+        <Header title="New story" subtitle="" onBack={()=>changeCreateFlowStep("edit")}/>
+        <section className="nd-story-details-options">
+          <div className="nd-setting-row"><div><b>Audience</b><small>Who can see this story?</small></div><div className="nd-story-audience-options">{["Everyone","Close friends"].map(value=><button type="button" key={value} className={createAudience===value?"is-active":""} aria-pressed={createAudience===value} onClick={()=>setCreateAudience(value)}>{value}</button>)}</div></div>
+          <div className="nd-setting-row"><div><b>Allow replies</b><small>Let people reply to your story.</small></div><Toggle checked={createOptions.commentsOn!==false} onChange={value=>setCreateOptions(current=>({...current,commentsOn:value}))}/></div>
+        </section>
+        <div className="nd-story-details-actions"><Button variant="outline" onClick={saveStoryDraft}>Save draft</Button><Button disabled={createSaveBusy} onClick={()=>void publishMock()}>{createSaveBusy?"Saving…":"Add to story"}</Button></div>
+      </div>;
+    }
     const closeCreate=()=>{
-      const dirty=!!(selectedMedia.length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt);
+      const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt);
       if(!dirty){go("/home");return;}
-      openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");go("/home");}}]});
+      openSheet("ui-dialog",{title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post.",actions:[{label:"Keep editing",variant:"outline"},{label:"Discard",variant:"danger",onClick:()=>{setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setEditingDraftId("");setCreateDraft(createEmptyDraft());clearCreateDraft(storageAccountId).catch(()=>{});go("/home");}}]});
     };
     const toggleTagged=contact=>{
       const key=contact.handle||contact.id;
@@ -3529,13 +4193,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     </div>});
     const updatePollOption=(index,value)=>setCreatePoll(current=>({...current,options:current.options.map((item,i)=>i===index?cleanPostText(value,40):item)}));
     const saveDraft=()=>{
-      const draft={id:editingDraftId||"draft-"+Date.now(),type:createType,productDisplayPlacement:createProductDisplayPlacement,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,mediaIds:selectedMedia,song:createSong,tags:createTags,poll:createPoll,prompt:createPrompt,variants:createVariants,amenities:createAmenities,eventDate:createEventDate,ticketPrice:createTicketPrice,artist:createArtist,startingPrice:createStartingPrice,aiAssisted:createAiLabel,audience:createAudience,options:createOptions,updatedAt:Date.now()};
+      const draft={id:editingDraftId||createDraft.id,type:createType,format:createDraft.format||"post",items:createDraft.items||[],details:{kind:createType,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,audience:createAudience,aiLabel:createAiLabel},productDisplayPlacement:createProductDisplayPlacement,caption:createCaption,title:createTitle,location:createLocation,price:createPrice,stock:createStock,mediaIds:selectedMedia,song:createSong,tags:createTags,poll:createPoll,prompt:createPrompt,variants:createVariants,amenities:createAmenities,eventDate:createEventDate,ticketPrice:createTicketPrice,artist:createArtist,startingPrice:createStartingPrice,aiAssisted:createAiLabel,audience:createAudience,options:createOptions,updatedAt:Date.now()};
       setPostDrafts(rows=>[draft,...rows.filter(item=>item.id!==draft.id)]);
       setEditingDraftId(draft.id);
       notify("Draft saved.");
     };
     const shareDestinationsNow=(post)=>{
-      const url=buildShareLink("post",post.id);
+      const url=buildShareLink(post.isReel?"reel":"post",post.id);
       const text=post.title||post.caption||"A post on Nodemia";
       openSheet("custom",{title:"Share now",render:()=> <div className="nd-share-now-list">
         {selected.includes("whatsapp")?<button type="button" onClick={()=>window.open("https://wa.me/?text="+encodeURIComponent(text+" "+url),"_blank","noopener,noreferrer")}>Share on WhatsApp</button>:null}
@@ -3544,6 +4208,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
+    if(FLAGS.createFlow&&["/create/media","/create/format","/create/edit"].includes(route))return <CreateStudioSteps step={route==="/create/media"?"select":route==="/create/format"?"format":"edit"} draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} mediaFileErrors={mediaFileErrors} onSaveDraft={saveDraft} onClose={closeCreate} onBack={changeCreateFlowStep} onNext={changeCreateFlowStep} onFormatChange={()=>{}} mediaAlbum={mediaAlbum} setMediaAlbum={setMediaAlbum} multiSelect={multiSelect} setMultiSelect={setMultiSelect} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
     if(route==="/create/media")return <div className="nd-media-picker"><header><button type="button" aria-label="Close media picker" onClick={closeCreate}><Icon name="close"/></button><b>{storyAddMode?"Add story":"Create new post"}</b><button type="button" onClick={()=>go("/create/details")} disabled={!selectedMedia.length}>Next ({selectedMedia.length})</button></header>
       <div className="nd-picker-preview">{mediaItems.find(x=>selectedMedia.includes(x.id))?<img src={mediaItems.find(x=>selectedMedia.includes(x.id)).thumb} style={{objectFit:cropFill?"cover":"contain"}} alt="Selected media preview"/>:<div className="nd-picker-empty"><b>Drag photos and videos here</b><button type="button" onClick={()=>document.getElementById("nd-gallery-picker")?.click()}>Select from computer</button></div>}<button type="button" aria-label="Toggle fit and fill" onClick={()=>setCropFill(v=>!v)}>⛶</button></div>
       <div className="nd-picker-toolbar"><button type="button" onClick={()=>openSheet("media-albums")}>{mediaAlbum} ⌄</button><button type="button" onClick={()=>setMultiSelect(v=>!v)}>{multiSelect?"Done":"Select"}</button></div>
@@ -3553,9 +4218,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       <div className="nd-picker-grid"><button type="button" onClick={()=>document.getElementById("nd-camera-picker")?.click()}><Icon name="image"/><small>Camera</small></button>{mediaItems.filter(x=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&x.type.startsWith("image/"))||(mediaAlbum==="Videos"&&x.type.startsWith("video/"))).map(x=><button type="button" key={x.id} className={selectedMedia.includes(x.id)?"is-selected":""} onClick={()=>setSelectedMedia(v=>multiSelect?(v.includes(x.id)?v.filter(y=>y!==x.id):v.length<LIMITS.itemsPerPost?[...v,x.id]:v):[x.id])}><img src={x.thumb} alt={x.name||"Media item"}/>{x.duration>0?<small>{Math.floor(x.duration/60)}:{String(Math.floor(x.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(x.id)?<b>{selectedMedia.indexOf(x.id)+1}</b>:null}</button>)}</div>
       <div className="nd-picker-modes">{["POST","STORY","REEL"].map(x=><button type="button" key={x} className={createType.toUpperCase()===(x==="POST"?"ORDINARY":x)?"is-active":""} onClick={()=>setCreateType(x==="POST"?"ordinary":x.toLowerCase())}>{x}</button>)}</div>{errorFor("media")}
     </div>;
-    return <div className="nd-page nd-create-details-page">
-      <Header title="Post details" subtitle="Prepare your post before sharing." onBack={sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
-      <div className="nd-create-type-chips">{Object.entries(POST_TYPES).map(([type,item])=><Chip key={type} active={createType===type} onClick={()=>setCreateType(type)}>{item.label}</Chip>)}</div>
+    return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
+      <Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={createDraft.dialogMode?()=>changeCreateFlowStep("edit"):sheet?.kind==="create-details"?()=>setSheet({kind:"create"}):closeCreate}/>
+      <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
+      {FLAGS.aiAgent&&createAiSuggestion?.confidence>=0.7&&!createAiSuggestionDismissed?<div className="nd-create-ai-suggestion" role="status"><span>nodemia AI suggests: {({ordinary:"Just sharing",hotel:"Stay",education:"Course"}[createAiSuggestion.kind]||createAiSuggestion.kind)}</span><small>{createAiSuggestion.reason}</small><div><button type="button" onClick={()=>{const kind=createAiSuggestion.kind;if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){openSheet("accounts",{returnToCreate:true});return;}setCreateType(kind);setCreateAiSuggestionDismissed(true);}}>Accept</button><button type="button" onClick={()=>setCreateAiSuggestionDismissed(true)}>Dismiss</button></div></div>:null}
       <div className="nd-create-layout">
         <section className="nd-create-fields">
           <label className="nd-field"><span>Caption</span><textarea value={createCaption} maxLength={2200} onChange={event=>setCreateCaption(cleanPostText(event.target.value,2200))} rows={4} placeholder="Write a caption…"/></label>
@@ -3563,7 +4229,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           {config.title?<label className="nd-field"><span>Title {config.titleRequired?"· required":"· optional"}</span><input value={createTitle} maxLength={80} onChange={event=>setCreateTitle(cleanPostText(event.target.value,80))} placeholder="Add a title"/></label>:null}
           {config.title?errorFor("title"):null}
           {config.priceRequired||config.priceOptional||config.startingPrice||config.ticketPrice?<label className="nd-field"><span>{createType==="hotel"?"Price per night (RWF)":createType==="event"?"Ticket price (RWF)":createType==="service"?"Starting price (RWF)":"Price (RWF)"} {config.priceRequired?"· required":"· optional"}</span><input inputMode="numeric" type="number" min="0" value={createType==="service"?createStartingPrice:createType==="event"?createTicketPrice:createPrice} onChange={event=>createType==="service"?setCreateStartingPrice(event.target.value):createType==="event"?setCreateTicketPrice(event.target.value):setCreatePrice(event.target.value)}/></label>:null}
-          {createType==="product"?<section className="nd-product-placement-field" aria-labelledby="nd-product-placement-label"><strong id="nd-product-placement-label">Product presentation</strong><div className="nd-product-placement-options" role="radiogroup" aria-labelledby="nd-product-placement-label"><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="media-overlay"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="media-overlay"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("media-overlay")}><span>On media</span><small>Title and price over the image or video</small></button><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="details-below"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="details-below"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("details-below")}><span>Details below media</span><small>Keep product information under the media</small></button></div></section>:null}
+          {createType==="product"?<section className="nd-product-placement-field" aria-labelledby="nd-product-placement-label"><strong id="nd-product-placement-label">Show title and price</strong><div className="nd-product-placement-options" role="radiogroup" aria-labelledby="nd-product-placement-label"><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="media-overlay"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="media-overlay"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("media-overlay")}><span>On the image</span><small>Title and price over the image or video</small></button><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="details-below"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="details-below"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("details-below")}><span>In the description</span><small>Show title and price above the caption</small></button></div></section>:null}
           {errorFor("price")}
           {config.stockRequired?<><label className="nd-field"><span>Stock · required</span><input type="number" min="0" value={createStock} onChange={event=>setCreateStock(event.target.value)}/></label>{errorFor("stock")}</>:null}
           {config.variants?<label className="nd-field"><span>Variants · optional</span><input value={createVariants} onChange={event=>setCreateVariants(event.target.value)} placeholder="e.g. Matte black, Warm brass"/></label>:null}
@@ -3582,7 +4248,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
           <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>publishMock()} disabled={createSaveBusy}>{createSaveBusy?"Saving…":createOptions.scheduleAt?"Schedule":"Share"}</Button></div>
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>publishMock()} disabled={createSaveBusy}>{createSaveBusy?"Saving…":createOptions.scheduleAt?"Schedule":createDraft.format==="reel"?"Share reel":createDraft.format==="story"?"Add to story":"Share"}</Button></div>
           <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <aside className="nd-create-preview">
@@ -4032,6 +4698,121 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 }
 
 function Publishing(){
+  if(FLAGS.publishSite){
+    const preflight=Array.isArray(siteState?.preflight)?siteState.preflight:[];
+    const blockers=Number(siteState?.blockers)||0;
+    const design={
+      version:1,sections:siteSections,
+      profile:{displayName:profileName,username:handle,bio:profileBio,avatarUrl:profilePhoto,accountType},
+      seo:{title:profileName,description:profileBio,indexable:siteIndexable}
+    };
+    const selectedPosts=postsAdded.filter(post=>siteSelectedPostIds.includes(String(post.id)));
+    const selectedProducts=productItems.filter(product=>siteSelectedProductIds.includes(String(product.id)));
+    const api=async(path,method="GET",body=null)=>{
+      const {data,error}=await supabase?.auth?.getSession?.()||{};
+      const token=data?.session?.access_token;
+      if(error||!token)throw new Error("Sign in again to manage your website.");
+      const response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Website request failed.");
+      return payload;
+    };
+    const refresh=async()=>{
+      const result=await api("/api/sites/state");
+      setSiteState(result);
+      if(result.site?.draftSlug)setSiteSlug(result.site.draftSlug);
+      if(result.draftDesign?.sections)setSiteSections(result.draftDesign.sections);
+      return result;
+    };
+    const saveDraft=async()=>{
+      const result=await api("/api/sites/draft","POST",{slug:siteSlug,design});
+      await refresh();
+      return result;
+    };
+    const saveContent=async()=>{
+      await saveDraft();
+      const posts=selectedPosts.map(post=>({
+        id:post.id,title:post.title||post.headline||"Post",caption:post.caption||"",audience:post.audience||post.postOptions?.audience||"Everyone",
+        media:Array.isArray(post.mediaItems)?post.mediaItems:Array.isArray(post.media)?post.media:post.mediaId?[{id:post.mediaId,kind:post.mediaType}]:[],
+        links:Array.isArray(post.links)?post.links:[]
+      }));
+      const products=selectedProducts.map(product=>({
+        id:product.id,title:product.title,description:product.description||"",price:product.price,
+        stock:product.stock,currency:product.currency||"RWF",unit:product.unit||product.unitLabel||"",
+        mediaId:product.mediaId||product.imageMediaId||"",imageUrl:product.imageUrl||"",links:product.links||[]
+      }));
+      await api("/api/sites/content","POST",{posts,products});
+      return refresh();
+    };
+    const publishLive=async()=>{
+      setSiteSaving(true);setSiteError("");setSiteNotice("");
+      try{
+        await saveContent();
+        if(!sitePublishKeyRef.current)sitePublishKeyRef.current=window.crypto?.randomUUID?.()||("site-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+        await api("/api/sites/publish","POST",{slug:siteSlug,design,idempotencyKey:sitePublishKeyRef.current});
+        await refresh();
+        sitePublishKeyRef.current="";
+        setSiteNotice("Website published.");
+      }catch(error){setSiteError(error.message||"Website publishing failed.");}
+      finally{setSiteSaving(false);}
+    };
+    const unpublish=async()=>{
+      setSiteSaving(true);setSiteError("");
+      try{await api("/api/sites/unpublish","POST",{});await refresh();setSiteNotice("Website unpublished.");}
+      catch(error){setSiteError(error.message||"Could not unpublish website.");}
+      finally{setSiteSaving(false);}
+    };
+    const rollback=async()=>{
+      if(!siteRollbackId)return;
+      setSiteSaving(true);setSiteError("");
+      try{await api("/api/sites/rollback","POST",{versionId:siteRollbackId});await refresh();setSiteNotice("Previous version restored.");}
+      catch(error){setSiteError(error.message||"Could not restore that version.");}
+      finally{setSiteSaving(false);}
+    };
+    const addDomain=async()=>{
+      setSiteSaving(true);setSiteError("");
+      try{await saveDraft();const result=await api("/api/sites/domains","POST",{hostname:siteDomainInput});setSiteDomainInput("");await refresh();setSiteNotice("Domain added. Add its TXT record, then check DNS and HTTPS.");}
+      catch(error){setSiteError(error.message||"Could not add the domain.");}
+      finally{setSiteSaving(false);}
+    };
+    const verifyDomain=async(domainId)=>{
+      setSiteSaving(true);setSiteError("");
+      try{const result=await api("/api/sites/domains/verify","POST",{domainId});await refresh();setSiteNotice(result.ok?"Custom domain is active.":result.error||"Domain verification is still pending.");}
+      catch(error){setSiteError(error.message||"Could not verify the domain.");}
+      finally{setSiteSaving(false);}
+    };
+    const liveUrl=siteState?.liveUrl||"";
+    const copyLive=()=>{if(liveUrl)navigator.clipboard?.writeText(liveUrl).then(()=>notify("Website link copied.")).catch(()=>notify("Could not copy website link."));};
+    const openLive=()=>{if(liveUrl)window.open(liveUrl,"_blank","noopener,noreferrer");};
+    const shareLive=()=>{if(liveUrl&&navigator.share)navigator.share({title:profileName||"Nodemia website",url:liveUrl}).catch(()=>{});};
+    if(route==="/publish/domain")return <div className="nd-page nd-domain-setup nd-site-domain">
+      <Header title="Custom domain" subtitle="Only server-confirmed DNS and HTTPS states are shown." onBack={()=>go("/publish")}/>
+      <label>Domain name<input value={siteDomainInput} onChange={event=>setSiteDomainInput(event.target.value)} placeholder="www.example.com" autoCapitalize="none" spellCheck={false}/></label>
+      <Button disabled={siteSaving||!siteDomainInput.trim()} onClick={addDomain}>Add custom domain</Button>
+      {(siteState?.domains||[]).map(domain=><Card key={domain.id}>
+        <div className="nd-row-between"><b>{domain.hostname}</b><span className="nd-status">{domain.status.replace("_"," ")}</span></div>
+        <p>{domain.error||"Domain state will update after a server check."}</p>
+        <p><b>TXT host</b><br/><code>_nodemia-verification.{domain.hostname}</code></p>
+        <p><b>TXT value</b><br/><code>{domain.verify_token}</code></p>
+        <p><b>DNS target</b><br/><code>{siteState?.domainTarget||"APP_HOST environment setting"}</code></p>
+        <Button variant="outline" disabled={siteSaving||domain.status==="active"} onClick={()=>verifyDomain(domain.id)}>Check DNS and HTTPS</Button>
+      </Card>)}
+      <Button variant="soft" onClick={()=>go("/publish")}>Back to publishing</Button>
+      {siteError?<p role="alert">{siteError}</p>:null}{siteNotice?<p role="status">{siteNotice}</p>:null}
+    </div>;
+    return <div className="nd-page nd-publish-page nd-site-publishing">
+      <header className="nd-publish-toolbar"><button className="nd-publish-back" onClick={()=>go("/profile")} aria-label="Back to profile"><Icon name="back"/></button><div className="nd-publish-brand"><Wordmark/><small>Website publishing</small></div><div className="nd-publish-domain-card"><div><b>{siteState?.site?.status||"Draft"}</b><small>{liveUrl||siteState?.targetUrl||"Address is not confirmed yet."}</small></div><button type="button" disabled={siteSaving||!siteState||blockers>0||(siteState?.site?.status==="live"&&!siteState?.hasChanges)} onClick={publishLive}>{siteState?.site?.status==="live"?(siteState?.hasChanges?"Publish changes":"Already live"):"Publish Live"}</button></div></header>
+      {liveUrl?<section className="nd-card nd-site-live-card"><b>Live at {liveUrl}</b><div className="nd-inline-actions"><Button onClick={copyLive}>Copy link</Button><Button variant="outline" onClick={openLive}>Open</Button><Button variant="soft" onClick={shareLive}>Share</Button></div></section>:null}
+      <section className="nd-card nd-site-controls"><label>Website address<input value={siteSlug} maxLength={30} onChange={event=>setSiteSlug(event.target.value.toLowerCase())} autoCapitalize="none" spellCheck={false}/></label><div className="nd-inline-actions"><Button variant="outline" disabled={siteSaving} onClick={()=>{setSiteError("");saveDraft().then(()=>setSiteNotice("Website draft saved.")).catch(error=>setSiteError(error.message));}}>Save draft</Button><Button variant="outline" disabled={siteSaving} onClick={()=>go("/publish/domain")}>Custom domains</Button></div><label><input type="checkbox" checked={siteIndexable} onChange={event=>setSiteIndexable(event.target.checked)}/> Allow search engines to index this website</label></section>
+      <section className="nd-card nd-site-controls"><b>Visible sections</b><div className="nd-site-section-options">{[["profile","Profile"],["about","About"],["posts","Posts"],["catalogue","Catalogue"],["contact","Contact"]].map(([id,label])=><label key={id}><input type="checkbox" checked={siteSections.includes(id)} onChange={event=>setSiteSections(rows=>event.target.checked?[...rows,id]:rows.filter(x=>x!==id))}/>{label}</label>)}</div></section>
+      <section className="nd-card nd-site-content-picker"><b>Posts on website</b>{postsAdded.length?postsAdded.map(post=><label key={post.id}><input type="checkbox" checked={siteSelectedPostIds.includes(String(post.id))} onChange={event=>setSiteSelectedPostIds(rows=>event.target.checked?[...rows,String(post.id)]:rows.filter(id=>id!==String(post.id)))}/><span>{post.title||String(post.caption||"Post").slice(0,100)}</span></label>):<p>No account posts are available to select.</p>}<b>Approved catalogue items</b>{productItems.map(product=><label key={product.id}><input type="checkbox" checked={siteSelectedProductIds.includes(String(product.id))} onChange={event=>setSiteSelectedProductIds(rows=>event.target.checked?[...rows,String(product.id)]:rows.filter(id=>id!==String(product.id)))}/><span>{product.title} · {product.currency||"RWF"} {Number(product.price||0).toLocaleString("en")}</span></label>)}<Button variant="outline" disabled={siteSaving} onClick={()=>{setSiteSaving(true);setSiteError("");saveContent().then(()=>setSiteNotice("Selected website content saved.")).catch(error=>setSiteError(error.message)).finally(()=>setSiteSaving(false));}}>Save selected content</Button></section>
+      <section className="nd-card nd-site-preflight"><div className="nd-row-between"><b>Preflight</b><span>{siteState?blockers+" blocker(s)":"Not checked"}</span></div>{preflight.length?preflight.map(item=><div className={"nd-site-preflight-row is-"+item.status} key={item.key}><span aria-hidden="true">{item.status==="pass"?"✓":item.status==="warning"?"!":"×"}</span><div><b>{item.label}</b><small>{item.detail}</small></div></div>):<p>Save the draft to run server-side checks.</p>}{siteError?<p role="alert">{siteError}</p>:null}{siteNotice?<p role="status">{siteNotice}</p>:null}</section>
+      {siteState?.hasChanges?<p>{siteState.draftDiffCount} section or profile change(s) since the live version.</p>:null}
+      <section className="nd-card nd-site-history"><b>Version history · last 10</b><select aria-label="Version to restore" value={siteRollbackId} onChange={event=>setSiteRollbackId(event.target.value)}><option value="">Choose a version</option>{(siteState?.versions||[]).map(version=><option key={version.id} value={version.id}>{new Date(version.created_at).toLocaleString()} · {version.summary||version.id.slice(0,8)}{version.isLive?" · Live":""}</option>)}</select><Button variant="outline" disabled={siteSaving||!siteRollbackId} onClick={rollback}>Roll back</Button>{siteState?.site?.status==="live"?<button type="button" className="nd-site-danger" disabled={siteSaving} onClick={unpublish}>Unpublish website</button>:null}</section>
+      <section className="nd-card nd-site-publish-action"><b>Ready to publish?</b><p>Publishing uses the saved draft and owner-approved website content. The AI agent cannot publish on your behalf.</p><Button disabled={siteSaving||!siteState||blockers>0||(siteState?.site?.status==="live"&&!siteState?.hasChanges)} onClick={publishLive}>Publish to Web</Button></section>
+      {siteSaving?<p role="status">Saving website changes…</p>:null}
+    </div>;
+  }
   if(route==="/publish/domain")return <div className="nd-page nd-domain-setup">
     <Header title="Custom domain" subtitle="Connect a domain you own." onBack={()=>go("/publish")}/>
     <Field label="Domain name" value={domainName} onChange={setDomainName}/>
@@ -4138,7 +4919,7 @@ function PublicSite({handle:publicHandle,onChat}){
     }
   }
 
-  function Settings(){const sub=route.split("/")[2];const groups=[["DISPLAY",[[ "desktop-mode","Desktop mode","Choose how this device opens Nodemia" ]]],["PREFERENCES",[["appearance","Appearance","Light or dark mode"]]],["YOUR ACCOUNT",[["account","Nodemia Account","Password, security, personal details"],["privacy","Profile privacy","Public"],["close-friends","Close friends",String(createCloseFriends.length)]]],["HOW YOU USE NODEMIA",[["saved","Saved",""],["drafts","Drafts",String(postDrafts.length)],["scheduled","Scheduled",String(scheduledPosts.length)],["activity","Your activity",""],["notifications","Notifications",""],["ai-assistant","AI assistant",activeFeed]]],["YOUR INSIGHTS AND TOOLS",[["studio","Professional dashboard",""],["catalogue","Catalogue manager",""],["cart","Cart",String(cart.length)],["orders","Orders",String(orders.length)],["bookings","Bookings",String(bookings.length)],["analytics","Analytics",""],["publish","Publishing and domains",""],["domain","Domain",""],["connected-apps","Connected apps",""]]],["WHO CAN SEE YOUR CONTENT",[["privacy","Privacy",""],["followers","Followers",String(followerHandles.length)],["following","Following",String(Object.values(following).filter(Boolean).length)],["muted","Muted topics",String(mutedTopics.length)]]],["WHAT YOU SEE",[["favourites","Favourites",""],["content","Content preferences",""],["counts","Like and share counts",""],["language","Language",""],["accessibility","Accessibility",""]]],["ABOUT AND SUPPORT",[["help","Help",""],["about","About Nodemia",""],["terms","Terms of use",""],["policy","Privacy information",""]]],["YOUR DATA",[["export","Export your data",""]]]];const titles=Object.fromEntries(groups.flatMap(g=>g[1].map(r=>[r[0],r[1]])));if(sub==="appearance")return <div className="nd-page nd-settings-page nd-appearance-page"><Header title="Appearance" onBack={()=>go("/settings")}/><p>Choose the appearance used throughout Nodemia.</p><fieldset className="nd-appearance-options"><legend className="sr-only">Appearance</legend>{[["system","System","Follow your device setting"],["light","Light","Use the light theme"],["dark","Dark","Use the dark theme"]].map(([value,label,detail])=><label key={value} className={"nd-appearance-option"+(appearance===value?" is-selected":"")}><input type="radio" name="nodemia-theme" value={value} checked={appearance===value} onChange={()=>{try{window.localStorage.setItem("nodemia.theme",value);window.localStorage.setItem("nodemia.appearance",value);}catch(error){}setAppearance(value);}}/><span><b>{label}</b><small>{detail}</small></span></label>)}</fieldset></div>;if(sub==="profile")return <div className="nd-page nd-settings-page nd-edit-profile-settings">
+  function Settings(){const sub=route.split("/")[2];const groups=[["DISPLAY",[[ "desktop-mode","Desktop mode","Choose how this device opens Nodemia" ]]],["PREFERENCES",[["appearance","Appearance","Light or dark mode"],["audio-reuse","Allow audio reuse",audioReuseAllowed?"On":"Off"]]],["YOUR ACCOUNT",[["account","Nodemia Account","Password, security, personal details"],["privacy","Profile privacy","Public"],["close-friends","Close friends",String(createCloseFriends.length)]]],["HOW YOU USE NODEMIA",[["saved","Saved",""],["drafts","Drafts",String(postDrafts.length)],["scheduled","Scheduled",String(scheduledPosts.length)],["activity","Your activity",""],["notifications","Notifications",""],["ai-assistant","AI assistant",activeFeed]]],["YOUR INSIGHTS AND TOOLS",[["studio","Professional dashboard",""],["catalogue","Catalogue manager",""],["cart","Cart",String(cart.length)],["orders","Orders",String(orders.length)],["bookings","Bookings",String(bookings.length)],["analytics","Analytics",""],["publish","Publishing and domains",""],["domain","Domain",""],["connected-apps","Connected apps",""]]],["WHO CAN SEE YOUR CONTENT",[["privacy","Privacy",""],["followers","Followers",String(followerHandles.length)],["following","Following",String(Object.values(following).filter(Boolean).length)],["muted","Muted topics",String(mutedTopics.length)]]],["WHAT YOU SEE",[["favourites","Favourites",""],["content","Content preferences",""],["counts","Like and share counts",""],["language","Language",""],["accessibility","Accessibility",""]]],["ABOUT AND SUPPORT",[["help","Help",""],["about","About Nodemia",""],["terms","Terms of use",""],["policy","Privacy information",""]]],["YOUR DATA",[["export","Export your data",""]]]];const titles=Object.fromEntries(groups.flatMap(g=>g[1].map(r=>[r[0],r[1]])));if(sub==="audio-reuse")return <div className="nd-page nd-settings-page"><Header title="Allow audio reuse" onBack={()=>go("/settings")}/><p>When enabled, public videos from this account may be used as original audio by other people. Your own videos remain available to you.</p><div className="nd-setting-row"><div><b>Allow audio reuse</b><small>Default is on. Changes apply to future reuse.</small></div><Toggle checked={audioReuseAllowed} onChange={setAudioReuseAllowed}/></div></div>;if(sub==="appearance")return <div className="nd-page nd-settings-page nd-appearance-page"><Header title="Appearance" onBack={()=>go("/settings")}/><p>Choose the appearance used throughout Nodemia.</p><fieldset className="nd-appearance-options"><legend className="sr-only">Appearance</legend>{[["system","System","Follow your device setting"],["light","Light","Use the light theme"],["dark","Dark","Use the dark theme"]].map(([value,label,detail])=><label key={value} className={"nd-appearance-option"+(appearance===value?" is-selected":"")}><input type="radio" name="nodemia-theme" value={value} checked={appearance===value} onChange={()=>{try{window.localStorage.setItem("nodemia.theme",value);window.localStorage.setItem("nodemia.appearance",value);}catch(error){}setAppearance(value);}}/><span><b>{label}</b><small>{detail}</small></span></label>)}</fieldset></div>;if(sub==="profile")return <div className="nd-page nd-settings-page nd-edit-profile-settings">
     <Header title="Edit profile" onBack={()=>go("/profile")}/>
     <div className="nd-settings-two-column nd-edit-profile-layout">
       <main className="nd-settings-detail nd-profile-edit-container">
@@ -4202,7 +4983,7 @@ function PublicSite({handle:publicHandle,onChat}){
         <Button className="nd-full nd-profile-edit-save" onClick={saveProfileSettings}>Save changes</Button>
       </main>
     </div>
-  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
+  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai","audio-reuse":"/settings/audio-reuse"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
     const step=route.split("/")[2];if(step==="type")return <div className="nd-page"><Header title="Choose your account" subtitle="You can add another account later."/><div className="nd-choice-grid">{["Individual","Business"].map(x=><button className={accountType===x?"is-selected":""} key={x} onClick={()=>setAccountType(x)}><Avatar initials={x==="Individual"?"BR":"MS"} tone={x==="Individual"?"sunset":"forest"} size="xl"/><b>{x}</b><small>{x==="Individual"?"Creator, friend, portfolio":"Storefront, bookings, AI sales agent"}</small></button>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/handle")}>Continue</Button></div>;
     if(step==="handle")return <div className="nd-page"><Header title="Choose your handle"/><Field label="Your handle" value={handle} onChange={setHandle} hint="Availability is simulated in this demo."/><div className="nd-handle-preview">{handle||"yourname"}<b>.nodemia.com</b></div><Button className="nd-full" onClick={()=>go("/onboarding/interests")}>Check and continue</Button></div>;
     if(step==="interests")return <div className="nd-page"><Header title="What are you into?" subtitle="Select interests to seed your first feed."/><div className="nd-choice-chips">{INTERESTS.map(x=><Chip key={x} active={interestList.includes(x)} onClick={()=>setInterestList(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/profile")}>Continue</Button></div>;
@@ -4212,7 +4993,7 @@ function PublicSite({handle:publicHandle,onChat}){
     const rows=allPosts.filter(post=>canSeePost(post)&&!!saved[post.id]&&(filter==="All"||(filter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))));
     return <div className="nd-page nd-saved-page"><Header title="Saved" subtitle="Only you can see what you’ve saved." onBack={()=>go("/profile")}/>
       <div className="nd-scroll-chips">{["All","Posts","Reels"].map(value=><Chip key={value} active={filter===value} onClick={()=>setFilter(value)}>{value}</Chip>)}</div>
-      {rows.length?rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
+      {rows.length?rows.map(post=><PostCard key={post.id} post={post} mediaItems={mediaItems} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>):<Empty title="Nothing saved yet" text="Save posts and reels to keep them here. Only you can see this collection." action="Explore" onAction={()=>go("/explore")}/>}
     </div>;
   }
 
@@ -4220,7 +5001,7 @@ function PublicSite({handle:publicHandle,onChat}){
     const path=routePath;
     const segment=decodeURIComponent(path.split("/").slice(2).join("/")||"");
     const goBack=()=>go("/settings");
-    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>);
+    const renderPosts=rows=>rows.map(post=><PostCard key={post.id} post={post} mediaItems={mediaItems} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} onLike={toggleLike} onComments={item=>openSheet("comments",{post:item,replyTag:item.prompt?.text||""})} onShare={item=>openShareSheet({type:item.type==="product"||item.type==="hotel"?"product":"post",id:item.id,post:item})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>);
     const personList=PEOPLE.filter(person=>!search||normalizeSearch((person.handle||"")+" "+(person.name||"")).includes(normalizeSearch(search)));
     if(path==="/followers"||path==="/following"){
       const list=path==="/followers"?PEOPLE.filter(person=>followerHandles.includes(person.handle)):PEOPLE.filter(person=>!!following[resolveFollowId(person.handle)]);
@@ -4266,8 +5047,8 @@ function PublicSite({handle:publicHandle,onChat}){
     }
     if(path.startsWith("/audio")){
       const query=normalizeSearch(segment);
-      const rows=allPosts.filter(post=>canSeePost(post)&&post.song&&(!query||normalizeSearch([post.song.title,post.song.service,post.song.url].join(" ")).includes(query)));
-      return <div className="nd-page"><Header title={segment||"Audio"} subtitle="Posts using this song." onBack={()=>go("/explore")}/>{rows.length?renderPosts(rows):<Empty title="No posts use this audio yet" text="Add a verified song link to a post and it will appear here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
+      const rows=allPosts.filter(post=>canSeePost(post)&&(post.song&&(!query||normalizeSearch([post.song.title,post.song.service,post.song.url].join(" ")).includes(query))||post.audio&&(!query||normalizeSearch([post.audio.id,post.audio.title,post.audio.artist].join(" ")).includes(query))));
+      return <div className="nd-page"><Header title={segment||"Audio"} subtitle="Posts using this audio or song." onBack={()=>go("/explore")}/>{rows.length?renderPosts(rows):<Empty title="No posts use this audio yet" text="Choose audio or add a verified song link to a post to see it here." action="Explore" onAction={()=>go("/explore")}/>}</div>;
     }
     if(path.startsWith("/hashtag/")){
       const tag=normalizeSearch(segment.replace(/^#/,""));
@@ -4469,7 +5250,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenTaggedPost={post=>openSheet("details",{post})}
       profilePostCount={allPosts.filter(post=>isOwnPost(post)).length}
       onOpenSavedPost={(post,anchor)=>post.openMenu?openPostMenu(post,anchor):openSheet("details",{post})}
-      renderPost={post=><PostCard key={post.id} post={post} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>}
+      renderPost={post=><PostCard key={post.id} post={post} mediaItems={mediaItems} liked={!!liked[post.id]} saved={!!saved[post.id]} following={following} onToggleSaved={(id,value)=>setSaved(rows=>({...rows,[id]:value}))} videoMuted={homeVideoMuted} onVideoMute={setHomeVideoMuted} onLike={toggleLike} onComments={post=>openSheet("comments",{post,replyTag:post.prompt?.text||""})} onShare={post=>openShareSheet({type:post.type==="product"||post.type==="hotel"?"product":"post",id:post.id,post})} onMenu={openPostMenu} onAction={postAction} onAsk={askPost} onVote={votePoll} onOpenReels={openReelsFromPost} viewerId={storageAccountId} isOwnPost={isOwnPost} onMediaDimensions={storePostMediaDimensions}/>}
       onOpenStory={story=>openStoryGroup(story)}
       onAddStory={()=>startStoryPicker("home")}
       published={published}
@@ -4537,6 +5318,7 @@ function PublicSite({handle:publicHandle,onChat}){
       {anchoredMenu?<AnchoredMenuOverlay menu={anchoredMenu} onClose={closeAnchored}/>:null}
       {routePath!=="/publish"?Sheet():null}
       {routePath!=="/publish"?StoryViewer():null}
+      {FLAGS.calls?<CallOverlay/>:null}
 
       {!story&&toast?<div className="nd-toast" role="status">{toast}</div>:null}
       {DESKTOP_MODE&&assistantMinimized&&routePath!=="/assistant"&&routePath!=="/publish"?<FloatingAssistantLauncher onOpen={reopenAssistant}/>:null}

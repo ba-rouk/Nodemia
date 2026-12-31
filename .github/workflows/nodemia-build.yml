@@ -8,6 +8,10 @@ on:
   pull_request:
     branches:
       - main
+      - feature/create-flow-part-1
+      - feature/publish-site-part-3
+      - feature/audio-part-2
+      - feature/calls-part-4
 
 permissions:
   contents: read
@@ -46,6 +50,16 @@ jobs:
           done
           cat /tmp/nodemia-next.log
           exit 1
+      - name: Check audio contracts and server limits
+        run: npm run test:audio
+      - name: Check server-backed website publishing contracts
+        run: npm run test:sites
+      - name: Check calls contracts
+        run: npm run test:calls
+      - name: Check Nodemia AI contracts
+        run: npm run test:ai
+      - name: Check platform hardening contracts
+        run: npm run test:hardening
       - name: Check responsive layout and core overlays
         env:
           SMOKE_BASE_URL: http://127.0.0.1:3000
@@ -59,3 +73,5 @@ jobs:
         env:
           SMOKE_BASE_URL: http://127.0.0.1:3000
         run: node scripts/section-16-smoke.mjs
+
+
