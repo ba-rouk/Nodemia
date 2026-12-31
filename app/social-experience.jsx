@@ -2344,19 +2344,32 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(!lastMessage||lastMessage.id!==clientMessageId){
           directHistory.push({id:clientMessageId,role:"user",content:prompt});
         }
-        const {data:directPayload,error:directError}=await supabase.functions.invoke("nodemia-ai",{
-          body:{
+        const functionUrl=String(supabase?.supabaseUrl||"").replace(/\\/+$/,"")+"/functions/v1/nodemia-ai";
+        const publicKey=String(supabase?.supabaseKey||"");
+        if(!/^https:\\/\\//i.test(functionUrl)||!publicKey){
+          throw new Error("Nodemia AI connection is not configured correctly. Refresh the app and sign in again.");
+        }
+        const directResponse=await fetch(functionUrl,{
+          method:"POST",
+          cache:"no-store",
+          headers:{
+            Authorization:"Bearer "+token,
+            apikey:publicKey,
+            "Content-Type":"application/json",
+            Accept:"application/json"
+          },
+          body:JSON.stringify({
             messages:directHistory.slice(-12).map(({role,content})=>({role,content})),
             provider:"groq",
             persist:true,
             conversationId:assistantConversationId||null,
             clientMessageId
-          }
+          })
         });
-        if(directError){
-          let details="";
-          try{details=await directError.context?.json?.().then(result=>result?.error||result?.message||"").catch(()=> "");}catch(parseError){}
-          throw new Error(details||directError.message||"The direct Nodemia AI service could not be reached.");
+        const directPayload=await directResponse.json().catch(()=>({}));
+        if(!directResponse.ok){
+          const detail=String(directPayload?.error||directPayload?.message||"").trim();
+          throw new Error(detail||"Nodemia AI Edge Function returned HTTP "+directResponse.status+".");
         }
         payload={
           ...directPayload,
