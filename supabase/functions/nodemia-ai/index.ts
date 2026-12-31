@@ -538,7 +538,19 @@ Deno.serve(async (req: Request) => {
     .slice(0, 80) || crypto.randomUUID();
   const startedAt = Date.now();
   let stage = "preflight";
-  const respond = (body: unknown, status = 200) => json(body, status, requestId);
+  const respond = (body: unknown, status = 200) => {
+    if (status >= 400) {
+      const payload = body && typeof body === "object" ? body as Record<string, unknown> : {};
+      console.warn("[Nodemia AI] Request rejected:", {
+        requestId,
+        stage,
+        status,
+        code: String(payload.code || "AI_REQUEST_FAILED").slice(0, 60),
+        elapsedMs: Date.now() - startedAt,
+      });
+    }
+    return json(body, status, requestId);
+  };
   const setStage = (next: string, details: Record<string, unknown> = {}) => {
     stage = next;
     console.info("[Nodemia AI] Stage:", { requestId, stage, elapsedMs: Date.now() - startedAt, ...details });
