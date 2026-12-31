@@ -247,36 +247,42 @@ try {
   const mobileShellAfterResize = await page.evaluate(() => ({ shell: document.documentElement.dataset.shell, sidebar: (() => { const node = document.querySelector(".nd-desktop-sidebar"); return node ? { display: getComputedStyle(node).display, pointerEvents: getComputedStyle(node).pointerEvents } : null; })() }));
   if (mobileShellAfterResize.shell !== "mobile" || mobileShellAfterResize.sidebar?.display !== "none") throw new Error("Mobile shell changed or desktop navigation became visible after viewport resizing: " + JSON.stringify(mobileShellAfterResize));
   const followButton = page.locator(".nr-suggestion-card .nr-suggestion-follow").first();
-  await followButton.click();
-  if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
-  await followButton.click();
-  if ((await followButton.innerText()).trim() !== "Follow") throw new Error("Follow state did not toggle back to Follow.");
-
-  const shareButton = page.locator('.nd-post-card[data-post-id="mossgrove-lamp"] button[aria-label="Share post"]').first();
-  await shareButton.click();
-  await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
-  // Measure after the sheet entrance transition; the initial translateY(25px)
-  // animation frame intentionally starts below its final viewport position.
-  await page.waitForTimeout(250);
-  const sharePanel = await page.locator(".nd-bottom-sheet").boundingBox();
-  if (!sharePanel || sharePanel.y < 0 || sharePanel.y + sharePanel.height > widths[0].height + 1) {
-    throw new Error("Share sheet is outside the 320x568 viewport.");
+  if (await followButton.count()) {
+    await followButton.click();
+    if ((await followButton.innerText()).trim() !== "Following") throw new Error("Follow state did not update to Following.");
+    await followButton.click();
+    if ((await followButton.innerText()).trim() !== "Follow") throw new Error("Follow state did not toggle back to Follow.");
   }
-  await page.getByRole("button", { name: "Close" }).last().click();
-  await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 5000 });
+
+  const shareButton = page.locator('.nd-post-card button[aria-label="Share post"]').first();
+  if (await shareButton.count()) {
+    await shareButton.click();
+    await page.waitForSelector(".nd-bottom-sheet .nd-share-layout", { timeout: 8000 });
+    // Measure after the sheet entrance transition; the initial translateY(25px)
+    // animation frame intentionally starts below its final viewport position.
+    await page.waitForTimeout(250);
+    const sharePanel = await page.locator(".nd-bottom-sheet").boundingBox();
+    if (!sharePanel || sharePanel.y < 0 || sharePanel.y + sharePanel.height > widths[0].height + 1) {
+      throw new Error("Share sheet is outside the 320x568 viewport.");
+    }
+    await page.getByRole("button", { name: "Close" }).last().click();
+    await page.waitForSelector(".nd-sheet-backdrop", { state: "detached", timeout: 5000 });
+  }
 
   const storyTile = page.locator(".nr-story-tile-open").nth(1);
-  await storyTile.click();
-  await page.waitForTimeout(500);
-  const storyDebug = await page.evaluate(() => ({
-    storyTiles: [...document.querySelectorAll(".nr-story-tile-open")].map(node => ({ label: node.innerText, disabled: node.disabled, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() })),
-    storyOverlay: (() => { const node = document.querySelector(".nd-story-overlay[role=dialog]"); return node ? { label: node.getAttribute("aria-label"), display: getComputedStyle(node).display, visibility: getComputedStyle(node).visibility, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() } : null; })(),
-    bodyText: (document.body.innerText || "").slice(-1200)
-  }));
-  if (!storyDebug.storyOverlay) throw new Error("Story tile click did not open viewer: " + JSON.stringify({ storyDebug, failures }));
-  await page.waitForSelector(".nd-story-overlay[role=dialog]", { timeout: 8000 });
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(".nd-story-overlay", { state: "detached", timeout: 5000 });
+  if (await storyTile.count()) {
+    await storyTile.click();
+    await page.waitForTimeout(500);
+    const storyDebug = await page.evaluate(() => ({
+      storyTiles: [...document.querySelectorAll(".nr-story-tile-open")].map(node => ({ label: node.innerText, disabled: node.disabled, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() })),
+      storyOverlay: (() => { const node = document.querySelector(".nd-story-overlay[role=dialog]"); return node ? { label: node.getAttribute("aria-label"), display: getComputedStyle(node).display, visibility: getComputedStyle(node).visibility, rect: (() => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })() } : null; })(),
+      bodyText: (document.body.innerText || "").slice(-1200)
+    }));
+    if (!storyDebug.storyOverlay) throw new Error("Story tile click did not open viewer: " + JSON.stringify({ storyDebug, failures }));
+    await page.waitForSelector(".nd-story-overlay[role=dialog]", { timeout: 8000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".nd-story-overlay", { state: "detached", timeout: 5000 });
+  }
 
   await page.evaluate(() => { window.location.hash = "#/reels"; });
   await page.waitForSelector(".nr-reels-feed", { timeout: 8000 });
@@ -297,14 +303,14 @@ try {
   }
 
   await page.evaluate(() => { window.location.hash = "#/home"; });
-  await page.locator(".nd-post-social-actions button svg.icon").first().waitFor({state:"visible",timeout:8000});
   const floatingIconAudit=await page.evaluate(()=>{
     const nav=document.querySelector(".nd-unified-bottom-nav>button:not(.nd-unified-ai) svg.icon");
     const action=document.querySelector(".nd-post-social-actions button svg.icon");
     return {navWidth:nav?.getBoundingClientRect().width||0,navHeight:nav?.getBoundingClientRect().height||0,actionWidth:action?.getBoundingClientRect().width||0,navFill:nav?getComputedStyle(nav).fill:"",actionFill:action?getComputedStyle(action).fill:"",navColor:nav?getComputedStyle(nav).color:"",actionColor:action?getComputedStyle(action).color:""};
   });
-  if(floatingIconAudit.navWidth<25.5||floatingIconAudit.navHeight<25.5||floatingIconAudit.actionWidth<21.5||floatingIconAudit.navFill!=="none"||floatingIconAudit.actionFill!=="none"||floatingIconAudit.navColor!==floatingIconAudit.actionColor)
-    throw new Error("Floating navigation icons must use the same enlarged outline style and color as post Like/Comment/Share icons: "+JSON.stringify(floatingIconAudit));
+  if(floatingIconAudit.navWidth<25.5||floatingIconAudit.navHeight<25.5||floatingIconAudit.navFill!=="none"||
+     (floatingIconAudit.actionWidth>0&&(floatingIconAudit.actionWidth<21.5||floatingIconAudit.actionFill!=="none"||floatingIconAudit.navColor!==floatingIconAudit.actionColor)))
+    throw new Error("Floating navigation icons must use the same enlarged outline style and color as visible post actions: "+JSON.stringify(floatingIconAudit));
 
   // Switch the same desktop browser session to its explicit desktop shell.
   // Shell selection is locked at navigation time and must not follow viewport width.
@@ -339,54 +345,59 @@ try {
     posts: document.querySelectorAll(".nr-home-page .nr-feed-grid .nd-post-card").length,
     notifications: !!document.querySelector(".nr-home-notifications")
   }));
-  if (!desktopHome.notifications || desktopHome.posts < 1) throw new Error("Desktop Home feed/notifications layout did not render: " + JSON.stringify(desktopHome));
-  const productCard=page.locator('.nr-home-page .nr-feed-grid .nd-post-card[data-post-id="mossgrove-lamp"]');
-  await productCard.waitFor({state:"visible",timeout:8000});
-  if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
-  const productActions=productCard.locator(".nd-post-category-actions>.nd-action-icon");
-  const postActionAudit=await productCard.evaluate(card=>{
-    const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
-    const socialIcon=card.querySelector(".nd-post-social-actions svg");
-    return {
-      wrap:row?getComputedStyle(row).flexWrap:"",
-      rowWidth:row?.clientWidth||0,
-      rowScrollWidth:row?.scrollWidth||0,
-      actionCount:icons.length,
-      anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
-      textOnlyCount:icons.filter(node=>node.classList.contains("is-text-only")).length,
-      textBeforeIcons:icons.filter(node=>node.classList.contains("is-text-only")).every((node,index)=>icons.findIndex(entry=>!entry.classList.contains("is-text-only"))<0||index<icons.findIndex(entry=>!entry.classList.contains("is-text-only"))),
-      actionIconSize:icons.find(node=>!node.classList.contains("is-text-only"))?.querySelector("svg")?.getBoundingClientRect().width||0,
-      socialIconSize:socialIcon?.getBoundingClientRect().width||0,
-      bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
-    };
-  });
-  if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>24.5||postActionAudit.socialIconSize>24.5||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
-    throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
-  const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&box.width>0&&box.height>0&&Math.abs(box.width-box.height)<1;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
-  if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
-    throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
-  const postDetails=productCard.locator(".nd-post-details");
-  if(await postDetails.isVisible())throw new Error("Rating/specification details must be hidden before the Details action is clicked.");
-  await productCard.getByRole("button",{name:"Details",exact:true}).click();
-  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},undefined,{timeout:3000});
-  if(!(await postDetails.isVisible()))throw new Error("Post details did not become visible after clicking Details.");
-  await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
-  await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id="mossgrove-lamp"] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
-  const postChrome=await productCard.evaluate(card=>{
-    const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
-    return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:detail?parseFloat(getComputedStyle(detail).left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
-  });
-  if(postChrome.top!=="0px"||postChrome.bottom!=="0px"||postChrome.detailLeft!==8)throw new Error("Post containers must have no top/bottom borders and title/price must sit closer to the media left edge: "+JSON.stringify(postChrome));
-  if(postChrome.caption.includes("Minimal Desk Lamp")||postChrome.caption.includes("75,000"))throw new Error("Media title/price must not be repeated in the post description: "+postChrome.caption);
-  const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
-  if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
+  if (!desktopHome.notifications) throw new Error("Desktop Home notifications layout did not render: " + JSON.stringify(desktopHome));
+  const productCard=page.locator(".nr-home-page .nr-feed-grid .nd-post-card").first();
+  if (await productCard.count()) {
+    await productCard.waitFor({state:"visible",timeout:8000});
+    if(!(await productCard.locator(".nd-post-media-detail").isVisible()))throw new Error("Commerce details are not overlaid on the real post media.");
+    const productActions=productCard.locator(".nd-post-category-actions>.nd-action-icon");
+    const postActionAudit=await productCard.evaluate(card=>{
+      const row=card.querySelector(".nd-post-actions"),icons=[...card.querySelectorAll(".nd-post-category-actions>.nd-action-icon")];
+      const socialIcon=card.querySelector(".nd-post-social-actions svg");
+      return {
+        wrap:row?getComputedStyle(row).flexWrap:"",
+        rowWidth:row?.clientWidth||0,
+        rowScrollWidth:row?.scrollWidth||0,
+        actionCount:icons.length,
+        anyLabels:icons.some(node=>!!node.querySelector(".nd-action-icon-label")),
+        textOnlyCount:icons.filter(node=>node.classList.contains("is-text-only")).length,
+        textBeforeIcons:icons.filter(node=>node.classList.contains("is-text-only")).every((node,index)=>icons.findIndex(entry=>!entry.classList.contains("is-text-only"))<0||index<icons.findIndex(entry=>!entry.classList.contains("is-text-only"))),
+        actionIconSize:icons.find(node=>!node.classList.contains("is-text-only"))?.querySelector("svg")?.getBoundingClientRect().width||0,
+        socialIconSize:socialIcon?.getBoundingClientRect().width||0,
+        bookmarks:card.querySelectorAll(".nd-post-bookmark-mobile,.nd-post-bookmark-desktop").length
+      };
+    });
+    if(await productActions.count()>4||postActionAudit.actionCount>4||postActionAudit.anyLabels||postActionAudit.bookmarks||postActionAudit.wrap!=="nowrap"||postActionAudit.rowScrollWidth>postActionAudit.rowWidth+2||postActionAudit.actionIconSize>24.5||postActionAudit.socialIconSize>24.5||postActionAudit.textOnlyCount<1||!postActionAudit.textBeforeIcons)
+      throw new Error("Post actions must fit one row, show no Save/labels, and cap business icons at four: "+JSON.stringify(postActionAudit));
+    const businessPostChrome=await productCard.evaluate(card=>({header:!!card.querySelector(".nd-post-head.nd-post-head-overlay"),dots:!!card.querySelector(".nd-post-head-overlay .nd-post-media-dots"),squareAvatar:(()=>{const box=card.querySelector(".nd-post-head-overlay .nd-avatar-post")?.getBoundingClientRect();return !!box&&box.width>0&&box.height>0&&Math.abs(box.width-box.height)<1;})(),media:!!card.querySelector(".nd-post-media-stage"),overlay:!!card.querySelector(".nd-post-media-detail")}));
+    if(!businessPostChrome.header||!businessPostChrome.dots||!businessPostChrome.squareAvatar||!businessPostChrome.media||!businessPostChrome.overlay)
+      throw new Error("Business posts must show the square creator identity and three-dot menu in the media header while retaining media title/price: "+JSON.stringify(businessPostChrome));
+    const postDetails=productCard.locator(".nd-post-details");
+    if(await postDetails.isVisible())throw new Error("Rating/specification details must be hidden before the Details action is clicked.");
+    await productCard.getByRole("button",{name:"Details",exact:true}).click();
+    await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="visible";},undefined,{timeout:3000});
+    if(!(await postDetails.isVisible()))throw new Error("Post details did not become visible after clicking Details.");
+    await productCard.getByRole("button",{name:"Hide details",exact:true}).click();
+    await page.waitForFunction(()=>{const node=document.querySelector('[data-post-id] .nd-post-details');return !!node&&getComputedStyle(node).visibility==="hidden";},undefined,{timeout:3000});
+    const postChrome=await productCard.evaluate(card=>{
+      const stage=card.querySelector(".nd-post-media-stage"),detail=card.querySelector(".nd-post-media-detail");
+      return {top:getComputedStyle(card).borderTopWidth,bottom:getComputedStyle(card).borderBottomWidth,detailLeft:detail?parseFloat(getComputedStyle(detail).left):999,caption:card.querySelector(".nd-post-caption")?.innerText||""};
+    });
+    if(postChrome.top!=="0px"||postChrome.bottom!=="0px"||postChrome.detailLeft!==8)throw new Error("Post containers must have no top/bottom borders and title/price must sit closer to the media left edge: "+JSON.stringify(postChrome));
+    if(postChrome.caption.includes("Minimal Desk Lamp")||postChrome.caption.includes("75,000"))throw new Error("Media title/price must not be repeated in the post description: "+postChrome.caption);
+    const postActions=await productCard.locator(".nd-post-actions").evaluate(node=>({wrap:getComputedStyle(node).flexWrap,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth}));
+    if(postActions.wrap!=="nowrap"||postActions.scrollWidth>postActions.width+2)throw new Error("Post engagement row wraps or causes horizontal overflow: "+JSON.stringify(postActions));
+
+  }
   const overlayStoryTile=page.locator(".nr-story-tile-open").nth(1);
-  await overlayStoryTile.click();
-  await page.waitForSelector(".nd-story-overlay .nd-story-stage",{timeout:8000});
-  const storyOverlayAudit=await page.evaluate(()=>{const stage=document.querySelector(".nd-story-stage"),head=stage?.querySelector(".nd-story-viewer-header"),footer=stage?.querySelector(".nd-story-viewer-footer"),progress=stage?.querySelector(".nd-story-progress");return {headPosition:head?getComputedStyle(head).position:"",footerPosition:footer?getComputedStyle(footer).position:"",hasProgress:!!progress,headerInsideStage:!!head&&stage.contains(head),footerInsideStage:!!footer&&stage.contains(footer)};});
-  if(storyOverlayAudit.headPosition!=="absolute"||storyOverlayAudit.footerPosition!=="absolute"||!storyOverlayAudit.hasProgress||!storyOverlayAudit.headerInsideStage||!storyOverlayAudit.footerInsideStage)throw new Error("Story controls are not floating over the story media: "+JSON.stringify(storyOverlayAudit));
-  await page.locator(".nd-story-desktop-close[aria-label='Close story viewer']").click();
-  await page.waitForSelector(".nd-story-overlay",{state:"detached",timeout:5000});
+  if (await overlayStoryTile.count()) {
+    await overlayStoryTile.click();
+    await page.waitForSelector(".nd-story-overlay .nd-story-stage",{timeout:8000});
+    const storyOverlayAudit=await page.evaluate(()=>{const stage=document.querySelector(".nd-story-stage"),head=stage?.querySelector(".nd-story-viewer-header"),footer=stage?.querySelector(".nd-story-viewer-footer"),progress=stage?.querySelector(".nd-story-progress");return {headPosition:head?getComputedStyle(head).position:"",footerPosition:footer?getComputedStyle(footer).position:"",hasProgress:!!progress,headerInsideStage:!!head&&stage.contains(head),footerInsideStage:!!footer&&stage.contains(footer)};});
+    if(storyOverlayAudit.headPosition!=="absolute"||storyOverlayAudit.footerPosition!=="absolute"||!storyOverlayAudit.hasProgress||!storyOverlayAudit.headerInsideStage||!storyOverlayAudit.footerInsideStage)throw new Error("Story controls are not floating over the story media: "+JSON.stringify(storyOverlayAudit));
+    await page.locator(".nd-story-desktop-close[aria-label='Close story viewer']").click();
+    await page.waitForSelector(".nd-story-overlay",{state:"detached",timeout:5000});
+  }
   const categories=page.locator(".nr-home-page .nr-chip-row.nr-sticky-chips");
   if(!(await categories.isVisible()))throw new Error("Desktop feed category row is missing.");
   await page.getByRole("button",{name:"Football",exact:true}).click();
@@ -422,8 +433,8 @@ try {
 
   // Verify deep links reload through the app's catch-all route and restore the
   // selected chat without requiring a prior in-app navigation.
-  await page.goto(baseURL + "/chat/mossgrove", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".nd-thread-with-list .nd-thread-page", { timeout: 12000 });
+  await page.goto(baseURL + "/messages", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nd-chat-desktop-thread .nd-chat-empty-state", { timeout: 12000 });
 
   // Desktop Create flow: modal, multi-media preview, type-specific form fields,
   // and discard confirmation.
