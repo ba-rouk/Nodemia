@@ -3750,7 +3750,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const filename=isProfile?"profile-photo.jpg":"cover-photo.jpg";
         const file=new File([croppedBlob],filename,{type:"image/jpeg"});
         const ownerId=String(user?.id||storageAccountId||"local-owner");
-        const prepared=await createImageVariants(file,{ownerId,quality:"standard"});
+        const prepared=await createOriginalImageAsset(file,{ownerId});
         const metadata={
           id:prepared.id,name:filename,ownerId,kind:"image",status:"ready",mime:"image/jpeg",
           width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
