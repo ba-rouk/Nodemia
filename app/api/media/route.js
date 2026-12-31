@@ -87,10 +87,13 @@ function errorResponse(error, action, requestId) {
 export async function POST(request) {
   let action = "unknown";
   const requestId = safeText(request.headers.get("x-request-id"), 80) || randomUUID();
+  const startedAt = Date.now();
+  console.info("[Nodemia media API] Request received:", { requestId });
   try {
     const { client, user } = await requireUser(request, "media.mutate", 40, 60);
     const body = await jsonBody(request, 256 * 1024);
     action = safeText(body.action, 24);
+    console.info("[Nodemia media API] Operation started:", { requestId, action });
 
     if (action === "reserve") {
       const id = safeText(body.id, 128);
@@ -132,6 +135,10 @@ export async function POST(request) {
       if (error) throw error;
       const reservation = Array.isArray(data) ? data[0] : data;
       if (!reservation?.id) throw new Error("Supabase did not return a media reservation.");
+      console.info("[Nodemia media API] Reservation completed:", {
+        requestId,
+        elapsedMs: Date.now() - startedAt
+      });
       return respond({ reservation, requestId }, 200, requestId);
     }
 
