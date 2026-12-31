@@ -236,7 +236,8 @@ try{
         videoBytes:assets.videoBytes
       }));
       await page.getByRole('button',{name:'Upload',exact:true}).click();
-      await page.waitForSelector('.nr-home-workspace',{timeout:15000});
+      await page.waitForTimeout(12000);
+      if(!await page.locator('.nr-home-workspace').count())throw new Error('Upload did not navigate Home. Current page: '+(await page.locator('.nd-create-details-page').innerText()).slice(0,1200));
       const createdPost=page.locator('.nd-post-card').filter({hasText:'Deep create smoke test caption'}).first();
       await createdPost.waitFor({state:'visible',timeout:12000});
       if(!(await createdPost.locator('.nd-post-media-carousel').count()))
