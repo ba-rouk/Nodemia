@@ -194,9 +194,9 @@ begin
  if v_reporter is null then raise exception 'Authentication required'; end if;
  select count(*) into v_recent from public.media_audio_reports where reporter_id=v_reporter and created_at>now()-interval '1 hour';
  if v_recent>=5 then raise exception 'Audio report rate limit exceeded'; end if;
- if not exists(select 1 from public.media where id=p_media_id and kind='audio') then raise exception 'Audio asset not found'; end if;
+ if not exists(select 1 from public.media where id=p_media_id and kind in ('audio','video')) then raise exception 'Audio asset not found'; end if;
  insert into public.media_audio_reports(media_id,reporter_id,reason) values(p_media_id,v_reporter,left(coalesce(p_reason,'Copyright or rights concern'),120)) on conflict(media_id,reporter_id) do nothing;
- update public.media set audio_takedown=true where id=p_media_id and kind='audio';
+ update public.media set audio_takedown=true where id=p_media_id and kind in ('audio','video');
  return true;
 end;
 $function$;
