@@ -533,8 +533,16 @@ try {
     mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64")
   };
-  await selectedChooser.setFiles([png, { ...png, name: "nodemia-local-test-two.png" }]);
+  await selectedChooser.setFiles([png]);
   await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
+  const singlePhotoCount = await page.locator(".nd-studio-strip-item").count();
+  if (singlePhotoCount !== 1) throw new Error("Selecting one photo did not create one editor item: " + singlePhotoCount);
+  const addMoreChooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add media" }).click();
+  const addMoreChooser = await addMoreChooserPromise;
+  if (!addMoreChooser.isMultiple()) throw new Error("The editor's Add media picker does not allow multiple files.");
+  await addMoreChooser.setFiles([{ ...png, name: "nodemia-local-test-two.png" }]);
+  await page.waitForFunction(() => document.querySelectorAll(".nd-studio-strip-item").length === 2, { timeout: 8000 });
   const editorAudit = await page.evaluate(() => ({
     route: document.querySelector(".nd-app-shell")?.getAttribute("data-route"),
     selectedItems: document.querySelectorAll(".nd-studio-strip-item").length,
@@ -542,7 +550,7 @@ try {
     hasNext: [...document.querySelectorAll(".nd-studio-bottom button")].some(button => /next/i.test(button.textContent || ""))
   }));
   if (editorAudit.selectedItems !== 2 || editorAudit.pickerPage || !editorAudit.hasNext) {
-    throw new Error("Native selection did not reach the editor with both files: " + JSON.stringify(editorAudit));
+    throw new Error("Adding a second photo did not preserve both editor items: " + JSON.stringify(editorAudit));
   }
   await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
   await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
