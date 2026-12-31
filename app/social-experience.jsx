@@ -36,6 +36,7 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
+const CHAT_MOCK_FIXTURES_ENABLED = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";
 const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
 function createEmptyDraft(format = "post", dialogMode = false) {
   return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "select", dialogMode, updatedAt: Date.now() };
@@ -1286,14 +1287,36 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     };
   },[!!story]);
   useEffect(()=>{try{window.localStorage.setItem("nodemia.home.videoMuted",String(storyMuted));}catch(e){}},[storyMuted]);
-  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState(CHATS),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
+  const [comments,setComments]=useState(COMMENTS),[chat,setChat]=useState(null),[chatText,setChatText]=useState(""),[contextPost,setContextPost]=useState(null),[chatItems,setChatItems]=useState([]),[threadDrafts,setThreadDrafts]=useState({}),[pendingDraftChoice,setPendingDraftChoice]=useState(null),[chatAttachments,setChatAttachments]=useState([]),[attachmentAnnouncement,setAttachmentAnnouncement]=useState(""),[chatAttachmentLimitError,setChatAttachmentLimitError]=useState("");
   const [incomingCall,setIncomingCall]=useState(null),[activeCall,setActiveCall]=useState(null),[localCallStream,setLocalCallStream]=useState(null),[remoteCallStream,setRemoteCallStream]=useState(null),[callBusy,setCallBusy]=useState(false),[callError,setCallError]=useState(""),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(true),[callSpeakerEnabled,setCallSpeakerEnabled]=useState(true),[callElapsed,setCallElapsed]=useState(0);
   const [chatSearchOpen,setChatSearchOpen]=useState(false);
   const attachmentThreadRef=useRef("");
   const chatAttachmentsRef=useRef([]);
   const callPeerRef=useRef(null),callSessionRef=useRef(null),callRoleRef=useRef(""),callLocalStreamRef=useRef(null),callSeenSignalsRef=useRef(new Set()),callQueuedCandidatesRef=useRef([]);
   const callRemoteVideoRef=useRef(null),callRemoteAudioRef=useRef(null),callLocalVideoRef=useRef(null);
-  useEffect(()=>{setChatItems(getThreads(storageAccountId,CHATS));setThreadDrafts(getThreadDrafts(storageAccountId));setThreadsLoaded(true);},[storageAccountId]);
+  useEffect(()=>{
+    let nextThreads=[];
+    let nextDrafts={};
+    try{
+      if(CHAT_MOCK_FIXTURES_ENABLED){
+        nextThreads=getThreads(storageAccountId,CHATS);
+        nextDrafts=getThreadDrafts(storageAccountId);
+      }else{
+        const resetKey="nodemia.chat-demo-reset.v1:"+String(storageAccountId||"guest");
+        if(window.localStorage.getItem(resetKey)!=="done"){
+          saveThreads(storageAccountId,[]);
+          saveThreadDrafts(storageAccountId,{});
+          window.localStorage.setItem(resetKey,"done");
+        }else{
+          nextThreads=getThreads(storageAccountId,[]);
+          nextDrafts=getThreadDrafts(storageAccountId);
+        }
+      }
+    }catch(error){}
+    setChatItems(nextThreads);
+    setThreadDrafts(nextDrafts);
+    setThreadsLoaded(true);
+  },[storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreads(storageAccountId,chatItems);},[chatItems,threadsLoaded,storageAccountId]);
   useEffect(()=>{if(threadsLoaded)saveThreadDrafts(storageAccountId,threadDrafts);},[threadDrafts,threadsLoaded,storageAccountId]);
   useEffect(()=>{
@@ -2210,9 +2233,15 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const listPayload=await listResponse.json().catch(()=>({}));
       if(listResponse.ok&&Array.isArray(listPayload.conversations))setAssistantConversations(listPayload.conversations);
     }catch(error){
+      const rawError=String(error?.message||"");
+      const safeError=error?.name==="AbortError"
+        ?"Nodemia AI took too long to respond. Try again."
+        :error instanceof TypeError||/failed to fetch|fetch failed|networkerror/i.test(rawError)
+          ?"Nodemia AI is temporarily unavailable. Try again."
+          :rawError||"Nodemia AI is temporarily unavailable. Try again.";
       setAssistantMessages(current=>[
         ...current.filter(item=>item.id!=="error-"+clientMessageId),
-        {id:"error-"+clientMessageId,role:"assistant",isError:true,text:error?.message||"Nodemia AI is temporarily unavailable. Try again.",retryPrompt:prompt,retryId:clientMessageId}
+        {id:"error-"+clientMessageId,role:"assistant",isError:true,text:safeError,retryPrompt:prompt,retryId:clientMessageId}
       ]);
     }finally{
       assistantRequestRef.current=false;
@@ -3804,7 +3833,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"prose"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-sheet-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>nodemia AI is thinking</span><span className="nd-assistant-thinking-dots" aria-hidden="true"><i/><i/><i/></span></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
@@ -4301,10 +4330,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return <div className="nd-page nd-assistant-page">
       <header className="nd-assistant-page-header"><button type="button" className="nd-assistant-page-mark icon-btn icon-btn--soft" aria-label="Open menu" onClick={()=>openSheet("menu")}><Icon name="align-left" size={24}/></button><div><h1 className="t-appbar">nodemia AI</h1><p>Your assistant conversation</p></div><div className="icon-pill nd-header-icon-pill"><button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={()=>{setAssistantMessages([]);setAssistantConversationId("");try{window.localStorage.removeItem("nodemia.ai.active."+user.id);}catch(error){}}} disabled={assistantBusy}><Icon name="square-pen" size={24}/></button><button type="button" className="icon-btn" aria-label="More AI options" title="More" onClick={()=>openSheet("menu")}><Icon name="ellipsis-vertical" size={24}/></button></div><button type="button" className="nd-assistant-minimize" aria-label="Minimize assistant" onClick={minimizeAssistant}><span aria-hidden="true">−</span>Minimize</button></header>
       <div className="nd-assistant-page-conversation" role="log" aria-live="polite" aria-relevant="additions text">
-        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>{assistantHistoryBusy?"Loading saved conversations…":"Start a conversation with nodemia AI."}</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className="nd-assistant-page-message" key={message.id}><small>{isAI?"nodemia AI":"You"}</small><p className={message.isError?"nd-assistant-error-text":""}>{message.text}</p>{message.proposal?<div className="nd-assistant-page-proposal"><b>Proposal · review required</b><p>{message.proposal.title||message.proposal.displayName||message.proposal.caption||"Suggested settings are ready for review."}</p><button type="button" onClick={()=>openSheet("approval",{title:"Review AI proposal",action:"ai-proposal",proposal:message.proposal,before:"No changes have been applied.",after:message.proposal.caption||message.proposal.bio||message.proposal.title||message.proposal.displayName||"Review the proposed settings.",risk:"Nothing is saved or published until you approve. Publishing remains a manual action."})}>Review proposal</button></div>:null}{message.isError&&message.retryPrompt?<button type="button" className="nd-assistant-page-retry" onClick={()=>void submitAssistant(message.retryPrompt,message.retryId)} disabled={assistantBusy}>Retry</button>:null}{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}
+        {!assistantMessages.length?<div className="nd-assistant-page-empty"><span>✦</span><h2>What would you like to work on?</h2><p>{assistantHistoryBusy?"Loading saved conversations…":"Start a conversation with nodemia AI."}</p></div>:assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-page-message "+(isAI?"is-assistant":"is-user")} key={message.id}><small>{isAI?"nodemia AI":"You"}</small><p className={(isAI?"nd-assistant-response-text":"nd-assistant-user-text")+(message.isError?" nd-assistant-error-text":"")}>{message.text}</p>{message.proposal?<div className="nd-assistant-page-proposal"><b>Proposal · review required</b><p>{message.proposal.title||message.proposal.displayName||message.proposal.caption||"Suggested settings are ready for review."}</p><button type="button" onClick={()=>openSheet("approval",{title:"Review AI proposal",action:"ai-proposal",proposal:message.proposal,before:"No changes have been applied.",after:message.proposal.caption||message.proposal.bio||message.proposal.title||message.proposal.displayName||"Review the proposed settings.",risk:"Nothing is saved or published until you approve. Publishing remains a manual action."})}>Review proposal</button></div>:null}{message.isError&&message.retryPrompt?<button type="button" className="nd-assistant-page-retry" onClick={()=>void submitAssistant(message.retryPrompt,message.retryId)} disabled={assistantBusy}>Retry</button>:null}{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}
+        {assistantBusy?<div className="nd-assistant-thinking is-page-thinking" role="status" aria-live="polite"><span>nodemia AI is thinking</span><span className="nd-assistant-thinking-dots" aria-hidden="true"><i/><i/><i/></span></div>:null}
       </div>
       <p className="nd-assistant-page-notice t-note">AI replies may be inaccurate. Review drafts before sharing. Nodemia AI cannot publish or change account data.</p>
-      {assistantBusy?<p className="nd-assistant-thinking" role="status" aria-live="polite">Nodemia AI is thinking…</p>:null}
       {assistantMenu?<div className="nd-assistant-page-menu">{assistantConversations.length?<div className="nd-assistant-recent-chats"><b>Recent chats</b>{assistantConversations.slice(0,8).map(conversation=><button type="button" key={conversation.id} onClick={()=>void restoreAssistantConversation(conversation.id)}>{conversation.title||"New chat"}</button>)}</div>:null}{[["Attach photo",()=>document.getElementById("nd-ai-page-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/details")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}
       <AssistantComposer onSubmit={submitAssistant} onMenu={()=>setAssistantMenu(value=>!value)} busy={assistantBusy}/><input id="nd-ai-page-photo" hidden type="file" accept="image/*"/>
     </div>;
