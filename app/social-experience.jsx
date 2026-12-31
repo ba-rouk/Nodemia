@@ -4774,7 +4774,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(route==="/create/edit")return <CreateStudioSteps draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} onRemoveItem={removeCreateMedia} onSaveDraft={saveDraft} onClose={closeCreate} onNext={changeCreateFlowStep} onFormatChange={format=>setCreateDraft(current=>({...current,format,formatSelected:true,updatedAt:Date.now()}))} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={uploadAudioFromCreate} onReportAudio={reportAudioAsset} audioSources={audioOriginalSources}/>;
+    if(route==="/create/edit")return <CreateStudioSteps draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} onRemoveItem={removeCreateMedia} onSaveDraft={saveDraft} onClose={closeCreate} onNext={changeCreateFlowStep} onFormatChange={format=>setCreateDraft(current=>({...current,format,formatSelected:true,updatedAt:Date.now()}))} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={undefined} onReportAudio={undefined} audioSources={audioOriginalSources}/>;
     if(createDraft.format==="story"){
       const saveStoryDraft=()=>{
         const draft={id:editingDraftId||createDraft.id,type:"ordinary",format:"story",items:createDraft.items||[],mediaIds:selectedMedia,details:{kind:"ordinary",audience:createAudience,allowReplies:createOptions.commentsOn!==false},updatedAt:Date.now()};
