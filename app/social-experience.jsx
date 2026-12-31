@@ -2344,9 +2344,9 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(!lastMessage||lastMessage.id!==clientMessageId){
           directHistory.push({id:clientMessageId,role:"user",content:prompt});
         }
-        const functionUrl=String(supabase?.supabaseUrl||"").replace(/\\/+$/,"")+"/functions/v1/nodemia-ai";
+        const functionUrl=String(supabase?.supabaseUrl||"").replace(/\/+$/,"")+"/functions/v1/nodemia-ai";
         const publicKey=String(supabase?.supabaseKey||"");
-        if(!/^https:\\/\\//i.test(functionUrl)||!publicKey){
+        if(!/^https:\/\//i.test(functionUrl)||!publicKey){
           throw new Error("Nodemia AI connection is not configured correctly. Refresh the app and sign in again.");
         }
         const directResponse=await fetch(functionUrl,{
