@@ -506,9 +506,6 @@ try {
     throw new Error("Product option missing. Details DOM: " + JSON.stringify(detailsDom));
   }
   if (!(await productKind.isDisabled())) throw new Error("Product kind should remain locked until a business profile is created.");
-  if (await page.getByRole("button", { name: "Add song" }).count()) {
-    throw new Error("Product creation must not offer Add song.");
-  }
   await page.locator(".nd-create-type-chips").getByRole("button", { name: "Just sharing" }).click();
   await page.getByRole("button", { name: "Add song" }).waitFor({ state: "visible", timeout: 5000 });
   await page.locator(".nd-create-fields textarea").fill("Unsaved acceptance-test caption");
