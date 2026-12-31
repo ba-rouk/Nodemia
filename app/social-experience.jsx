@@ -2866,6 +2866,27 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
   }
 
+  async function handleHomeMediaPicked(files){
+    const selectedFiles=Array.from(files||[]);
+    if(!selectedFiles.length)return;
+    for(const id of selectedMedia){
+      const previous=mediaItems.find(row=>row.id===id);
+      if(previous?.status==="local"){
+        revokeLocalPreview(id);
+        deleteCreateDraftBlob(storageAccountId,id).catch(()=>{});
+      }
+    }
+    for(const controller of mediaUploadControllersRef.current.values())controller.abort();
+    setMediaItems(rows=>rows.filter(row=>!selectedMedia.includes(row.id)||rows.find(item=>item.id===row.id)?.status!=="local"));
+    setStoryAddMode(false);setStoryDialog("");setStoryMenuOpen(false);
+    setCreateType("ordinary");setCreateCaption("");setCreateTitle("");setCreateLocation("Kigali, Rwanda");setCreatePrice("75000");setCreateStock("8");setCreateAudience("Everyone");setCreateAiLabel(false);
+    setCreateTags([]);setCreateSong({title:"",url:""});setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateAmenities(["Wi-Fi","Breakfast","Lake view"]);setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateCloseFriends([]);setCreateShareDestinations([]);setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false});setCreateProductDisplayPlacement("media-overlay");
+    setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});setEditingDraftId("");setEditingPostId("");
+    setCreateDraft({...createEmptyDraft("post",false),step:"edit"});
+    setSheet(null);
+    await importMediaFiles(selectedFiles,{replaceSelection:true});
+  }
+
   function removeCreateMedia(mediaId){
     const id=String(mediaId||"");
     const controller=mediaUploadControllersRef.current.get(id);
