@@ -6,6 +6,7 @@ import { stripLegacyDemoThreads } from "../lib/chat-buttons.js";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const route = read("app/api/ai/route.js");
+const aiHealth = read("app/api/ai/health/route.js");
 const app = read("app/social-experience.jsx");
 const env = read(".env.example");
 const styles = read("app/social-experience.css");
@@ -14,6 +15,7 @@ const edge = read("supabase/functions/nodemia-ai/index.ts");
 const mediaStorage = read("lib/media/client-storage.js");
 const mediaCompression = read("lib/media/image-compression.js");
 const mediaApi = read("app/api/media/route.js");
+const draftStore = read("lib/create-draft-store.js");
 const studio = read("app/create-studio-steps.jsx");
 
 const valid = normalizeAiMessages([
@@ -44,7 +46,8 @@ assert.match(route, /NODEMIA_AI_PROVIDER/);
 assert.match(app,/assistantDirectModeRef/);
 assert.match(app,/functions.invoke/);
 assert.ok(app.includes("/functions/v1/nodemia-ai"));
-assert.match(app,/provider:"groq"/);
+assert.doesNotMatch(app.slice(app.indexOf("async function submitAssistant("),app.indexOf("async function inspectVideoFile(")),/functions\\/v1\\/nodemia-ai/);
+assert.match(app,/fetch\\("\/api\/ai"/);
 assert.ok(app.includes("supabase?.supabaseUrl"));
 assert.match(app,/persist:true/);
 assert.match(app,/action:"history"/);
@@ -96,6 +99,9 @@ assert.match(edge, /openai\/gpt-oss-120b/);
 assert.match(edge, /AbortSignal\.timeout\(timeoutMs\)/);
 assert.match(edge, /GEMINI_API_KEY missing/);
 assert.match(edge, /GROQ_API_KEY missing/);
+assert.match(edge, /body\\?\\.action === "health"/);
+assert.match(edge, /checkGroqProvider/);
+assert.match(edge, /checkGeminiProvider/);
 assert.match(route, /export async function DELETE/);
 assert.match(route, /Cache-Control": "no-store"/);
 assert.doesNotMatch(app, /OPENAI_API_KEY/);
