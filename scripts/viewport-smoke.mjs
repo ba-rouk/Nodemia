@@ -501,6 +501,7 @@ try {
     if(/\/api\/media(?:\?|$)|\/storage\/v1\/object(?:\/|\?|$)/.test(request.url()))createUploadRequests.push(request.url());
   };
   page.on("request",captureCreateUpload);
+  const originUrl=page.url();
   await createNavigation.click();
   const nativePicker=page.locator('input[type="file"]').last();
   await nativePicker.waitFor({state:"attached",timeout:5000});
@@ -509,8 +510,14 @@ try {
     throw new Error("Create must use the native multi-file image/video picker: "+JSON.stringify(pickerConfig));
   await nativePicker.evaluate(input=>input.dispatchEvent(new Event("cancel")));
   await page.waitForTimeout(50);
-  if(!page.url().includes("#/home")||await page.locator(".nd-create-flow--edit").count())
-    throw new Error("Cancelling the native picker must leave the originating Home page unchanged.");
+  const cancelAudit=await page.evaluate(()=>({
+    url:location.href,
+    route:document.querySelector(".nd-app-shell")?.getAttribute("data-route")||"",
+    editor:!!document.querySelector(".nd-create-flow--edit"),
+    details:!!document.querySelector(".nd-create-details-page")
+  }));
+  if(page.url()!==originUrl||cancelAudit.editor||cancelAudit.details)
+    throw new Error("Cancelling the native picker must leave the originating page unchanged: "+JSON.stringify({originUrl,...cancelAudit}));
   if(createUploadRequests.length)throw new Error("Cancelling Create triggered media upload network activity.");
   await createNavigation.click();
   const reopenedPicker=page.locator('input[type="file"]').last();
