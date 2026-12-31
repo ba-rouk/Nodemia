@@ -108,6 +108,11 @@ page.on("requestfailed", request => {
   if (errorText === "net::ERR_ABORTED") return;
   failures.push("request failed: " + request.url() + " " + errorText);
 });
+page.on("response", response => {
+  if (response.status() >= 500) {
+    failures.push("HTTP " + response.status() + ": " + response.url());
+  }
+});
 
 try {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
