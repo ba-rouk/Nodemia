@@ -2647,6 +2647,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     let originalFile=currentItem?.sourceFile||null;
     let metadata=null;
     let storedObjects=[];
+    let compressedPayloadBytes=0;
     let reservedMediaId="";
     let markReservationFailed=false;
     const uploadedKeys=[];
@@ -2672,6 +2673,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const prepared=await createImageVariants(editedFile,{ownerId,quality:"standard",forceCompression:true,signal:controller.signal});
         if(controller.signal.aborted)throw Object.assign(new Error("Upload cancelled."),{name:"AbortError"});
         const feedVariant=prepared.variants.find(variant=>variant.name==="feed")||prepared.variants[0];
+        compressedPayloadBytes=Number(feedVariant?.bytes)||Number(editedFile.size)||originalFile.size;
         storedObjects=prepared.objects.map(object=>({key:object.key,blob:object.blob,contentType:object.contentType||object.blob?.type||"image/webp",cacheControl:"public, max-age=31536000, immutable"}));
         metadata={
           id:prepared.id,name:originalName,ownerId,kind:"image",status:"ready",
@@ -2705,7 +2707,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(controller.signal.aborted)throw Object.assign(new Error("Upload cancelled."),{name:"AbortError"});
       const reservedBytes=storedObjects.reduce((sum,object)=>sum+(Number(object.blob?.size)||0),0);
       stage="Uploading";
-      setMediaUploadStates(rows=>({...rows,[localId]:{...rows[localId],stage:"Uploading",progress:0,compressedBytes:reservedBytes,originalBytes:originalFile.size}}));
+      setMediaUploadStates(rows=>({...rows,[localId]:{...rows[localId],stage:"Uploading",progress:0,compressedBytes:metadata.kind==="image"?compressedPayloadBytes:0,originalBytes:originalFile.size,kind:metadata.kind}}));
       const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes,signal:controller.signal});
       metadata.id=String(reservation.id||metadata.id);
       if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
@@ -2751,7 +2753,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         sourceFile:originalFile,localPreviewUrl:currentItem?.localPreviewUrl||currentItem?.url||"",localThumbUrl:currentItem?.localThumbUrl||currentItem?.thumb||""
       };
       setMediaItems(rows=>rows.map(row=>String(row.id)===String(localId)?finalItem:row));
-      setMediaUploadStates(rows=>({...rows,[localId]:{...rows[localId],stage:"Done",progress:100,error:"",requestId:"",originalBytes:originalFile.size,compressedBytes:reservedBytes}}));
+      setMediaUploadStates(rows=>({...rows,[localId]:{...rows[localId],stage:"Done",progress:100,error:"",requestId:"",originalBytes:originalFile.size,compressedBytes:metadata.kind==="image"?compressedPayloadBytes:0,kind:metadata.kind}}));
       return finalItem;
     }catch(error){
       if(reservedMediaId&&markReservationFailed){
@@ -4706,7 +4708,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         return <div className="nd-create-upload-item" key={item.id||index}>
           <div className="nd-create-upload-item-head"><strong>{item.name||"Media "+(index+1)}</strong><span data-stage={stage}>{stage}</span></div>
           {stage==="Compressing"?<progress max="100" aria-label={"Compressing "+(item.name||"media")}/>:<progress max="100" value={done?100:Math.max(0,Math.min(100,Number(state.progress)||0))} aria-label={"Uploading "+(item.name||"media")}/>}
-          {Number(state.originalBytes)>0&&Number(state.compressedBytes)>0?<small>{formatMediaBytes(state.originalBytes)} original → {formatMediaBytes(state.compressedBytes)} stored</small>:null}
+          {state.kind==="image"&&Number(state.originalBytes)>0&&Number(state.compressedBytes)>0?<small>{formatMediaBytes(state.originalBytes)} original → {formatMediaBytes(state.compressedBytes)} compressed feed image</small>:null}
           {state.note?<small>{state.note}</small>:null}
           {state.error?<small className="nd-field-error" role="alert">{state.error}</small>:null}
           {active?<button type="button" className="nd-text-action" onClick={()=>cancelMediaUpload(item.id)}>Cancel</button>:null}
