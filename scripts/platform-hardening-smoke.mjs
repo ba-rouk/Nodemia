@@ -39,6 +39,7 @@ const checks = [
   ["profile endpoints authenticate viewers and look up real accounts", profileApi.includes('requireUser(request,"profiles.read"') && profileApi.includes("getUserById") && profileDirectoryApi.includes('requireUser(request,"profiles.search"')],
   ["seeded demo profiles, posts, chats and products are removed", mockData.includes("export const PEOPLE = [];") && mockData.includes("export const POSTS = [];") && mockData.includes("export const CHATS = [];") && mockData.includes("export const PRODUCTS = [];")],
   ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
+  ["Reels no longer display seeded demo accounts or sample clips", referenceProfileUi.includes("const REEL_ITEMS = [];") && !referenceProfileUi.includes("Blender Foundation sample")],
   ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
   ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
