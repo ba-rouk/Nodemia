@@ -297,16 +297,6 @@ export default function CreateStudioSteps({
   }
   function changeEdit(updater){updateEdit(updater,true);}
   function nextStep(target){setDraft(current=>({...current,step:target}));onNext(target);}
-  function nextFormat(){
-    if(!selected.length){setValidation("Choose at least one photo or video.");return;}
-    if(draft.format==="reel"&&(selected.length!==1||!String(selected[0].type||"").startsWith("video/"))){setValidation("Reels need one video");return;}
-    if(selected.length>LIMITS.itemsPerPost||selected.some(item=>Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds)){setValidation("Choose up to 10 items. Videos must be 90 seconds or shorter.");return;}
-    setValidation("");nextStep("edit");
-  }
-  function useFirstVideo(){
-    const video=selected.find(item=>String(item.type||"").startsWith("video/"));if(!video)return;
-    onSelectedChange([video.id]);setFocusedId(video.id);syncItems([video.id]);changeFormat("reel");
-  }
   function addText(){
     if(edit.texts.length>=10){setValidation("You can add up to 10 text layers.");return;}
     changeEdit(current=>({...current,texts:[...current.texts,{id:newId(),text:"Add your text",font:"inter",size:32,color:"var(--studio-text)",align:"center",style:"plain",x:50,y:50,rot:0,scale:1}]}));
