@@ -1066,6 +1066,55 @@ function DevTypographyPage() {
     </section>)}
   </main>;
 }
+function CreateEditedMediaPreview({items=[],ownerId="local-owner"}) {
+  const signature=items.map(item=>String(item.id||item.url||"")+":"+JSON.stringify(item.edit||null)).join("|");
+  const [rendered,setRendered]=useState({});
+  useEffect(()=>{
+    let cancelled=false;
+    const urls=[];
+    setRendered({});
+    (async()=>{
+      const next={};
+      for(const item of items){
+        const edit=item?.edit||{};
+        const crop=edit.crop||{};
+        const hasEdit=!!(
+          Number(edit.rotate)||edit.flipX||
+          (crop.ratio&&crop.ratio!=="original")||
+          (Number(crop.x)||0)!==0||(Number(crop.y)||0)!==0||
+          (Number(crop.w)||1)!==1||(Number(crop.h)||1)!==1||
+          (edit.filter?.id&&edit.filter.id!=="original")||
+          Object.values(edit.adjust||{}).some(value=>Number(value)!==0)||
+          (Array.isArray(edit.texts)&&edit.texts.length>0)||
+          (Array.isArray(edit.overlays)&&edit.overlays.length>0)
+        );
+        if(!hasEdit||String(item.type||"").startsWith("video/"))continue;
+        try{
+          let source=item.sourceFile;
+          if(!(source instanceof Blob))source=await getCreateDraftBlob(ownerId,item.localDraftId||item.id).catch(()=>null);
+          if(!(source instanceof Blob))continue;
+          const result=await renderEdited({...item,ownerId,edit},{mode:"preview",blob:source});
+          if(!result?.url)continue;
+          if(cancelled){URL.revokeObjectURL(result.url);return;}
+          urls.push(result.url);
+          next[String(item.id)]=result.url;
+        }catch(error){
+          console.warn("[Nodemia Create] Edited preview unavailable.",String(error?.message||"").slice(0,120));
+        }
+      }
+      if(!cancelled)setRendered(next);
+    })();
+    return()=>{
+      cancelled=true;
+      for(const url of urls)URL.revokeObjectURL(url);
+    };
+  },[signature,ownerId]);
+  return <div className="nd-create-selected-preview-strip">{items.map(item=><div className="nd-create-selected-preview-item" key={item.id||item.url}>
+    {String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb} muted playsInline preload="metadata"/>:<img src={rendered[String(item.id)]||item.thumb||item.url} alt={item.name||"Edited media preview"}/>}
+    <small>{item.name||"Selected media"}</small>
+  </div>)}</div>;
+}
+
 export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const DESKTOP_MODE = typeof document !== "undefined" && document.documentElement.dataset.shell === "desktop";
   const storageAccountId = String(user?.id || user?.email || "guest");
@@ -4709,16 +4758,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const taggedIds=new Set(createTags.map(item=>item.handle||item.id));
     const songService=detectSongService(createSong.url);
     const selected=createShareDestinations;
-    const previewMedia=selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean);
+    const previewMedia=selectedMedia.map(id=>{const item=mediaItems.find(row=>row.id===id);const draftItem=(createDraft.items||[]).find(row=>String(row.id)===String(id)||String(row.mediaRef)===String(id));return item?{...item,edit:draftItem?.edit||null,ownerId:storageAccountId}:null;}).filter(Boolean);
     if(!previewMedia.length&&editingPostMedia)previewMedia.push(editingPostMedia);
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
     const createMediaReview=<section className="nd-create-selected-preview" aria-label="Selected media preview">
-      <div className="nd-create-selected-preview-strip">{previewMedia.map(item=><div className="nd-create-selected-preview-item" key={item.id||item.url}>
-        {String(item.type||"").startsWith("video/")?<video src={item.url} poster={item.thumb} muted playsInline preload="metadata"/>:<img src={item.thumb||item.url} alt={item.name||"Selected media"}/>}
-        <small>{item.name||"Selected media"}</small>
-      </div>)}</div>
+      <CreateEditedMediaPreview items={previewMedia} ownerId={storageAccountId}/>
       {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-note">Video is not compressed on this device. The original is limited to 50 MB and 90 seconds. Export at 720p–1080p for smaller files.</p>:null}
       {mediaFileErrors.map(row=><small className="nd-field-error" key={row.id}>{row.name?row.name+": ":""}{row.message}</small>)}
     </section>;
