@@ -2438,7 +2438,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   async function uploadStagedMedia(selectedItems,signal){
     const ownerId=String(user?.id||storageAccountId||'local-owner'),uploaded=[];
     for(const item of selectedItems){
-      if(signal?.aborted)return null;if(['ready','uploaded'].includes(item.status)&&item.mediaId){uploaded.push(item);continue;}
+      if(signal?.aborted)return null;if(['ready','uploaded'].includes(item.status)&&item.mediaId){uploaded.push(item);setMediaUploadProgress(rows=>({...rows,[item.localDraftId||item.id]:{...(rows[item.localDraftId||item.id]||{}),stage:'done',percent:100,message:'Already uploaded'}}));continue;}
       const requestId=makeCreateRequestId(),shortId=requestId.slice(0,8);
       const progressKey=item.localDraftId||item.id;const progress=patch=>setMediaUploadProgress(rows=>({...rows,[progressKey]:{...(rows[progressKey]||{}),name:item.name||'Media item',mediaId:progressKey,originalBytes:Number(item.bytesOriginal)||0,requestId:shortId,...patch}}));
       let reservedId='',reservationStarted=false;const uploadedKeys=[];
@@ -2473,7 +2473,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(isImage){metadata={id:prepared.id,name:item.name,ownerId,kind:'image',status:'uploaded',mime:uploadBlob.type||source.type,width:prepared.width,height:prepared.height,bytesOriginal:source.size,bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,posterKey:null,refs:0,createdAt:Date.now(),storageMode:'supabase'};objects=prepared.objects.map(object=>({...object,cacheControl:'public, max-age=31536000, immutable'}));}
         else{const sha256=await sha256Blob(source),id=await makeMediaId(ownerId,sha256),originalKey='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sha256+'-original.'+mediaFileExtension(source.type);objects=[{key:originalKey,blob:source,contentType:source.type,cacheControl:'private, max-age=0'}];let posterKey=null;if(poster){posterKey='media/'+ownerId.replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sha256+'-poster.jpg';objects.push({key:posterKey,blob:poster,contentType:'image/jpeg',cacheControl:'public, max-age=31536000, immutable'});}metadata={id,name:item.name,ownerId,kind:'video',status:'uploaded',mime:source.type,width:item.width||0,height:item.height||0,durationSec:item.duration||0,bytesOriginal:source.size,bytesStored:objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0),sha256,variants:[{name:'original',key:originalKey,mime:source.type,width:item.width||0,height:item.height||0,bytes:source.size}],posterKey,refs:0,createdAt:Date.now(),storageMode:'supabase'};}
         if(!metadata?.id)throw new Error('Media metadata could not be prepared.');const reservedBytes=objects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
-        progress({stage:'uploading',percent:0,message:'Reserving storage space…'});reservationStarted=true;reservedId=metadata.id;
+        progress({stage:'uploading',percent:0,compressedBytes:isImage?uploadBlob.size:source.size,storedBytes:metadata.bytesStored||source.size,message:'Reserving storage space…'});reservationStarted=true;reservedId=metadata.id;
         const reservation=await reserveMediaRecord(metadata,{batchId:'create-'+createDraft.id,reservedBytes,requestId,signal});metadata.id=String(reservation.id||metadata.id);
         if(reservation.status==='failed')throw new Error('The storage reservation is marked failed. Retry the upload.');
         const reusable=reservation.duplicate&&['ready','uploaded'].includes(reservation.status);
@@ -3431,6 +3431,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateErrors({});
     setCreateSaveBusy(true);
     setCreateUploadStarted(true);
+    setMediaUploadProgress(current=>({...current,...Object.fromEntries(selected.map(item=>{const key=item.localDraftId||item.id;return [key,{...(current[key]||{}),name:item.name||"Media item",mediaId:key,stage:"queued",percent:0,originalBytes:Number(item.bytesOriginal)||0}];}))}));
     if(selected.some(item=>item.status==="local"||item.status==="failed"||!item.mediaId)){
       const controller=new AbortController();
       createUploadControllerRef.current=controller;
@@ -4397,7 +4398,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return <section className="nd-create-upload-list" aria-live="polite">
         <div className="nd-create-upload-list-heading"><b>Upload progress</b>{createSaveBusy?<button type="button" onClick={()=>createUploadControllerRef.current?.abort()}>Cancel upload</button>:null}</div>
         {visible.map(({item,row})=>{
-          const stage=row.stage==="compressing"?"Compressing":row.stage==="uploading"?(String(row.message||"").toLowerCase().includes("reserving")?"Reserving storage":"Uploading"):row.stage==="done"?"Done":row.stage==="cancelled"?"Cancelled":"Failed";
+          const stage=row.stage==="queued"?"Queued":row.stage==="compressing"?"Compressing":row.stage==="uploading"?(String(row.message||"").toLowerCase().includes("reserving")?"Reserving storage":"Uploading"):row.stage==="done"?"Done":row.stage==="cancelled"?"Cancelled":"Failed";
           return <article className={"nd-create-upload-row is-"+row.stage} key={item.localDraftId||item.id}>
             <div className="nd-create-upload-row-top"><strong>{row.name||item.name||"Media item"}</strong><span>{stage}</span></div>
             <div className="nd-create-upload-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.max(0,Math.min(100,Number(row.percent)||0))}><i style={{width:Math.max(0,Math.min(100,Number(row.percent)||0))+"%"}}/></div>
@@ -4532,7 +4533,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
           <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft} disabled={createSaveBusy}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||!selectedMedia.length}>{createSaveBusy?"Uploading…":createDraft.format==="story"?"Upload story":"Upload"}</Button></div>
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft} disabled={createSaveBusy}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{createSaveBusy?"Uploading…":createDraft.format==="story"?"Upload story":"Upload"}</Button></div>
           <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <aside className="nd-create-preview">
