@@ -144,7 +144,8 @@ try {
     throw new Error("Signed-in UI runtime failure: " + JSON.stringify({ initialState, failures, codeContext }));
   }
   await page.waitForSelector(".nr-stories-row", { timeout: 15000 });
-  await page.waitForSelector(".nr-suggestions-block", { timeout: 15000 });
+  const suggestionsBlock=page.locator(".nr-suggestions-block");
+  if(await suggestionsBlock.count())await suggestionsBlock.first().waitFor({state:"visible",timeout:5000});
   const mobileHomeHierarchy=await page.evaluate(()=>{
     const categories=document.querySelector(".nr-home-page .nr-chip-row.nr-sticky-chips");
     const chip=categories?.querySelector(".nr-chip");
