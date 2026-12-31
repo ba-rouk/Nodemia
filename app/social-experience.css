@@ -4505,3 +4505,10 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-bottom { grid-column:1 / -1;grid-row:4; }
   .nd-create-flow--edit.nd-create-flow--dialog .nd-studio-validation { grid-column:1 / -1; }
 }
+
+.nd-create-dialog { width:min(980px,94vw)!important;height:min(760px,92dvh)!important;max-height:92dvh!important;align-self:center!important; }
+.nd-create-dialog-footer { width:100%;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom)); }
+.nd-studio-step-footer { flex:0 0 auto;border-top:1px solid var(--nd-divider);background:var(--nd-page-bg); }
+.nd-studio-step-footer .nd-studio-primary { min-width:92px; }
+.nd-studio-grid .nd-create-selected-item { outline:2px solid var(--primary);outline-offset:-2px; }
+.nd-create-flow--edit .nd-create-dialog-footer { background:var(--studio-bg);border-top:1px solid color-mix(in srgb,var(--studio-muted) 18%,transparent); }
