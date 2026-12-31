@@ -37,9 +37,9 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
-const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
-function createEmptyDraft(format = "post", dialogMode = false) {
-  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: true, preselectedFormat: true, items: [], audio: null, details: {}, step: "edit", dialogMode, updatedAt: Date.now() };
+const DEFAULT_FLAGS = Object.freeze({ audio: false, publishSite: false, calls: false, aiAgent: false });
+function createEmptyDraft(format = "post") {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: true, preselectedFormat: true, items: [], audio: null, details: {}, step: "edit", updatedAt: Date.now() };
 }
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
@@ -324,7 +324,7 @@ function ChatComposer({ value = "", focusAtEnd = false, canSend = false, menuOpe
     {String(value||"").trim()||canSend?<button type="submit" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Send message" disabled={!String(value||"").trim()&&!canSend}><Icon name="arrow-up" size={16}/></button>:speechAvailable?<button type="button" className="nd-composer-icon nd-send-message icon-btn icon-btn--solid" aria-label="Start hands-free dictation" title="Start hands-free dictation" onClick={()=>dictate(true)}><Icon name="audio-lines" size={16}/></button>:null}
   </form>;
 }
-function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = false, followers = "0", following = "0", posts = "0", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi }) {
+function ProfileHeader({ handle, name, bio, location, initials, profilePhoto, coverPhoto, coverBlur = 16, own = false, verified = false, followers = "0", following = "0", posts = "0", isFollowing = false, onAccount, onMenu, onPhoto, onEdit, onShare, onCustomize, onFollow, onSayHi, onCreatePost=()=>{} }) {
   const cover = coverPhoto || profilePhoto;
   return <section className="nd-profile-hero">
     <div className="nd-profile-cover">{cover?<img src={cover} alt="" onError={e=>{e.currentTarget.style.display="none";}} style={{filter:"blur("+coverBlur+"px)",transform:"scale(1.15)"}}/>:<div className="nd-profile-cover-fallback"/>}<div className="nd-profile-cover-overlay"/></div>
@@ -1654,7 +1654,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     return()=>{active=false;};
   },[FLAGS.publishSite,route,user?.id,supabase]);
   const [studioStatus,setStudioStatus]=useState("All"),[integrationTab,setIntegrationTab]=useState("Connected"),[domainName,setDomainName]=useState(()=>{try{return user?.user_metadata?.website||localStorage.getItem("nodemia.profileWebsite")||"barouk.nodemia.com";}catch(e){return user?.user_metadata?.website||"barouk.nodemia.com";}}),[published,setPublished]=useState(false),[domainStep,setDomainStep]=useState(0),[publishDevice,setPublishDevice]=useState("mobile"),[importUrl,setImportUrl]=useState(""),[importVerified,setImportVerified]=useState(false),[importScanned,setImportScanned]=useState(false);
-  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[multiSelect,setMultiSelect]=useState(false),[mediaAlbum,setMediaAlbum]=useState("Recents"),[cropFill,setCropFill]=useState(false),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
+  const [fabProgress,setFabProgress]=useState(0),[scrolled,setScrolled]=useState(false),[feedHeaderHidden,setFeedHeaderHidden]=useState(false),[globalError,setGlobalError]=useState(null),[mediaItems,setMediaItems]=useState([]),[selectedMedia,setSelectedMedia]=useState([]),[assistantMenu,setAssistantMenu]=useState(false),[assistantMessages,setAssistantMessages]=useState([]),[assistantBusy,setAssistantBusy]=useState(false),[assistantConversationId,setAssistantConversationId]=useState(""),[assistantConversations,setAssistantConversations]=useState([]);
   useEffect(()=>{
     const current=normalizeRoutePath(route).split("?")[0];
     if(current!=="/home"){setFeedHeaderHidden(false);return;}
@@ -2204,12 +2204,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setStoryAddMode(normalized==="story");
     setStoryAddOrigin(storyOrigin||"home");
     setStoryMenuOpen(false);setStoryDialog("");
-    setSelectedMedia([]);setMultiSelect(true);setCreateErrors({});setMediaFileErrors([]);setMediaUploadStates({});
+    setSelectedMedia([]);setCreateErrors({});setMediaFileErrors([]);setMediaUploadStates({});
     selectedUploadKeysRef.current.clear();
     setCreateType("ordinary");setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);
     setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false});
     setCreateAudience("Everyone");setCreateShareDestinations([]);setEditingDraftId("");setEditingPostId("");setAddStoryToMood(normalized==="story"?false:true);
-    setCreateDraft(createEmptyDraft(normalized,false));setCreateDraftReady(true);
+    setCreateDraft(createEmptyDraft(normalized));setCreateDraftReady(true);
     setSheet(null);
     void importMediaFiles(picked,{replaceSelection:true}).then(accepted=>{
       if(accepted.length)go("/create/edit");
@@ -2262,7 +2262,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateOptions(current=>({...current,...(draft.options||{})}));
     setEditingDraftId(String(draft.id||""));
     setEditingPostId("");
-    setCreateDraft({...createEmptyDraft(draft.format||"post"),...draft,step:draft.step==="edit"?"edit":"details",dialogMode:false,updatedAt:Date.now()});
+    setCreateDraft({...createEmptyDraft(draft.format||"post"),...draft,step:draft.step==="edit"?"edit":"details",updatedAt:Date.now()});
     if(rows.length&&!valid.length)notify("The saved media files are unavailable. Re-select the media to continue this draft.");
     go(draft.step==="edit"&&valid.length?"/create/edit":"/create/details");
   }
@@ -3056,21 +3056,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   function requestCloseSheet(){
     if(!sheet)return;
     const active=sheet;
-    const createActive=active.kind==="create"||active.kind==="create-details";
-    const dirty=!!(selectedMedia.length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length);
-    if(createActive&&dirty){
-      const discard=()=>{
-        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");setCreateDraft(createEmptyDraft());
-        clearCreateDraft(storageAccountId).catch(()=>{});
-        setSheet(null);go("/home");
-      };
-      setSheet({kind:"ui-dialog",title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post?",alert:true,onClose:()=>setSheet(active),actions:[
-        {label:"Keep editing",variant:"outline",onClick:()=>setSheet(active)},
-        {label:"Discard",variant:"danger",onClick:discard}
-      ]});
-      return;
-    }
-    setSheet(null);active.onClose?.();
+    setSheet(null);
+    active.onClose?.();
   }
   function registerBusinessOverlay(open,close){setBusinessOverlayOpen(!!open);if(typeof close==="function")setBusinessOverlayClose(()=>close);}
   function openDialog({title,message,actions=[],alert=false,onClose}={}){
@@ -3790,7 +3777,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         mediaHeight:media.height,
         mediaDuration:media.duration||0,
         durationSec:media.duration||0,
-        fit:cropFill?"cover":"contain"
+        fit:"contain"
       }:media?{
         mediaUrl:media.url,
         mediaType:media.type,
@@ -4201,7 +4188,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
-    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className={"nd-bottom-sheet"+(sheet.kind==="create"||sheet.kind==="create-details"?" nd-create-dialog":"")} role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
+    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
   function Home(){
