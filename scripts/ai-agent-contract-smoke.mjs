@@ -13,6 +13,7 @@ const agent = read("lib/ai/agent.js");
 const edge = read("supabase/functions/nodemia-ai/index.ts");
 const mediaStorage = read("lib/media/client-storage.js");
 const mediaCompression = read("lib/media/image-compression.js");
+const createStudio = read("app/create-studio-steps.jsx");
 
 const valid = normalizeAiMessages([
   { role: "user", content: "Help me draft a post." },
@@ -40,19 +41,27 @@ assert.match(route, /functions\/v1\/nodemia-ai/);
 assert.match(route, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
 assert.match(route, /NODEMIA_AI_PROVIDER/);
 assert.match(app,/assistantDirectModeRef/);
-assert.match(app,/functions.invoke/);
+assert.match(app,/functions.invoke/);\nassert.match(app,/headers:\{Authorization:"Bearer "\+token\}/);\nassert.match(app,/provider:"groq"/);
 assert.match(app,/persist:true/);
 assert.match(app,/action:"history"/);
 assert.match(edge,/SUPABASE_SERVICE_ROLE_KEY/);
-assert.match(edge,/function directHistory/);
+assert.match(edge,/function directHistory/);\nassert.match(edge,/body\?\.action === "health"/);\nassert.match(edge,/groqConfigured: !!String\(Deno\.env\.get\("GROQ_API_KEY"/);\nassert.match(edge,/providerFailures/);
 assert.match(edge,/function prepareDirectMessage/);
 assert.match(edge,/function persistDirectReply/);
 assert.match(edge,/persisted/);
 assert.match(mediaStorage,/uploadDataDuringCreation: true/);
 assert.match(app,/uploadStage/);
 assert.match(app,/Nodemia media.*Upload failed/);
-assert.match(mediaCompression,/async function decodeImage/);
-assert.match(mediaCompression,/new Image/);
+assert.match(mediaCompression,/createOriginalImageAsset/);
+assert.match(mediaCompression,/objects:\s*\[\{ key, blob: file/);
+assert.doesNotMatch(mediaCompression,/createImageBitmap|canvas|toBlob|drawImage|compressImage/);
+assert.match(app,/createOriginalImageAsset\(file,/);
+assert.match(app,/localPreviewUrl=URL\.createObjectURL\(file\)/);
+assert.match(app,/status:"uploading"/);
+assert.match(createStudio,/isUnmodifiedImageEdit/);
+assert.match(createStudio,/original:true/);
+assert.match(createStudio,/result\.ownsUrl/);
+assert.match(createStudio,/Embedded EXIF metadata/);
 
 assert.match(app,/normalizeAiProposal/);
 
