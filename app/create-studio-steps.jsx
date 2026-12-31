@@ -139,7 +139,7 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
   },[visible,ownerId]);
   useEffect(()=>{if(!selectedTrack){setPeaks([]);return;}let active=true;getAudioPeaks(selectedTrack).then(value=>{if(active)setPeaks(value);}).catch(()=>{if(active)setPeaks([]);});return()=>{active=false;};},[selectedTrack?.id,selectedTrack?.url]);
   const merged=[...tracks,...generated].filter((track,index,all)=>track?.id&&all.findIndex(row=>row.id===track.id)===index&&!track.takedown&&!track.audioTakedown);
-  const sourceRows=tab==="Original audio"?originalTracks.filter(track=>["reuse","user-owned"].includes(track.license)&&!track.takedown&&!track.audioTakedown):tab==="Saved"?merged.filter(track=>savedIds.includes(track.id)):tab==="Trending"?merged.filter(track=>track.license==="demo"):merged;
+  const sourceRows=tab==="Original audio"?originalTracks.filter(track=>["reuse","user-owned"].includes(track.license)&&!track.takedown&&!track.audioTakedown):tab==="Saved"?merged.filter(track=>savedIds.includes(track.id)):tab==="Trending"?merged.filter(track=>track.trending===true):merged;
   const rows=sourceRows.filter(track=>!query||[track.title,track.artist,track.source].join(" ").toLowerCase().includes(query.toLowerCase()));
   const bars=peaks.length?peaks:Array.from({length:48},(_,i)=>.18+((i*19)%62)/100);
   function playPreview(track,start=0,clip=10,timeout=10000){
@@ -187,7 +187,7 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
         <button type="button" className="nd-audio-track-select" onClick={()=>selectTrack(track)}><span className="nd-audio-track-cover"><Icon name="audio-lines" size={21}/></span><span><strong>{track.title}</strong><small>{track.artist} · {time(track.durationSec)}</small></span></button>
         <button type="button" className="nd-audio-save-track" aria-label={savedIds.includes(track.id)?"Remove from saved audio":"Save audio"} aria-pressed={savedIds.includes(track.id)} onClick={()=>setSavedIds(current=>current.includes(track.id)?current.filter(id=>id!==track.id):[...current,track.id])}><Icon name="bookmark" size={19}/></button>
         <button type="button" className="nd-audio-report-track" aria-label={"Report audio "+track.title} onClick={()=>void report(track)}><Icon name="flag" size={17}/></button>
-      </div>)}{!rows.length?<p className="nd-audio-empty">{generating?"Preparing demo audio…":tab==="Original audio"?"No reusable original audio is available.":"No audio matches this search."}</p>:null}</div>
+      </div>)}{!rows.length?<p className="nd-audio-empty">{generating?"Preparing demo audio…":tab==="Original audio"?"No reusable original audio is available.":tab==="Trending"?"No trending audio is available yet.":"No audio matches this search."}</p>:null}</div>
       <div className="nd-audio-upload"><input ref={fileRef} hidden type="file" accept=".mp3,.m4a,.wav,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/ogg" onChange={event=>{const file=event.target.files?.[0];event.target.value="";void uploadDeviceFile(file);}}/><label><input type="checkbox" checked={rightsAccepted} onChange={event=>setRightsAccepted(event.target.checked)}/> I have the right to use this audio.</label><button type="button" disabled={!rightsAccepted||uploading} onClick={()=>fileRef.current?.click()}>{uploading?"Uploading "+progress+"%":"Upload audio from device"}</button></div>
     </>}
     {error?<p className="nd-audio-error" role="status">{error}</p>:null}

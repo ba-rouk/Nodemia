@@ -16,4 +16,6 @@ export interface Track {
   volumeOriginal?: number;
   takedown?: boolean;
   audioTakedown?: boolean;
+  trending?: boolean;
+  usageCount?: number;
 }
