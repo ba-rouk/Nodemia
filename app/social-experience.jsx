@@ -12,7 +12,7 @@ import { RichText } from "./rich-text";
 import { getStoryPalette, STORY_PALETTE_FALLBACK, storyPaletteCache } from "../lib/story-palette";
 import { getContacts, getRankedContacts, recordInteraction, buildShareLink } from "../lib/social-data";
 import { getFollowingState, saveFollowingState, getDismissedSuggestions, dismissFollowSuggestion, getFollowSuggestions, resolveFollowId } from "../lib/follow-suggestions";
-import { makeMediaId, sha256Blob } from "../lib/media/image-compression";
+import { createImageVariants, makeMediaId, sha256Blob } from "../lib/media/image-compression";
 import { compressCreateImage } from "../lib/media/create-image-compression";
 import { normalizeAiProposal } from "../lib/ai/agent.js";
 import { LIMITS } from "../lib/media/limits";
