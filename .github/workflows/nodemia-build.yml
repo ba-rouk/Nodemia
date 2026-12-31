@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - feature/create-flow-part-1
+      - feature/publish-site-part-3
       - feature/audio-part-2
       - feature/calls-part-4
 
