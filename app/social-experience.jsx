@@ -2298,15 +2298,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           conversationId:assistantConversationId||null,
           clientMessageId
         }),
-        cache:"no-store",
-        signal:AbortSignal.timeout(55000)
+        cache:"no-store"
       };
       let payload=null;
       let lastNetworkError=null;
       for(let attempt=0;attempt<2;attempt++){
         let response;
         try{
-          response=await fetch("/api/ai",requestOptions);
+          response=await fetch("/api/ai",{...requestOptions,signal:AbortSignal.timeout(55000)});
         }catch(error){
           lastNetworkError=error;
           if(attempt===0){
