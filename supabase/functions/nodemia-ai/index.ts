@@ -244,6 +244,7 @@ async function prepareDirectMessage(
   if (!userMessage?.id) throw new Error("Could not save your AI message.");
   const replyParams = new URLSearchParams({
     reply_to_message_id: "eq." + userMessage.id,
+    owner_id: "eq." + ownerId,
     role: "eq.assistant",
     select: "id,role,content,proposal,created_at",
     limit: "1",
@@ -335,6 +336,7 @@ async function persistDirectReply(
   } catch (error) {
     const replyParams = new URLSearchParams({
       reply_to_message_id: "eq." + prepared.userMessage.id,
+      owner_id: "eq." + ownerId,
       role: "eq.assistant",
       select: "id,role,content,proposal,created_at",
       limit: "1",
