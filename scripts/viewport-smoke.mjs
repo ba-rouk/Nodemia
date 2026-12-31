@@ -514,12 +514,26 @@ try {
   if (!chooser.isMultiple()) throw new Error("Native Create picker does not allow multiple files.");
   const accept = await chooser.element().getAttribute("accept");
   if (accept !== "image/*,video/*") throw new Error("Native Create picker has the wrong accept filter: " + accept);
+  await chooser.setFiles([]);
+  await page.waitForTimeout(250);
+  const cancelAudit = await page.evaluate(() => ({
+    route: document.querySelector(".nd-app-shell")?.getAttribute("data-route"),
+    editorVisible: !!document.querySelector(".nd-create-flow--edit"),
+    settingsVisible: !!document.querySelector(".nd-create-details-page")
+  }));
+  if (cancelAudit.route !== "/home" || cancelAudit.editorVisible || cancelAudit.settingsVisible) {
+    throw new Error("Cancelling the native picker changed the current page: " + JSON.stringify(cancelAudit));
+  }
+  const secondChooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Create/Post" }).click();
+  const selectedChooser = await secondChooserPromise;
+  if (!selectedChooser.isMultiple()) throw new Error("Native Create picker lost its multiple-selection setting.");
   const png = {
     name: "nodemia-local-test.png",
     mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64")
   };
-  await chooser.setFiles([png, { ...png, name: "nodemia-local-test-two.png" }]);
+  await selectedChooser.setFiles([png, { ...png, name: "nodemia-local-test-two.png" }]);
   await page.waitForURL(/#?\\/?create\\/edit|create\\/edit/, { timeout: 8000 }).catch(async () => {
     await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
   });
@@ -544,6 +558,12 @@ try {
   if (detailsAudit.format !== "post" || !detailsAudit.hasSettings || detailsAudit.previewItems !== 2 || !detailsAudit.uploadButton) {
     throw new Error("Create settings did not retain the selected media and post fields: " + JSON.stringify(detailsAudit));
   }
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.waitForSelector(".nd-create-flow--edit", { timeout: 8000 });
+  const backAudit = await page.locator(".nd-studio-strip-item").count();
+  if (backAudit !== 2) throw new Error("Returning from settings lost selected media: " + backAudit);
+  await page.locator(".nd-studio-bottom").getByRole("button", { name: "Next" }).click();
+  await page.waitForSelector(".nd-create-details-page", { timeout: 8000 });
   await page.waitForTimeout(700);
   page.off("request", onCreateRequest);
   if (createNetworkMutations.length) {
