@@ -107,8 +107,8 @@ export async function POST(request) {
   try {
     const { client: adminClient, user } = await requireUser(request, "ai.chat", 12, 60);
     client = adminClient;
-    const body = await jsonBody(request, 16 * 1024);
-    const message = cleanMessage(body.message);
+    const body = await jsonBody(request, 64 * 1024);
+    const message = normalizeAiMessages([{ role: "user", content: cleanMessage(body.message) }])[0].content;
     const clientMessageId = String(body.clientMessageId || "").trim();
     const requestedConversationId = String(body.conversationId || "").trim();
 
