@@ -2480,260 +2480,305 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
+    function mediaFileExtension(mime){
+    const type=String(mime||"").toLowerCase();
+    if(type==="image/jpeg")return "jpg";
+    const extension=type.split("/")[1]||"bin";
+    return extension.replace(/[^a-z0-9.+-]/g,"")||"bin";
+  }
+
+  function revokeLocalPreview(mediaId){
+    const urls=localPreviewUrlsRef.current.get(String(mediaId))||[];
+    for(const url of urls)if(String(url||"").startsWith("blob:"))URL.revokeObjectURL(url);
+    localPreviewUrlsRef.current.delete(String(mediaId));
+  }
+
   async function importMediaFiles(files,{replaceSelection=false,existingSelection=null}={}){
     const inputFiles=Array.from(files||[]);
     if(replaceSelection){
+      for(const id of selectedMedia){
+        const item=mediaItems.find(row=>row.id===id);
+        if(item?.status==="local"){
+          revokeLocalPreview(id);
+          deleteCreateDraftBlob(storageAccountId,id).catch(()=>{});
+        }
+      }
       setSelectedMedia([]);
       selectedUploadKeysRef.current.clear();
     }
     setMediaFileErrors([]);
     setCreateErrors(rows=>({...rows,media:""}));
     const existingCount=Array.isArray(existingSelection)?existingSelection.length:(replaceSelection?0:selectedMedia.length);
-    const addedIds=[];
-    const ownerId=String(user?.id||storageAccountId||"local-owner");
+    const added=[];
     const batchId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"batch-"+Date.now()+"-"+Math.random().toString(36).slice(2);
     for(const file of inputFiles){
       const duplicateKey=[String(file.name||""),Number(file.size)||0,Number(file.lastModified)||0].join(":");
       if(selectedUploadKeysRef.current.has(duplicateKey))continue;
-      if(existingCount+addedIds.length>=LIMITS.itemsPerPost){
-        setMediaFileErrors(rows=>[...rows,{id:"limit-"+Date.now()+"-"+addedIds.length,name:file.name||"Selected file",message:"You can add up to 10"}]);
+      if(existingCount+added.length>=LIMITS.itemsPerPost){
+        setMediaFileErrors(rows=>[...rows,{id:"limit-"+Date.now()+"-"+added.length,name:file.name||"Selected file",message:"You can add up to 10 photos or videos."}]);
+        continue;
+      }
+      const mime=String(file.type||"").toLowerCase();
+      const isImage=mime.startsWith("image/");
+      const isVideo=mime.startsWith("video/");
+      if((!isImage&&!isVideo)||!SUPPORTED_MEDIA_TYPES.has(mime)){
+        setMediaFileErrors(rows=>[...rows,{id:"type-"+Date.now()+"-"+added.length,name:file.name||"Selected file",message:"Use JPEG, PNG, WebP, GIF, AVIF, HEIC, SVG, MP4, WebM or MOV media."}]);
+        continue;
+      }
+      const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
+      if(Number(file.size)>maxBytes){
+        setMediaFileErrors(rows=>[...rows,{id:"size-"+Date.now()+"-"+added.length,name:file.name||"Selected file",message:isImage?"Images must be 25 MB or smaller.":"Videos must be 50 MB or smaller."}]);
         continue;
       }
       selectedUploadKeysRef.current.add(duplicateKey);
-      let reservedMediaId="";
-      let markReservationFailed=false;
-      let uploadStage="validating the file";
-      let localPreviewId="";
-      let localPreviewUrl="";
-      const uploadedKeys=[];
+      const localId="local-preview-"+batchId+"-"+added.length;
+      const url=URL.createObjectURL(file);
+      let posterUrl="";
+      let width=0,height=0,duration=0;
       try{
-        const mime=String(file.type||"").toLowerCase();
-        const isImage=mime.startsWith("image/");
-        const isVideo=mime.startsWith("video/");
-        if((!isImage&&!isVideo)||!SUPPORTED_MEDIA_TYPES.has(mime)){
-          throw new Error("Use JPEG, PNG, WebP, GIF, AVIF, HEIC, SVG, MP4, WebM or MOV media.");
-        }
-        const maxBytes=isImage?LIMITS.imageBytes:LIMITS.videoBytes;
-        if(Number(file.size)>maxBytes){
-          const error=new Error(isImage?"Images must be 25 MB or smaller.":"Videos must be 50 MB or smaller.");
-          error.code=isImage?"MEDIA_IMAGE_TOO_LARGE":"MEDIA_VIDEO_TOO_LARGE";
-          throw error;
-        }
         if(isImage){
-          localPreviewId="local-preview-"+batchId+"-"+addedIds.length;
-          localPreviewUrl=URL.createObjectURL(file);
-          const preview={id:localPreviewId,mediaId:localPreviewId,type:file.type,mime:file.type,kind:"image",status:"uploading",name:file.name,url:localPreviewUrl,thumb:localPreviewUrl,large:localPreviewUrl,sourceFile:file};
-          setMediaItems(rows=>[preview,...rows.filter(row=>row.id!==localPreviewId)]);
-          setSelectedMedia(rows=>rows.length<LIMITS.itemsPerPost?[...rows,localPreviewId]:rows);
-        }
-
-        let metadata,storedObjects=[];
-        uploadStage=isImage?"preparing your original photo":"preparing your video";
-        if(isImage){
-          const sha256=await sha256Blob(file);
-          const id=await makeMediaId(ownerId,sha256);
-          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
-          storedObjects=[{key:originalKey,blob:file,contentType:file.type,cacheControl:"public, max-age=31536000, immutable"}];
-          metadata={
-            id,name:file.name,ownerId,kind:"image",status:"ready",mime:file.type,
-            width:0,height:0,bytesOriginal:file.size,
-            bytesStored:file.size,sha256,
-            variants:[
-              {name:"original",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
-              {name:"feed",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size},
-              {name:"thumb",key:originalKey,mime:file.type,width:0,height:0,bytes:file.size}
-            ],
-            posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
-          };
+          const image=await new Promise((resolve,reject)=>{
+            const node=new Image();
+            node.onload=()=>resolve(node);
+            node.onerror=()=>reject(new Error("This photo cannot be previewed in this browser."));
+            node.src=url;
+          });
+          width=image.naturalWidth||image.width||0;
+          height=image.naturalHeight||image.height||0;
         }else{
           const inspection=await inspectVideoFile(file);
-          const sha256=await sha256Blob(file);
-          const id=await makeMediaId(ownerId,sha256);
-          const originalKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-original."+mediaFileExtension(file.type);
-          storedObjects.push({key:originalKey,blob:file,contentType:file.type,cacheControl:"private, max-age=0"});
-          let posterKey=null,posterBytes=0;
-          if(inspection.poster){
-            posterKey="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-poster.jpg";
-            storedObjects.push({key:posterKey,blob:inspection.poster,contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
-            posterBytes=inspection.poster.size||0;
-          }
-          metadata={
-            id,name:file.name,ownerId,kind:"video",status:"uploaded",mime:file.type,
-            width:inspection.width,height:inspection.height,durationSec:inspection.duration,
-            bytesOriginal:file.size,bytesStored:file.size+posterBytes,sha256,
-            variants:[{name:"original",key:originalKey,mime:file.type,width:inspection.width,height:inspection.height,bytes:file.size}],
-            posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
-          };
+          width=inspection.width;height=inspection.height;duration=inspection.duration;
+          if(inspection.poster)posterUrl=URL.createObjectURL(inspection.poster);
         }
-
-        if(isImage){
-          storedObjects=storedObjects.map(object=>({
-            ...object,
-            cacheControl:"public, max-age=31536000, immutable"
-          }));
-        }
-        if(!localPreviewId)localPreviewId=metadata.id;
-        const reservedBytes=storedObjects.reduce((total,object)=>total+(Number(object.blob?.size)||0),0);
-        if(localPreviewId){
-          uploadStage="saving a local recovery copy";
-          try{
-            await saveCreateDraftBlob(storageAccountId,localPreviewId,file);
-          }catch(recoveryError){
-            console.warn("[Nodemia media] Local retry copy unavailable.",{
-              code:String(recoveryError?.code||"").slice(0,60),
-              message:String(recoveryError?.message||"").slice(0,120)
-            });
-          }
-        }
-        uploadStage="reserving storage space";
-        const reservation=await reserveMediaRecord(metadata,{batchId,reservedBytes});
-        metadata.id=String(reservation.id||metadata.id);
-        const reusableReservation=reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
-        if(!reusableReservation&&reservation.status!=="failed"){
-          reservedMediaId=metadata.id;
-          markReservationFailed=true;
-        }
-        uploadStage="saving a local recovery copy";
-        try{
-          await saveCreateDraftBlob(storageAccountId,metadata.id,file);
-        }catch(recoveryError){
-          console.warn("[Nodemia media] Local recovery copy unavailable; continuing with cloud upload.",{
-            code:String(recoveryError?.code||"").slice(0,60),
-            message:String(recoveryError?.message||"").slice(0,120)
-          });
-        }
-        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
-        if(reusableReservation){
-          metadata.status=reservation.status;
-        }else{
-          if(reservation.status==="failed")throw new Error("This media upload previously failed. Remove the failed item and try again.");
-          uploadStage="uploading to Supabase Storage";
-          for(const object of storedObjects){
-            await putObject(object.key,object.blob,{
-              contentType:object.contentType,
-              cacheControl:object.cacheControl||"private, max-age=0"
-            });
-            uploadedKeys.push(object.key);
-          }
-          uploadStage="saving the media record";
-          await putMediaRecord(metadata);
-          reservedMediaId="";
-          markReservationFailed=false;
-          uploadedKeys.length=0;
-        }
-
-        uploadStage="verifying the uploaded media";
-        const variantByName=Object.fromEntries((metadata.variants||[]).map(variant=>[variant.name,variant]));
-        const primaryVariant=metadata.kind==="video"?(variantByName.original||variantByName.feed):(variantByName.feed||variantByName.large);
-        const thumbVariant=variantByName.thumb;
-        const url=await getUrl(primaryVariant?.key);
-        const thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl((thumbVariant||primaryVariant)?.key);
-        const large=await getUrl((variantByName.large||primaryVariant)?.key);
-        const item={
-          ...metadata,mediaId:metadata.id,type:metadata.mime,
-          url,thumb:thumb||url,large:large||url,
-          duration:Number(metadata.durationSec)||0
-        };
-        if(!url)throw new Error("The saved media could not be reopened.");
-        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==item.id&&row.id!==localPreviewId)]);
-        addedIds.push(item.id);
-        setSelectedMedia(rows=>{
-          const next=rows.map(id=>id===localPreviewId?item.id:id);
-          return next.includes(item.id)?next:next.length<LIMITS.itemsPerPost?[...next,item.id]:next;
+        await saveCreateDraftBlob(storageAccountId,localId,file).catch(error=>{
+          console.warn("[Nodemia Create] Browser draft storage unavailable.",String(error?.message||"").slice(0,120));
+          setMediaFileErrors(rows=>[...rows,{id:"draft-"+Date.now(),name:file.name||"Selected file",message:"This media can be used now, but this browser could not save a recovery copy for reloads."}]);
         });
-        if(localPreviewId){
-          try{await deleteCreateDraftBlob(storageAccountId,localPreviewId);}catch(recoveryError){
-            console.warn("[Nodemia media] Uploaded file retry copy could not be cleared.",String(recoveryError?.message||"").slice(0,120));
-          }
-        }
-        if(localPreviewUrl)URL.revokeObjectURL(localPreviewUrl);
+        const item={id:localId,mediaId:localId,type:file.type,mime:file.type,kind:isVideo?"video":"image",status:"local",name:file.name||"Selected media",url,thumb:posterUrl||url,large:url,width,height,duration,sourceFile:file};
+        localPreviewUrlsRef.current.set(localId,[url,posterUrl].filter(Boolean));
+        setMediaItems(rows=>[item,...rows.filter(row=>row.id!==localId)]);
+        added.push(localId);
       }catch(error){
-        if(reservedMediaId&&markReservationFailed){
-          try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){console.warn("Could not release media reservation:",cleanupError);}
-        }
-        if(uploadedKeys.length){
-          await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(cleanupError=>{
-            console.warn("Could not clean up a failed media upload:",cleanupError);
-          })));
-        }
-        const rawError=String(error?.message||"").replace(/\s+/g," ").trim().slice(0,180);
-        console.error("[Nodemia media] Upload failed:",{
-          stage:uploadStage,
-          name:String(error?.name||"Error").slice(0,60),
-          code:String(error?.code||"").slice(0,60),
-          statusCode:String(error?.statusCode||error?.status||"").slice(0,20),
-          message:rawError
-        });
-        const networkFailure=/failed to fetch|fetch failed|network|load failed|timed out|timeout/i.test(rawError);
-        const message=error?.code==="MEDIA_DEVICE_QUOTA_EXCEEDED"?"Not enough space on this device":
-          error?.code==="MEDIA_IMAGE_TOO_LARGE"?"Images must be 25 MB or smaller.":
-          error?.code==="MEDIA_VIDEO_TOO_LARGE"?"Videos must be 50 MB or smaller.":
-          error?.code==="MEDIA_IMAGE_DECODE_FAILED"?(rawError||"This image format could not be read. Choose a JPEG or PNG photo."):
-          error?.message==="Only photos and videos can be added."?error.message:
-          error?.message==="Videos must be 90 seconds or shorter."?error.message:
-          networkFailure?"Connection to media storage failed during "+uploadStage+". Check your connection and retry.":
-          rawError?"Could not complete media upload while "+uploadStage+". "+rawError:
-          "Could not complete media upload while "+uploadStage+".";
-        setCreateErrors(rows=>({...rows,media:message}));
-        if(localPreviewId){
-          setMediaItems(rows=>rows.map(item=>item.id===localPreviewId?{...item,status:"failed",sourceFile:file,uploadError:message}:item));
-        }
+        URL.revokeObjectURL(url);
+        if(posterUrl)URL.revokeObjectURL(posterUrl);
         selectedUploadKeysRef.current.delete(duplicateKey);
-        setMediaFileErrors(rows=>[...rows,{id:"error-"+Date.now()+"-"+Math.random().toString(36).slice(2),mediaId:localPreviewId||"",name:file.name||"Selected file",message,sourceFile:file}]);
+        setMediaFileErrors(rows=>[...rows,{id:"preview-"+Date.now(),name:file.name||"Selected file",message:error?.message||"This file could not be previewed."}]);
       }
     }
-    return addedIds;
+    if(added.length){
+      setSelectedMedia(rows=>{
+        const current=replaceSelection?[]:rows;
+        return Array.from(new Set([...current,...added])).slice(0,LIMITS.itemsPerPost);
+      });
+      setCreateDraft(current=>({...current,step:"edit",updatedAt:Date.now()}));
+      setCreateSaveBusy(false);
+      setSheet(null);
+      go("/create/edit");
+    }
+    return added;
+  }
+
+  async function uploadCreateMediaItem(localItem,{retry=false}={}){
+    if(!localItem)return null;
+    const localId=String(localItem.localDraftId||localItem.id);
+    if(mediaUploadControllersRef.current.has(localId))throw new Error("This media item is already uploading.");
+    const controller=new AbortController();
+    mediaUploadControllersRef.current.set(localId,controller);
+    const requestId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"req-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+    const shortRequestId=requestId.slice(0,8);
+    const beforeBytes=Number(localItem.sourceFile?.size||localItem.bytesOriginal||0);
+    let uploadBlob=null;
+    let uploadMime=String(localItem.mime||localItem.type||"application/octet-stream");
+    let dimensions={width:Number(localItem.width)||0,height:Number(localItem.height)||0};
+    let inspection=null;
+    let note="";
+    let stage="Compressing";
+    let reservedMediaId="";
+    let reservationPending=false;
+    const uploadedKeys=[];
+    const setProgress=update=>setMediaUploadProgress(rows=>({...rows,[localId]:{...(rows[localId]||{}),...update,requestId,updatedAt:Date.now()}}));
+    try{
+      setProgress({stage,progress:0,beforeBytes,afterBytes:null,error:"",note:""});
+      let source=localItem.sourceFile;
+      if(!(source instanceof Blob))source=await getCreateDraftBlob(storageAccountId,localId);
+      if(!(source instanceof Blob))throw new Error("The saved original file is unavailable. Remove this item and choose it again.");
+      const isVideo=String(source.type||"").startsWith("video/");
+      const maxBytes=isVideo?LIMITS.videoBytes:LIMITS.imageBytes;
+      if(Number(source.size)>maxBytes)throw new Error(isVideo?"Videos must be 50 MB or smaller.":"Images must be 25 MB or smaller.");
+      if(isVideo){
+        note="Video compression is not available in this browser. Original uploads are limited to 50 MB and 90 seconds; export at 720p–1080p before selecting to reduce size.";
+        uploadBlob=source;
+        inspection={width:dimensions.width,height:dimensions.height,duration:Number(localItem.duration)||0,poster:null};
+        if(!inspection.width||!inspection.height||!inspection.duration)inspection=await inspectVideoFile(source);
+        if(Number(inspection.duration)>LIMITS.videoDurationSeconds)throw new Error("Videos must be 90 seconds or shorter.");
+        dimensions={width:inspection.width,height:inspection.height};
+      }else{
+        try{
+          const compressed=await compressCreateImage(source,{
+            signal:controller.signal,
+            onProgress:progress=>setProgress({stage,progress,beforeBytes,note:"Resizing to 2048 px maximum and re-encoding at 0.8 quality."})
+          });
+          uploadBlob=compressed.blob||source;
+          dimensions={width:Number(compressed.width)||dimensions.width,height:Number(compressed.height)||dimensions.height};
+          if(compressed.reason)note=compressed.reason;
+        }catch(error){
+          if(error?.name==="AbortError")throw error;
+          uploadBlob=source;
+          note="Image compression failed; the original file will be uploaded. "+String(error?.message||"").slice(0,120);
+        }
+        if(uploadBlob!==source&&!/^(?:image\/gif|image\/svg\+xml)$/i.test(String(source.type||""))){
+          const editRow=(createDraft.items||[]).find(row=>String(row.id)===localId||String(row.mediaRef)===localId);
+          const hasEdit=editRow?.edit&&(
+            Number(editRow.edit.rotate)||editRow.edit.flipX||
+            (editRow.edit.crop&&((Number(editRow.edit.crop.x)||0)!==0||(Number(editRow.edit.crop.y)||0)!==0||(Number(editRow.edit.crop.w)||1)!==1||(Number(editRow.edit.crop.h)||1)!==1))||
+            (editRow.edit.filter?.id&&editRow.edit.filter.id!=="original")||
+            Object.values(editRow.edit.adjust||{}).some(value=>Number(value)!==0)
+          );
+          if(hasEdit){
+            try{
+              const edited=await renderEdited({...localItem,edit:editRow.edit},{mode:"upload",blob:uploadBlob});
+              if(edited?.blob instanceof Blob&&edited.blob.size<=uploadBlob.size){
+                uploadBlob=edited.blob;
+                dimensions={width:Number(edited.width)||dimensions.width,height:Number(edited.height)||dimensions.height};
+              }
+              if(edited?.url)URL.revokeObjectURL(edited.url);
+            }catch(error){
+              if(error?.name==="AbortError")throw error;
+              throw new Error("The edited photo could not be prepared: "+String(error?.message||"").slice(0,120));
+            }
+          }
+        }
+      }
+      if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+      setProgress({stage,progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
+      stage="Uploading";
+      setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});
+      const ownerId=String(user?.id||storageAccountId||"local-owner");
+      const sha256=await sha256Blob(uploadBlob);
+      const identity=retry?sha256+":"+requestId:sha256;
+      const id=await makeMediaId(ownerId,identity);
+      const ext=mediaFileExtension(uploadBlob.type||uploadMime);
+      const keyBase="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-"+id.slice(-12);
+      const originalKey=keyBase+"-original."+ext;
+      let posterKey=null,poster=null;
+      if(isVideo&&inspection?.poster){poster=inspection.poster;posterKey=keyBase+"-poster.jpg";}
+      uploadMime=String(uploadBlob.type||uploadMime);
+      const storedObjects=[{key:originalKey,blob:uploadBlob,contentType:uploadMime,cacheControl:isVideo?"private, max-age=0":"public, max-age=31536000, immutable"}];
+      if(poster&&posterKey)storedObjects.push({key:posterKey,blob:poster,contentType:"image/jpeg",cacheControl:"public, max-age=31536000, immutable"});
+      const bytesStored=storedObjects.reduce((total,row)=>total+(Number(row.blob?.size)||0),0);
+      const metadata={
+        id,name:String(localItem.name||"media-upload").slice(0,180),ownerId,kind:isVideo?"video":"image",
+        status:isVideo?"uploaded":"ready",mime:uploadMime,width:dimensions.width,height:dimensions.height,
+        durationSec:isVideo?Number(inspection?.duration||localItem.duration)||0:0,
+        bytesOriginal:beforeBytes,bytesStored,sha256,
+        variants:isVideo?
+          [{name:"original",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size}]:
+          [{name:"original",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size},
+           {name:"feed",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size},
+           {name:"thumb",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size}],
+        posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
+      };
+      const reservation=await reserveMediaRecord(metadata,{batchId:String(createDraft.id||requestId),reservedBytes:bytesStored,requestId});
+      metadata.id=String(reservation.id||metadata.id);
+      const reusable=!!reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
+      if(reservation.status==="failed")throw new Error("The previous storage reservation failed. Tap Retry to reserve a new upload.");
+      if(!reusable){
+        reservedMediaId=metadata.id;
+        reservationPending=true;
+        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+        for(const object of storedObjects){
+          if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+          await putObject(object.key,object.blob,{
+            contentType:object.contentType,cacheControl:object.cacheControl,signal:controller.signal,
+            onProgress:progress=>setProgress({stage,progress,beforeBytes,afterBytes:uploadBlob.size,note})
+          });
+          uploadedKeys.push(object.key);
+        }
+        await putMediaRecord(metadata);
+        reservedMediaId="";
+        reservationPending=false;
+        uploadedKeys.length=0;
+      }else{
+        metadata.status=reservation.status;
+        if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
+      }
+      if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+      const variants=Object.fromEntries((metadata.variants||[]).map(row=>[row.name,row]));
+      const primary=variants.original||variants.feed||metadata.variants[0];
+      const url=await getUrl(primary?.key);
+      const thumb=metadata.posterKey?await getUrl(metadata.posterKey):await getUrl((variants.thumb||primary)?.key);
+      if(!url)throw new Error("The uploaded media could not be reopened.");
+      const uploadedItem={...metadata,mediaId:metadata.id,type:metadata.mime,url,thumb:thumb||url,large:url,duration:Number(metadata.durationSec)||0,localDraftId:localId};
+      setMediaItems(rows=>[uploadedItem,...rows.filter(row=>row.id!==localId&&row.id!==uploadedItem.id)]);
+      setSelectedMedia(rows=>rows.map(id=>id===localId?uploadedItem.id:id));
+      setCreateDraft(current=>({...current,items:(current.items||[]).map(row=>(String(row.id)===localId||String(row.mediaRef)===localId)?{...row,id:uploadedItem.id,mediaRef:uploadedItem.id,kind:isVideo?"video":"image",width:dimensions.width,height:dimensions.height,durationSec:uploadedItem.duration}:row),updatedAt:Date.now()}));
+      revokeLocalPreview(localId);
+      setProgress({stage:"Done",progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
+      return uploadedItem;
+    }catch(error){
+      if(reservedMediaId&&reservationPending){
+        try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){}
+      }
+      if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
+      const cancelled=error?.name==="AbortError"||controller.signal.aborted;
+      const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,240);
+      const message=cancelled?"Upload cancelled.":(reason||"Media upload failed.");
+      setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,requestId:shortRequestId,note});
+      if(!cancelled)setCreateErrors(rows=>({...rows,media:message+" (Request ID: "+shortRequestId+")"}));
+      throw Object.assign(new Error(message),{requestId:shortRequestId,name:cancelled?"AbortError":"Error"});
+    }finally{
+      mediaUploadControllersRef.current.delete(localId);
+    }
+  }
+
+  function cancelCreateUpload(mediaId){
+    const id=String(mediaId||"");
+    const controller=mediaUploadControllersRef.current.get(id);
+    if(controller){controller.abort();return;}
+    setMediaUploadProgress(rows=>({...rows,[id]:{...(rows[id]||{}),stage:"Cancelled",progress:0,error:"Upload cancelled."}}));
   }
 
   async function retryMediaUpload(mediaId){
-    const item=mediaItems.find(row=>row.id===mediaId);
-    const failedUpload=mediaFileErrors.find(row=>row.mediaId===mediaId);
-    const originalName=item?.name||failedUpload?.name||"media-upload";
-    const originalMime=item?.mime||"";
-    let file=item?.sourceFile||failedUpload?.sourceFile;
-    if(!(file instanceof File)){
-      try{
-        const recovered=await getCreateDraftBlob(storageAccountId,mediaId);
-        if(recovered)file=recovered instanceof File?recovered:new File([recovered],originalName,{type:originalMime||recovered.type||"application/octet-stream"});
-      }catch(error){
-        console.warn("[Nodemia media] Saved retry copy could not be opened.",String(error?.message||"").slice(0,120));
-      }
+    const id=String(mediaId||"");
+    const item=mediaItems.find(row=>String(row.id)===id||String(row.localDraftId||"")===id);
+    if(!item){notify("The saved upload item is unavailable. Keep this page open and try again.");return;}
+    try{
+      await uploadCreateMediaItem(item,{retry:true});
+      setCreateErrors(rows=>({...rows,media:""}));
+    }catch(error){
+      if(error?.name==="AbortError")notify("Upload cancelled.");
     }
-    if(!(file instanceof Blob)){
-      notify("The saved upload copy is unavailable. Choose the file again.");
-      return;
-    }
-    const retryFile=file instanceof File?file:new File([file],originalName,{type:originalMime||file.type||"application/octet-stream"});
-    const duplicateKey=[String(retryFile.name||""),Number(retryFile.size)||0,Number(retryFile.lastModified)||0].join(":");
-    selectedUploadKeysRef.current.delete(duplicateKey);
-    const nextSelection=selectedMedia.filter(id=>id!==mediaId);
-    setSelectedMedia(nextSelection);
-    setMediaItems(rows=>rows.filter(row=>row.id!==mediaId));
-    if(String(item?.url||"").startsWith("blob:"))URL.revokeObjectURL(item.url);
-    void importMediaFiles([retryFile],{existingSelection:nextSelection});
-    try{await deleteCreateDraftBlob(storageAccountId,mediaId);}catch(error){}
-  }
-  function importMedia(event){
-    const files=Array.from(event.target.files||[]);
-    event.target.value="";
-    void importMediaFiles(files);
   }
 
-  function handleHomeMediaPicked(files){
-    setCreateDraft(createEmptyDraft("post",false));
+  function removeCreateMedia(mediaId){
+    const id=String(mediaId||"");
+    const controller=mediaUploadControllersRef.current.get(id);
+    if(controller)controller.abort();
+    const item=mediaItems.find(row=>String(row.id)===id);
+    const localId=String(item?.localDraftId||id);
+    const next=selectedMedia.filter(value=>String(value)!==id);
+    setSelectedMedia(next);
+    setCreateDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==id&&String(row.mediaRef)!==id&&String(row.mediaRef)!==localId),updatedAt:Date.now()}));
+    setMediaItems(rows=>rows.filter(row=>String(row.id)!==id));
+    revokeLocalPreview(localId);
+    deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
+    setMediaUploadProgress(rows=>{const nextRows={...rows};delete nextRows[localId];delete nextRows[id];return nextRows;});
+  }
+
+  async function handleHomeMediaPicked(files){
+    setCreateDraft({...createEmptyDraft("post",false),step:"edit"});
     setStoryAddMode(false);
     setStoryDialog("");
     setCreateType("ordinary");
     setCreateCaption("");
     setCreateTitle("");
-    setMultiSelect(true);
-    setSelectedMedia([]);
     setCreateErrors({});
     setMediaFileErrors([]);
+    setMediaUploadProgress({});
     selectedUploadKeysRef.current.clear();
-    go("/create/media");
-    void importMediaFiles(files,{replaceSelection:true});
+    await importMediaFiles(files,{replaceSelection:true});
   }
+
 
   useEffect(()=>{
     const read=()=>{
