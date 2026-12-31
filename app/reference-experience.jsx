@@ -660,7 +660,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onSta
         </section>
         <section className="nr-profile-section">
           <div className="nr-section-heading"><h2>Highlights</h2>{own?<button onClick={() => onStartCreate("story")}>New</button>:null}</div>
-          {visibleHighlights.length?<div className="nr-highlights">{visibleHighlights.map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?go("/create/media"):null}><span className={item.id==="work"?"is-filled":""}>{item.icon||"✦"}</span><small>{item.name}</small></button>)}</div>:<p className="nr-profile-empty">No highlights yet.</p>}
+          {visibleHighlights.length?<div className="nr-highlights">{visibleHighlights.map(item=><button type="button" key={item.id||item.name} onClick={()=>own&&item.id==="new"?onStartCreate("story"):null}><span className={item.id==="work"?"is-filled":""}>{item.icon||"✦"}</span><small>{item.name}</small></button>)}</div>:<p className="nr-profile-empty">No highlights yet.</p>}
         </section>
         <div className="nr-profile-tabs" role="tablist">{tabs.map(tab=><button key={tab} role="tab" aria-selected={profileTab===tab} className={profileTab===tab?"is-active":""} onClick={()=>setProfileTab(tab)}>{tab==="Saved"?<><Icon name="bookmark" size={15}/><span>Saved</span></>:tab}</button>)}</div>
         {profileTab==="Saved"&&<section className="nr-saved-profile-panel">
