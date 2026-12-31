@@ -54,19 +54,7 @@ assert.match(app,/Nodemia media\\] Upload failed/);
 assert.match(mediaCompression,/async function decodeImage/);
 assert.match(mediaCompression,/new Image\\(\\)/);
 
-assert.match(app,/supabase\\.functions\\.invoke\\("nodemia-ai"/);
-assert.match(app,/persist:true/);
 assert.match(app,/normalizeAiProposal\\(directPayload\\?\\.proposalCall\\)/);
-assert.match(app,/body:\\{action:"history"/);
-assert.match(edge,/SUPABASE_SERVICE_ROLE_KEY/);
-assert.match(edge,/prepareDirectMessage/);
-assert.match(edge,/persistDirectReply/);
-assert.match(edge,/function directHistory/);
-assert.match(mediaStorage,/uploadDataDuringCreation: true/);
-assert.match(app,/uploadStage/);
-assert.match(app,/Nodemia media\\] Upload failed/);
-assert.match(mediaCompression,/async function decodeImage/);
-assert.match(mediaCompression,/new Image\\(\\)/);
 
 assert.match(route, /NODEMIA_OPENAI_FALLBACK === "true"/);
 assert.match(route, /api\.openai\.com\/v1\/chat\/completions/);
