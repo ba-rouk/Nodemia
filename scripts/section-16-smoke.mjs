@@ -119,6 +119,7 @@ try{
     if(!attributes.label)throw new Error("Action icon is missing aria-label.");
   }
 
+  await page.locator(".nd-feed-modes button").filter({hasText:/^Local business$/}).click();
   const businessPost=page.locator('.nd-post-card[data-post-id="kivu-lodge"]');
   await businessPost.waitFor({state:"attached",timeout:10000});
   const businessMediaHeader=await businessPost.evaluate(card=>{
