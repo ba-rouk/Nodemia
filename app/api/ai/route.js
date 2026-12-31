@@ -12,16 +12,17 @@ const JSON_HEADERS = {
 };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function json(payload, status = 200) {
-  return Response.json(payload, { status, headers: JSON_HEADERS });
+function json(payload, status = 200, requestId = "") {
+  const headers = requestId ? { ...JSON_HEADERS, "X-Request-Id": requestId } : JSON_HEADERS;
+  return Response.json(payload, { status, headers });
 }
 
-function errorJson(error) {
+function errorJson(error, requestId = "") {
   const status = Number(error?.status) || 500;
   const message = status >= 500
     ? String(error?.extra?.publicMessage || "Nodemia AI is temporarily unavailable. Try again.")
     : String(error?.message || "The request could not be completed.");
-  return json({ error: message, code: String(error?.code || "AI_REQUEST_FAILED").slice(0, 40) }, status);
+  return json({ error: message, code: String(error?.code || "AI_REQUEST_FAILED").slice(0, 40) }, status, requestId);
 }
 
 function cleanMessage(value) {
@@ -106,15 +107,22 @@ export async function DELETE(request) {
 }
 
 export async function POST(request) {
+  const requestId = String(request.headers.get("x-request-id") || randomUUID())
+    .replace(/[^a-zA-Z0-9._-]/g, "")
+    .slice(0, 80) || randomUUID();
+  const startedAt = Date.now();
+  let stage = "authenticate";
   if (process.env.FEATURE_AI_AGENT !== "true") {
-    return json({ error: "Nodemia AI is not enabled on this deployment." }, 404);
+    return json({ error: "Nodemia AI is not enabled on this deployment." }, 404, requestId);
   }
 
+  console.info("[Nodemia AI API] Request received:", { requestId });
   let client = null;
   let userMessageId = null;
   try {
     const { client: adminClient, user } = await requireUser(request, "ai.chat", 12, 60);
     client = adminClient;
+    stage = "validate_message";
     const body = await jsonBody(request, 64 * 1024);
     const message = normalizeAiMessages([{ role: "user", content: cleanMessage(body.message) }])[0].content;
     const clientMessageId = String(body.clientMessageId || "").trim();
@@ -176,7 +184,7 @@ export async function POST(request) {
           reply: savedReply.content,
           proposal: savedReply.proposal || null,
           duplicate: true
-        });
+        }, 200, requestId);
       }
       const leaseActive = userMessage.status === "pending"
         && userMessage.processing_until
@@ -237,6 +245,7 @@ export async function POST(request) {
 
     let providerPayload = null;
     const requestedProvider = process.env.NODEMIA_AI_PROVIDER === "groq" ? "groq" : "gemini";
+    stage = "provider";
     const providerStartedAt = Date.now();
     try {
       const upstream = await fetch(supabaseUrl + "/functions/v1/nodemia-ai", {
@@ -299,6 +308,7 @@ export async function POST(request) {
       );
     }
 
+    stage = "persist_reply";
     let proposal = normalizeAiProposal(providerPayload?.proposalCall);
     let reply = String(providerPayload?.reply || "").trim();
     let model = String(
@@ -425,6 +435,11 @@ export async function POST(request) {
       .eq("id", conversationId)
       .eq("owner_id", user.id);
 
+    console.info("[Nodemia AI API] Request completed:", {
+      requestId,
+      provider: model,
+      elapsedMs: Date.now() - startedAt
+    });
     return json({
       conversationId,
       userMessage: { id: userMessage.id },
@@ -432,7 +447,7 @@ export async function POST(request) {
       reply: assistantMessage.content,
       proposal: assistantMessage.proposal || null,
       duplicate: false
-    });
+    }, 200, requestId);
   } catch (error) {
     if (client && userMessageId) {
       await client
@@ -441,16 +456,27 @@ export async function POST(request) {
         .eq("id", userMessageId)
         .eq("status", "pending");
     }
-    if (error instanceof SiteError || error instanceof AiInputError) return errorJson(error);
+    if (error instanceof SiteError || error instanceof AiInputError) {
+      console.warn("[Nodemia AI API] Request rejected:", {
+        requestId,
+        stage,
+        status: Number(error?.status) || 0,
+        elapsedMs: Date.now() - startedAt
+      });
+      return errorJson(error, requestId);
+    }
     const detail = String(error?.message || error?.name || "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
-    console.error("[Nodemia AI] API request failed:", {
+    console.error("[Nodemia AI API] Request failed:", {
+      requestId,
+      stage,
       name: String(error?.name || "Error").slice(0, 60),
       code: String(error?.code || "").slice(0, 40),
       status: Number(error?.status) || 0,
+      elapsedMs: Date.now() - startedAt,
       detail
     });
     return errorJson(new SiteError("Nodemia AI request failed.", 503, {
       publicMessage: "Nodemia AI is temporarily unavailable. Please try again shortly."
-    }));
+    }), requestId);
   }
 }
