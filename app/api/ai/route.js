@@ -442,7 +442,7 @@ export async function POST(request) {
         .eq("status", "pending");
     }
     if (error instanceof SiteError || error instanceof AiInputError) return errorJson(error);
-    const detail = String(error?.message || error?.name || "unknown error").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 180);
+    const detail = String(error?.message || error?.name || "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
     console.error("[Nodemia AI] API request failed:", {
       name: String(error?.name || "Error").slice(0, 60),
       code: String(error?.code || "").slice(0, 40),
