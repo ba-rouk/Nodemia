@@ -1,4 +1,4 @@
-export type AudioLicense = "demo" | "user-owned" | "licensed" | "reuse";
+export type AudioLicense = "demo" | "user-owned" | "licensed" | "royalty-free" | "reuse";
 
 export interface Track {
   id: string;

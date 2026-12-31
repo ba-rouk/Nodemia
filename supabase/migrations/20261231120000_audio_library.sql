@@ -180,7 +180,7 @@ begin
    select count(*) into v_recent from public.media where owner_id=v_owner and kind='audio' and created_at>now()-interval '1 hour';
    if v_recent>=30 then raise exception 'Audio upload rate limit exceeded'; end if;
  end if;
- if p_license not in ('demo','user-owned','licensed','reuse') then raise exception 'Invalid audio license'; end if;
+ if p_license not in ('demo','user-owned','licensed','royalty-free','reuse') then raise exception 'Invalid audio license'; end if;
  update public.media set duration_sec=p_duration_sec,audio_license=p_license,audio_title=left(coalesce(p_title,'Audio'),120),audio_artist=left(coalesce(p_artist,'Original audio'),120),audio_reuse_allowed=true,audio_takedown=false
  where id=p_media_id and kind='audio' and (auth.role()='service_role' or owner_id=v_owner);
  if not found then raise exception 'Audio media not found or not owned by this account'; end if;
