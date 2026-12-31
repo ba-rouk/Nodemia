@@ -96,6 +96,13 @@ function formatPostRelativeTime(createdAt, now) {
   return delta > 0 ? "in " + amount + unit : amount + unit;
 }
 
+const SMOKE_MOOD_BOARD_FIXTURES = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";
+const DEFAULT_MOOD_BOARDS = [
+  { id: "ui-ux", name: "UI | UX" },
+  { id: "forms", name: "Forms" },
+  { id: "photography", name: "Photography" },
+  { id: "type", name: "Type" }
+];
 const PROFILE_PHOTO_SEED = "";
 const OTHER_PROFILE_PHOTO = "";
 
@@ -1111,7 +1118,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
 
   const [activeFeed,setActiveFeed]=useState("For you"),[feedModes,setFeedModes]=useState(FEED_MODES),[liked,setLiked]=useState({}),[saved,setSaved]=useState(()=>Object.fromEntries(getSavedPostIds(storageAccountId).map(id=>[id,true]))),[following,setFollowing]=useState(()=>getFollowingState()),[dismissedSuggestions,setDismissedSuggestions]=useState(()=>getDismissedSuggestions()),[pinnedSuggestionIds,setPinnedSuggestionIds]=useState([]);
   const followingRef=useRef(following);
-  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[followAnnouncement,setFollowAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoards")||'[{"id":"ui-ux","name":"UI | UX"},{"id":"forms","name":"Forms"},{"id":"photography","name":"Photography"},{"id":"type","name":"Type"}]');}catch(e){return [{id:"ui-ux",name:"UI | UX"},{id:"forms",name:"Forms"},{id:"photography",name:"Photography"},{id:"type",name:"Type"}];}}),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
+  const [filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[exploreQuery,setExploreQuery]=useState(""),[exploreFocused,setExploreFocused]=useState(false),[exploreLimit,setExploreLimit]=useState(24),[searchActiveIndex,setSearchActiveIndex]=useState(0),[story,setStory]=useState(null),[storyIndex,setStoryIndex]=useState(0),[storyGroup,setStoryGroup]=useState([]),[storyAccountIndex,setStoryAccountIndex]=useState(0),[storyMenuOpen,setStoryMenuOpen]=useState(false),[storyDialog,setStoryDialog]=useState(""),[storySeen,setStorySeen]=useState({}),[storyAddMode,setStoryAddMode]=useState(false),[storyAddOrigin,setStoryAddOrigin]=useState("home"),[storyAnnouncement,setStoryAnnouncement]=useState(""),[followAnnouncement,setFollowAnnouncement]=useState(""),[storyHeld,setStoryHeld]=useState(false),[storyManualPaused,setStoryManualPaused]=useState(false),[storyInputFocused,setStoryInputFocused]=useState(false),[storyWindowActive,setStoryWindowActive]=useState(true),[storyMuted,setStoryMuted]=useState(()=>{try{return window.localStorage.getItem("nodemia.home.videoMuted")!=="false";}catch(e){return true;}}),[storyVideoProgress,setStoryVideoProgress]=useState(0),[storyDrag,setStoryDrag]=useState({x:0,y:0,active:false,transition:false}),[moodBoards,setMoodBoards]=useState(()=>{
+    const defaults=SMOKE_MOOD_BOARD_FIXTURES?DEFAULT_MOOD_BOARDS:[];
+    try{
+      const stored=window.localStorage.getItem("nodemia.moodBoards");
+      if(stored===null)return defaults;
+      const parsed=JSON.parse(stored);
+      const legacySeed=Array.isArray(parsed)&&parsed.length===DEFAULT_MOOD_BOARDS.length&&parsed.every((board,index)=>board?.id===DEFAULT_MOOD_BOARDS[index].id&&board?.name===DEFAULT_MOOD_BOARDS[index].name);
+      if(!SMOKE_MOOD_BOARD_FIXTURES&&legacySeed)return [];
+      return Array.isArray(parsed)?parsed:defaults;
+    }catch(e){return defaults;}
+  }),[moodBoardMedia,setMoodBoardMedia]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("nodemia.moodBoardMedia")||"{}");}catch(e){return {};}});
   const [storyLikes,setStoryLikes]=useState({}),[storyBurstId,setStoryBurstId]=useState("");
   const [storyPalette,setStoryPalette]=useState({top:"var(--nd-forest)",bottom:"var(--nd-forest)",frame:"var(--nd-forest)",neutral:true});
   const [storyPaletteLayers,setStoryPaletteLayers]=useState({a:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"},b:{top:"var(--nd-forest)",bottom:"var(--nd-forest)"}});
