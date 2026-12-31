@@ -38,9 +38,9 @@ import {
 } from "../lib/mock-data";
 
 const APP_WORDMARK = "nodemia.";
-const DEFAULT_FLAGS = Object.freeze({ createFlow: true, audio: false, publishSite: false, calls: false, aiAgent: false });
-function createEmptyDraft(format = "post", dialogMode = false) {
-  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, formatSelected: false, preselectedFormat: format !== "post", items: [], audio: null, details: {}, step: "edit", dialogMode, updatedAt: Date.now() };
+const DEFAULT_FLAGS = Object.freeze({ audio: false, publishSite: false, calls: false, aiAgent: false });
+function createEmptyDraft(format = "post") {
+  return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, items: [], audio: null, details: {}, step: "edit", updatedAt: Date.now() };
 }
 const SIDEBAR_SHOW_WORDMARK = false;
 const SUPPORTED_MEDIA_TYPES = new Set([
@@ -1417,51 +1417,12 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const [mediaUploadProgress,setMediaUploadProgress]=useState({});
   const mediaUploadControllersRef=useRef(new Map());
   const localPreviewUrlsRef=useRef(new Map());
-  const [createAiSuggestion,setCreateAiSuggestion]=useState(null),[createAiSuggestionDismissed,setCreateAiSuggestionDismissed]=useState(false);
   const createPublishLockRef=useRef(false);
   const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
-  useEffect(()=>{
-    const isCreateDetails=route.startsWith("/create")||
-      (DESKTOP_MODE&&(sheet?.kind==="create"||sheet?.kind==="create-details")&&createDraft.step==="details");
-    const hashtags=createTags.map(tag=>tag?.handle||tag?.name||tag).filter(Boolean).slice(0,12);
-    const imageAlt=(Array.isArray(createOptions.altText)?createOptions.altText:[]).join(" ").slice(0,300);
-    const hasContext=!!(createCaption.trim()||hashtags.length||createSong.title?.trim()||imageAlt.trim());
-    if(!FLAGS.aiAgent||!isCreateDetails||route.startsWith("/create")||!hasContext){
-      setCreateAiSuggestion(null);
-      setCreateAiSuggestionDismissed(false);
-      return;
-    }
-    const controller=new AbortController();
-    setCreateAiSuggestion(null);
-    const timer=window.setTimeout(async()=>{
-      try{
-        const {data,error}=await supabase?.auth?.getSession?.()||{};
-        const token=data?.session?.access_token;
-        if(error||!token||controller.signal.aborted)return;
-        const response=await fetch("/api/ai/classify-post",{
-          method:"POST",
-          signal:controller.signal,
-          headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},
-          body:JSON.stringify({
-            caption:createCaption,
-            hashtags,
-            audioTitle:createSong.title||"",
-            imageAlt
-          })
-        });
-        const payload=await response.json().catch(()=>({}));
-        if(!response.ok||controller.signal.aborted)return;
-        if(payload.suggestion?.confidence>=0.7){
-          setCreateAiSuggestion(payload.suggestion);
-          setCreateAiSuggestionDismissed(false);
-        }
-      }catch(error){}
-    },700);
-    return()=>{window.clearTimeout(timer);controller.abort();};
-  },[FLAGS.aiAgent,route,sheet?.kind,createDraft.step,createCaption,createTags,createSong.title,createOptions.altText,user?.id,supabase,DESKTOP_MODE]);
+
 
   async function uploadAudioFromCreate(file,options={}){
     const uploaded=await uploadAudioFile(file,user?.id||storageAccountId,options);
@@ -1490,7 +1451,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     loadCreateDraft(storageAccountId).then(saved=>{
       if(!active)return;
       if(saved&&Array.isArray(saved.items)){
-        setCreateDraft({...createEmptyDraft(),...saved,dialogMode:false,step:saved.step==="details"?"details":"edit"});
+        setCreateDraft({...createEmptyDraft(),...saved,step:saved.step==="details"?"details":"edit"});
         setSelectedMedia(saved.items.map(item=>String(item.id||item.mediaRef)).filter(Boolean));
         const details=saved.details||{};
         setCreateType(details.kind||"ordinary");
@@ -2208,7 +2169,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       if(!files?.length)return;
       setStoryAddMode(true);
       setCreateType(FLAGS.createFlow?"ordinary":"story");setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});
-      setCreateDraft({...createEmptyDraft("story",false),step:"edit"});
+      setCreateDraft({...createEmptyDraft("story"),step:"edit"});
       void importMediaFiles(files,{replaceSelection:true});
     });
   }
@@ -2310,7 +2271,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       setCreateType(type||"ordinary");
       setCreateCaption("");setCreateTitle("");setCreateLocation("Kigali, Rwanda");setCreatePrice("75000");setCreateStock("8");setCreateAudience("Everyone");setCreateAiLabel(false);
       setCreateTags([]);setCreateSong({title:"",url:""});setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateAmenities(["Wi-Fi","Breakfast","Lake view"]);setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateCloseFriends([]);setCreateShareDestinations([]);setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false});setCreateProductDisplayPlacement("media-overlay");
-      setEditingDraftId("");setEditingPostId("");setCreateDraft({...createEmptyDraft(normalized,false),step:"edit"});
+      setEditingDraftId("");setEditingPostId("");setCreateDraft({...createEmptyDraft(normalized),step:"edit"});
       void importMediaFiles(files,{replaceSelection:true});
     });
   }
@@ -2584,14 +2545,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
 
 
-    function mediaFileExtension(mime){
-    const type=String(mime||"").toLowerCase();
-    if(type==="image/jpeg")return "jpg";
-    const extension=type.split("/")[1]||"bin";
-    return extension.replace(/[^a-z0-9.+-]/g,"")||"bin";
-  }
-
-  function revokeLocalPreview(mediaId){
+function revokeLocalPreview(mediaId){
     const urls=localPreviewUrlsRef.current.get(String(mediaId))||[];
     for(const url of urls)if(String(url||"").startsWith("blob:"))URL.revokeObjectURL(url);
     localPreviewUrlsRef.current.delete(String(mediaId));
@@ -2882,7 +2836,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setCreateType("ordinary");setCreateCaption("");setCreateTitle("");setCreateLocation("Kigali, Rwanda");setCreatePrice("75000");setCreateStock("8");setCreateAudience("Everyone");setCreateAiLabel(false);
     setCreateTags([]);setCreateSong({title:"",url:""});setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateVariants("");setCreateAmenities(["Wi-Fi","Breakfast","Lake view"]);setCreateEventDate("");setCreateTicketPrice("");setCreateArtist("");setCreateStartingPrice("");setCreateCloseFriends([]);setCreateShareDestinations([]);setCreateOptions({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false});setCreateProductDisplayPlacement("media-overlay");
     setCreateErrors({});setMediaFileErrors([]);setMediaUploadProgress({});setEditingDraftId("");setEditingPostId("");
-    setCreateDraft({...createEmptyDraft("post",false),step:"edit"});
+    setCreateDraft({...createEmptyDraft("post"),step:"edit"});
     setSheet(null);
     await importMediaFiles(selectedFiles,{replaceSelection:true});
   }
@@ -3140,29 +3094,13 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[!!sheet]);
   const visibleChats=chatItems.filter(c=>(!search||(c.name+" "+c.preview).toLowerCase().includes(search.toLowerCase()))&&(filter==="All"||(filter==="Unread"&&c.unread)||(filter==="Groups"&&c.kind==="group")||(filter==="Business"&&c.kind==="business")));
   function openSheet(kind,data={}){
-    if(kind==="create"&&FLAGS.createFlow){beginCreateFlow("post");return;}
+    if(kind==="create"){beginCreateFlow("post");return;}
     if(typeof kind==="object"&&kind){setSheet({kind:"custom",...kind});return;}
     setSheet({kind,...data});
   }
   function requestCloseSheet(){
     if(!sheet)return;
     const active=sheet;
-    const createActive=active.kind==="create"||active.kind==="create-details";
-    const dirty=!!(selectedMedia.length||createCaption||createTitle||createSong.url||createPoll.question||createPrompt||createTags.length);
-    if(createActive&&dirty){
-      const discard=()=>{
-        setSelectedMedia([]);setCreateCaption("");setCreateTitle("");setCreateSong({title:"",url:""});setCreateTags([]);setCreatePoll({question:"",options:["",""],duration:"1 day"});setCreatePrompt("");setCreateErrors({});setEditingDraftId("");setEditingPostId("");setCreateDraft(createEmptyDraft());setMediaUploadProgress({});
-        for(const controller of mediaUploadControllersRef.current.values())controller.abort();
-        for(const id of localPreviewUrlsRef.current.keys())revokeLocalPreview(id);
-        clearCreateDraft(storageAccountId).catch(()=>{});
-        setSheet(null);go("/home");
-      };
-      setSheet({kind:"ui-dialog",title:"Discard post?",message:"You have unsaved changes. Keep editing or discard this post?",alert:true,onClose:()=>setSheet(active),actions:[
-        {label:"Keep editing",variant:"outline",onClick:()=>setSheet(active)},
-        {label:"Discard",variant:"danger",onClick:discard}
-      ]});
-      return;
-    }
     setSheet(null);active.onClose?.();
   }
   function registerBusinessOverlay(open,close){setBusinessOverlayOpen(!!open);if(typeof close==="function")setBusinessOverlayClose(()=>close);}
@@ -4295,7 +4233,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     else if(sheet.kind==="conversation-details"){title="Conversation details";body=<>{["Chat button settings","Shared posts","Orders","Bookings","Mute","Block","Report"].map(x=><button className="nd-sheet-option" key={x} onClick={()=>{if(x==="Chat button settings"){setSheet(null);go("/studio/chat-buttons");}else notify(x+" opened for this conversation.");}}>{x}</button>)}</>; }
     else if(sheet.kind==="viewer"){title=sheet.title;body=<pre>{sheet.content}</pre>;}
     else {title=title||"Details";body=<p>This control is a local mock interaction. No external service is contacted.</p>;}
-    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className={"nd-bottom-sheet"+(sheet.kind==="create"||sheet.kind==="create-details"?" nd-create-dialog":"")} role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
+    return <div className={"nd-sheet-backdrop"+(story?" is-nested":"")} onClick={e=>{if(e.target===e.currentTarget){requestCloseSheet();}}}><section className="nd-bottom-sheet" role={sheet.alert?"alertdialog":"dialog"} aria-modal="true" aria-labelledby="nd-sheet-title"><div className="nd-sheet-handle" onTouchStart={e=>{e.currentTarget.dataset.sy=String(e.touches[0].clientY);}} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-Number(e.currentTarget.dataset.sy||0);if(dy>80){requestCloseSheet();}}}/><header className="nd-sheet-head"><h2 id="nd-sheet-title">{title}</h2><button type="button" onClick={requestCloseSheet} aria-label="Close"><Icon name="close"/></button></header><div className={"nd-sheet-body"+(sheet.kind==="share"?" is-share":sheet.kind==="assistant"?" is-assistant":"")}>{body}</div>{sheet.footer?<footer className="nd-sheet-footer">{sheet.footer}</footer>:null}</section></div>;
   }
 
   function Home(){
@@ -4864,7 +4802,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
       </div>});
     };
-    if(route==="/create/edit")return <CreateStudioSteps draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} onRemoveItem={removeCreateMedia} onSaveDraft={saveDraft} onClose={closeCreate} onNext={changeCreateFlowStep} onFormatChange={format=>setCreateDraft(current=>({...current,format,formatSelected:true,updatedAt:Date.now()}))} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={undefined} onReportAudio={undefined} audioSources={audioOriginalSources}/>;
+    if(route==="/create/edit")return <CreateStudioSteps draft={createDraft} onDraftChange={setCreateDraft} selectedMedia={selectedMedia} onSelectedChange={setSelectedMedia} mediaItems={mediaItems} onImportFiles={files=>{void importMediaFiles(files);}} onRemoveItem={removeCreateMedia} onSaveDraft={saveDraft} onClose={closeCreate} onNext={changeCreateFlowStep} onFormatChange={format=>setCreateDraft(current=>({...current,format,updatedAt:Date.now()}))} ownerId={storageAccountId} flags={FLAGS} onUploadAudio={undefined} onReportAudio={undefined} audioSources={audioOriginalSources}/>;
     if(createDraft.format==="story"){
       const saveStoryDraft=()=>{
         const draft={id:editingDraftId||createDraft.id,type:"ordinary",format:"story",items:createDraft.items||[],mediaIds:selectedMedia,details:{kind:"ordinary",audience:createAudience,allowReplies:createOptions.commentsOn!==false},updatedAt:Date.now()};
@@ -4889,7 +4827,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       {createMediaReview}
       {uploadStatusList}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
-      {FLAGS.aiAgent&&createAiSuggestion?.confidence>=0.7&&!createAiSuggestionDismissed?<div className="nd-create-ai-suggestion" role="status"><span>nodemia AI suggests: {({ordinary:"Just sharing",hotel:"Stay",education:"Course"}[createAiSuggestion.kind]||createAiSuggestion.kind)}</span><small>{createAiSuggestion.reason}</small><div><button type="button" onClick={()=>{const kind=createAiSuggestion.kind;if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){openSheet("accounts",{returnToCreate:true});return;}setCreateType(kind);setCreateAiSuggestionDismissed(true);}}>Accept</button><button type="button" onClick={()=>setCreateAiSuggestionDismissed(true)}>Dismiss</button></div></div>:null}
       <div className="nd-create-layout">
         <section className="nd-create-fields">
           <label className="nd-field"><span>Caption</span><textarea value={createCaption} maxLength={2200} onChange={event=>setCreateCaption(cleanPostText(event.target.value,2200))} rows={4} placeholder="Write a caption…"/></label>
