@@ -482,6 +482,16 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     requestBody = body;
     const serviceRoleKey = getServiceRoleCredential();
+    if (body?.action === "health") {
+      return json({
+        ok: true,
+        providers: {
+          geminiConfigured: !!String(Deno.env.get("GEMINI_API_KEY") || "").trim(),
+          groqConfigured: !!String(Deno.env.get("GROQ_API_KEY") || "").trim(),
+        },
+        historyStorageConfigured: !!serviceRoleKey,
+      });
+    }
     if (body?.action === "history") {
       if (!serviceRoleKey) return json({ error: "Direct AI history storage is not configured." }, 503);
       const history = await directHistory(supabaseUrl, serviceRoleKey, user.id, String(body?.conversationId || ""));
@@ -578,15 +588,18 @@ Deno.serve(async (req: Request) => {
         ];
 
     let providerResult: any = null;
+    const providerFailures: Array<{ provider: string; error: string }> = [];
     for (const attempt of attempts) {
       try {
         providerResult = await attempt.run();
         console.info("[Nodemia AI] Provider succeeded:", { provider: providerResult.provider, model: providerResult.model });
         break;
       } catch (error) {
+        const failure = String(error instanceof Error ? error.message : "unknown error").slice(0, 180);
+        providerFailures.push({ provider: attempt.provider, error: failure });
         console.warn("[Nodemia AI] Provider attempt failed:", {
           provider: attempt.provider,
-          error: String(error instanceof Error ? error.message : "unknown error").slice(0, 180),
+          error: failure,
         });
       }
     }
@@ -600,6 +613,8 @@ Deno.serve(async (req: Request) => {
         error: geminiKey || groqKey
           ? "Gemini and Groq are unavailable right now. Please retry shortly."
           : "Configure GEMINI_API_KEY or GROQ_API_KEY in Supabase Edge Function secrets.",
+        providers: { geminiConfigured: !!geminiKey, groqConfigured: !!groqKey },
+        failures: providerFailures,
       }, 503);
     }
 
