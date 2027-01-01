@@ -30,7 +30,7 @@ try {
         const urls = [...new Set([
           ...[...document.scripts].map(script => script.src),
           ...performance.getEntriesByType("resource").filter(entry => entry.initiatorType === "script").map(entry => entry.name)
-        ].filter(url => url && url.startsWith(location.origin))].slice(0, 40);
+        ].filter(url => url && url.startsWith(location.origin)))].slice(0, 40);
         const sources = await Promise.all(urls.map(async url => {
           try {
             const response = await fetch(url, { cache: "no-store" });
