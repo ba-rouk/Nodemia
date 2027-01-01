@@ -107,7 +107,7 @@ assert.match(app, /nd-create-video-note/);
 assert.match(app, /const uploadStatusList=uploadRows\.some/);
 assert.match(app, /className="nd-create-upload-row"/);
 assert.match(app, /retryMediaUpload\(localId\)/);
-assert.doesNotMatch(app, /nd-create-upload-list/);
+assert.match(app, /className="nd-create-upload-list"/);
 assert.match(app, /Compressing… /);
 assert.match(app, /Uploading… /);
 assert.match(app, /nd-inline-retry/);
