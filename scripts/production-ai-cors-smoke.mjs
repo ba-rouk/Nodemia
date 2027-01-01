@@ -11,15 +11,12 @@ const requiredHeaders = ["authorization", "apikey", "content-type", "x-client-in
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  let preflight = null;
-  page.on("response", async response => {
-    if (response.url() !== functionUrl || response.request().method() !== "OPTIONS") return;
-    const headers = await response.allHeaders();
-    preflight = { status: response.status(), headers };
-  });
-
   await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60000 });
-  const result = await page.evaluate(async ({ functionUrl, publishableKey, requestId }) => {
+  const preflightPromise = page.waitForResponse(
+    response => response.url() === functionUrl && response.request().method() === "OPTIONS",
+    { timeout: 20000 }
+  );
+  const postPromise = page.evaluate(async ({ functionUrl, publishableKey, requestId }) => {
     try {
       const response = await fetch(functionUrl, {
         method: "POST",
@@ -45,6 +42,8 @@ try {
       return { fetchError: String(error?.name || "Error") + ": " + String(error?.message || error) };
     }
   }, { functionUrl, publishableKey, requestId });
+  const [preflightResponse, result] = await Promise.all([preflightPromise, postPromise]);
+  const preflight = { status: preflightResponse.status(), headers: await preflightResponse.allHeaders() };
 
   assert.ok(preflight, "Browser did not issue an OPTIONS preflight to nodemia-ai.");
   assert.ok([200, 204].includes(preflight.status), "Unexpected preflight status: " + preflight.status);
