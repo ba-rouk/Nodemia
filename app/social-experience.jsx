@@ -4788,7 +4788,6 @@ function revokeLocalPreview(mediaId){
       </div>
       {videoSelected?<p className="nd-create-video-note">Video compression is not available in this browser. Original uploads are limited to 50 MB and 90 seconds. Export at 720p–1080p to reduce size.</p>:null}
     </section>:null;
-    const uploadStatusList=null;
     const uploadRows=selectedMedia.map(id=>{
       const item=mediaItems.find(row=>row.id===id);
       const localId=String(item?.localDraftId||id);
@@ -4799,7 +4798,23 @@ function revokeLocalPreview(mediaId){
     const uploadLabel=activeUpload
       ?(activeUpload.progress.stage==="Compressing"?"Compressing… ":"Uploading… ")+Math.round(Number(activeUpload.progress.progress)||0)+"%"
       :createSaveBusy?"Uploading…":"Upload";
-    const uploadError=failedUpload?.progress?.error||createErrors.media||mediaFileErrors[0]?.message||"";
+    const uploadError=createErrors.media||mediaFileErrors[0]?.message||"";
+    const uploadStatusList=uploadRows.some(row=>row.progress)?<div className="nd-create-upload-list" aria-live="polite">
+      {uploadRows.filter(row=>row.progress).map(({item,localId,progress})=>{
+        const stage=String(progress.stage||"");
+        const percent=Math.max(0,Math.min(100,Math.round(Number(progress.progress)||0)));
+        const beforeBytes=Number(progress.beforeBytes)||0;
+        const afterBytes=progress.afterBytes==null?"":Number(progress.afterBytes)||0;
+        return <div className="nd-create-upload-row" key={localId} data-stage={stage} data-before-bytes={beforeBytes} data-after-bytes={afterBytes}>
+          <div className="nd-create-upload-row-title"><b>{item?.name||"Selected media"}</b><span>{stage}{["Compressing","Uploading"].includes(stage)?" · "+percent+"%":""}</span></div>
+          {["Compressing","Uploading"].includes(stage)?<progress max="100" value={percent}/>:null}
+          {progress.note?<small>{progress.note}</small>:null}
+          {progress.error?<small>{progress.error}{progress.requestId?" · Request ID: "+progress.requestId:""}</small>:null}
+          {stage==="Failed"||stage==="Cancelled"?<button type="button" onClick={()=>void retryMediaUpload(localId)}>Retry</button>:null}
+          {stage==="Done"?<small>Done</small>:null}
+        </div>;
+      })}
+    </div>:null;
 
     const closeCreate=()=>{
       const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.title||createSong.url||createPoll.question||createPoll.options?.some(Boolean)||createPrompt||createTags.length||createType!=="ordinary"||createDraft.format!=="post"||createAudience!=="Everyone"||createLocation!=="Kigali, Rwanda"||createPrice!=="75000"||createStock!=="8"||createAiLabel||createVariants||createAmenities.join("|")!=="Wi-Fi|Breakfast|Lake view"||createEventDate||createTicketPrice||createArtist||createStartingPrice||createCloseFriends.length||createShareDestinations.length||createProductDisplayPlacement!=="media-overlay"||JSON.stringify(createOptions)!==JSON.stringify({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}));
@@ -4902,7 +4917,7 @@ function revokeLocalPreview(mediaId){
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
           {videoSelected?<small className="nd-create-video-limit">Video: original upload · max 50 MB / 90 sec · export at 720p–1080p to reduce size.</small>:null}
           <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{uploadLabel}</Button></div>
-          <div className="nd-create-errors" aria-live="polite">{uploadError?<small className="nd-field-error">{uploadError} {failedUpload?.progress?.requestId?"· "+failedUpload.progress.requestId:""} {failedUpload?<button type="button" className="nd-inline-retry" onClick={()=>void retryMediaUpload(failedUpload.localId)}>Retry</button>:null}</small>:Object.values(createErrors).filter(Boolean).slice(0,1).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
+          <div className="nd-create-errors" aria-live="polite">{uploadError?<small className="nd-field-error">{uploadError}</small>:Object.values(createErrors).filter(Boolean).slice(0,1).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
         <details className="nd-create-preview">
           <summary>Preview</summary>
