@@ -110,7 +110,7 @@ assert.match(app, /retryMediaUpload\(localId\)/);
 assert.match(app, /className="nd-create-upload-list"/);
 assert.match(app, /Compressing… /);
 assert.match(app, /Uploading… /);
-assert.match(app, /nd-inline-retry/);
+assert.match(app, />Retry<\/button>/);
 assert.doesNotMatch(app, /A media upload failed or was cancelled/);
 assert.match(app, /config\.song\?<div className="nd-create-section"/);
 assert.match(app, /if\(type!=="music"\)\{setCreateSong/);
