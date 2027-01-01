@@ -1536,6 +1536,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setProfilePhoto(String(metadata.avatar_url||""));
     setAccountType(sameOwner&&["Business","Individual"].includes(storedAccountType)?storedAccountType:metadata.account_type==="Business"?"Business":"Individual");
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.bio,user?.user_metadata?.website,user?.user_metadata?.avatar_url,user?.user_metadata?.account_type]);
+  useEffect(()=>{
+    const settings=user?.user_metadata?.nodemia_profile_settings;
+    if(!settings||typeof settings!=="object")return;
+    if(["Evergreen","Warm orange","Minimal","Midnight"].includes(settings.theme))setProfileTheme(settings.theme);
+    if(["Grid","List","Magazine"].includes(settings.layout))setProfileLayout(settings.layout);
+    if(settings.widgets&&typeof settings.widgets==="object")setProfileWidgets({links:true,products:false,booking:false,music:false,map:false,...settings.widgets});
+    setProfileTagline(String(settings.tagline||"").slice(0,80));
+  },[user?.id,user?.user_metadata?.nodemia_profile_settings]);
   const searchRealProfiles=useCallback(async query=>{
     const needle=normalizeSearch(query).slice(0,24);
     if(!user?.id||needle.length<2)return [];
@@ -1579,7 +1587,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[exploreQuery,user?.id,supabase]);
   useEffect(()=>{try{localStorage.setItem("nodemia.accountType",accountType);}catch(e){}},[accountType]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
-  const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
+  const [profileTheme,setProfileTheme]=useState(()=>user?.user_metadata?.nodemia_profile_settings?.theme||"Evergreen"),[profileLayout,setProfileLayout]=useState(()=>user?.user_metadata?.nodemia_profile_settings?.layout||"Grid"),[profileWidgets,setProfileWidgets]=useState(()=>({links:true,products:false,booking:false,music:false,map:false,...(user?.user_metadata?.nodemia_profile_settings?.widgets||{})})),[profileTagline,setProfileTagline]=useState(()=>user?.user_metadata?.nodemia_profile_settings?.tagline||""),[profileSettingsBusy,setProfileSettingsBusy]=useState(false),[profileAiBusy,setProfileAiBusy]=useState(false),[profileSettingsUndo,setProfileSettingsUndo]=useState(null),[profileSettingsMessage,setProfileSettingsMessage]=useState(""),[approval,setApproval]=useState(null);
   const [profilePhoto,setProfilePhoto]=useState(()=>{try{return localStorage.getItem("nodemia.profilePhoto")||user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}catch(e){return user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}}),[profileShadowIntensity,setProfileShadowIntensity]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowIntensity");return Math.max(0,Math.min(100,saved===null?Number(user?.user_metadata?.profile_shadow_intensity??45):Number(saved)||0));}catch(e){return Math.max(0,Math.min(100,Number(user?.user_metadata?.profile_shadow_intensity??45)));}}),[profileShadowBlur,setProfileShadowBlur]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowBlur");return Math.max(8,Math.min(60,saved===null?Number(user?.user_metadata?.profile_shadow_blur??26):Number(saved)||8));}catch(e){return Math.max(8,Math.min(60,Number(user?.user_metadata?.profile_shadow_blur??26)));}}),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[chatStoryVisible,setChatStoryVisible]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   useEffect(()=>{setSidebarExpanded(document.documentElement.dataset.sidebar==="open");},[]);
@@ -4858,8 +4866,130 @@ function revokeLocalPreview(mediaId){
   }
 
   
-  function Customize(){return <div className="nd-page"><Header title="Customize with AI" subtitle="Your profile is a programmable space."/><div className="nd-custom-preview" style={{background:profileTheme==="Warm orange"?"linear-gradient(145deg,#F28C28,#F5B50A)":"linear-gradient(145deg,#528A74,#1F5242)"}}><Avatar initials={initials} tone="sunset" size="xl"/><h2>{profileName}</h2><p>{profileBio}</p><small>{handle}.nodemia.com</small></div><div className="nd-tabs">{["AI builder","Manual","History"].map(x=><button key={x} className={customTab===x?"is-active":""} onClick={()=>setCustomTab(x)}>{x}</button>)}</div>{customTab==="AI builder"?<><Field label="Describe the change you want…" value={aiPrompt} onChange={setAiPrompt} multiline placeholder="Make my profile feel like a digital design portfolio…"/><div className="nd-choice-chips">{["Make it a portfolio","Add a booking button","Use a warm orange theme","Show my products first"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>setProposal(true)}>Generate proposal</Button>{proposal?<Card><Title title="Before / after proposal"/><p>Before: {profileBio}</p><p>After: {aiPrompt||"A portfolio-led profile with featured work and contact options."}</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve profile changes",action:"profile",before:profileBio,after:aiPrompt,risk:"Only the profile fields shown will be updated."})}>Approve</Button><Button variant="outline" onClick={()=>setProposal(false)}>Discard</Button></div></Card>:null}</>:customTab==="Manual"?<><Title title="Theme swatches"/><div className="nd-choice-chips">{["Evergreen","Warm orange","Minimal","Midnight"].map(x=><Chip key={x} active={profileTheme===x} onClick={()=>setProfileTheme(x)}>{x}</Chip>)}</div><Title title="Layout"/><div className="nd-choice-chips">{["Grid","List","Magazine"].map(x=><Chip key={x} onClick={()=>notify(x+" layout selected.")}>{x}</Chip>)}</div><Title title="Widgets"/>{["Links","Mood boards","Products","Booking","Music","Map"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x==="Links"||x==="Mood boards"} onChange={()=>notify(x+" widget changed.")}/></div>)}<Title title="Navigation items"/>{["Posts","Reels","Storefront"].map(x=><div className="nd-list-row" key={x}>{x} <span>☷</span></div>)}<Button variant="soft" onClick={()=>go("/integrations")}>Developer mode ↗</Button></>:<Card><Title title="Version history"/>{["Current · Evergreen","Portfolio layout · 18 Dec","Original profile · 12 Dec"].map(x=><div className="nd-list-row" key={x}>{x}<button onClick={()=>notify("Version restored in preview.")}>Restore</button></div>)}</Card>}</div>;}
-
+  function businessProfileSnapshot(){
+    return {theme:profileTheme,layout:profileLayout,widgets:{...profileWidgets},tagline:profileTagline};
+  }
+  async function saveBusinessProfileSettings(){
+    if(!user?.id||!supabase?.auth?.updateUser){setProfileSettingsMessage("Sign in to save these settings.");return;}
+    setProfileSettingsBusy(true);setProfileSettingsMessage("");
+    try{
+      const {error}=await supabase.auth.updateUser({data:{nodemia_profile_settings:businessProfileSnapshot()}});
+      if(error)throw error;
+      setProfileSettingsUndo(null);
+      setProfileSettingsMessage("Saved.");
+      notify("Business profile settings saved.");
+    }catch(error){
+      setProfileSettingsMessage("Could not save settings. "+String(error?.message||"Try again."));
+    }finally{setProfileSettingsBusy(false);}
+  }
+  async function applyBusinessProfileAi(){
+    const intent=String(aiPrompt||"").trim().slice(0,500);
+    if(!intent||profileAiBusy)return;
+    if(!user?.id||!supabase?.functions?.invoke){setProfileSettingsMessage("Sign in to use Nodemia AI.");return;}
+    const requestId=window.crypto?.randomUUID?.()||("profile-"+Date.now());
+    const shortId=requestId.slice(0,8);
+    const instruction=[
+      "Create a business profile configuration. Respond only with JSON keys theme, layout, tagline, widgets.",
+      "theme: Evergreen, Warm orange, Minimal, or Midnight. layout: Grid, List, or Magazine.",
+      "widgets: boolean fields links, products, booking, music, map. tagline: short business role, not the full user sentence.",
+      "For intent 'I am a wholesale supplier', set theme Evergreen, products true, and tagline exactly 'Wholesale supplier'.",
+      "Do not invent business facts, credentials, contact details, prices, or links.",
+      "User intent: "+intent
+    ].join("\n");
+    const invoke=()=>supabase.functions.invoke("nodemia-ai",{
+      body:{messages:[{role:"user",content:instruction}],provider:"groq"},
+      headers:{"X-Request-Id":requestId}
+    });
+    const before=businessProfileSnapshot();
+    setProfileAiBusy(true);setProfileSettingsMessage("");
+    try{
+      if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("You're offline. Reconnect and retry.");
+      let result=await invoke();
+      let error=result?.error;
+      let status=Number(error?.context?.status||error?.status)||0;
+      if(error&&status===401){
+        const {data,error:refreshError}=await supabase.auth.refreshSession();
+        if(refreshError||!data?.session?.access_token)throw new Error("Your session expired. Sign in again.");
+        result=await invoke();error=result?.error;
+      }else if(error&&(error.name==="FunctionsFetchError"||error.context instanceof TypeError||/failed to fetch|network error|failed to send/i.test(String(error.message||"")))){
+        if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("You're offline. Reconnect and retry.");
+        console.warn("[Nodemia profile AI] Retrying the Supabase function once.",{requestId,path:"supabase-edge"});
+        result=await invoke();error=result?.error;
+      }
+      if(error){
+        let payload={};
+        try{payload=await error.context?.clone?.().json?.()||{};}catch(parseError){}
+        status=Number(error.context?.status||error.status)||0;
+        if(status===401)throw new Error("Your session expired. Sign in again.");
+        if(status===429)throw new Error("Nodemia AI is rate limited. Retry in a moment.");
+        throw new Error(payload?.error||"The Supabase AI function could not be reached.");
+      }
+      const clean=String(result.data?.reply||"").replace(/^\s*```(?:json)?/i,"").replace(/```s*$/,"").trim();
+      const json=clean.match(/\{[\s\S]*\}/);
+      if(!json)throw new Error("Nodemia AI returned an invalid settings plan.");
+      const plan=JSON.parse(json[0]);
+      const themes=["Evergreen","Warm orange","Minimal","Midnight"];
+      const layouts=["Grid","List","Magazine"];
+      const widgets={};
+      for(const key of ["links","products","booking","music","map"])widgets[key]=plan?.widgets?.[key]===true;
+      let theme=themes.includes(plan?.theme)?plan.theme:"Evergreen";
+      let tagline=String(plan?.tagline||"").trim().slice(0,80);
+      if(/\bwholesale\b[\s\S]*\bsupplier\b|\bsupplier\b[\s\S]*\bwholesale\b/i.test(intent)){
+        widgets.products=true;tagline="Wholesale supplier";theme="Evergreen";
+      }
+      setProfileSettingsUndo(before);
+      setProfileTheme(theme);
+      setProfileLayout(layouts.includes(plan?.layout)?plan.layout:"Grid");
+      setProfileWidgets(widgets);
+      setProfileTagline(tagline);
+      setProfileSettingsMessage("Applied. Undo before saving.");
+      console.info("[Nodemia profile AI] Request path used:",{requestId,path:"supabase-edge"});
+    }catch(error){
+      setProfileSettingsMessage(String(error?.message||"Nodemia AI could not apply a profile setup.")+" (Request ID: "+shortId+")");
+    }finally{setProfileAiBusy(false);}
+  }
+  function undoBusinessProfileAi(){
+    if(!profileSettingsUndo)return;
+    setProfileTheme(profileSettingsUndo.theme);
+    setProfileLayout(profileSettingsUndo.layout);
+    setProfileWidgets({...profileSettingsUndo.widgets});
+    setProfileTagline(profileSettingsUndo.tagline);
+    setProfileSettingsUndo(null);
+    setProfileSettingsMessage("Undone.");
+  }
+  function Customize(){
+    const themes=[["Evergreen","#176D52"],["Warm orange","#E88935"],["Minimal","#E8E9E5"],["Midnight","#252B43"]];
+    const backgrounds={"Evergreen":"linear-gradient(145deg,#1d6b50,#0d3d30)","Warm orange":"linear-gradient(145deg,#f28c28,#b94b24)","Minimal":"linear-gradient(145deg,#f2f3ef,#cfd3cc)","Midnight":"linear-gradient(145deg,#313a5d,#111827)"};
+    const layoutOptions=["Grid","List","Magazine"];
+    return <SettingsLayout className="nd-business-profile-settings" footer={<Button className="nd-full" disabled={profileSettingsBusy} onClick={()=>void saveBusinessProfileSettings()}>{profileSettingsBusy?"Saving…":"Save"}</Button>}>
+      <Header title="Business profile" subtitle="" onBack={()=>go("/profile")}/>
+      <section className="nd-business-profile-preview" style={{background:backgrounds[profileTheme]}}>
+        <div className="nd-business-profile-avatar">{profilePhoto?<img src={profilePhoto} alt=""/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</div>
+        <h2>{profileName}</h2>
+        <p>{profileTagline||profileBio}</p>
+        <small>@{handle}</small>
+      </section>
+      <section className="nd-settings-section">
+        <h3>Theme</h3>
+        <div className="nd-business-theme-swatches">{themes.map(([name,color])=><button type="button" key={name} className={profileTheme===name?"is-selected":""} aria-pressed={profileTheme===name} onClick={()=>setProfileTheme(name)}><span style={{background:color}}/><b>{name}</b></button>)}</div>
+      </section>
+      <section className="nd-settings-section">
+        <h3>Layout</h3>
+        <div className="nd-business-layout-options" role="radiogroup" aria-label="Business profile layout">{layoutOptions.map(name=><button type="button" key={name} role="radio" aria-checked={profileLayout===name} className={profileLayout===name?"is-selected":""} onClick={()=>setProfileLayout(name)}>{name}</button>)}</div>
+      </section>
+      <section className="nd-settings-section">
+        <h3>Show on my profile</h3>
+        {[["links","Links"],["products","Products"],["booking","Booking"],["music","Music"],["map","Map"]].map(([key,label])=><div className="nd-setting-row" key={key}><b>{label}</b><Toggle checked={!!profileWidgets[key]} onChange={value=>setProfileWidgets(current=>({...current,[key]:value}))}/></div>)}
+      </section>
+      <section className="nd-settings-section nd-business-profile-ai">
+        <h3>Ask AI to set this up</h3>
+        <label className="nd-field"><input value={aiPrompt} maxLength={500} onChange={event=>setAiPrompt(event.target.value)} placeholder="Describe your business"/></label>
+        <div className="nd-choice-chips">{["I am a wholesale supplier","I offer appointment bookings","I sell handmade products"].map(value=><Chip key={value} onClick={()=>setAiPrompt(value)}>{value}</Chip>)}</div>
+        <div className="nd-inline-actions"><Button disabled={profileAiBusy||!aiPrompt.trim()} onClick={()=>void applyBusinessProfileAi()}>{profileAiBusy?"Applying…":"Apply"}</Button>{profileSettingsUndo?<Button variant="outline" onClick={undoBusinessProfileAi}>Undo</Button>:null}</div>
+        {profileSettingsMessage?<small className="nd-settings-status" role="status">{profileSettingsMessage}</small>:null}
+      </section>
+    </SettingsLayout>;
+  }
 
   function StudioChatButtons(){
     const studioAccountId=accountType==="Business"?businessAccountId(profileName):String(user?.id||username||"individual");
