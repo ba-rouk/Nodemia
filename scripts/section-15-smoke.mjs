@@ -272,18 +272,15 @@ try{
     const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(await productKind.isDisabled())throw new Error('Product kind must unlock after creating a Business profile through onboarding.');
     await productKind.click();
-    const productTransition=await page.evaluate(()=>({
-      route:document.querySelector(".nd-app-shell")?.getAttribute("data-route")||"",
-      selectedType:document.querySelector('.nd-create-type-chips button[aria-label="Product"]')?.getAttribute("aria-pressed")||"",
-      typeButtons:Array.from(document.querySelectorAll(".nd-create-type-chips button")).map(button=>({label:button.getAttribute("aria-label"),pressed:button.getAttribute("aria-pressed"),disabled:button.disabled})),
-      placementCount:document.querySelectorAll(".nd-product-placement-field").length,
-      detailsText:(document.querySelector(".nd-create-details-page")?.innerText||"").slice(0,1800)
-    }));
-    if(!productTransition.placementCount)throw new Error("Product type did not render its placement settings after selection: "+JSON.stringify(productTransition));
-    await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
-    await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
-    await page.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
-    await page.getByRole('radio',{name:/On the image/}).click();
+    await page.getByRole('button',{name:'More options',exact:true}).click();
+    await page.waitForSelector('.nd-post-option-editor .nd-product-placement-field');
+    const productOptions=page.locator('.nd-post-option-editor');
+    await productOptions.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
+    await productOptions.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
+    await productOptions.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
+    await productOptions.getByRole('button',{name:'On the image',exact:true}).click();
+    await productOptions.getByRole('button',{name:'Done',exact:true}).click();
+    await page.locator('.nd-create-preview > summary').click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Upload',exact:true}).click();
