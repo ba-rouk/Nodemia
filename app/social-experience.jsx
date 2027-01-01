@@ -38,10 +38,10 @@ import {
 } from "../lib/mock-data";
 
 function SettingsLayout({children,footer=null,className=""}){
-  return <main className={"nd-page nd-settings-layout "+className}>
+  return <div className={"nd-settings-layout "+className}>
     <div className="nd-settings-layout-content">{children}</div>
     {footer?<div className="nd-settings-layout-footer">{footer}</div>:null}
-  </main>;
+  </div>;
 }
 
 const APP_WORDMARK = "nodemia.";
