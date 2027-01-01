@@ -149,6 +149,47 @@ await context.route("https://build-check.supabase.co/rest/v1/profiles**", route 
   contentType: "application/json",
   body: "[]"
 }));
+await context.route("https://build-check.supabase.co/functions/v1/nodemia-ai", async route => {
+  const origin = route.request().headers().origin || "*";
+  const headers = {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-request-id",
+    "access-control-expose-headers": "x-request-id",
+    "content-type": "application/json"
+  };
+  if (route.request().method() === "OPTIONS") {
+    return route.fulfill({ status: 200, headers, body: "ok" });
+  }
+  let body = {};
+  try { body = route.request().postDataJSON() || {}; } catch {}
+  if (body.action === "health") {
+    return route.fulfill({
+      status: 200,
+      headers,
+      body: JSON.stringify({
+        ready: true,
+        requestedProvider: body.provider || "groq",
+        providers: {
+          groq: { configured: true, reachable: true, modelAvailable: true },
+          gemini: { configured: false, reachable: false, modelAvailable: false },
+          geminiFallback: { configured: false, reachable: false, modelAvailable: false }
+        }
+      })
+    });
+  }
+  if (body.action === "history") {
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({ conversations: [], messages: [] }) });
+  }
+  if (body.action === "clear_history") {
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({ cleared: true, deletedCount: 0 }) });
+  }
+  return route.fulfill({
+    status: 200,
+    headers,
+    body: JSON.stringify({ reply: "Test fixture reply.", conversationId: "00000000-0000-4000-8000-000000000001" })
+  });
+});
 const failures = [];
 page.on("pageerror", error => failures.push("pageerror: " + error.stack));
 page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
