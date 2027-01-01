@@ -7,7 +7,7 @@ const mediaLimits = read("lib/media/limits.js");
 const storageMigration = read("supabase/migrations/20261228202200_supabase_media_storage.sql");
 const calls = read("lib/calls/actions.js");
 const callMigration = read("supabase/migrations/20261231170000_calls.sql");
-const aiRoute = read("app/api/ai/route.js");
+const aiFunction = read("supabase/functions/nodemia-ai/index.ts");
 const aiAgent = read("lib/ai/agent.js");
 const sites = read("lib/sites/server.js");
 const audioMigration = read("supabase/migrations/20261231120000_audio_library.sql");
@@ -42,20 +42,20 @@ const checks = [
   ["demo account fixtures are disabled outside CI", mockData.includes('const SMOKE_FIXTURES_ENABLED = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true";') && mockData.includes("export const PEOPLE = SMOKE_FIXTURES_ENABLED ? SMOKE_PEOPLE : [];") && mockData.includes("export const POSTS = SMOKE_FIXTURES_ENABLED ? SMOKE_POSTS : [];") && !mockData.includes("export const DEMO_USER") && socialData.includes("const CONTACT_SEEDS = SMOKE_FIXTURES_ENABLED ? [") && followSuggestions.includes("const FOLLOW_CANDIDATES = SMOKE_FIXTURES_ENABLED ? [")],
   ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
   ["sample Reels are available only in CI", referenceProfileUi.includes('const REEL_ITEMS = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true" ? SMOKE_REEL_ITEMS : [];')],
-  ["AI route authenticates and rate limits requests", aiRoute.includes('requireUser(request, "ai.chat", 12, 60)')],
-  ["AI is flag-gated, non-streamed and not cached", aiRoute.includes('FEATURE_AI_AGENT !== "true"') && aiRoute.includes('Cache-Control": "no-store"')],
+  ["Supabase AI function restricts production CORS and accepts the client request headers", aiFunction.includes('Access-Control-Allow-Origin": "https://nodemia-yh0s.onrender.com"') && aiFunction.includes("authorization, apikey, content-type, x-client-info, x-request-id")],
+  ["browser AI calls use the authenticated Supabase function directly", social.includes('supabase.functions.invoke("nodemia-ai"') && social.includes("X-Request-Id") && !social.includes(["/api", "ai"].join("/"))],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
-  ["AI credentials do not appear in browser code", !social.includes("OPENAI_API_KEY") && !social.includes("SUPABASE_SERVICE_ROLE_KEY")],
-  ["AI exposes proposal-only tools without executing mutations", aiRoute.includes("normalizeAiProposal") && read("supabase/functions/nodemia-ai/index.ts").includes("functionDeclarations: AI_PROPOSAL_TOOLS") && read("supabase/functions/nodemia-ai/index.ts").includes("tool_choice") && aiAgent.includes("Never apply them") && aiAgent.includes("Never save it") && aiAgent.includes("Never publish it") && !aiRoute.includes("publishSite") && !aiRoute.includes("startCall")],
+  ["AI credentials do not appear in browser code", !social.includes("OPENAI_API_KEY") && !social.includes("SUPABASE_SERVICE_ROLE_KEY") && !social.includes("GEMINI_API_KEY") && !social.includes("GROQ_API_KEY")],
+  ["Supabase AI exposes proposal-only tools without executing mutations", aiFunction.includes("functionDeclarations: AI_PROPOSAL_TOOLS") && aiFunction.includes("tool_choice") && aiAgent.includes("Never apply them") && aiAgent.includes("Never save it") && aiAgent.includes("Never publish it")],
   ["site API uses durable IP and owner rate limits", sites.includes("consume_site_rate_limit") && sites.includes('"owner:"+scope')],
   ["JSON request limits count streamed bytes, not only Content-Length", sites.includes("reader.read()") && sites.includes("totalBytes>maxBytes") && sites.includes("new TextDecoder().decode(bytes)")],
   ["media limits are backed by the shared contract and storage database", mediaLimits.includes("imageBytes: 25 * 1024 * 1024") && mediaLimits.includes("videoBytes: 50 * 1024 * 1024") && mediaLimits.includes("defaultStorageQuotaBytes: 256 * 1024 * 1024") && storageMigration.includes("52428800") && storageMigration.includes("268435456")],
   ["audio upload and reporting limits exist in the database", audioMigration.includes("v_recent>=30") && audioMigration.includes("v_recent>=5")],
   ["site publishing finalization is atomic and idempotent", publishMigration.includes("finalize_site_publish") && publishMigration.includes("unique(owner_id,idempotency_key)")],
-  ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('publishSite: process.env.FEATURE_PUBLISH_SITE === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"') && flags.includes('aiAgent: process.env.FEATURE_AI_AGENT === "true"')],
+  ["feature flags default optional features to off", flags.includes('audio: process.env.FEATURE_AUDIO === "true"') && flags.includes('publishSite: process.env.FEATURE_PUBLISH_SITE === "true"') && flags.includes('calls: process.env.FEATURE_CALLS === "true"')],
   ["shared studio and call styling support reduced motion", styles.includes("prefers-reduced-motion") && styles.includes(".nd-call-layer")],
   ["new assistant messages render as React text nodes", social.includes("assistant-page-message") && !social.includes("assistantReply.innerHTML")],
-  ["all create/call/AI endpoints have finite request limits", aiRoute.includes("jsonBody(request, 64 * 1024)") && calls.includes("jsonBody(request,32*1024)") && calls.includes("jsonBody(request,4096)")]
+  ["remaining create and call endpoints have finite request limits", calls.includes("jsonBody(request,32*1024)") && calls.includes("jsonBody(request,4096)")],
 ];
 for (const [name, passed] of checks) {
   assert.equal(passed, true, name);
