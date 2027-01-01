@@ -4817,3 +4817,23 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-create-selected-preview-item { flex-basis:78px; }
   .nd-create-selected-preview-item img,.nd-create-selected-preview-item video { width:78px;height:86px; }
 }
+
+
+.nd-build-footer {
+  position: fixed;
+  right: 8px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  z-index: 120;
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--nd-text-secondary, #8b9299);
+  background: color-mix(in srgb, var(--nd-page-bg, #0b0d0f) 72%, transparent);
+  border: 1px solid var(--nd-divider, rgba(128,128,128,.2));
+  border-radius: 999px;
+  padding: 3px 7px;
+  font: 500 9px/1.2 var(--font-plex, monospace);
+  letter-spacing: .02em;
+  opacity: .62;
+  pointer-events: none;
+  user-select: none;
+}
