@@ -4915,7 +4915,11 @@ function revokeLocalPreview(mediaId){
 
   
   function businessProfileSnapshot(){
-    return {theme:profileTheme,layout:profileLayout,widgets:{...profileWidgets},tagline:profileTagline};
+    const previous=user?.user_metadata?.nodemia_profile_settings||{};
+    return {theme:profileTheme,layout:profileLayout,widgets:{...profileWidgets},tagline:profileTagline,
+      bookingUrl:String(previous.bookingUrl||user?.user_metadata?.booking_url||""),
+      musicUrl:String(previous.musicUrl||user?.user_metadata?.music_url||""),
+      mapUrl:String(previous.mapUrl||user?.user_metadata?.map_url||"")};
   }
   async function saveBusinessProfileSettings(){
     if(!user?.id||!supabase?.auth?.updateUser){setProfileSettingsMessage("Sign in to save these settings.");return;}
