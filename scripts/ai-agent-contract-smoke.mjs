@@ -56,7 +56,9 @@ assert.match(app, /function SettingsLayout\(/);
 
 assert.match(edge, /Access-Control-Allow-Origin": "https:\/\/nodemia-yh0s\.onrender\.com"/);
 assert.match(edge, /authorization, apikey, content-type, x-client-info, x-request-id/);
-assert.match(edge, /auth\.getUser\(/);
+assert.match(edge, /\/auth\/v1\/user/);
+assert.match(edge, /user\?\.id/);
+assert.match(edge, /getServiceRoleCredential/);
 assert.match(edge, /clientMessageId/);
 assert.match(edge, /function prepareDirectMessage/);
 assert.match(edge, /function persistDirectReply/);
