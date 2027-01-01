@@ -476,7 +476,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} , profileSettings = null}) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -627,10 +627,11 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     const visibleBoards=own?moodBoards:(Array.isArray(publicProfileData?.moodBoards)?publicProfileData.moodBoards:[]);
     const visibleHighlights=own?[{id:"new",name:"New",icon:"＋"},{id:"work",name:"Work",icon:"✦"},{id:"music",name:"Music",icon:"♫"}]:(Array.isArray(publicProfileData?.highlights)?publicProfileData.highlights:[]);
     const isFollowing=!!following[resolveFollowId(profileHandle)];
-    const tabs=own?["Posts","Reels","Tagged","Saved","Products"]:["Posts","Reels","Saved","Products"];
+    const widgets=profileSettings?.widgets&&typeof profileSettings.widgets==="object"?profileSettings.widgets:{};
+    const tabs=(own?["Posts","Reels","Tagged","Saved","Products"]:["Posts","Reels","Saved","Products"]).filter(tab=>tab!=="Products"||widgets.products!==false);
     const productRows=Array.isArray(profileProducts)?profileProducts:[];
     const openProduct=product=>onOpenProduct(product);
-    return <div className="nr-profile-page">
+    return <div className="nr-profile-page" data-profile-theme={profileSettings?.theme||"Evergreen"} data-profile-layout={profileSettings?.layout||"Grid"}>
       <header className="nr-profile-header">
         <div className="nr-profile-header-photo" aria-hidden="true">{photo?<img src={photo} alt=""/>:null}</div>
         <div className="nr-profile-decoration"/>
@@ -652,9 +653,9 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </header>
       <main className="nr-profile-sheet nr-profile-sheet-wide">
-        <div className="nr-profile-url">
+        {widgets.links===false?null:<div className="nr-profile-url">
           {own?<><span><Icon name="globe" size={16}/>{profileWebsite||"Website not set"}</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></>:profileWebsite?<span><Icon name="globe" size={16}/>{String(profileWebsite).replace(/^https:\/\//,"")}</span>:<span>@{profileHandle}</span>}
-        </div>
+        </div>}
         <section className="nr-profile-section">
           <h2>Mood boards</h2>
           {visibleBoards.length?<div className="nr-mood-row">{visibleBoards.map((board,index)=>{
