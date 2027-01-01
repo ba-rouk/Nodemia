@@ -689,6 +689,11 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         {widgets.links===false?null:<div className="nr-profile-url">
           {own?<><span><Icon name="globe" size={16}/>{profileWebsite||"Website not set"}</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></>:profileWebsite?<span><Icon name="globe" size={16}/>{String(profileWebsite).replace(/^https:\/\//,"")}</span>:<span>@{profileHandle}</span>}
         </div>}
+        <div className="nr-profile-feature-links">
+          {widgets.booking&&publicProfileData?.profileSettings?.bookingUrl?<a href={publicProfileData.profileSettings.bookingUrl} target="_blank" rel="noreferrer">Booking</a>:null}
+          {widgets.music&&publicProfileData?.profileSettings?.musicUrl?<a href={publicProfileData.profileSettings.musicUrl} target="_blank" rel="noreferrer">Music</a>:null}
+          {widgets.map&&publicProfileData?.profileSettings?.mapUrl?<a href={publicProfileData.profileSettings.mapUrl} target="_blank" rel="noreferrer">Map</a>:null}
+        </div>
         <section className="nr-profile-section">
           <h2>Mood boards</h2>
           {visibleBoards.length?<div className="nr-mood-row">{visibleBoards.map((board,index)=>{
