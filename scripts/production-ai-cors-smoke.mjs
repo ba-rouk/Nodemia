@@ -21,6 +21,7 @@ try {
   });
 
   let lastResult = null;
+  let passed = false;
   while (Date.now() < deadline) {
     try {
       const documentResponse = await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -117,6 +118,7 @@ try {
         requestId,
         note: "The POST intentionally uses an invalid JWT. This verifies the deployed production CSP, client Supabase URL/key, CORS preflight and protected POST reachability; it does not prove an authenticated AI reply."
       }) + "\\n");
+      passed = true;
       break;
     } catch (error) {
       lastResult = { error: String(error?.stack || error), browserErrors: browserErrors.slice(-12) };
@@ -124,7 +126,7 @@ try {
     }
   }
 
-  if (!lastResult || Date.now() >= deadline) {
+  if (!passed) {
     throw new Error("Production smoke did not observe the deployed AI CORS/client configuration within 10 minutes: " + JSON.stringify(lastResult));
   }
 } finally {
