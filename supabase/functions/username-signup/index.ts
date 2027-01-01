@@ -2,8 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const allowedOrigins = new Set([
   "https://nodemia-yh0s.onrender.com",
-  "https://nodemia-yhos.com",
-  "https://www.nodemia-yhos.com",
   "http://localhost:3000",
 ]);
 
@@ -23,13 +21,9 @@ function readKeyMap(name: string): Record<string, string> {
 }
 
 function responseHeaders(origin: string | null, contentType = "application/json") {
-  const allowedOrigin = origin && allowedOrigins.has(origin)
-    ? origin
-    : "https://nodemia-yh0s.onrender.com";
-
   return {
-    "Access-Control-Allow-Origin": allowedOrigin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-request-id",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": contentType,
     "Vary": "Origin",
@@ -67,16 +61,19 @@ function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
 
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response("Origin not allowed.", {
+      status: 403,
+      headers: { "Vary": "Origin", "Cache-Control": "no-store" },
+    });
+  }
+
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: responseHeaders(origin, "text/plain") });
   }
 
   if (request.method !== "POST") {
     return json({ error: "Method not allowed." }, 405, origin);
-  }
-
-  if (origin && !allowedOrigins.has(origin)) {
-    return json({ error: "Origin not allowed." }, 403, origin);
   }
 
   const requestApiKey = request.headers.get("apikey") ?? "";
