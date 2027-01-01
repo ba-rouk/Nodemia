@@ -5403,3 +5403,12 @@ html body .nd-app-shell .nd-thread-page .nd-chat-composer .nd-composer-icon svg 
 .nr-reel-empty-state{display:flex;min-height:60vh;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;color:var(--nd-ink);text-align:center}
 .nr-reel-empty-state p{max-width:260px;margin:0;color:var(--nd-muted);font-size:.8125rem}
 .nr-reel-empty-state button{min-height:42px;padding:0 22px;border:0;border-radius:999px;background:var(--nd-green);color:var(--nd-white);font-weight:700}
+
+
+.nr-profile-page[data-profile-theme="Evergreen"] .nr-profile-header { background: linear-gradient(145deg,#176d52,#0d3428); }
+.nr-profile-page[data-profile-theme="Warm orange"] .nr-profile-header { background: linear-gradient(145deg,#e88935,#913d23); }
+.nr-profile-page[data-profile-theme="Minimal"] .nr-profile-header { background: linear-gradient(145deg,#e8e9e5,#bfc4bd); color:#171a18; }
+.nr-profile-page[data-profile-theme="Midnight"] .nr-profile-header { background: linear-gradient(145deg,#252b43,#101522); }
+.nr-profile-page[data-profile-layout="List"] .nr-profile-grid { grid-template-columns:1fr; }
+.nr-profile-page[data-profile-layout="Magazine"] .nr-profile-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.nr-profile-page[data-profile-layout="Magazine"] .nr-profile-grid .nr-grid-tile:first-child { grid-column:span 2; aspect-ratio:16/9; }
