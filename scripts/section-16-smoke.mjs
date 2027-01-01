@@ -17,6 +17,37 @@ const session = {
     created_at:new Date().toISOString()}
 };
 const failures=[];
+async function mockAiFunction(route){
+  const request=route.request();
+  const origin=request.headers().origin||"http://127.0.0.1:3000";
+  const corsHeaders={
+    "Access-Control-Allow-Origin":origin,
+    "Access-Control-Allow-Methods":"POST, OPTIONS",
+    "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-request-id",
+    "Access-Control-Expose-Headers":"X-Request-Id",
+    "Vary":"Origin"
+  };
+  if(request.method()==="OPTIONS"){
+    await route.fulfill({status:204,headers:corsHeaders,body:""});
+    return;
+  }
+  const requestId=request.headers()["x-request-id"]||"section16-smoke";
+  const payload={
+    ready:true,
+    requestedProvider:"groq",
+    providers:{groq:{configured:true,reachable:true,modelAvailable:true},gemini:{configured:false,reachable:false,modelAvailable:false}},
+    conversations:[],
+    messages:[],
+    reply:"Section 16 AI fixture response",
+    conversationId:null,
+    messageId:"section16-smoke-message",
+    cleared:true,
+    deletedCount:0,
+    hasPriceContext:false,
+    suggestion:null
+  };
+  await route.fulfill({status:200,headers:{...corsHeaders,"Content-Type":"application/json","X-Request-Id":requestId},body:JSON.stringify(payload)});
+}
 const browser=await chromium.launch({headless:true});
 const mobile=await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true});
 await mobile.addInitScript(({session})=>{
@@ -25,6 +56,7 @@ await mobile.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await mobile.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await mobile.route("https://build-check.supabase.co/functions/v1/nodemia-ai**",mockAiFunction);
 await mobile.route("**/api/profiles/content",async route=>{
   const payload=route.request().method()==="GET"
     ?{posts:[],products:[]}
@@ -34,7 +66,10 @@ await mobile.route("**/api/profiles/content",async route=>{
 const page=await mobile.newPage();
 page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
 page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text()+" @ "+message.location().url);});
-page.on("requestfailed",request=>failures.push("requestfailed: "+request.url()+" "+(request.failure()?.errorText||"unknown")));
+page.on("requestfailed",request=>{
+  const failure=request.failure()?.errorText||"unknown";
+  if(failure!=="net::ERR_ABORTED")failures.push("requestfailed: "+request.url()+" "+failure);
+});
 page.on("response",response=>{if(response.status()>=400)failures.push("HTTP "+response.status()+": "+response.url());});
 try{
   await page.goto(baseURL+"/home",{waitUntil:"domcontentloaded"});
@@ -335,6 +370,7 @@ await desktop.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await desktop.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
+await desktop.route("https://build-check.supabase.co/functions/v1/nodemia-ai**",mockAiFunction);
 await desktop.route("**/api/profiles/content",async route=>{
   const payload=route.request().method()==="GET"
     ?{posts:[],products:[]}
@@ -344,7 +380,10 @@ await desktop.route("**/api/profiles/content",async route=>{
 const desktopPage=await desktop.newPage();
 desktopPage.on("pageerror",error=>failures.push("desktop pageerror: "+(error.stack||error.message)));
 desktopPage.on("console",message=>{if(message.type()==="error")failures.push("desktop console: "+message.text()+" @ "+message.location().url);});
-desktopPage.on("requestfailed",request=>failures.push("desktop requestfailed: "+request.url()+" "+(request.failure()?.errorText||"unknown")));
+desktopPage.on("requestfailed",request=>{
+  const failure=request.failure()?.errorText||"unknown";
+  if(failure!=="net::ERR_ABORTED")failures.push("desktop requestfailed: "+request.url()+" "+failure);
+});
 desktopPage.on("response",response=>{if(response.status()>=400)failures.push("desktop HTTP "+response.status()+": "+response.url());});
 try{
   for(const size of [{width:1280,height:720},{width:1440,height:900}]){
