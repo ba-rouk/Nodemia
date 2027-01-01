@@ -3891,7 +3891,7 @@ function revokeLocalPreview(mediaId){
       if(proposal.type==="post_draft"){
         const businessKinds=["product","hotel","event","service","education"];
         if(businessKinds.includes(proposal.kind)&&accountType!=="Business"){
-          notify("Switch to a business profile before using this business post draft.");
+
           return;
         }
         setSheet(null);
