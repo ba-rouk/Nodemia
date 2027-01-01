@@ -16,6 +16,10 @@ try {
     response => response.url() === functionUrl && response.request().method() === "OPTIONS",
     { timeout: 20000 }
   );
+  const postResponsePromise = page.waitForResponse(
+    response => response.url() === functionUrl && response.request().method() === "POST",
+    { timeout: 20000 }
+  );
   const postPromise = page.evaluate(async ({ functionUrl, publishableKey, requestId }) => {
     try {
       const response = await fetch(functionUrl, {
@@ -33,17 +37,15 @@ try {
       });
       return {
         status: response.status,
-        allowOrigin: response.headers.get("access-control-allow-origin"),
-        exposedHeaders: response.headers.get("access-control-expose-headers"),
-        requestId: response.headers.get("x-request-id"),
         body: (await response.text()).slice(0, 300)
       };
     } catch (error) {
       return { fetchError: String(error?.name || "Error") + ": " + String(error?.message || error) };
     }
   }, { functionUrl, publishableKey, requestId });
-  const [preflightResponse, result] = await Promise.all([preflightPromise, postPromise]);
+  const [preflightResponse, postResponse, result] = await Promise.all([preflightPromise, postResponsePromise, postPromise]);
   const preflight = { status: preflightResponse.status(), headers: await preflightResponse.allHeaders() };
+  const postHeaders = await postResponse.allHeaders();
 
   assert.ok(preflight, "Browser did not issue an OPTIONS preflight to nodemia-ai.");
   assert.ok([200, 204].includes(preflight.status), "Unexpected preflight status: " + preflight.status);
@@ -53,7 +55,7 @@ try {
   assert.ok(String(preflight.headers["access-control-allow-methods"] || "").toUpperCase().includes("POST"), "Preflight does not allow POST.");
   assert.ok(!result.fetchError, "Production-origin POST failed in the browser: " + result.fetchError);
   assert.equal(result.status, 401, "Invalid test JWT should be rejected with 401 after the browser POST reaches the protected function endpoint.");
-  assert.equal(result.allowOrigin, origin, "POST response did not allow the exact production origin.");
+  assert.equal(postHeaders["access-control-allow-origin"], origin, "POST response did not allow the exact production origin.");
 
   process.stdout.write(JSON.stringify({
     passed: true,
