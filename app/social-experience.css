@@ -4820,6 +4820,7 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
 
 
 .nd-build-footer {
+  display: none !important;
   position: fixed;
   right: 8px;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
