@@ -700,7 +700,7 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method === "OPTIONS") {
     console.info("[Nodemia AI] CORS preflight:", { requestId, origin: origin || "server" });
-    return new Response("ok", {
+    return new Response(null, {
       status: 204,
       headers: { ...corsHeadersForOrigin(origin), "X-Request-Id": requestId },
     });
@@ -784,9 +784,10 @@ Deno.serve(async (req: Request) => {
         });
         return respond(result);
       } catch (error) {
-        const status = Number(error?.status) === 422 ? 422 : 503;
+        const failure = error && typeof error === "object" ? error as Record<string, unknown> : {};
+        const status = Number(failure.status) === 422 ? 422 : 503;
         return respond({
-          error: status === 422 ? String(error?.message || "Add post details first.") : "Post classification is temporarily unavailable.",
+          error: status === 422 ? String(failure.message || "Add post details first.") : "Post classification is temporarily unavailable.",
           code: status === 422 ? "AI_INPUT_INVALID" : "AI_PROVIDER_UNAVAILABLE",
         }, status);
       }

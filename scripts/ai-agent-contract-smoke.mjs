@@ -60,6 +60,7 @@ assert.match(edge, /function corsHeadersForOrigin/);
 assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
 assert.match(edge, /body\?\.action === "classify_post"/);
 assert.match(edge, /function classifyPostDraft/);
+assert.match(edge, /new Response\(null,\s*\{\s*status:\s*204/);
 assert.match(app, /body:\{\s*action:"classify_post"/);
 assert.match(edge, /authorization, apikey, content-type, x-client-info, x-request-id/);
 assert.match(edge, /\/auth\/v1\/user/);
