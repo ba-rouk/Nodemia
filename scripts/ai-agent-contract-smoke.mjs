@@ -98,6 +98,7 @@ assert.match(picker, /accept: "image\/\*,video\/\*", multiple: true/);
 assert.match(picker, /element\.multiple = config\.multiple/);
 assert.match(picker, /if \(files\.length\) onFiles/);
 assert.match(studio, /accept="image\/\*,video\/\*" multiple/);
+assert.match(reference, /className="nr-home-create" aria-label="Create" onClick=\{\(\) => openPicker\("photos", files => onHomeMediaPicked\?\.\(files\)\)\}/);
 assert.match(app, /const createMediaReview=null/);
 assert.match(app, /const uploadStatusList=null/);
 assert.doesNotMatch(app, /nd-create-upload-list/);
