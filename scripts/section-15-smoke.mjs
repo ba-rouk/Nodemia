@@ -30,6 +30,7 @@ page.on('request',request=>{
 });
 const createSubmitLogs=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());if(m.text().includes('[Create Submit]'))createSubmitLogs.push(m.text());});
 page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
+page.on('requestfailed',request=>failures.push('REQUEST '+(request.failure()?.errorText||'unknown')+': '+request.url()));
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options',{timeout:10000});
