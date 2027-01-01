@@ -493,6 +493,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const categoryNavRef = useRef(null);
   const siteHeaderRef = useRef(null);
   const [headerHeight,setHeaderHeight] = useState(68);
+  const [feedHeaderHidden,setFeedHeaderHidden] = useState(false);
   useEffect(()=>{
     const header=siteHeaderRef.current;
     if(!header)return;
@@ -502,6 +503,38 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     observer?.observe(header);
     return ()=>observer?.disconnect();
   },[]);
+  useEffect(()=>{
+    if(route!=="/home"&&route!=="/")return;
+    let lastY=window.scrollY||0;
+    let frame=0;
+    let mounted=true;
+    const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const handleScroll=()=>{
+      if(frame)return;
+      frame=window.requestAnimationFrame(()=>{
+        frame=0;
+        if(!mounted)return;
+        const nextY=window.scrollY||0;
+        const delta=nextY-lastY;
+        if(nextY<=4){
+          setFeedHeaderHidden(false);
+          lastY=nextY;
+          return;
+        }
+        if(Math.abs(delta)>=9){
+          if(delta>0&&nextY>headerHeight+10)setFeedHeaderHidden(true);
+          else if(delta<0)setFeedHeaderHidden(false);
+          lastY=nextY;
+        }
+      });
+    };
+    window.addEventListener("scroll",handleScroll,{passive:true});
+    return ()=>{
+      mounted=false;
+      window.removeEventListener("scroll",handleScroll);
+      if(frame)window.cancelAnimationFrame(frame);
+    };
+  },[route,headerHeight]);
   useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
@@ -567,7 +600,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
 
-  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
+  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page" data-feed-header-hidden={feedHeaderHidden?"true":"false"}>
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
         <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={() => {
@@ -584,7 +617,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
-    <nav ref={categoryNavRef} style={{"--header-h":headerHeight+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+    <nav ref={categoryNavRef} style={{"--header-h":(feedHeaderHidden?0:headerHeight)+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
     <div className="nr-stories-row" aria-label="Stories">
