@@ -83,7 +83,10 @@ export async function GET(request,{params}) {
         const source=plainObject(value.widgets);
         const widgets={};
         for(const key of ["links","products","booking","music","map"])widgets[key]=source[key]===true||(source[key]!==false&&key==="links");
-        return {theme,layout,tagline:clean(value.tagline||"",80),widgets};
+        const bookingUrl=https(value.bookingUrl||metadata.booking_url||"");
+        const musicUrl=https(value.musicUrl||metadata.music_url||"");
+        const mapUrl=https(value.mapUrl||metadata.map_url||"")||(metadata.location?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(clean(metadata.location,120)):"");
+        return {theme,layout,tagline:clean(value.tagline||"",80),widgets,bookingUrl,musicUrl,mapUrl};
       })(),
       verified:metadata.verified===true,
       followers:0,
