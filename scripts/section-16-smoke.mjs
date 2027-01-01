@@ -33,7 +33,8 @@ await mobile.route("**/api/profiles/content",async route=>{
 });
 const page=await mobile.newPage();
 page.on("pageerror",error=>failures.push("pageerror: "+(error.stack||error.message)));
-page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text());});
+page.on("console",message=>{if(message.type()==="error")failures.push("console: "+message.text()+" @ "+message.location().url);});
+page.on("requestfailed",request=>failures.push("requestfailed: "+request.url()+" "+(request.failure()?.errorText||"unknown")));
 page.on("response",response=>{if(response.status()>=400)failures.push("HTTP "+response.status()+": "+response.url());});
 try{
   await page.goto(baseURL+"/home",{waitUntil:"domcontentloaded"});
@@ -342,7 +343,8 @@ await desktop.route("**/api/profiles/content",async route=>{
 });
 const desktopPage=await desktop.newPage();
 desktopPage.on("pageerror",error=>failures.push("desktop pageerror: "+(error.stack||error.message)));
-desktopPage.on("console",message=>{if(message.type()==="error")failures.push("desktop console: "+message.text());});
+desktopPage.on("console",message=>{if(message.type()==="error")failures.push("desktop console: "+message.text()+" @ "+message.location().url);});
+desktopPage.on("requestfailed",request=>failures.push("desktop requestfailed: "+request.url()+" "+(request.failure()?.errorText||"unknown")));
 desktopPage.on("response",response=>{if(response.status()>=400)failures.push("desktop HTTP "+response.status()+": "+response.url());});
 try{
   for(const size of [{width:1280,height:720},{width:1440,height:900}]){
