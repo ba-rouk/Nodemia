@@ -254,6 +254,8 @@ try{
   async function startProduct(title,price){
     await prepareCreateDetails({deepChecks:true});
     await prepareCreateDetails({navigate:false});
+    await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+    await page.waitForSelector('.nd-create-details-page');
     const lockedProductKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(!(await lockedProductKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
     await page.getByRole('button',{name:'Switch to a business profile'}).click();
@@ -273,6 +275,7 @@ try{
     const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(await productKind.isDisabled())throw new Error('Product kind must unlock after creating a Business profile through onboarding.');
     await productKind.click();
+    if(await productKind.getAttribute('aria-pressed')!=='true')throw new Error('Selecting Product did not activate the product post type.');
     await page.waitForSelector('.nd-product-placement-field');
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
