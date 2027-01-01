@@ -9,12 +9,7 @@ function withPageSecurity(request, rewrite = null) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
 
-  const response = rewrite
-    ? NextResponse.rewrite(rewrite, { request: { headers: requestHeaders } })
-    : NextResponse.next({ request: { headers: requestHeaders } });
-
   const supabaseOrigin = "https://kyiurasswfqwiorhvbwi.supabase.co";
-  const storageOrigin = "https://kyiurasswfqwiorhvbwi.storage.supabase.co";
   const policy = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -26,11 +21,17 @@ function withPageSecurity(request, rewrite = null) {
     "img-src 'self' https: data: blob:",
     "media-src 'self' https: data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' " + supabaseOrigin + " " + storageOrigin + " wss://kyiurasswfqwiorhvbwi.supabase.co",
+    "connect-src 'self' " + supabaseOrigin + " wss://kyiurasswfqwiorhvbwi.supabase.co",
     "worker-src 'self'",
     "frame-src 'self' https:",
     "upgrade-insecure-requests"
   ].join("; ");
+
+  // Next.js reads the request CSP nonce when authoring its own script tags.
+  requestHeaders.set("Content-Security-Policy", policy);
+  const response = rewrite
+    ? NextResponse.rewrite(rewrite, { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
 
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("X-Content-Type-Options", "nosniff");
