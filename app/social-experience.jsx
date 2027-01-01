@@ -6003,7 +6003,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenMenu={ui.openMenu}
       onHomeMediaPicked={handleHomeMediaPicked}
       onOpenShare={openShareSheet}
-      profileSettings={publicProfile?publicProfileData?.profileSettings||null:user?.user_metadata?.nodemia_profile_settings||null}
+      profileSettings={user?.user_metadata?.nodemia_profile_settings||null}
       profileName={profileName}
       profileBio={profileBio}
       profileHandle={username}
