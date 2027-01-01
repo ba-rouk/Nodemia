@@ -17,6 +17,7 @@ const styles = read("app/social-experience.css");
 const flags = read("app/api/health/route.js");
 const mediaStorage = read("lib/media/client-storage.js");
 const mockData = read("lib/mock-data.js");
+const proxy = read("proxy.js");
 const socialData = read("lib/social-data.js");
 const followSuggestions = read("lib/follow-suggestions.js");
 const profileApi = read("app/api/profiles/[username]/route.js");
@@ -43,6 +44,7 @@ const checks = [
   ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
   ["sample Reels are available only in CI", referenceProfileUi.includes('const REEL_ITEMS = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true" ? SMOKE_REEL_ITEMS : [];')],
   ["Supabase AI function restricts production CORS and accepts the client request headers", aiFunction.includes('Access-Control-Allow-Origin": "https://nodemia-yh0s.onrender.com"') && aiFunction.includes("authorization, apikey, content-type, x-client-info, x-request-id")],
+  ["CSP permits the configured Supabase origin and matching realtime WebSocket host", proxy.includes("process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL") && proxy.includes("configuredUrl.origin") && proxy.includes('"wss://" + configuredUrl.host') && proxy.includes('"connect-src \'self\' " + supabaseOrigin + " " + supabaseWebsocketOrigin')],
   ["browser AI calls use the authenticated Supabase function directly", social.includes('supabase.functions.invoke("nodemia-ai"') && social.includes("X-Request-Id") && !social.includes(["/api", "ai"].join("/"))],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
   ["AI credentials do not appear in browser code", !social.includes("OPENAI_API_KEY") && !social.includes("SUPABASE_SERVICE_ROLE_KEY") && !social.includes("GEMINI_API_KEY") && !social.includes("GROQ_API_KEY")],
