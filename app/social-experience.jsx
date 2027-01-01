@@ -4775,7 +4775,18 @@ function revokeLocalPreview(mediaId){
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
-    const createMediaReview=null;
+    const createMediaReview=previewMedia.length?<section className="nd-create-selected-preview" aria-label="Selected media">
+      <div className="nd-create-selected-preview-strip">
+        {previewMedia.map((item,index)=>{
+          const isVideo=String(item.type||item.mime||"").startsWith("video/");
+          return <div className="nd-create-selected-preview-item" key={item.id||item.url||index}>
+            {isVideo?<video src={item.url} poster={item.thumb||undefined} muted playsInline preload="metadata"/>:<img src={item.thumb||item.url} alt={item.name||"Selected post media"}/>}
+            <small>{item.name||((isVideo?"Video ":"Photo ")+(index+1))}</small>
+          </div>;
+        })}
+      </div>
+      {videoSelected?<p className="nd-create-video-note">Video compression is not available in this browser. Original uploads are limited to 50 MB and 90 seconds. Export at 720p–1080p to reduce size.</p>:null}
+    </section>:null;
     const uploadStatusList=null;
     const uploadRows=selectedMedia.map(id=>{
       const item=mediaItems.find(row=>row.id===id);
