@@ -4972,7 +4972,7 @@ function revokeLocalPreview(mediaId){
         if(status===429)throw new Error("Nodemia AI is rate limited. Retry in a moment.");
         throw new Error(payload?.error||"The Supabase AI function could not be reached.");
       }
-      const clean=String(result.data?.reply||"").replace(/^\s*```(?:json)?/i,"").replace(/```\\s*$/,"").trim();
+      const clean=String(result.data?.reply||"").replace(/^\s*\x60{3}(?:json)?\s*/i,"").replace(/\x60{3}\s*$/,"").trim();
       const json=clean.match(/\{[\s\S]*\}/);
       if(!json)throw new Error("Nodemia AI returned an invalid settings plan.");
       const plan=JSON.parse(json[0]);
@@ -5007,16 +5007,20 @@ function revokeLocalPreview(mediaId){
   }
   function Customize(){
     const themes=[["Evergreen","#176D52"],["Warm orange","#E88935"],["Minimal","#E8E9E5"],["Midnight","#252B43"]];
-    const backgrounds={"Evergreen":"linear-gradient(145deg,#1d6b50,#0d3d30)","Warm orange":"linear-gradient(145deg,#f28c28,#b94b24)","Minimal":"linear-gradient(145deg,#f2f3ef,#cfd3cc)","Midnight":"linear-gradient(145deg,#313a5d,#111827)"};
     const layoutOptions=["Grid","List","Magazine"];
     return <SettingsLayout className="nd-business-profile-settings" footer={<Button className="nd-full" disabled={profileSettingsBusy} onClick={()=>void saveBusinessProfileSettings()}>{profileSettingsBusy?"Saving…":"Save"}</Button>}>
       <Header title="Business profile" subtitle="" onBack={()=>go("/profile")}/>
-      <section className="nd-business-profile-preview" style={{background:backgrounds[profileTheme]}}>
-        <div className="nd-business-profile-avatar">{profilePhoto?<img src={profilePhoto} alt=""/>:<Avatar initials={initials} tone="sunset" size="xl"/>}</div>
-        <h2>{profileName}</h2>
-        <p>{profileTagline||profileBio}</p>
-        <small>@{handle}</small>
-      </section>
+      <div className="nr-profile-page nd-business-profile-live-preview" data-profile-theme={profileTheme} data-profile-layout={profileLayout}>
+        <header className="nr-profile-header">
+          <div className="nr-profile-header-photo" aria-hidden="true">{profilePhoto?<img src={profilePhoto} alt=""/>:null}</div>
+          <div className="nr-profile-decoration"/>
+          <div className="nr-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={profileName+" photo"}/>:initials}</div>
+          <div className="nr-profile-name">{profileName}</div>
+          <div className="nr-profile-location nr-profile-bio prose">{profileTagline||profileBio}</div>
+          <div className="nr-profile-handle">@{handle}</div>
+          <div className="nr-profile-stats"><div><strong>{postsAdded.length}</strong><small>Posts</small></div><div><strong>{profileFollowerCount||0}</strong><small>Followers</small></div><div><strong>{profileFollowingCount||0}</strong><small>Following</small></div></div>
+        </header>
+      </div>
       <section className="nd-settings-section">
         <h3>Theme</h3>
         <div className="nd-business-theme-swatches">{themes.map(([name,color])=><button type="button" key={name} className={profileTheme===name?"is-selected":""} aria-pressed={profileTheme===name} onClick={()=>setProfileTheme(name)}><span style={{background:color}}/><b>{name}</b></button>)}</div>
@@ -5995,7 +5999,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenMenu={ui.openMenu}
       onHomeMediaPicked={handleHomeMediaPicked}
       onOpenShare={openShareSheet}
-      profileSettings={user?.user_metadata?.nodemia_profile_settings||null}
+      profileSettings={publicProfile?publicProfileData?.profileSettings||null:user?.user_metadata?.nodemia_profile_settings||null}
       profileName={profileName}
       profileBio={profileBio}
       profileHandle={username}
