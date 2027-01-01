@@ -31,7 +31,6 @@ export async function GET(request) {
       audio: process.env.FEATURE_AUDIO === "true",
       publishSite: process.env.FEATURE_PUBLISH_SITE === "true",
       calls: process.env.FEATURE_CALLS === "true",
-      aiAgent: process.env.FEATURE_AI_AGENT === "true"
     }
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }

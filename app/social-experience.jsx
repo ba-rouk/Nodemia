@@ -37,8 +37,15 @@ import {
   INTERESTS, NOTIFICATIONS, ORDER_STATUSES, POSTS, PRODUCTS, STUDIO_MODULES, STORIES,
 } from "../lib/mock-data";
 
+function SettingsLayout({children,footer=null,className=""}){
+  return <div className={"nd-settings-layout "+className}>
+    <div className="nd-settings-layout-content">{children}</div>
+    {footer?<div className="nd-settings-layout-footer">{footer}</div>:null}
+  </div>;
+}
+
 const APP_WORDMARK = "nodemia.";
-const DEFAULT_FLAGS = Object.freeze({ audio: false, publishSite: false, calls: false, aiAgent: false });
+const DEFAULT_FLAGS = Object.freeze({ audio: false, publishSite: false, calls: false });
 function createEmptyDraft(format = "post") {
   return { id: "draft-" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)), format, items: [], audio: null, details: {}, step: "edit", updatedAt: Date.now() };
 }
@@ -1418,7 +1425,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const mediaUploadControllersRef=useRef(new Map());
   const localPreviewUrlsRef=useRef(new Map());
   const createPublishLockRef=useRef(false);
-  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
+  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true),[createClassifyBusy,setCreateClassifyBusy]=useState(false);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
@@ -1429,6 +1436,61 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setMediaItems(rows=>[uploaded,...rows.filter(item=>item.id!==uploaded.id)]);
     return uploaded;
   }
+  async function suggestCreatePostType(){
+    const hashtags=createTags.map(tag=>String(tag?.handle||tag?.name||tag||"").replace(/^#/,"")).filter(Boolean);
+    const altText=Array.isArray(createOptions?.altText)?createOptions.altText:[];
+    const imageAlt=altText.filter(Boolean).join(" ");
+    const audioTitle=String(createSong?.title||"");
+    if(!String(createCaption||"").trim()&&!hashtags.length&&!audioTitle.trim()&&!imageAlt.trim()){
+      notify("Add a caption or supporting detail first.");
+      return;
+    }
+    if(!supabase?.functions?.invoke){
+      notify("Nodemia AI is unavailable right now.");
+      return;
+    }
+    if(createClassifyBusy)return;
+    const requestId=window.crypto?.randomUUID?.()||("classify-"+Date.now());
+    setCreateClassifyBusy(true);
+    try{
+      const {data,error}=await supabase.functions.invoke("nodemia-ai",{
+        body:{
+          action:"classify_post",
+          provider:"groq",
+          caption:String(createCaption||"").slice(0,2200),
+          hashtags,
+          audioTitle,
+          imageAlt
+        },
+        headers:{"X-Request-Id":requestId}
+      });
+      if(error)throw error;
+      const kind=String(data?.suggestion?.kind||"");
+      if(!kind||!POST_TYPES[kind]||kind==="story"){
+        notify("No clear post type suggestion. Choose one manually.");
+        return;
+      }
+      if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){
+        notify("A business profile is required for that post type.");
+        return;
+      }
+      setCreateType(kind);
+      if(kind!=="music"){
+        setCreateSong({title:"",url:""});
+        setSongPanelOpen(false);
+      }
+      notify("Suggested type: "+(POST_TYPES[kind]?.label||kind)+".");
+    }catch(error){
+      console.warn("[Nodemia AI] Post classification request failed:",{
+        requestId,
+        errorName:String(error?.name||"Error").slice(0,40)
+      });
+      notify("Could not suggest a post type. Try again.");
+    }finally{
+      setCreateClassifyBusy(false);
+    }
+  }
+
   async function reportAudioAsset(mediaId){
     const id=String(mediaId||"");if(!id)throw new Error("The audio media reference is missing.");
     if(!supabase?.rpc)throw new Error("Audio reporting requires an authenticated connection.");
@@ -1536,6 +1598,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setProfilePhoto(String(metadata.avatar_url||""));
     setAccountType(sameOwner&&["Business","Individual"].includes(storedAccountType)?storedAccountType:metadata.account_type==="Business"?"Business":"Individual");
   },[user?.id,user?.email,user?.user_metadata?.full_name,user?.user_metadata?.name,user?.user_metadata?.username,user?.user_metadata?.bio,user?.user_metadata?.website,user?.user_metadata?.avatar_url,user?.user_metadata?.account_type]);
+  useEffect(()=>{
+    const settings=user?.user_metadata?.nodemia_profile_settings;
+    if(!settings||typeof settings!=="object")return;
+    if(["Evergreen","Warm orange","Minimal","Midnight"].includes(settings.theme))setProfileTheme(settings.theme);
+    if(["Grid","List","Magazine"].includes(settings.layout))setProfileLayout(settings.layout);
+    if(settings.widgets&&typeof settings.widgets==="object")setProfileWidgets({links:true,products:false,booking:false,music:false,map:false,...settings.widgets});
+    setProfileTagline(String(settings.tagline||"").slice(0,80));
+  },[user?.id,user?.user_metadata?.nodemia_profile_settings]);
   const searchRealProfiles=useCallback(async query=>{
     const needle=normalizeSearch(query).slice(0,24);
     if(!user?.id||needle.length<2)return [];
@@ -1579,7 +1649,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[exploreQuery,user?.id,supabase]);
   useEffect(()=>{try{localStorage.setItem("nodemia.accountType",accountType);}catch(e){}},[accountType]);
   const [aiPrompt,setAiPrompt]=useState(""),[aiExcluded,setAiExcluded]=useState(["Celebrity gossip"]),[aiFormats,setAiFormats]=useState(["Reels","Photos"]),[discovery,setDiscovery]=useState(55);
-  const [customTab,setCustomTab]=useState("AI builder"),[proposal,setProposal]=useState(false),[profileTheme,setProfileTheme]=useState("Evergreen"),[approval,setApproval]=useState(null);
+  const [profileTheme,setProfileTheme]=useState(()=>user?.user_metadata?.nodemia_profile_settings?.theme||"Evergreen"),[profileLayout,setProfileLayout]=useState(()=>user?.user_metadata?.nodemia_profile_settings?.layout||"Grid"),[profileWidgets,setProfileWidgets]=useState(()=>({links:true,products:false,booking:false,music:false,map:false,...(user?.user_metadata?.nodemia_profile_settings?.widgets||{})})),[profileTagline,setProfileTagline]=useState(()=>user?.user_metadata?.nodemia_profile_settings?.tagline||""),[profileSettingsBusy,setProfileSettingsBusy]=useState(false),[profileAiBusy,setProfileAiBusy]=useState(false),[profileSettingsUndo,setProfileSettingsUndo]=useState(null),[profileSettingsMessage,setProfileSettingsMessage]=useState(""),[approval,setApproval]=useState(null);
   const [profilePhoto,setProfilePhoto]=useState(()=>{try{return localStorage.getItem("nodemia.profilePhoto")||user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}catch(e){return user?.user_metadata?.avatar_url||PROFILE_PHOTO_SEED;}}),[profileShadowIntensity,setProfileShadowIntensity]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowIntensity");return Math.max(0,Math.min(100,saved===null?Number(user?.user_metadata?.profile_shadow_intensity??45):Number(saved)||0));}catch(e){return Math.max(0,Math.min(100,Number(user?.user_metadata?.profile_shadow_intensity??45)));}}),[profileShadowBlur,setProfileShadowBlur]=useState(()=>{try{const saved=localStorage.getItem("nodemia.profileShadowBlur");return Math.max(8,Math.min(60,saved===null?Number(user?.user_metadata?.profile_shadow_blur??26):Number(saved)||8));}catch(e){return Math.max(8,Math.min(60,Number(user?.user_metadata?.profile_shadow_blur??26)));}}),[coverPhoto,setCoverPhoto]=useState(null),[coverBlur,setCoverBlur]=useState(16),[cropData,setCropData]=useState(null),[profileTab,setProfileTab]=useState("Posts");
   const [chatStoriesExpanded,setChatStoriesExpanded]=useState(false),[chatStoryVisible,setChatStoryVisible]=useState(false),[sidebarExpanded,setSidebarExpanded]=useState(false);
   useEffect(()=>{setSidebarExpanded(document.documentElement.dataset.sidebar==="open");},[]);
@@ -1703,7 +1773,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   },[route]);
 
   useEffect(()=>{
-    if(!FLAGS.aiAgent||!user?.id||!supabase?.functions?.invoke){
+    if(!user?.id||!supabase?.functions?.invoke){
       setAssistantConversations([]);
       setAssistantMessages([]);
       setAssistantConversationId("");
@@ -1712,45 +1782,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     let active=true;
     assistantDirectModeRef.current=true;
     (async()=>{
-      const cleanupKey="nodemia.ai.demoChatsCleared.v1."+user.id;
-      let cleanupDone=false;
-      try{cleanupDone=window.localStorage.getItem(cleanupKey)==="true";}catch(error){}
-      if(!cleanupDone){
-        const clearRequestId=window.crypto?.randomUUID?.()||("clear-"+Date.now());
-        const {data:cleared,error:clearError}=await supabase.functions.invoke("nodemia-ai",{
-          body:{action:"clear_history"},
-          headers:{"X-Request-Id":clearRequestId}
-        });
-        if(clearError){
-          let details="";
-          try{details=await clearError.context?.clone?.().json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
-          throw new Error((details||clearError.message||"Demo AI chats could not be cleared.")+" (Request ID: "+clearRequestId.slice(0,8)+")");
-        }
-        if(!active)return;
-        try{
-          window.localStorage.setItem(cleanupKey,"true");
-          window.localStorage.removeItem("nodemia.ai.active."+user.id);
-        }catch(error){}
-        setAssistantMessages([]);
-        setAssistantConversationId("");
-        setAssistantConversations([]);
-      }
       let savedId="";
       try{savedId=window.localStorage.getItem("nodemia.ai.active."+user.id)||"";}catch(error){}
-      const historyRequestId=window.crypto?.randomUUID?.()||("history-"+Date.now());
-      const {data:payload,error}=await supabase.functions.invoke("nodemia-ai",{
+      const requestId=window.crypto?.randomUUID?.()||("history-"+Date.now());
+      const invokeHistory=()=>supabase.functions.invoke("nodemia-ai",{
         body:{action:"history",conversationId:savedId},
-        headers:{"X-Request-Id":historyRequestId}
+        headers:{"X-Request-Id":requestId}
       });
-      if(error){
+      let result=await invokeHistory();
+      const status=Number(result?.error?.context?.status||result?.error?.status)||0;
+      if(result?.error&&status===401){
+        const {data,error}=await supabase.auth.refreshSession();
+        if(!error&&data?.session?.access_token)result=await invokeHistory();
+      }
+      if(result?.error){
         let details="";
-        try{details=await error.context?.clone?.().json?.().then(result=>result?.error||"").catch(()=> "");}catch(parseError){}
-        throw new Error((details||error.message||"Saved AI chats could not be loaded.")+" (Request ID: "+historyRequestId.slice(0,8)+")");
+        try{details=await result.error.context?.clone?.().json?.().then(payload=>payload?.error||"").catch(()=> "");}catch(parseError){}
+        throw new Error((details||result.error.message||"Saved AI chats could not be loaded.")+" (Request ID: "+requestId.slice(0,8)+")");
       }
       if(!active)return;
-      setAssistantConversations(Array.isArray(payload?.conversations)?payload.conversations:[]);
-      if(payload?.conversation){
+      const payload=result.data||{};
+      setAssistantConversations(Array.isArray(payload.conversations)?payload.conversations:[]);
+      if(payload.conversation){
         setAssistantConversationId(payload.conversation.id);
+        try{window.localStorage.setItem("nodemia.ai.active."+user.id,payload.conversation.id);}catch(error){}
         setAssistantMessages((Array.isArray(payload.messages)?payload.messages:[]).map(item=>({
           id:item.id,role:item.role,text:item.content,proposal:item.proposal||null
         })));
@@ -1759,15 +1814,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         setAssistantMessages([]);
       }
     })().catch(error=>{
-      if(!active)return;
-      const rawError=String(error?.message||"");
-      const safeError=/failed to fetch|fetch failed|network|load failed|timeout/i.test(rawError)
-        ?"Nodemia AI history is temporarily unavailable. You can still start a new AI chat."
-        :(rawError||"Saved AI chats could not be loaded.");
-      notify(safeError);
+      if(active)console.warn("[Nodemia AI] Saved conversation history could not be loaded.",{message:error?.message||"history_error"});
     });
     return()=>{active=false;};
-  },[FLAGS.aiAgent,user?.id,supabase]);
+  },[user?.id,supabase]);
 
   useEffect(()=>{
     let active=true;setAudioReuseLoaded(false);
@@ -2337,10 +2387,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }else{
       setAssistantMessages(current=>[...current,userMessage]);
     }
-    if(!FLAGS.aiAgent){
-      setAssistantMessages(current=>[...current,{id:"error-"+clientMessageId,role:"assistant",isError:true,text:"Nodemia AI is currently unavailable. Please try again shortly. (Request ID: "+shortRequestId+")",retryPrompt:prompt,retryId:clientMessageId}]);
-      return;
-    }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
     let requestPath="supabase-edge";
@@ -2374,6 +2420,23 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         invokeError=directResult.error;
         errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
       }
+      const isNetworkFailure=error=>{
+        const message=String(error?.message||"");
+        return error?.name==="FunctionsFetchError"
+          ||error?.context instanceof TypeError
+          ||/failed to send a request|failed to fetch|network error|load failed/i.test(message);
+      };
+      let retriedNetwork=false;
+      if(invokeError&&isNetworkFailure(invokeError)){
+        if(typeof navigator!=="undefined"&&navigator.onLine===false){
+          throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
+        }
+        retriedNetwork=true;
+        console.warn("[Nodemia AI] Supabase function network failure; retrying the same function once.",{requestId,path:"supabase-edge"});
+        directResult=await invokeDirect();
+        invokeError=directResult.error;
+        errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
+      }
       let payload=directResult.data;
       if(invokeError){
         let errorBody={};
@@ -2385,62 +2448,29 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const errorCode=String(errorBody?.code||invokeError?.code||"").toUpperCase();
         const invokeErrorText=String(invokeError?.message||"");
         const directTimedOut=invokeError?.name==="TimeoutError"||/timed out|timeout/i.test(invokeErrorText);
-        const networkFailure=!directTimedOut&&(invokeError?.name==="FunctionsFetchError"
-          ||invokeError?.context instanceof TypeError
-          ||/failed to send a request|failed to fetch|network error/i.test(invokeErrorText));
+        const browserBlocked=/content security policy|\bcsp\b|cors|cross-origin|blocked by client/i.test(invokeErrorText);
+        const networkFailure=isNetworkFailure(invokeError);
         if(directTimedOut)throw requestError("AI_TIMEOUT","Nodemia AI timed out before the function returned a response.");
         if(networkFailure&&typeof navigator!=="undefined"&&navigator.onLine===false){
           throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
         }
-        if(networkFailure&&process.env.NEXT_PUBLIC_NODEMIA_AI_RENDER_FALLBACK==="true"){
-          console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:"render-network-fallback"});
-          const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
-          const token=sessionData?.session?.access_token;
-          if(sessionError||!token)throw requestError("AI_SESSION_EXPIRED","Your session expired. Sign in again, then retry.",401);
-          let fallbackResponse;
-          try{
-            fallbackResponse=await fetch("/api/ai",{
-              method:"POST",
-              cache:"no-store",
-              headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json","X-Request-Id":requestId},
-              body:JSON.stringify({message:prompt,conversationId:assistantConversationId||null,clientMessageId}),
-              signal:AbortSignal.timeout(120000)
-            });
-          }catch(fallbackNetworkError){
-            const code=fallbackNetworkError?.name==="TimeoutError"?"AI_TIMEOUT":"AI_FUNCTION_UNREACHABLE";
-            throw requestError(code,code==="AI_TIMEOUT"?"Nodemia AI timed out while using its temporary fallback.":"Neither Supabase AI nor the temporary fallback could be reached.");
-          }
-          const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
-          if(!fallbackResponse.ok){
-            const fallbackStatus=Number(fallbackResponse.status)||0;
-            const code=fallbackStatus===429?"AI_RATE_LIMITED":fallbackStatus===504?"AI_TIMEOUT":fallbackStatus>=500?"AI_PROVIDER_UNAVAILABLE":"AI_REQUEST_REJECTED";
-            const message=fallbackStatus===429?"Nodemia AI is receiving too many requests. Wait a moment and retry."
-              :fallbackStatus===504?"Nodemia AI timed out. Retry the same message."
-              :fallbackStatus>=500?"The AI provider is temporarily unavailable."
-              :String(fallbackPayload?.error||"Nodemia AI rejected the message.");
-            throw requestError(code,message,fallbackStatus);
-          }
-          payload=fallbackPayload;
-          requestPath="render-network-fallback";
-          console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath});
-        }else{
-          const code=errorCode||"";
-          const message=errorStatus===401?"Your session expired. Sign in again, then retry."
-            :errorStatus===429||code==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
-            :errorStatus===504||code==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
-            :errorStatus>=500||code==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
-            :networkFailure?"The Nodemia AI function could not be reached. Check your connection and retry."
-            :String(errorBody?.error||invokeError?.message||"Nodemia AI rejected the message.");
-          const mappedCode=errorStatus===401?"AI_SESSION_EXPIRED"
-            :errorStatus===429?"AI_RATE_LIMITED"
-            :errorStatus===504?"AI_TIMEOUT"
-            :errorStatus>=500?"AI_PROVIDER_UNAVAILABLE"
-            :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
-          throw requestError(mappedCode,message,errorStatus);
-        }
-      }else{
-        console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath});
+        const message=errorStatus===401?"Your session expired. Sign in again, then retry."
+          :errorStatus===429||errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
+          :errorStatus===504||errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
+          :errorStatus>=500||errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
+          :browserBlocked?"The browser blocked the Nodemia AI request. Check the security-policy or CORS console message."
+          :networkFailure?"The Supabase AI function could not be reached after one retry. Check your connection and browser network log."
+          :String(errorBody?.error||invokeError?.message||"Nodemia AI rejected the message.");
+        const mappedCode=errorStatus===401?"AI_SESSION_EXPIRED"
+          :errorStatus===429||errorCode==="AI_RATE_LIMITED"?"AI_RATE_LIMITED"
+          :errorStatus===504||errorCode==="AI_TIMEOUT"?"AI_TIMEOUT"
+          :errorStatus>=500||errorCode==="AI_PROVIDER_UNAVAILABLE"?"AI_PROVIDER_UNAVAILABLE"
+          :browserBlocked?"AI_BROWSER_BLOCKED"
+          :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
+        throw requestError(mappedCode,message,errorStatus);
       }
+      requestPath="supabase-edge";
+      console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath,retriedNetwork});
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw requestError("AI_EMPTY_RESPONSE","Nodemia AI did not return a usable response. Retry the same message.");
       const conversationId=String(payload?.conversationId||"");
@@ -2467,7 +2497,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         :errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
         :errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
         :errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
-        :errorCode==="AI_FUNCTION_UNREACHABLE"?"The Nodemia AI function could not be reached. Check your connection and retry."
+        :errorCode==="AI_FUNCTION_UNREACHABLE"?"The Supabase AI function could not be reached. Check your connection and retry."
+        :errorCode==="AI_BROWSER_BLOCKED"?"The browser blocked the Nodemia AI request. Check the security-policy or CORS error."
         :errorCode==="AI_REQUEST_REJECTED"||errorCode==="AI_EMPTY_RESPONSE"?rawError
         :typeof navigator!=="undefined"&&navigator.onLine===false?"You're offline. Reconnect and retry your message."
         :/timeout|timed out/i.test(rawError)?"Nodemia AI timed out. Retry the same message."
@@ -3764,7 +3795,7 @@ function revokeLocalPreview(mediaId){
       return progress&&["Failed","Cancelled"].includes(progress.stage);
     });
     if(failedProgress){
-      setCreateErrors({media:"A media upload failed or was cancelled. Retry that item before creating the post."});
+      setCreateErrors({media:"Upload failed. Retry the file."});
       setCreateSaveBusy(false);createPublishLockRef.current=false;return;
     }
     try{
@@ -3915,7 +3946,7 @@ function revokeLocalPreview(mediaId){
       if(proposal.type==="post_draft"){
         const businessKinds=["product","hotel","event","service","education"];
         if(businessKinds.includes(proposal.kind)&&accountType!=="Business"){
-          notify("Switch to a business profile before using this business post draft.");
+
           return;
         }
         setSheet(null);
@@ -4637,6 +4668,58 @@ function revokeLocalPreview(mediaId){
     />;
   }
 
+  async function draftBusinessButtonSetViaAI(prompt,context={}){
+    if(!user?.id||!supabase?.functions?.invoke)throw new Error("Sign in to use Nodemia AI.");
+    const requestId=window.crypto?.randomUUID?.()||("button-set-"+Date.now());
+    const instruction=[
+      "Design a concise business chat button set for a business owner.",
+      "Return only strict JSON with keys triggerKeywords (array of 1-6 strings), buttons (array of 1-3 concise labels), body (one short reply).",
+      "Do not invent prices, catalogue items, availability, addresses, booking confirmations, or other business facts.",
+      "Allowed button labels should map to available actions: reply, url, call, copy, catalogue, addToCart, order, book, location, flow, handoff, or list.",
+      "Use only the user's request and context. Keep this as an unpublished draft.",
+      "User request: "+String(prompt||"").slice(0,1500),
+      "Business type: "+String(context.businessType||"Retail / products").slice(0,100),
+      "Account type: "+String(context.accountType||"Business")
+    ].join("\n");
+    const invoke=()=>supabase.functions.invoke("nodemia-ai",{
+      body:{messages:[{role:"user",content:instruction}],provider:"groq"},
+      headers:{"X-Request-Id":requestId}
+    });
+    let result=await invoke();
+    let error=result?.error;
+    let status=Number(error?.context?.status||error?.status)||0;
+    if(error&&status===401){
+      const {data,error:refreshError}=await supabase.auth.refreshSession();
+      if(refreshError||!data?.session?.access_token)throw new Error("Your session expired. Sign in again.");
+      result=await invoke();error=result?.error;
+    }else if(error&&(error.name==="FunctionsFetchError"||error.context instanceof TypeError||/failed to fetch|network error|failed to send/i.test(String(error.message||"")))){
+      if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("You're offline. Reconnect and retry.");
+      console.warn("[Nodemia button builder] Retrying the Supabase function once.",{requestId,path:"supabase-edge"});
+      result=await invoke();error=result?.error;
+    }
+    if(error){
+      status=Number(error.context?.status||error.status)||0;
+      if(status===401)throw new Error("Your session expired. Sign in again.");
+      if(status===429)throw new Error("Nodemia AI is rate limited. Retry in a moment.");
+      let details="";
+      try{details=String((await error.context?.clone?.().json?.())?.error||"");}catch(parseError){}
+      throw new Error(details||"The Supabase AI function could not be reached. (Request ID: "+requestId.slice(0,8)+")");
+    }
+    const reply=String(result.data?.reply||"").replace(/^\s*[\x60]{3}(?:json)?/i,"").replace(/[\x60]{3}\s*$/,"").trim();
+    const match=reply.match(/\{[\s\S]*\}/);
+    if(!match)throw new Error("Nodemia AI returned an invalid button-set draft. (Request ID: "+requestId.slice(0,8)+")");
+    const plan=JSON.parse(match[0]);
+    const keywords=(Array.isArray(plan.triggerKeywords)?plan.triggerKeywords:[]).map(value=>String(value||"").trim()).filter(Boolean).slice(0,6);
+    const labels=(Array.isArray(plan.buttons)?plan.buttons:[]).map(value=>String(value||"").trim()).filter(Boolean).slice(0,3);
+    if(!keywords.length||!labels.length)throw new Error("Nodemia AI returned an incomplete button-set draft. (Request ID: "+requestId.slice(0,8)+")");
+    const naturalPrompt="When someone says "+keywords.join(", ")+", show "+labels.join(", ")+".";
+    const generated=await aiProvider.draftButtonSet(naturalPrompt,context);
+    if(!generated?.set?.message)throw new Error("The business button set could not be prepared.");
+    generated.set.message.body=String(plan.body||generated.set.message.body||"").trim().slice(0,500);
+    console.info("[Nodemia button builder] Request path used:",{requestId,path:"supabase-edge"});
+    return generated;
+  }
+
   async function regenerateBusinessReply(activeChat,message,messageIndex,accountId){
     const sourceSet=getButtonSets(accountId).find(item=>item.id===message.buttonSetId);
     if(!sourceSet||sourceSet.createdBy!=="ai"){notify("This AI reply has no saved AI button-set source to regenerate.");return;}
@@ -4644,7 +4727,7 @@ function revokeLocalPreview(mediaId){
     const labels=(sourceSet.message?.buttons||[]).map(item=>item.label).filter(Boolean);
     if(!keywords.length||!labels.length){notify("This AI reply cannot be regenerated because its original prompt is incomplete.");return;}
     const prompt="When someone says "+keywords.join(", ")+", show "+labels.join(", ")+ ".";
-    const generated=await aiProvider.draftButtonSet(prompt,{accountId,accountType,businessType:sourceSet.businessType||"Retail / products",catalogue:getApprovedCatalogue(accountId)});
+    const generated=await draftBusinessButtonSetViaAI(prompt,{accountId,accountType,businessType:sourceSet.businessType||"Retail / products",catalogue:getApprovedCatalogue(accountId)});
     if(!generated?.set?.message)throw new Error("The AI provider returned no replacement message.");
     const nextMessage=resolveBusinessMessage(generated.set.message,null,activeChat.name);
     nextMessage.source="AI sales agent";
@@ -4744,33 +4827,48 @@ function revokeLocalPreview(mediaId){
     const selected=createShareDestinations;
     const previewMedia=selectedMedia.map(id=>{const item=mediaItems.find(row=>row.id===id);const draftItem=(createDraft.items||[]).find(row=>String(row.id)===String(id)||String(row.mediaRef)===String(id));return item?{...item,edit:draftItem?.edit||null,ownerId:storageAccountId}:null;}).filter(Boolean);
     if(!previewMedia.length&&editingPostMedia)previewMedia.push(editingPostMedia);
+    const videoSelected=previewMedia.some(item=>String(item.type||"").startsWith("video/"));
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
-    const createMediaReview=<section className="nd-create-selected-preview" aria-label="Selected media preview">
-      <CreateEditedMediaPreview items={previewMedia} ownerId={storageAccountId}/>
-      {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-note">Video is not compressed on this device. The original is limited to 50 MB and 90 seconds. Export at 720p–1080p for smaller files.</p>:null}
-      {mediaFileErrors.map(row=><small className="nd-field-error" key={row.id}>{row.name?row.name+": ":""}{row.message}</small>)}
-    </section>;
-    const uploadStatusList=<section className="nd-create-upload-list" aria-live="polite">{selectedMedia.map(id=>{
+    const createMediaReview=previewMedia.length?<section className="nd-create-selected-preview" aria-label="Selected media">
+      <div className="nd-create-selected-preview-strip">
+        {previewMedia.map((item,index)=>{
+          const isVideo=String(item.type||item.mime||"").startsWith("video/");
+          return <div className="nd-create-selected-preview-item" key={item.id||item.url||index}>
+            {isVideo?<video src={item.url} poster={item.thumb||undefined} muted playsInline preload="metadata"/>:<img src={item.thumb||item.url} alt={item.name||"Selected post media"}/>}
+            <small>{item.name||((isVideo?"Video ":"Photo ")+(index+1))}</small>
+          </div>;
+        })}
+      </div>
+      {videoSelected?<p className="nd-create-video-note">Video compression is not available in this browser. Original uploads are limited to 50 MB and 90 seconds. Export at 720p–1080p to reduce size.</p>:null}
+    </section>:null;
+    const uploadRows=selectedMedia.map(id=>{
       const item=mediaItems.find(row=>row.id===id);
       const localId=String(item?.localDraftId||id);
-      const progress=mediaUploadProgress[localId];
-      if(!progress)return null;
-      const before=Number(progress.beforeBytes)||0;
-      const after=Number(progress.afterBytes);
-      const formatBytes=value=>{const n=Number(value)||0;if(n<1024)return n+" B";if(n<1024*1024)return (n/1024).toFixed(1)+" KB";return (n/(1024*1024)).toFixed(2)+" MB";};
-      const retryable=progress.stage==="Failed"||progress.stage==="Cancelled";
-      const cancellable=progress.stage==="Compressing"||progress.stage==="Uploading";
-      return <div className="nd-create-upload-row" key={localId} data-stage={progress.stage} data-before-bytes={before} data-after-bytes={Number.isFinite(after)?after:""}>
-        <div className="nd-create-upload-row-title"><b>{item?.name||"Media item"}</b><span>{progress.stage}</span></div>
-        <progress max="100" value={Math.max(0,Math.min(100,Number(progress.progress)||0))}/>
-        <small>{before?formatBytes(before):"Original size unavailable"}{Number.isFinite(after)?" → "+formatBytes(after):""}</small>
-        {progress.note?<small>{progress.note}</small>:null}
-        {progress.error?<small className="nd-field-error">{progress.error} {progress.requestId?"Request ID: "+progress.requestId:""}</small>:null}
-        {retryable?<button type="button" onClick={()=>void retryMediaUpload(localId)}>Retry</button>:cancellable?<button type="button" onClick={()=>cancelCreateUpload(localId)}>Cancel</button>:null}
-      </div>;
-    })}</section>;
+      return {item,localId,progress:mediaUploadProgress[localId]};
+    });
+    const activeUpload=uploadRows.find(row=>row.progress&&["Compressing","Uploading"].includes(row.progress.stage));
+    const uploadLabel=activeUpload
+      ?(activeUpload.progress.stage==="Compressing"?"Compressing… ":"Uploading… ")+Math.round(Number(activeUpload.progress.progress)||0)+"%"
+      :createSaveBusy?"Uploading…":"Upload";
+    const uploadError=createErrors.media||mediaFileErrors[0]?.message||"";
+    const uploadStatusList=uploadRows.some(row=>row.progress)?<div className="nd-create-upload-list" aria-live="polite">
+      {uploadRows.filter(row=>row.progress).map(({item,localId,progress})=>{
+        const stage=String(progress.stage||"");
+        const percent=Math.max(0,Math.min(100,Math.round(Number(progress.progress)||0)));
+        const beforeBytes=Number(progress.beforeBytes)||0;
+        const afterBytes=progress.afterBytes==null?"":Number(progress.afterBytes)||0;
+        return <div className="nd-create-upload-row" key={localId} data-stage={stage} data-before-bytes={beforeBytes} data-after-bytes={afterBytes}>
+          <div className="nd-create-upload-row-title"><b>{item?.name||"Selected media"}</b><span>{stage}{["Compressing","Uploading"].includes(stage)?" · "+percent+"%":""}</span></div>
+          {["Compressing","Uploading"].includes(stage)?<progress max="100" value={percent}/>:null}
+          {progress.note?<small>{progress.note}</small>:null}
+          {progress.error?<small>{progress.error}{progress.requestId?" · Request ID: "+progress.requestId:""}</small>:null}
+          {stage==="Failed"||stage==="Cancelled"?<button type="button" onClick={()=>void retryMediaUpload(localId)}>Retry</button>:null}
+          {stage==="Done"?<small>Done</small>:null}
+        </div>;
+      })}
+    </div>:null;
 
     const closeCreate=()=>{
       const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.title||createSong.url||createPoll.question||createPoll.options?.some(Boolean)||createPrompt||createTags.length||createType!=="ordinary"||createDraft.format!=="post"||createAudience!=="Everyone"||createLocation!=="Kigali, Rwanda"||createPrice!=="75000"||createStock!=="8"||createAiLabel||createVariants||createAmenities.join("|")!=="Wi-Fi|Breakfast|Lake view"||createEventDate||createTicketPrice||createArtist||createStartingPrice||createCloseFriends.length||createShareDestinations.length||createProductDisplayPlacement!=="media-overlay"||JSON.stringify(createOptions)!==JSON.stringify({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}));
@@ -4796,6 +4894,19 @@ function revokeLocalPreview(mediaId){
       <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
     </div>});
     const openMoreOptions=()=>openSheet("custom",{title:"More options",render:()=> <div className="nd-post-option-editor">
+      {config.title&&createType!=="product"?<label className="nd-field"><span>Title</span><input value={createTitle} maxLength={80} onChange={event=>setCreateTitle(cleanPostText(event.target.value,80))}/></label>:null}
+      {createType!=="product"&&(config.priceRequired||config.priceOptional||config.startingPrice||config.ticketPrice)?<label className="nd-field"><span>{createType==="hotel"?"Price per night (RWF)":createType==="event"?"Ticket price (RWF)":createType==="service"?"Starting price (RWF)":"Price (RWF)"}</span><input inputMode="numeric" type="number" min="0" value={createType==="service"?createStartingPrice:createType==="event"?createTicketPrice:createPrice} onChange={event=>createType==="service"?setCreateStartingPrice(event.target.value):createType==="event"?setCreateTicketPrice(event.target.value):setCreatePrice(event.target.value)}/></label>:null}
+      {config.stockRequired&&createType!=="product"?<label className="nd-field"><span>Stock</span><input type="number" min="0" value={createStock} onChange={event=>setCreateStock(event.target.value)}/></label>:null}
+      {config.variants?<label className="nd-field"><span>Variants</span><input value={createVariants} onChange={event=>setCreateVariants(event.target.value)} placeholder="e.g. Matte black, Warm brass"/></label>:null}
+      
+      {config.artist?<label className="nd-field"><span>Artist</span><input value={createArtist} onChange={event=>setCreateArtist(cleanPostText(event.target.value,80))}/></label>:null}
+      {config.dateTime?<label className="nd-field"><span>Date and time</span><input type="datetime-local" value={createEventDate} onChange={event=>setCreateEventDate(event.target.value)}/></label>:null}
+      {config.amenities?<div className="nd-field"><span>Amenities</span><div className="nd-choice-chips">{HOTEL_AMENITIES.map(item=><Chip key={item} active={createAmenities.includes(item)} onClick={()=>setCreateAmenities(rows=>rows.includes(item)?rows.filter(x=>x!==item):[...rows,item])}>{item}</Chip>)}</div></div>:null}
+      {config.tags?<div className="nd-setting-row"><b>Tag people</b><Button variant="soft" onClick={openTagPicker}>{createTags.length?createTags.length+" tagged":"Add"}</Button></div>:null}
+      {config.poll?<div className="nd-create-section"><div className="nd-setting-row"><b>Poll</b><Toggle checked={!!createPoll.question} onChange={value=>setCreatePoll(current=>({...current,question:value?current.question||"What do you think?":"",options:value?current.options:["",""]}))}/></div>{createPoll.question?<><label className="nd-field"><span>Question</span><input maxLength={100} value={createPoll.question} onChange={event=>setCreatePoll(current=>({...current,question:event.target.value.slice(0,100)}))}/></label>{createPoll.options.map((option,index)=><label className="nd-field" key={index}><span>Option {index+1}</span><input maxLength={40} value={option} onChange={event=>updatePollOption(index,event.target.value)}/></label>)}<div className="nd-inline-actions">{createPoll.options.length<4?<Button variant="soft" onClick={()=>setCreatePoll(current=>({...current,options:[...current.options,""]}))}>Add option</Button>:null}{createPoll.options.length>2?<Button variant="ghost" onClick={()=>setCreatePoll(current=>({...current,options:current.options.slice(0,-1)}))}>Remove option</Button>:null}</div><label className="nd-field"><span>Duration</span><select value={createPoll.duration} onChange={event=>setCreatePoll(current=>({...current,duration:event.target.value}))}>{["1 hour","1 day","3 days","7 days"].map(item=><option key={item}>{item}</option>)}</select></label></>:null}</div>:null}
+      {config.prompt?<div className="nd-create-section"><div className="nd-setting-row"><b>Prompt</b><Toggle checked={!!createPrompt} onChange={value=>setCreatePrompt(value?createPrompt||"What would you like to know?":"")}/></div>{createPrompt?<label className="nd-field"><span>Question for your audience</span><input maxLength={80} value={createPrompt} onChange={event=>setCreatePrompt(event.target.value.slice(0,80))}/></label>:null}</div>:null}
+      <div className="nd-setting-row"><b>AI label</b><Toggle checked={createAiLabel} onChange={setCreateAiLabel}/></div>
+      <div className="nd-setting-row"><b>Also share on…</b><Button variant="soft" onClick={openShareDestinations}>{createShareDestinations.length?createShareDestinations.length+" selected":"Off"}</Button></div>
       <div className="nd-setting-row"><b>Hide like count</b><Toggle checked={createOptions.hideLikes} onChange={value=>setOption("hideLikes",value)}/></div>
       <div className="nd-setting-row"><b>Allow comments</b><Toggle checked={createOptions.commentsOn} onChange={value=>setOption("commentsOn",value)}/></div>
       <div className="nd-setting-row"><b>Allow downloads</b><Toggle checked={createOptions.allowDownloads} onChange={value=>setOption("allowDownloads",value)}/></div>
@@ -4803,7 +4914,7 @@ function revokeLocalPreview(mediaId){
       <label className="nd-field"><span>Schedule date and time</span><input type="datetime-local" value={createOptions.scheduleAt} onChange={event=>setOption("scheduleAt",event.target.value)}/></label>
       <Title title="Alt text for each media item"/>
       {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <label className="nd-field" key={id}><span>{item?.name||"Media "+(index+1)}</span><input value={createOptions.altText[index]||""} maxLength={180} onChange={event=>setOption("altText",createOptions.altText.map((value,i)=>i===index?event.target.value:value).concat(index>=createOptions.altText.length?[event.target.value]:[]))}/></label>;})}
-      <Button className="nd-full" onClick={()=>{setPostOptionsStore(rows=>({...rows,[editingDraftId||"composer"]:createOptions}));setSheet(null);}}>Save options</Button>
+      <Button className="nd-full" onClick={()=>{setPostOptionsStore(rows=>({...rows,[editingDraftId||"composer"]:createOptions}));setSheet(null);}}>Done</Button>
     </div>});
     const updatePollOption=(index,value)=>setCreatePoll(current=>({...current,options:current.options.map((item,i)=>i===index?cleanPostText(value,40):item)}));
     const saveDraft=()=>{
@@ -4843,41 +4954,32 @@ function revokeLocalPreview(mediaId){
       </div>;
     }
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
-      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")}/><button type="button" className="nd-create-details-close" onClick={closeCreate}>Cancel</button></div>
+      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="" onBack={()=>changeCreateFlowStep("edit")}/><button type="button" className="nd-create-details-close" aria-label="Cancel post settings" onClick={closeCreate}>Cancel</button></div>
       {createMediaReview}
       {uploadStatusList}
-      <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
+      <div className="nd-create-type-chips"><strong>What is this?</strong><button type="button" className="nd-chip t-chip" onClick={()=>void suggestCreatePostType()} disabled={createClassifyBusy||(!String(createCaption||"").trim()&&!createTags.length&&!String(createSong?.title||"").trim()&&!(Array.isArray(createOptions.altText)&&createOptions.altText.some(Boolean)))}>{createClassifyBusy?"Suggesting…":"Suggest type"}</button>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>{setCreateType(type);if(type!=="music"){setCreateSong({title:"",url:""});setSongPanelOpen(false);}}}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}</div>
+      {accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts")}>Switch to a business profile</button>:null}
       <div className="nd-create-layout">
         <section className="nd-create-fields">
           <label className="nd-field"><span>Caption</span><textarea value={createCaption} maxLength={2200} onChange={event=>setCreateCaption(cleanPostText(event.target.value,2200))} rows={4} placeholder="Write a caption…"/></label>
           {createCaption.length>1800?<small className="nd-field-counter">{createCaption.length}/2,200</small>:null}
-          {config.title?<label className="nd-field"><span>Title {config.titleRequired?"· required":"· optional"}</span><input value={createTitle} maxLength={80} onChange={event=>setCreateTitle(cleanPostText(event.target.value,80))} placeholder="Add a title"/></label>:null}
-          {config.title?errorFor("title"):null}
-          {config.priceRequired||config.priceOptional||config.startingPrice||config.ticketPrice?<label className="nd-field"><span>{createType==="hotel"?"Price per night (RWF)":createType==="event"?"Ticket price (RWF)":createType==="service"?"Starting price (RWF)":"Price (RWF)"} {config.priceRequired?"· required":"· optional"}</span><input inputMode="numeric" type="number" min="0" value={createType==="service"?createStartingPrice:createType==="event"?createTicketPrice:createPrice} onChange={event=>createType==="service"?setCreateStartingPrice(event.target.value):createType==="event"?setCreateTicketPrice(event.target.value):setCreatePrice(event.target.value)}/></label>:null}
+          {createType==="product"&&config.title?<><label className="nd-field"><span>Title · required</span><input value={createTitle} maxLength={80} onChange={event=>setCreateTitle(cleanPostText(event.target.value,80))} placeholder="Add a product title"/></label>{errorFor("title")}</>:null}
+          {createType==="product"&&(config.priceRequired||config.priceOptional)?<><label className="nd-field"><span>Price (RWF) · required</span><input inputMode="numeric" type="number" min="0" value={createPrice} onChange={event=>setCreatePrice(event.target.value)}/></label>{errorFor("price")}</>:null}
+          {createType==="product"&&config.stockRequired?<><label className="nd-field"><span>Stock · required</span><input type="number" min="0" value={createStock} onChange={event=>setCreateStock(event.target.value)}/></label>{errorFor("stock")}</>:null}
           {createType==="product"?<section className="nd-product-placement-field" aria-labelledby="nd-product-placement-label"><strong id="nd-product-placement-label">Show title and price</strong><div className="nd-product-placement-options" role="radiogroup" aria-labelledby="nd-product-placement-label"><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="media-overlay"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="media-overlay"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("media-overlay")}><span>On the image</span><small>Title and price over the image or video</small></button><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="details-below"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="details-below"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("details-below")}><span>In the description</span><small>Show title and price above the caption</small></button></div></section>:null}
-          {errorFor("price")}
-          {config.stockRequired?<><label className="nd-field"><span>Stock · required</span><input type="number" min="0" value={createStock} onChange={event=>setCreateStock(event.target.value)}/></label>{errorFor("stock")}</>:null}
-          {config.variants?<label className="nd-field"><span>Variants · optional</span><input value={createVariants} onChange={event=>setCreateVariants(event.target.value)} placeholder="e.g. Matte black, Warm brass"/></label>:null}
-          {config.artist?<label className="nd-field"><span>Artist</span><input value={createArtist} onChange={event=>setCreateArtist(cleanPostText(event.target.value,80))} placeholder="Artist or performer"/></label>:null}
-          {config.dateTime?<><label className="nd-field"><span>Date and time · required</span><input type="datetime-local" value={createEventDate} onChange={event=>setCreateEventDate(event.target.value)}/></label>{errorFor("dateTime")}</>:null}
-          {config.location?<><label className="nd-field"><span>{createType==="event"?"Venue":createType==="hotel"?"Location":"Location"}</span><input list="nodemia-rwanda-places" value={createLocation} onChange={event=>setCreateLocation(event.target.value)} placeholder="Search or enter a location"/><datalist id="nodemia-rwanda-places">{RWANDA_PLACES.map(place=><option key={place} value={place}/>)}</datalist><button type="button" className="nd-text-clear" onClick={()=>setCreateLocation("")}>Clear location</button></label>{errorFor("location")}</>:null}
-          {config.amenities?<div className="nd-field"><span>Amenities</span><div className="nd-choice-chips">{HOTEL_AMENITIES.map(item=><Chip key={item} active={createAmenities.includes(item)} onClick={()=>setCreateAmenities(rows=>rows.includes(item)?rows.filter(x=>x!==item):[...rows,item])}>{item}</Chip>)}</div></div>:null}
+          <label className="nd-field"><span>Location</span><div className="nd-location-input"><input list="nodemia-rwanda-places" value={createLocation} onChange={event=>setCreateLocation(event.target.value)} placeholder="Add a location"/>{createLocation.trim()?<button type="button" aria-label="Clear location" onClick={()=>setCreateLocation("")}>×</button>:null}</div><datalist id="nodemia-rwanda-places">{RWANDA_PLACES.map(place=><option key={place} value={place}/>)}</datalist>{errorFor("location")}</label>
           {config.song?<div className="nd-create-section">
             <div className="nd-inline-actions"><Button variant="soft" onClick={()=>setSongPanelOpen(value=>!value)}>{createSong.url?<><span>Song: {createSong.title||songService||"Listen"}</span><Icon name="pencil" size={15}/></>:"Add song"}</Button>{createSong.url?<Button variant="ghost" onClick={()=>setCreateSong({title:"",url:""})}>Remove song</Button>:null}</div>
             {songPanelOpen?<div className="nd-song-panel"><label className="nd-field"><span>Song title · optional (60 max)</span><input maxLength={60} value={createSong.title} onChange={event=>setCreateSong(current=>({...current,title:event.target.value.slice(0,60)}))}/></label><label className="nd-field"><span>Song link · required</span><input type="url" value={createSong.url} onChange={event=>setCreateSong(current=>({...current,url:event.target.value}))} placeholder="https://open.spotify.com/…"/></label>{createSong.url&&!songService?<small className="nd-field-error">Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.</small>:null}{songService?<span className="nd-song-service-chip">{songService} · link verified</span>:null}<Button variant="soft" onClick={()=>{if(!songService){setCreateErrors(rows=>({...rows,song:"Enter a supported HTTPS song link."}));return;}setCreateErrors(rows=>({...rows,song:""}));setSongPanelOpen(false);}}>Save song</Button>{errorFor("song")}</div>:null}
           </div>:null}
-          {config.tags?<div className="nd-create-section"><div className="nd-inline-actions"><Button variant="soft" onClick={openTagPicker}>Tag people</Button><span>{createTags.length} tagged</span></div><div className="nd-tag-selected">{createTags.map(tag=><button type="button" key={tag.id} onClick={()=>toggleTagged(tag)}>@{tag.handle||tag.name} ×</button>)}</div></div>:null}
-          {config.poll?<div className="nd-create-section"><div className="nd-setting-row"><b>Poll</b><Toggle checked={!!createPoll.question} onChange={value=>setCreatePoll(current=>({...current,question:value?current.question||"What do you think?":""}))}/></div>{createPoll.question!==""?<><label className="nd-field"><span>Question (100 max)</span><input maxLength={100} value={createPoll.question} onChange={event=>setCreatePoll(current=>({...current,question:event.target.value.slice(0,100)}))}/></label>{createPoll.options.map((option,index)=><label className="nd-field" key={index}><span>Option {index+1}</span><input maxLength={40} value={option} onChange={event=>updatePollOption(index,event.target.value)}/></label>)}<div className="nd-inline-actions">{createPoll.options.length<4?<Button variant="soft" onClick={()=>setCreatePoll(current=>({...current,options:[...current.options,""]}))}>Add option</Button>:null}{createPoll.options.length>2?<Button variant="ghost" onClick={()=>setCreatePoll(current=>({...current,options:current.options.slice(0,-1)}))}>Remove option</Button>:null}</div><label className="nd-field"><span>Duration</span><select value={createPoll.duration} onChange={event=>setCreatePoll(current=>({...current,duration:event.target.value}))}>{["1 hour","1 day","3 days","7 days"].map(item=><option key={item}>{item}</option>)}</select></label></>:null}</div>:null}
-          {config.prompt?<div className="nd-create-section"><div className="nd-setting-row"><b>Prompt</b><Toggle checked={!!createPrompt} onChange={value=>setCreatePrompt(value?createPrompt||"What would you like to know?":"")}/></div>{createPrompt!==""?<label className="nd-field"><span>Question for your audience (80 max)</span><input maxLength={80} value={createPrompt} onChange={event=>setCreatePrompt(event.target.value.slice(0,80))}/></label>:null}</div>:null}
-          <div className="nd-setting-row"><div><b>AI label</b><small>Required for realistic photos and videos made with AI.</small></div><Toggle checked={createAiLabel} onChange={setCreateAiLabel}/></div>
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
-          <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{createSaveBusy?"Uploading…":"Upload"}</Button></div>
-          <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
+          {videoSelected?<small className="nd-create-video-limit">Video: original upload · max 50 MB / 90 sec · export at 720p–1080p to reduce size.</small>:null}
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{uploadLabel}</Button></div>
+          <div className="nd-create-errors" aria-live="polite">{uploadError?<small className="nd-field-error">{uploadError}</small>:Object.values(createErrors).filter(Boolean).slice(0,1).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
-        <aside className="nd-create-preview">
-          <Title title="Live preview"/>
+        <details className="nd-create-preview">
+          <summary>Preview</summary>
           <article className="nd-create-preview-card">
             <small>{config.label}</small>
             {createType!=="product"&&createTitle&&config.title?<strong>{createTitle}</strong>:null}
@@ -4891,14 +4993,144 @@ function revokeLocalPreview(mediaId){
             {createTags.length?<small>{createTags.map(tag=>"@"+tag.handle).join(" ")}</small>:null}
             {createAiLabel?<span className="nd-ai-generated-chip">AI-generated</span>:null}
           </article>
-        </aside>
+        </details>
       </div>
     </div>;
   }
 
   
-  function Customize(){return <div className="nd-page"><Header title="Customize with AI" subtitle="Your profile is a programmable space."/><div className="nd-custom-preview" style={{background:profileTheme==="Warm orange"?"linear-gradient(145deg,#F28C28,#F5B50A)":"linear-gradient(145deg,#528A74,#1F5242)"}}><Avatar initials={initials} tone="sunset" size="xl"/><h2>{profileName}</h2><p>{profileBio}</p><small>{handle}.nodemia.com</small></div><div className="nd-tabs">{["AI builder","Manual","History"].map(x=><button key={x} className={customTab===x?"is-active":""} onClick={()=>setCustomTab(x)}>{x}</button>)}</div>{customTab==="AI builder"?<><Field label="Describe the change you want…" value={aiPrompt} onChange={setAiPrompt} multiline placeholder="Make my profile feel like a digital design portfolio…"/><div className="nd-choice-chips">{["Make it a portfolio","Add a booking button","Use a warm orange theme","Show my products first"].map(x=><Chip key={x} onClick={()=>setAiPrompt(x)}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>setProposal(true)}>Generate proposal</Button>{proposal?<Card><Title title="Before / after proposal"/><p>Before: {profileBio}</p><p>After: {aiPrompt||"A portfolio-led profile with featured work and contact options."}</p><div className="nd-inline-actions"><Button onClick={()=>openSheet("approval",{title:"Approve profile changes",action:"profile",before:profileBio,after:aiPrompt,risk:"Only the profile fields shown will be updated."})}>Approve</Button><Button variant="outline" onClick={()=>setProposal(false)}>Discard</Button></div></Card>:null}</>:customTab==="Manual"?<><Title title="Theme swatches"/><div className="nd-choice-chips">{["Evergreen","Warm orange","Minimal","Midnight"].map(x=><Chip key={x} active={profileTheme===x} onClick={()=>setProfileTheme(x)}>{x}</Chip>)}</div><Title title="Layout"/><div className="nd-choice-chips">{["Grid","List","Magazine"].map(x=><Chip key={x} onClick={()=>notify(x+" layout selected.")}>{x}</Chip>)}</div><Title title="Widgets"/>{["Links","Mood boards","Products","Booking","Music","Map"].map(x=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={x==="Links"||x==="Mood boards"} onChange={()=>notify(x+" widget changed.")}/></div>)}<Title title="Navigation items"/>{["Posts","Reels","Storefront"].map(x=><div className="nd-list-row" key={x}>{x} <span>☷</span></div>)}<Button variant="soft" onClick={()=>go("/integrations")}>Developer mode ↗</Button></>:<Card><Title title="Version history"/>{["Current · Evergreen","Portfolio layout · 18 Dec","Original profile · 12 Dec"].map(x=><div className="nd-list-row" key={x}>{x}<button onClick={()=>notify("Version restored in preview.")}>Restore</button></div>)}</Card>}</div>;}
-
+  function businessProfileSnapshot(){
+    const previous=user?.user_metadata?.nodemia_profile_settings||{};
+    return {theme:profileTheme,layout:profileLayout,widgets:{...profileWidgets},tagline:profileTagline,
+      bookingUrl:String(previous.bookingUrl||user?.user_metadata?.booking_url||""),
+      musicUrl:String(previous.musicUrl||user?.user_metadata?.music_url||""),
+      mapUrl:String(previous.mapUrl||user?.user_metadata?.map_url||"")};
+  }
+  async function saveBusinessProfileSettings(){
+    if(!user?.id||!supabase?.auth?.updateUser){setProfileSettingsMessage("Sign in to save these settings.");return;}
+    setProfileSettingsBusy(true);setProfileSettingsMessage("");
+    try{
+      const {error}=await supabase.auth.updateUser({data:{nodemia_profile_settings:businessProfileSnapshot()}});
+      if(error)throw error;
+      setProfileSettingsUndo(null);
+      setProfileSettingsMessage("Saved.");
+      notify("Business profile settings saved.");
+    }catch(error){
+      setProfileSettingsMessage("Could not save settings. "+String(error?.message||"Try again."));
+    }finally{setProfileSettingsBusy(false);}
+  }
+  async function applyBusinessProfileAi(){
+    const intent=String(aiPrompt||"").trim().slice(0,500);
+    if(!intent||profileAiBusy)return;
+    if(!user?.id||!supabase?.functions?.invoke){setProfileSettingsMessage("Sign in to use Nodemia AI.");return;}
+    const requestId=window.crypto?.randomUUID?.()||("profile-"+Date.now());
+    const shortId=requestId.slice(0,8);
+    const instruction=[
+      "Create a business profile configuration. Respond only with JSON keys theme, layout, tagline, widgets.",
+      "theme: Evergreen, Warm orange, Minimal, or Midnight. layout: Grid, List, or Magazine.",
+      "widgets: boolean fields links, products, booking, music, map. tagline: short business role, not the full user sentence.",
+      "For intent 'I am a wholesale supplier', set theme Evergreen, products true, and tagline exactly 'Wholesale supplier'.",
+      "Do not invent business facts, credentials, contact details, prices, or links.",
+      "User intent: "+intent
+    ].join("\n");
+    const invoke=()=>supabase.functions.invoke("nodemia-ai",{
+      body:{messages:[{role:"user",content:instruction}],provider:"groq"},
+      headers:{"X-Request-Id":requestId}
+    });
+    const before=businessProfileSnapshot();
+    setProfileAiBusy(true);setProfileSettingsMessage("");
+    try{
+      if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("You're offline. Reconnect and retry.");
+      let result=await invoke();
+      let error=result?.error;
+      let status=Number(error?.context?.status||error?.status)||0;
+      if(error&&status===401){
+        const {data,error:refreshError}=await supabase.auth.refreshSession();
+        if(refreshError||!data?.session?.access_token)throw new Error("Your session expired. Sign in again.");
+        result=await invoke();error=result?.error;
+      }else if(error&&(error.name==="FunctionsFetchError"||error.context instanceof TypeError||/failed to fetch|network error|failed to send/i.test(String(error.message||"")))){
+        if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("You're offline. Reconnect and retry.");
+        console.warn("[Nodemia profile AI] Retrying the Supabase function once.",{requestId,path:"supabase-edge"});
+        result=await invoke();error=result?.error;
+      }
+      if(error){
+        let payload={};
+        try{payload=await error.context?.clone?.().json?.()||{};}catch(parseError){}
+        status=Number(error.context?.status||error.status)||0;
+        if(status===401)throw new Error("Your session expired. Sign in again.");
+        if(status===429)throw new Error("Nodemia AI is rate limited. Retry in a moment.");
+        throw new Error(payload?.error||"The Supabase AI function could not be reached.");
+      }
+      const clean=String(result.data?.reply||"").replace(/^\s*\x60{3}(?:json)?\s*/i,"").replace(/\x60{3}\s*$/,"").trim();
+      const json=clean.match(/\{[\s\S]*\}/);
+      if(!json)throw new Error("Nodemia AI returned an invalid settings plan.");
+      const plan=JSON.parse(json[0]);
+      const themes=["Evergreen","Warm orange","Minimal","Midnight"];
+      const layouts=["Grid","List","Magazine"];
+      const widgets={};
+      for(const key of ["links","products","booking","music","map"])widgets[key]=plan?.widgets?.[key]===true;
+      let theme=themes.includes(plan?.theme)?plan.theme:"Evergreen";
+      let tagline=String(plan?.tagline||"").trim().slice(0,80);
+      if(/\bwholesale\b[\s\S]*\bsupplier\b|\bsupplier\b[\s\S]*\bwholesale\b/i.test(intent)){
+        widgets.products=true;tagline="Wholesale supplier";theme="Evergreen";
+      }
+      setProfileSettingsUndo(before);
+      setProfileTheme(theme);
+      setProfileLayout(layouts.includes(plan?.layout)?plan.layout:"Grid");
+      setProfileWidgets(widgets);
+      setProfileTagline(tagline);
+      setProfileSettingsMessage("Applied. Undo before saving.");
+      console.info("[Nodemia profile AI] Request path used:",{requestId,path:"supabase-edge"});
+    }catch(error){
+      setProfileSettingsMessage(String(error?.message||"Nodemia AI could not apply a profile setup.")+" (Request ID: "+shortId+")");
+    }finally{setProfileAiBusy(false);}
+  }
+  function undoBusinessProfileAi(){
+    if(!profileSettingsUndo)return;
+    setProfileTheme(profileSettingsUndo.theme);
+    setProfileLayout(profileSettingsUndo.layout);
+    setProfileWidgets({...profileSettingsUndo.widgets});
+    setProfileTagline(profileSettingsUndo.tagline);
+    setProfileSettingsUndo(null);
+    setProfileSettingsMessage("Undone.");
+  }
+  function Customize(){
+    const themes=[["Evergreen","#176D52"],["Warm orange","#E88935"],["Minimal","#E8E9E5"],["Midnight","#252B43"]];
+    const layoutOptions=["Grid","List","Magazine"];
+    return <SettingsLayout className="nd-business-profile-settings" footer={<Button className="nd-full" disabled={profileSettingsBusy} onClick={()=>void saveBusinessProfileSettings()}>{profileSettingsBusy?"Saving…":"Save"}</Button>}>
+      <Header title="Business profile" subtitle="" onBack={()=>go("/profile")}/>
+      <div className="nr-profile-page nd-business-profile-live-preview" data-profile-theme={profileTheme} data-profile-layout={profileLayout}>
+        <header className="nr-profile-header">
+          <div className="nr-profile-header-photo" aria-hidden="true">{profilePhoto?<img src={profilePhoto} alt=""/>:null}</div>
+          <div className="nr-profile-decoration"/>
+          <div className="nr-profile-avatar">{profilePhoto?<img src={profilePhoto} alt={profileName+" photo"}/>:initials}</div>
+          <div className="nr-profile-name">{profileName}</div>
+          <div className="nr-profile-location nr-profile-bio prose">{profileTagline||profileBio}</div>
+          <div className="nr-profile-handle">@{handle}</div>
+          <div className="nr-profile-stats"><div><strong>{postsAdded.length}</strong><small>Posts</small></div><div><strong>{profileFollowerCount||0}</strong><small>Followers</small></div><div><strong>{profileFollowingCount||0}</strong><small>Following</small></div></div>
+        </header>
+      </div>
+      <section className="nd-settings-section">
+        <h3>Theme</h3>
+        <div className="nd-business-theme-swatches">{themes.map(([name,color])=><button type="button" key={name} className={profileTheme===name?"is-selected":""} aria-pressed={profileTheme===name} onClick={()=>setProfileTheme(name)}><span style={{background:color}}/><b>{name}</b></button>)}</div>
+      </section>
+      <section className="nd-settings-section">
+        <h3>Layout</h3>
+        <div className="nd-business-layout-options" role="radiogroup" aria-label="Business profile layout">{layoutOptions.map(name=><button type="button" key={name} role="radio" aria-checked={profileLayout===name} className={profileLayout===name?"is-selected":""} onClick={()=>setProfileLayout(name)}>{name}</button>)}</div>
+      </section>
+      <section className="nd-settings-section">
+        <h3>Show on my profile</h3>
+        {[["links","Links"],["products","Products"],["booking","Booking"],["music","Music"],["map","Map"]].map(([key,label])=><div className="nd-setting-row" key={key}><b>{label}</b><Toggle checked={!!profileWidgets[key]} onChange={value=>setProfileWidgets(current=>({...current,[key]:value}))}/></div>)}
+      </section>
+      <section className="nd-settings-section nd-business-profile-ai">
+        <h3>Ask AI to set this up</h3>
+        <label className="nd-field"><input value={aiPrompt} maxLength={500} onChange={event=>setAiPrompt(event.target.value)} placeholder="Describe your business"/></label>
+        <div className="nd-choice-chips">{["I am a wholesale supplier","I offer appointment bookings","I sell handmade products"].map(value=><Chip key={value} onClick={()=>setAiPrompt(value)}>{value}</Chip>)}</div>
+        <div className="nd-inline-actions"><Button disabled={profileAiBusy||!aiPrompt.trim()} onClick={()=>void applyBusinessProfileAi()}>{profileAiBusy?"Applying…":"Apply"}</Button>{profileSettingsUndo?<Button variant="outline" onClick={undoBusinessProfileAi}>Undo</Button>:null}</div>
+        {profileSettingsMessage?<small className="nd-settings-status" role="status">{profileSettingsMessage}</small>:null}
+      </section>
+    </SettingsLayout>;
+  }
 
   function StudioChatButtons(){
     const studioAccountId=accountType==="Business"?businessAccountId(profileName):String(user?.id||username||"individual");
@@ -5083,7 +5315,7 @@ function revokeLocalPreview(mediaId){
         setAiDraft({set:after,before,mode:"change",keywords:after.trigger.keywords||[],suggestions:[],rejectedActions:[]});setAiSelectedSuggestions([]);
         setAiNotice("Review this before / after change. It has not been published.");return;
       }
-      const result=await aiProvider.draftButtonSet(currentPrompt,{accountId:studioAccountId,accountType,businessType:draft?.businessType||"Retail / products",catalogue:getApprovedCatalogue(studioAccountId)});
+      const result=await draftBusinessButtonSetViaAI(currentPrompt,{accountId:studioAccountId,accountType,businessType:draft?.businessType||"Retail / products",catalogue:getApprovedCatalogue(studioAccountId)});
       const draftErrors=validateForAccount(result.set);
       if(draftErrors.length){
         setAiDraft(null);setValidationErrors(draftErrors);setAiNotice("The generated set failed validation and was not shown.");return;
@@ -5587,7 +5819,7 @@ function PublicSite({handle:publicHandle,onChat}){
     }
   }
 
-  function Settings(){const sub=route.split("/")[2];const groups=[["DISPLAY",[[ "desktop-mode","Desktop mode","Choose how this device opens Nodemia" ]]],["PREFERENCES",[["appearance","Appearance","Light or dark mode"],["audio-reuse","Allow audio reuse",audioReuseAllowed?"On":"Off"]]],["YOUR ACCOUNT",[["account","Nodemia Account","Password, security, personal details"],["privacy","Profile privacy","Public"],["close-friends","Close friends",String(createCloseFriends.length)]]],["HOW YOU USE NODEMIA",[["saved","Saved",""],["drafts","Drafts",String(postDrafts.length)],["scheduled","Scheduled",String(scheduledPosts.length)],["activity","Your activity",""],["notifications","Notifications",""],["ai-assistant","AI assistant",activeFeed]]],["YOUR INSIGHTS AND TOOLS",[["studio","Professional dashboard",""],["catalogue","Catalogue manager",""],["cart","Cart",String(cart.length)],["orders","Orders",String(orders.length)],["bookings","Bookings",String(bookings.length)],["analytics","Analytics",""],["publish","Publishing and domains",""],["domain","Domain",""],["connected-apps","Connected apps",""]]],["WHO CAN SEE YOUR CONTENT",[["privacy","Privacy",""],["followers","Followers",String(followerHandles.length)],["following","Following",String(Object.values(following).filter(Boolean).length)],["muted","Muted topics",String(mutedTopics.length)]]],["WHAT YOU SEE",[["favourites","Favourites",""],["content","Content preferences",""],["counts","Like and share counts",""],["language","Language",""],["accessibility","Accessibility",""]]],["ABOUT AND SUPPORT",[["help","Help",""],["about","About Nodemia",""],["terms","Terms of use",""],["policy","Privacy information",""]]],["YOUR DATA",[["export","Export your data",""]]]];const titles=Object.fromEntries(groups.flatMap(g=>g[1].map(r=>[r[0],r[1]])));if(sub==="audio-reuse")return <div className="nd-page nd-settings-page"><Header title="Allow audio reuse" onBack={()=>go("/settings")}/><p>When enabled, public videos from this account may be used as original audio by other people. Your own videos remain available to you.</p><div className="nd-setting-row"><div><b>Allow audio reuse</b><small>Default is on. Changes apply to future reuse.</small></div><Toggle checked={audioReuseAllowed} onChange={setAudioReuseAllowed}/></div></div>;if(sub==="appearance")return <div className="nd-page nd-settings-page nd-appearance-page"><Header title="Appearance" onBack={()=>go("/settings")}/><p>Choose the appearance used throughout Nodemia.</p><fieldset className="nd-appearance-options"><legend className="sr-only">Appearance</legend>{[["system","System","Follow your device setting"],["light","Light","Use the light theme"],["dark","Dark","Use the dark theme"]].map(([value,label,detail])=><label key={value} className={"nd-appearance-option"+(appearance===value?" is-selected":"")}><input type="radio" name="nodemia-theme" value={value} checked={appearance===value} onChange={()=>{try{window.localStorage.setItem("nodemia.theme",value);window.localStorage.setItem("nodemia.appearance",value);}catch(error){}setAppearance(value);}}/><span><b>{label}</b><small>{detail}</small></span></label>)}</fieldset></div>;if(sub==="profile")return <div className="nd-page nd-settings-page nd-edit-profile-settings">
+  function SettingsContent(){const sub=route.split("/")[2];const groups=[["DISPLAY",[[ "desktop-mode","Desktop mode","Choose how this device opens Nodemia" ]]],["PREFERENCES",[["appearance","Appearance","Light or dark mode"],["audio-reuse","Allow audio reuse",audioReuseAllowed?"On":"Off"]]],["YOUR ACCOUNT",[["account","Nodemia Account","Password, security, personal details"],["privacy","Profile privacy","Public"],["close-friends","Close friends",String(createCloseFriends.length)]]],["HOW YOU USE NODEMIA",[["saved","Saved",""],["drafts","Drafts",String(postDrafts.length)],["scheduled","Scheduled",String(scheduledPosts.length)],["activity","Your activity",""],["notifications","Notifications",""],["ai-assistant","AI assistant",activeFeed]]],["YOUR INSIGHTS AND TOOLS",[["studio","Professional dashboard",""],["catalogue","Catalogue manager",""],["cart","Cart",String(cart.length)],["orders","Orders",String(orders.length)],["bookings","Bookings",String(bookings.length)],["analytics","Analytics",""],["publish","Publishing and domains",""],["domain","Domain",""],["connected-apps","Connected apps",""]]],["WHO CAN SEE YOUR CONTENT",[["privacy","Privacy",""],["followers","Followers",String(followerHandles.length)],["following","Following",String(Object.values(following).filter(Boolean).length)],["muted","Muted topics",String(mutedTopics.length)]]],["WHAT YOU SEE",[["favourites","Favourites",""],["content","Content preferences",""],["counts","Like and share counts",""],["language","Language",""],["accessibility","Accessibility",""]]],["ABOUT AND SUPPORT",[["help","Help",""],["about","About Nodemia",""],["terms","Terms of use",""],["policy","Privacy information",""]]],["YOUR DATA",[["export","Export your data",""]]]];const titles=Object.fromEntries(groups.flatMap(g=>g[1].map(r=>[r[0],r[1]])));if(sub==="audio-reuse")return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Allow audio reuse" onBack={()=>go("/settings")}/><p>When enabled, public videos from this account may be used as original audio by other people. Your own videos remain available to you.</p><div className="nd-setting-row"><div><b>Allow audio reuse</b><small>Default is on. Changes apply to future reuse.</small></div><Toggle checked={audioReuseAllowed} onChange={setAudioReuseAllowed}/></div></div>;if(sub==="appearance")return <div className="nd-page nd-settings-layout nd-settings-page nd-appearance-page"><Header title="Appearance" onBack={()=>go("/settings")}/><p>Choose the appearance used throughout Nodemia.</p><fieldset className="nd-appearance-options"><legend className="sr-only">Appearance</legend>{[["system","System","Follow your device setting"],["light","Light","Use the light theme"],["dark","Dark","Use the dark theme"]].map(([value,label,detail])=><label key={value} className={"nd-appearance-option"+(appearance===value?" is-selected":"")}><input type="radio" name="nodemia-theme" value={value} checked={appearance===value} onChange={()=>{try{window.localStorage.setItem("nodemia.theme",value);window.localStorage.setItem("nodemia.appearance",value);}catch(error){}setAppearance(value);}}/><span><b>{label}</b><small>{detail}</small></span></label>)}</fieldset></div>;if(sub==="profile")return <div className="nd-page nd-settings-layout nd-settings-page nd-edit-profile-settings">
     <Header title="Edit profile" onBack={()=>go("/profile")}/>
     <div className="nd-settings-two-column nd-edit-profile-layout">
       <main className="nd-settings-detail nd-profile-edit-container">
@@ -5651,11 +5883,14 @@ function PublicSite({handle:publicHandle,onChat}){
         <Button className="nd-full nd-profile-edit-save" onClick={saveProfileSettings}>Save changes</Button>
       </main>
     </div>
-  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai","audio-reuse":"/settings/audio-reuse"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
+  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai","audio-reuse":"/settings/audio-reuse"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
     const step=route.split("/")[2];if(step==="type")return <div className="nd-page"><Header title="Choose your account" subtitle="You can add another account later."/><div className="nd-choice-grid">{["Individual","Business"].map(x=><button className={accountType===x?"is-selected":""} key={x} onClick={()=>setAccountType(x)}><Avatar initials={x==="Individual"?"BR":"MS"} tone={x==="Individual"?"sunset":"forest"} size="xl"/><b>{x}</b><small>{x==="Individual"?"Creator, friend, portfolio":"Storefront, bookings, AI sales agent"}</small></button>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/handle")}>Continue</Button></div>;
     if(step==="handle")return <div className="nd-page"><Header title="Choose your handle"/><Field label="Your handle" value={handle} onChange={setHandle} hint="Availability is simulated in this demo."/><div className="nd-handle-preview">{handle||"yourname"}<b>.nodemia.com</b></div><Button className="nd-full" onClick={()=>go("/onboarding/interests")}>Check and continue</Button></div>;
     if(step==="interests")return <div className="nd-page"><Header title="What are you into?" subtitle="Select interests to seed your first feed."/><div className="nd-choice-chips">{INTERESTS.map(x=><Chip key={x} active={interestList.includes(x)} onClick={()=>setInterestList(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/profile")}>Continue</Button></div>;
     return <div className="nd-page"><Header title="Describe your profile" subtitle="Nodemia AI can propose a profile layout."/><Field label="Describe yourself or your business" value={aiPrompt} onChange={setAiPrompt} multiline placeholder="I'm a designer in Kigali who builds digital products…"/><Callout>AI proposes profile changes. You review and approve every update before it goes live.</Callout><Button onClick={()=>go("/customize")}>Build my profile with AI</Button><Button variant="ghost" onClick={()=>go("/home")}>Skip for now</Button></div>;}
+
+
+  function Settings(){return <SettingsLayout className="nd-settings-page"><SettingsContent/></SettingsLayout>;}
 
   function Saved(){
     const rows=allPosts.filter(post=>canSeePost(post)&&!!saved[post.id]&&(filter==="All"||(filter==="Reels"?(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl):!(post.type==="reel"||post.mediaType?.startsWith("video/")||post.videoUrl))));
@@ -5853,6 +6088,7 @@ function PublicSite({handle:publicHandle,onChat}){
       onOpenMenu={ui.openMenu}
       onHomeMediaPicked={handleHomeMediaPicked}
       onOpenShare={openShareSheet}
+      profileSettings={user?.user_metadata?.nodemia_profile_settings||null}
       profileName={profileName}
       profileBio={profileBio}
       profileHandle={username}

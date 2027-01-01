@@ -22,6 +22,15 @@ await context.route("**/api/profiles/content", async route => {
 
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
+await context.route("https://build-check.supabase.co/functions/v1/nodemia-ai**",async route=>{
+  const requestBody=route.request().postDataJSON()||{};
+  const payload=requestBody.action==="history"
+    ? (requestBody.conversationId?{conversation:null,conversations:[]}:{conversations:[]})
+    : requestBody.action==="classify_post"
+      ? {hasPriceContext:false,suggestion:null}
+      : {ok:true,reply:"",messages:[]};
+  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)});
+});
 const failures=[];
 const createUploadRequests=[];
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
@@ -30,6 +39,11 @@ page.on('request',request=>{
 });
 const createSubmitLogs=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());if(m.text().includes('[Create Submit]'))createSubmitLogs.push(m.text());});
 page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
+page.on('requestfailed',request=>{
+  const error=request.failure()?.errorText||'unknown';
+  if(error==="net::ERR_ABORTED")return;
+  failures.push('REQUEST '+error+': '+request.url());
+});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options',{timeout:10000});
@@ -253,6 +267,10 @@ try{
   async function startProduct(title,price){
     await prepareCreateDetails({deepChecks:true});
     await prepareCreateDetails({navigate:false});
+    if(!(await page.locator('.nd-create-details-page').count())){
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
+    }
     const lockedProductKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(!(await lockedProductKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
     await page.getByRole('button',{name:'Switch to a business profile'}).click();
@@ -272,11 +290,13 @@ try{
     const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(await productKind.isDisabled())throw new Error('Product kind must unlock after creating a Business profile through onboarding.');
     await productKind.click();
+    if(await productKind.getAttribute('aria-pressed')!=='true')throw new Error('Selecting Product did not activate the product post type.');
     await page.waitForSelector('.nd-product-placement-field');
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
     await page.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
     await page.getByRole('radio',{name:/On the image/}).click();
+    await page.locator('.nd-create-preview > summary').click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
     await page.getByRole('button',{name:'Upload',exact:true}).click();

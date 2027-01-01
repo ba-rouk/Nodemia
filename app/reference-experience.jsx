@@ -476,7 +476,7 @@ function ScaledPhonePreview({ children }) {
   </div>;
 }
 
-export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} }) {
+export default function ReferenceExperience({ route = "/home", onNavigate, onOpenAI, onChat, onNotify, onOpenSheet, onOpenDialog, onOpenShare, onCloseSheet, onOpenMenu=()=>{}, onHomeMediaPicked=()=>{}, profileName = "Nodemia", profileBio = "", profileHandle = "", profilePhoto = "", profileWebsite = "barouk.nodemia.com", following = {}, onToggleFollow = () => {}, onToggleSuggestionFollow = onToggleFollow, followSuggestions = [], onDismissSuggestion = () => {}, stories = [], notifications = [], initialReelPost=null, initialReelTime=0, onCloseReels=()=>{}, savedPostIds=[], onToggleSaved=()=>{}, onOpenPostMenu=()=>{}, onAddToCart=()=>{}, onCommerceAction=()=>{}, onMarkNotificationRead=()=>{}, onOpenStory, onAddStory, moodBoards = [], moodBoardMedia = {}, mediaItems = [], studioLinkLabel = "", posts = [], feedModes = ["For you","Football","Music","Tech","Local business"], activeFeed = "For you", onFeedChange, savedPostItems = [], onOpenSavedPost = () => {}, taggedPostItems = [], onOpenTaggedPost = () => {}, profilePostCount, profileFollowerCount = 0, profileFollowingCount = 0, publicProfile = false, publicProfileData = null, profileProducts = [], onSayHi = () => {}, onOpenProduct = () => {}, renderPost, published = false, setPublished = () => {} , profileSettings = null}) {
   const productPost=posts.find(post=>post.type==="product")||null;
   const hotelPost=posts.find(post=>post.type==="hotel")||null;
   const [localCategory, setLocalCategory] = useState("For you");
@@ -493,6 +493,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const categoryNavRef = useRef(null);
   const siteHeaderRef = useRef(null);
   const [headerHeight,setHeaderHeight] = useState(68);
+  const [feedHeaderHidden,setFeedHeaderHidden] = useState(false);
   useEffect(()=>{
     const header=siteHeaderRef.current;
     if(!header)return;
@@ -502,6 +503,38 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     observer?.observe(header);
     return ()=>observer?.disconnect();
   },[]);
+  useEffect(()=>{
+    if(route!=="/home"&&route!=="/")return;
+    let lastY=window.scrollY||0;
+    let frame=0;
+    let mounted=true;
+    const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const handleScroll=()=>{
+      if(frame)return;
+      frame=window.requestAnimationFrame(()=>{
+        frame=0;
+        if(!mounted)return;
+        const nextY=window.scrollY||0;
+        const delta=nextY-lastY;
+        if(nextY<=4){
+          setFeedHeaderHidden(false);
+          lastY=nextY;
+          return;
+        }
+        if(Math.abs(delta)>=9){
+          if(delta>0&&nextY>headerHeight+10)setFeedHeaderHidden(true);
+          else if(delta<0)setFeedHeaderHidden(false);
+          lastY=nextY;
+        }
+      });
+    };
+    window.addEventListener("scroll",handleScroll,{passive:true});
+    return ()=>{
+      mounted=false;
+      window.removeEventListener("scroll",handleScroll);
+      if(frame)window.cancelAnimationFrame(frame);
+    };
+  },[route,headerHeight]);
   useEffect(()=>{const rail=categoryNavRef.current,active=rail?.querySelector(".nr-chip.is-active");if(!rail||!active)return;const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const nextLeft=Math.max(0,active.offsetLeft-(rail.clientWidth-active.offsetWidth)/2);rail.scrollTo({left:nextLeft,behavior:reduce?"auto":"smooth"});},[category,feedModes]);
 
   const go = (path) => onNavigate?.(path);
@@ -567,16 +600,10 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
 
 
 
-  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page">
+  const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page" data-feed-header-hidden={feedHeaderHidden?"true":"false"}>
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
-        <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={() => {
-          if (window.matchMedia("(max-width: 699px)").matches) {
-            openPicker("photos", files => onHomeMediaPicked?.(files));
-          } else {
-            onOpenSheet?.({kind:"create"});
-          }
-        }}><Icon name="plus" size={24}/></button>
+        <button type="button" className="nr-home-create" aria-label="Create" onClick={() => openPicker("photos", files => onHomeMediaPicked?.(files))}><Icon name="plus" size={24}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
           <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={22}/></button>
@@ -584,7 +611,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </div>
     </header>
-    <nav ref={categoryNavRef} style={{"--header-h":headerHeight+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
+    <nav ref={categoryNavRef} style={{"--header-h":(feedHeaderHidden?0:headerHeight)+"px"}} className="nr-chip-row nr-sticky-chips" aria-label="Feed categories">
       {feedModes.map(item => <button key={item} className={"nr-chip" + (category === item ? " is-active" : "")} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}<button type="button" className="nr-chip nr-plus-chip" aria-label="Add category" onClick={() => go("/settings/feed")}>+</button>
     </nav>
     <div className="nr-stories-row" aria-label="Stories">
@@ -627,17 +654,18 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
     const visibleBoards=own?moodBoards:(Array.isArray(publicProfileData?.moodBoards)?publicProfileData.moodBoards:[]);
     const visibleHighlights=own?[{id:"new",name:"New",icon:"＋"},{id:"work",name:"Work",icon:"✦"},{id:"music",name:"Music",icon:"♫"}]:(Array.isArray(publicProfileData?.highlights)?publicProfileData.highlights:[]);
     const isFollowing=!!following[resolveFollowId(profileHandle)];
-    const tabs=own?["Posts","Reels","Tagged","Saved","Products"]:["Posts","Reels","Saved","Products"];
+    const widgets=profileSettings?.widgets&&typeof profileSettings.widgets==="object"?profileSettings.widgets:{};
+    const tabs=(own?["Posts","Reels","Tagged","Saved","Products"]:["Posts","Reels","Saved","Products"]).filter(tab=>tab!=="Products"||widgets.products!==false);
     const productRows=Array.isArray(profileProducts)?profileProducts:[];
     const openProduct=product=>onOpenProduct(product);
-    return <div className="nr-profile-page">
+    return <div className="nr-profile-page" data-profile-theme={profileSettings?.theme||"Evergreen"} data-profile-layout={profileSettings?.layout||"Grid"}>
       <header className="nr-profile-header">
         <div className="nr-profile-header-photo" aria-hidden="true">{photo?<img src={photo} alt=""/>:null}</div>
         <div className="nr-profile-decoration"/>
         {own?<button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button>:null}
         <div className="nr-profile-avatar">{photo?<img src={photo} alt={String(name||"Profile")+" photo"} onError={event=>{event.currentTarget.style.display="none";}}/>:String(name||"Nodemia").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()}</div>
         <div className="nr-profile-name">{name}</div>
-        {String(profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileBio).trim()}>{String(profileBio).trim()}</div>:null}
+        {String(profileSettings?.tagline||profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileSettings?.tagline||profileBio).trim()}>{String(profileSettings?.tagline||profileBio).trim()}</div>:null}
         {publicProfile&&profileHandle?<div className="nr-profile-handle">@{profileHandle}</div>:null}
         <div className="nr-profile-stats">
           <div><strong>{Number.isFinite(profilePostCount)?profilePostCount:profileRows.length}</strong><small>Posts</small></div>
@@ -652,8 +680,13 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         </div>
       </header>
       <main className="nr-profile-sheet nr-profile-sheet-wide">
-        <div className="nr-profile-url">
+        {widgets.links===false?null:<div className="nr-profile-url">
           {own?<><span><Icon name="globe" size={16}/>{profileWebsite||"Website not set"}</span><button className="nr-edit-website" type="button" onClick={() => go("/customize")}><Icon name="pencil" size={15}/>Edit website</button><button className="nr-publish-website" type="button" onClick={() => go("/publish")}>Publish <Icon name="arrowUpRight" size={15}/></button></>:profileWebsite?<span><Icon name="globe" size={16}/>{String(profileWebsite).replace(/^https:\/\//,"")}</span>:<span>@{profileHandle}</span>}
+        </div>}
+        <div className="nr-profile-feature-links">
+          {widgets.booking&&profileSettings?.bookingUrl?<a href={publicProfileData.profileSettings.bookingUrl} target="_blank" rel="noreferrer">Booking</a>:null}
+          {widgets.music&&profileSettings?.musicUrl?<a href={publicProfileData.profileSettings.musicUrl} target="_blank" rel="noreferrer">Music</a>:null}
+          {widgets.map&&profileSettings?.mapUrl?<a href={publicProfileData.profileSettings.mapUrl} target="_blank" rel="noreferrer">Map</a>:null}
         </div>
         <section className="nr-profile-section">
           <h2>Mood boards</h2>
