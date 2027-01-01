@@ -1425,7 +1425,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const mediaUploadControllersRef=useRef(new Map());
   const localPreviewUrlsRef=useRef(new Map());
   const createPublishLockRef=useRef(false);
-  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true);
+  const [createType,setCreateType]=useState("ordinary"),[createCaption,setCreateCaption]=useState(""),[createTitle,setCreateTitle]=useState(""),[createLocation,setCreateLocation]=useState("Kigali, Rwanda"),[createPrice,setCreatePrice]=useState("75000"),[createStock,setCreateStock]=useState("8"),[createAiLabel,setCreateAiLabel]=useState(false),[createAudience,setCreateAudience]=useState("Everyone"),[createFile,setCreateFile]=useState(""),[postsAdded,setPostsAdded]=useState(()=>getSharedPosts(storageAccountId)),[mediaDimensions,setMediaDimensions]=useState(()=>readSocialBucket(storageAccountId,"media-dimensions",{})),[addStoryToMood,setAddStoryToMood]=useState(true),[createClassifyBusy,setCreateClassifyBusy]=useState(false);
   const [createProductDisplayPlacement,setCreateProductDisplayPlacement]=useState("media-overlay"),[editingPostMedia,setEditingPostMedia]=useState(null);
   const [createSong,setCreateSong]=useState({title:"",url:""}),[songPanelOpen,setSongPanelOpen]=useState(false),[createTags,setCreateTags]=useState([]),[tagSearch,setTagSearch]=useState(""),[createPoll,setCreatePoll]=useState({question:"",options:["",""],duration:"1 day"}),[createPrompt,setCreatePrompt]=useState(""),[createVariants,setCreateVariants]=useState(""),[createAmenities,setCreateAmenities]=useState(["Wi-Fi","Breakfast","Lake view"]),[createEventDate,setCreateEventDate]=useState(""),[createTicketPrice,setCreateTicketPrice]=useState(""),[createArtist,setCreateArtist]=useState(""),[createStartingPrice,setCreateStartingPrice]=useState(""),[createAudienceSettings,setCreateAudienceSettings]=useState(()=>getAudienceSettings(storageAccountId)),[createCloseFriends,setCreateCloseFriends]=useState(()=>getAudienceSettings(storageAccountId).closeFriends||[]),[createShareDestinations,setCreateShareDestinations]=useState([]),[createOptions,setCreateOptions]=useState({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}),[createErrors,setCreateErrors]=useState({}),[mediaFileErrors,setMediaFileErrors]=useState([]),[createSaveBusy,setCreateSaveBusy]=useState(false),[editingPostId,setEditingPostId]=useState(""),[postDrafts,setPostDrafts]=useState(()=>getPostDrafts(storageAccountId)),[editingDraftId,setEditingDraftId]=useState(""),[mutedTopics,setMutedTopics]=useState(()=>getMutedTopics(storageAccountId)),[hiddenPostIds,setHiddenPostIds]=useState(()=>getHiddenPostIds(storageAccountId)),[scheduledPosts,setScheduledPosts]=useState(()=>getScheduledPosts(storageAccountId)),[postOptionsStore,setPostOptionsStore]=useState(()=>getPostOptions(storageAccountId));
   const [userStories,setUserStories]=useState(()=>{try{return typeof window!=="undefined"?JSON.parse(window.localStorage.getItem("nodemia.userStories")||"[]"):[];}catch(e){return [];}});
@@ -1436,6 +1436,61 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     setMediaItems(rows=>[uploaded,...rows.filter(item=>item.id!==uploaded.id)]);
     return uploaded;
   }
+  async function suggestCreatePostType(){
+    const hashtags=createTags.map(tag=>String(tag?.handle||tag?.name||tag||"").replace(/^#/,"")).filter(Boolean);
+    const altText=Array.isArray(createOptions?.altText)?createOptions.altText:[];
+    const imageAlt=altText.filter(Boolean).join(" ");
+    const audioTitle=String(createSong?.title||"");
+    if(!String(createCaption||"").trim()&&!hashtags.length&&!audioTitle.trim()&&!imageAlt.trim()){
+      notify("Add a caption or supporting detail first.");
+      return;
+    }
+    if(!supabase?.functions?.invoke){
+      notify("Nodemia AI is unavailable right now.");
+      return;
+    }
+    if(createClassifyBusy)return;
+    const requestId=window.crypto?.randomUUID?.()||("classify-"+Date.now());
+    setCreateClassifyBusy(true);
+    try{
+      const {data,error}=await supabase.functions.invoke("nodemia-ai",{
+        body:{
+          action:"classify_post",
+          provider:"groq",
+          caption:String(createCaption||"").slice(0,2200),
+          hashtags,
+          audioTitle,
+          imageAlt
+        },
+        headers:{"X-Request-Id":requestId}
+      });
+      if(error)throw error;
+      const kind=String(data?.suggestion?.kind||"");
+      if(!kind||!POST_TYPES[kind]||kind==="story"){
+        notify("No clear post type suggestion. Choose one manually.");
+        return;
+      }
+      if(["product","hotel","event","service","education"].includes(kind)&&accountType!=="Business"){
+        notify("A business profile is required for that post type.");
+        return;
+      }
+      setCreateType(kind);
+      if(kind!=="music"){
+        setCreateSong({title:"",url:""});
+        setSongPanelOpen(false);
+      }
+      notify("Suggested type: "+(POST_TYPES[kind]?.label||kind)+".");
+    }catch(error){
+      console.warn("[Nodemia AI] Post classification request failed:",{
+        requestId,
+        errorName:String(error?.name||"Error").slice(0,40)
+      });
+      notify("Could not suggest a post type. Try again.");
+    }finally{
+      setCreateClassifyBusy(false);
+    }
+  }
+
   async function reportAudioAsset(mediaId){
     const id=String(mediaId||"");if(!id)throw new Error("The audio media reference is missing.");
     if(!supabase?.rpc)throw new Error("Audio reporting requires an authenticated connection.");
@@ -4902,7 +4957,7 @@ function revokeLocalPreview(mediaId){
       <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="" onBack={()=>changeCreateFlowStep("edit")}/><button type="button" className="nd-create-details-close" aria-label="Cancel post settings" onClick={closeCreate}>Cancel</button></div>
       {createMediaReview}
       {uploadStatusList}
-      <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>{setCreateType(type);if(type!=="music"){setCreateSong({title:"",url:""});setSongPanelOpen(false);}}}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}</div>
+      <div className="nd-create-type-chips"><strong>What is this?</strong><button type="button" className="nd-chip t-chip" onClick={()=>void suggestCreatePostType()} disabled={createClassifyBusy||(!String(createCaption||"").trim()&&!createTags.length&&!String(createSong?.title||"").trim()&&!(Array.isArray(createOptions.altText)&&createOptions.altText.some(Boolean)))}>{createClassifyBusy?"Suggesting…":"Suggest type"}</button>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>{setCreateType(type);if(type!=="music"){setCreateSong({title:"",url:""});setSongPanelOpen(false);}}}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}</div>
       {accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts")}>Switch to a business profile</button>:null}
       <div className="nd-create-layout">
         <section className="nd-create-fields">

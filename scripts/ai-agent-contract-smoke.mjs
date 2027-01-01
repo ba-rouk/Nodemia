@@ -54,7 +54,13 @@ assert.match(app, /nodemia_profile_settings/);
 assert.match(app, /updateUser\(\{data:\{nodemia_profile_settings:/);
 assert.match(app, /function SettingsLayout\(/);
 
-assert.match(edge, /Access-Control-Allow-Origin": "https:\/\/nodemia-yh0s\.onrender\.com"/);
+assert.match(edge, /https:\/\/nodemia-yh0s\.onrender\.com/);
+assert.match(edge, /http:\/\/localhost:3000/);
+assert.match(edge, /function corsHeadersForOrigin/);
+assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
+assert.match(edge, /body\?\.action === "classify_post"/);
+assert.match(edge, /function classifyPostDraft/);
+assert.match(app, /body:\{\s*action:"classify_post"/);
 assert.match(edge, /authorization, apikey, content-type, x-client-info, x-request-id/);
 assert.match(edge, /\/auth\/v1\/user/);
 assert.match(edge, /user\?\.id/);
