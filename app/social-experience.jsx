@@ -3740,7 +3740,7 @@ function revokeLocalPreview(mediaId){
       return progress&&["Failed","Cancelled"].includes(progress.stage);
     });
     if(failedProgress){
-      setCreateErrors({media:"A media upload failed or was cancelled. Retry that item before creating the post."});
+      setCreateErrors({media:"Upload failed. Retry the file."});
       setCreateSaveBusy(false);createPublishLockRef.current=false;return;
     }
     try{
@@ -4723,30 +4723,20 @@ function revokeLocalPreview(mediaId){
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
-    const createMediaReview=<section className="nd-create-selected-preview" aria-label="Selected media preview">
-      <CreateEditedMediaPreview items={previewMedia} ownerId={storageAccountId}/>
-      {previewMedia.some(item=>String(item.type||"").startsWith("video/"))?<p className="nd-create-video-note">Video is not compressed on this device. The original is limited to 50 MB and 90 seconds. Export at 720p–1080p for smaller files.</p>:null}
-      {mediaFileErrors.map(row=><small className="nd-field-error" key={row.id}>{row.name?row.name+": ":""}{row.message}</small>)}
-    </section>;
-    const uploadStatusList=<section className="nd-create-upload-list" aria-live="polite">{selectedMedia.map(id=>{
+    const createMediaReview=null;
+    const uploadStatusList=null;
+    const uploadRows=selectedMedia.map(id=>{
       const item=mediaItems.find(row=>row.id===id);
       const localId=String(item?.localDraftId||id);
-      const progress=mediaUploadProgress[localId];
-      if(!progress)return null;
-      const before=Number(progress.beforeBytes)||0;
-      const after=Number(progress.afterBytes);
-      const formatBytes=value=>{const n=Number(value)||0;if(n<1024)return n+" B";if(n<1024*1024)return (n/1024).toFixed(1)+" KB";return (n/(1024*1024)).toFixed(2)+" MB";};
-      const retryable=progress.stage==="Failed"||progress.stage==="Cancelled";
-      const cancellable=progress.stage==="Compressing"||progress.stage==="Uploading";
-      return <div className="nd-create-upload-row" key={localId} data-stage={progress.stage} data-before-bytes={before} data-after-bytes={Number.isFinite(after)?after:""}>
-        <div className="nd-create-upload-row-title"><b>{item?.name||"Media item"}</b><span>{progress.stage}</span></div>
-        <progress max="100" value={Math.max(0,Math.min(100,Number(progress.progress)||0))}/>
-        <small>{before?formatBytes(before):"Original size unavailable"}{Number.isFinite(after)?" → "+formatBytes(after):""}</small>
-        {progress.note?<small>{progress.note}</small>:null}
-        {progress.error?<small className="nd-field-error">{progress.error} {progress.requestId?"Request ID: "+progress.requestId:""}</small>:null}
-        {retryable?<button type="button" onClick={()=>void retryMediaUpload(localId)}>Retry</button>:cancellable?<button type="button" onClick={()=>cancelCreateUpload(localId)}>Cancel</button>:null}
-      </div>;
-    })}</section>;
+      return {item,localId,progress:mediaUploadProgress[localId]};
+    });
+    const activeUpload=uploadRows.find(row=>row.progress&&["Compressing","Uploading"].includes(row.progress.stage));
+    const failedUpload=uploadRows.find(row=>row.progress&&["Failed","Cancelled"].includes(row.progress.stage));
+    const uploadLabel=activeUpload
+      ?(activeUpload.progress.stage==="Compressing"?"Compressing… ":"Uploading… ")+Math.round(Number(activeUpload.progress.progress)||0)+"%"
+      :createSaveBusy?"Uploading…":"Upload";
+    const uploadError=failedUpload?.progress?.error||createErrors.media||mediaFileErrors[0]?.message||"";
+    const videoSelected=previewMedia.some(item=>String(item.type||"").startsWith("video/"));
 
     const closeCreate=()=>{
       const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.title||createSong.url||createPoll.question||createPoll.options?.some(Boolean)||createPrompt||createTags.length||createType!=="ordinary"||createDraft.format!=="post"||createAudience!=="Everyone"||createLocation!=="Kigali, Rwanda"||createPrice!=="75000"||createStock!=="8"||createAiLabel||createVariants||createAmenities.join("|")!=="Wi-Fi|Breakfast|Lake view"||createEventDate||createTicketPrice||createArtist||createStartingPrice||createCloseFriends.length||createShareDestinations.length||createProductDisplayPlacement!=="media-overlay"||JSON.stringify(createOptions)!==JSON.stringify({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}));
@@ -4772,6 +4762,19 @@ function revokeLocalPreview(mediaId){
       <Button className="nd-full" onClick={()=>setSheet(null)}>Done</Button>
     </div>});
     const openMoreOptions=()=>openSheet("custom",{title:"More options",render:()=> <div className="nd-post-option-editor">
+      {config.title?<label className="nd-field"><span>Title</span><input value={createTitle} maxLength={80} onChange={event=>setCreateTitle(cleanPostText(event.target.value,80))}/></label>:null}
+      {config.priceRequired||config.priceOptional||config.startingPrice||config.ticketPrice?<label className="nd-field"><span>{createType==="hotel"?"Price per night (RWF)":createType==="event"?"Ticket price (RWF)":createType==="service"?"Starting price (RWF)":"Price (RWF)"}</span><input inputMode="numeric" type="number" min="0" value={createType==="service"?createStartingPrice:createType==="event"?createTicketPrice:createPrice} onChange={event=>createType==="service"?setCreateStartingPrice(event.target.value):createType==="event"?setCreateTicketPrice(event.target.value):setCreatePrice(event.target.value)}/></label>:null}
+      {config.stockRequired?<label className="nd-field"><span>Stock</span><input type="number" min="0" value={createStock} onChange={event=>setCreateStock(event.target.value)}/></label>:null}
+      {config.variants?<label className="nd-field"><span>Variants</span><input value={createVariants} onChange={event=>setCreateVariants(event.target.value)} placeholder="e.g. Matte black, Warm brass"/></label>:null}
+      {createType==="product"?<section className="nd-product-placement-field"><strong>Show title and price</strong><div className="nd-product-placement-options"><button type="button" className={createProductDisplayPlacement==="media-overlay"?"is-selected":""} onClick={()=>setCreateProductDisplayPlacement("media-overlay")}>On the image</button><button type="button" className={createProductDisplayPlacement==="details-below"?"is-selected":""} onClick={()=>setCreateProductDisplayPlacement("details-below")}>In the description</button></div></section>:null}
+      {config.artist?<label className="nd-field"><span>Artist</span><input value={createArtist} onChange={event=>setCreateArtist(cleanPostText(event.target.value,80))}/></label>:null}
+      {config.dateTime?<label className="nd-field"><span>Date and time</span><input type="datetime-local" value={createEventDate} onChange={event=>setCreateEventDate(event.target.value)}/></label>:null}
+      {config.amenities?<div className="nd-field"><span>Amenities</span><div className="nd-choice-chips">{HOTEL_AMENITIES.map(item=><Chip key={item} active={createAmenities.includes(item)} onClick={()=>setCreateAmenities(rows=>rows.includes(item)?rows.filter(x=>x!==item):[...rows,item])}>{item}</Chip>)}</div></div>:null}
+      {config.tags?<div className="nd-setting-row"><b>Tag people</b><Button variant="soft" onClick={openTagPicker}>{createTags.length?createTags.length+" tagged":"Add"}</Button></div>:null}
+      {config.poll?<div className="nd-create-section"><div className="nd-setting-row"><b>Poll</b><Toggle checked={!!createPoll.question} onChange={value=>setCreatePoll(current=>({...current,question:value?current.question||"What do you think?":"",options:value?current.options:["",""]}))}/></div>{createPoll.question?<><label className="nd-field"><span>Question</span><input maxLength={100} value={createPoll.question} onChange={event=>setCreatePoll(current=>({...current,question:event.target.value.slice(0,100)}))}/></label>{createPoll.options.map((option,index)=><label className="nd-field" key={index}><span>Option {index+1}</span><input maxLength={40} value={option} onChange={event=>updatePollOption(index,event.target.value)}/></label>)}<div className="nd-inline-actions">{createPoll.options.length<4?<Button variant="soft" onClick={()=>setCreatePoll(current=>({...current,options:[...current.options,""]}))}>Add option</Button>:null}{createPoll.options.length>2?<Button variant="ghost" onClick={()=>setCreatePoll(current=>({...current,options:current.options.slice(0,-1)}))}>Remove option</Button>:null}</div><label className="nd-field"><span>Duration</span><select value={createPoll.duration} onChange={event=>setCreatePoll(current=>({...current,duration:event.target.value}))}>{["1 hour","1 day","3 days","7 days"].map(item=><option key={item}>{item}</option>)}</select></label></>:null}</div>:null}
+      {config.prompt?<div className="nd-create-section"><div className="nd-setting-row"><b>Prompt</b><Toggle checked={!!createPrompt} onChange={value=>setCreatePrompt(value?createPrompt||"What would you like to know?":"")}/></div>{createPrompt?<label className="nd-field"><span>Question for your audience</span><input maxLength={80} value={createPrompt} onChange={event=>setCreatePrompt(event.target.value.slice(0,80))}/></label>:null}</div>:null}
+      <div className="nd-setting-row"><b>AI label</b><Toggle checked={createAiLabel} onChange={setCreateAiLabel}/></div>
+      <div className="nd-setting-row"><b>Also share on…</b><Button variant="soft" onClick={openShareDestinations}>{createShareDestinations.length?createShareDestinations.length+" selected":"Off"}</Button></div>
       <div className="nd-setting-row"><b>Hide like count</b><Toggle checked={createOptions.hideLikes} onChange={value=>setOption("hideLikes",value)}/></div>
       <div className="nd-setting-row"><b>Allow comments</b><Toggle checked={createOptions.commentsOn} onChange={value=>setOption("commentsOn",value)}/></div>
       <div className="nd-setting-row"><b>Allow downloads</b><Toggle checked={createOptions.allowDownloads} onChange={value=>setOption("allowDownloads",value)}/></div>
@@ -4779,7 +4782,7 @@ function revokeLocalPreview(mediaId){
       <label className="nd-field"><span>Schedule date and time</span><input type="datetime-local" value={createOptions.scheduleAt} onChange={event=>setOption("scheduleAt",event.target.value)}/></label>
       <Title title="Alt text for each media item"/>
       {selectedMedia.map((id,index)=>{const item=mediaItems.find(media=>media.id===id);return <label className="nd-field" key={id}><span>{item?.name||"Media "+(index+1)}</span><input value={createOptions.altText[index]||""} maxLength={180} onChange={event=>setOption("altText",createOptions.altText.map((value,i)=>i===index?event.target.value:value).concat(index>=createOptions.altText.length?[event.target.value]:[]))}/></label>;})}
-      <Button className="nd-full" onClick={()=>{setPostOptionsStore(rows=>({...rows,[editingDraftId||"composer"]:createOptions}));setSheet(null);}}>Save options</Button>
+      <Button className="nd-full" onClick={()=>{setPostOptionsStore(rows=>({...rows,[editingDraftId||"composer"]:createOptions}));setSheet(null);}}>Done</Button>
     </div>});
     const updatePollOption=(index,value)=>setCreatePoll(current=>({...current,options:current.options.map((item,i)=>i===index?cleanPostText(value,40):item)}));
     const saveDraft=()=>{
@@ -4819,41 +4822,27 @@ function revokeLocalPreview(mediaId){
       </div>;
     }
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
-      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="Prepare your post before sharing." onBack={()=>changeCreateFlowStep("edit")}/><button type="button" className="nd-create-details-close" onClick={closeCreate}>Cancel</button></div>
+      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="" onBack={()=>changeCreateFlowStep("edit")}/></div>
       {createMediaReview}
       {uploadStatusList}
-      <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>setCreateType(type)}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
+      <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>{setCreateType(type);if(type!=="music"){setCreateSong({title:"",url:""});setSongPanelOpen(false);}}}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}{accountType!=="Business"?<button type="button" className="nd-create-business-lock" onClick={()=>openSheet("accounts",{returnToCreate:true})}>Switch to a business profile</button>:null}</div>
       <div className="nd-create-layout">
         <section className="nd-create-fields">
           <label className="nd-field"><span>Caption</span><textarea value={createCaption} maxLength={2200} onChange={event=>setCreateCaption(cleanPostText(event.target.value,2200))} rows={4} placeholder="Write a caption…"/></label>
           {createCaption.length>1800?<small className="nd-field-counter">{createCaption.length}/2,200</small>:null}
-          {config.title?<label className="nd-field"><span>Title {config.titleRequired?"· required":"· optional"}</span><input value={createTitle} maxLength={80} onChange={event=>setCreateTitle(cleanPostText(event.target.value,80))} placeholder="Add a title"/></label>:null}
-          {config.title?errorFor("title"):null}
-          {config.priceRequired||config.priceOptional||config.startingPrice||config.ticketPrice?<label className="nd-field"><span>{createType==="hotel"?"Price per night (RWF)":createType==="event"?"Ticket price (RWF)":createType==="service"?"Starting price (RWF)":"Price (RWF)"} {config.priceRequired?"· required":"· optional"}</span><input inputMode="numeric" type="number" min="0" value={createType==="service"?createStartingPrice:createType==="event"?createTicketPrice:createPrice} onChange={event=>createType==="service"?setCreateStartingPrice(event.target.value):createType==="event"?setCreateTicketPrice(event.target.value):setCreatePrice(event.target.value)}/></label>:null}
-          {createType==="product"?<section className="nd-product-placement-field" aria-labelledby="nd-product-placement-label"><strong id="nd-product-placement-label">Show title and price</strong><div className="nd-product-placement-options" role="radiogroup" aria-labelledby="nd-product-placement-label"><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="media-overlay"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="media-overlay"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("media-overlay")}><span>On the image</span><small>Title and price over the image or video</small></button><button type="button" role="radio" aria-checked={createProductDisplayPlacement==="details-below"} className={"nd-product-placement-option"+(createProductDisplayPlacement==="details-below"?" is-selected":"")} onClick={()=>setCreateProductDisplayPlacement("details-below")}><span>In the description</span><small>Show title and price above the caption</small></button></div></section>:null}
-          {errorFor("price")}
-          {config.stockRequired?<><label className="nd-field"><span>Stock · required</span><input type="number" min="0" value={createStock} onChange={event=>setCreateStock(event.target.value)}/></label>{errorFor("stock")}</>:null}
-          {config.variants?<label className="nd-field"><span>Variants · optional</span><input value={createVariants} onChange={event=>setCreateVariants(event.target.value)} placeholder="e.g. Matte black, Warm brass"/></label>:null}
-          {config.artist?<label className="nd-field"><span>Artist</span><input value={createArtist} onChange={event=>setCreateArtist(cleanPostText(event.target.value,80))} placeholder="Artist or performer"/></label>:null}
-          {config.dateTime?<><label className="nd-field"><span>Date and time · required</span><input type="datetime-local" value={createEventDate} onChange={event=>setCreateEventDate(event.target.value)}/></label>{errorFor("dateTime")}</>:null}
-          {config.location?<><label className="nd-field"><span>{createType==="event"?"Venue":createType==="hotel"?"Location":"Location"}</span><input list="nodemia-rwanda-places" value={createLocation} onChange={event=>setCreateLocation(event.target.value)} placeholder="Search or enter a location"/><datalist id="nodemia-rwanda-places">{RWANDA_PLACES.map(place=><option key={place} value={place}/>)}</datalist><button type="button" className="nd-text-clear" onClick={()=>setCreateLocation("")}>Clear location</button></label>{errorFor("location")}</>:null}
-          {config.amenities?<div className="nd-field"><span>Amenities</span><div className="nd-choice-chips">{HOTEL_AMENITIES.map(item=><Chip key={item} active={createAmenities.includes(item)} onClick={()=>setCreateAmenities(rows=>rows.includes(item)?rows.filter(x=>x!==item):[...rows,item])}>{item}</Chip>)}</div></div>:null}
-          {config.song?<div className="nd-create-section">
+          <label className="nd-field"><span>Location</span><div className="nd-location-input"><input list="nodemia-rwanda-places" value={createLocation} onChange={event=>setCreateLocation(event.target.value)} placeholder="Add a location"/>{createLocation.trim()?<button type="button" aria-label="Clear location" onClick={()=>setCreateLocation("")}>×</button>:null}</div><datalist id="nodemia-rwanda-places">{RWANDA_PLACES.map(place=><option key={place} value={place}/>)}</datalist>{errorFor("location")}</label>
+          {createType==="music"?<div className="nd-create-section">
             <div className="nd-inline-actions"><Button variant="soft" onClick={()=>setSongPanelOpen(value=>!value)}>{createSong.url?<><span>Song: {createSong.title||songService||"Listen"}</span><Icon name="pencil" size={15}/></>:"Add song"}</Button>{createSong.url?<Button variant="ghost" onClick={()=>setCreateSong({title:"",url:""})}>Remove song</Button>:null}</div>
             {songPanelOpen?<div className="nd-song-panel"><label className="nd-field"><span>Song title · optional (60 max)</span><input maxLength={60} value={createSong.title} onChange={event=>setCreateSong(current=>({...current,title:event.target.value.slice(0,60)}))}/></label><label className="nd-field"><span>Song link · required</span><input type="url" value={createSong.url} onChange={event=>setCreateSong(current=>({...current,url:event.target.value}))} placeholder="https://open.spotify.com/…"/></label>{createSong.url&&!songService?<small className="nd-field-error">Use an HTTPS link from Spotify, YouTube, YouTube Music, Apple Music or SoundCloud.</small>:null}{songService?<span className="nd-song-service-chip">{songService} · link verified</span>:null}<Button variant="soft" onClick={()=>{if(!songService){setCreateErrors(rows=>({...rows,song:"Enter a supported HTTPS song link."}));return;}setCreateErrors(rows=>({...rows,song:""}));setSongPanelOpen(false);}}>Save song</Button>{errorFor("song")}</div>:null}
           </div>:null}
-          {config.tags?<div className="nd-create-section"><div className="nd-inline-actions"><Button variant="soft" onClick={openTagPicker}>Tag people</Button><span>{createTags.length} tagged</span></div><div className="nd-tag-selected">{createTags.map(tag=><button type="button" key={tag.id} onClick={()=>toggleTagged(tag)}>@{tag.handle||tag.name} ×</button>)}</div></div>:null}
-          {config.poll?<div className="nd-create-section"><div className="nd-setting-row"><b>Poll</b><Toggle checked={!!createPoll.question} onChange={value=>setCreatePoll(current=>({...current,question:value?current.question||"What do you think?":""}))}/></div>{createPoll.question!==""?<><label className="nd-field"><span>Question (100 max)</span><input maxLength={100} value={createPoll.question} onChange={event=>setCreatePoll(current=>({...current,question:event.target.value.slice(0,100)}))}/></label>{createPoll.options.map((option,index)=><label className="nd-field" key={index}><span>Option {index+1}</span><input maxLength={40} value={option} onChange={event=>updatePollOption(index,event.target.value)}/></label>)}<div className="nd-inline-actions">{createPoll.options.length<4?<Button variant="soft" onClick={()=>setCreatePoll(current=>({...current,options:[...current.options,""]}))}>Add option</Button>:null}{createPoll.options.length>2?<Button variant="ghost" onClick={()=>setCreatePoll(current=>({...current,options:current.options.slice(0,-1)}))}>Remove option</Button>:null}</div><label className="nd-field"><span>Duration</span><select value={createPoll.duration} onChange={event=>setCreatePoll(current=>({...current,duration:event.target.value}))}>{["1 hour","1 day","3 days","7 days"].map(item=><option key={item}>{item}</option>)}</select></label></>:null}</div>:null}
-          {config.prompt?<div className="nd-create-section"><div className="nd-setting-row"><b>Prompt</b><Toggle checked={!!createPrompt} onChange={value=>setCreatePrompt(value?createPrompt||"What would you like to know?":"")}/></div>{createPrompt!==""?<label className="nd-field"><span>Question for your audience (80 max)</span><input maxLength={80} value={createPrompt} onChange={event=>setCreatePrompt(event.target.value.slice(0,80))}/></label>:null}</div>:null}
-          <div className="nd-setting-row"><div><b>AI label</b><small>Required for realistic photos and videos made with AI.</small></div><Toggle checked={createAiLabel} onChange={setCreateAiLabel}/></div>
           <section className="nd-create-section"><Title title="Audience"/><div className="nd-choice-chips">{["Everyone","Followers","Close friends"].map(item=><Chip key={item} active={createAudience===item} onClick={()=>setCreateAudience(item)}>{item}</Chip>)}</div>{createAudience==="Close friends"? <Button variant="soft" onClick={()=>openSheet("custom",{title:"Close friends",render:()=> <div className="nd-close-friends-editor">{contacts.map(item=><label key={item.id}><input type="checkbox" checked={createCloseFriends.includes(item.handle)} onChange={event=>setCreateCloseFriends(rows=>event.target.checked?[...rows,item.handle]:rows.filter(value=>value!==item.handle))}/><span>@{item.handle}</span></label>)}</div>})}>Edit close friends ({createCloseFriends.length})</Button>:null}</section>
-          <div className="nd-create-section"><div className="nd-setting-row"><b>Also share on…</b><button type="button" className="nd-text-action" onClick={openShareDestinations}>{selected.length?selected.length+" selected":"Off"}</button></div></div>
           <div className="nd-create-section"><Button variant="soft" onClick={openMoreOptions}>More options</Button></div>
-          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{createSaveBusy?"Uploading…":"Upload"}</Button></div>
-          <div className="nd-create-errors" aria-live="polite">{Object.values(createErrors).filter(Boolean).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
+          {videoSelected?<small className="nd-create-video-limit">Video: original upload · max 50 MB / 90 sec · export at 720p–1080p to reduce size.</small>:null}
+          <div className="nd-inline-actions"><Button variant="outline" onClick={saveDraft}>Save draft</Button><Button onClick={()=>void publishMock()} disabled={createSaveBusy||(!selectedMedia.length&&!editingPostMedia)}>{uploadLabel}</Button></div>
+          <div className="nd-create-errors" aria-live="polite">{uploadError?<small className="nd-field-error">{uploadError} {failedUpload?.progress?.requestId?"· "+failedUpload.progress.requestId:""} {failedUpload?<button type="button" className="nd-inline-retry" onClick={()=>void retryMediaUpload(failedUpload.localId)}>Retry</button>:null}</small>:Object.values(createErrors).filter(Boolean).slice(0,1).map((message,index)=><small className="nd-field-error" key={index}>{message}</small>)}</div>
         </section>
-        <aside className="nd-create-preview">
-          <Title title="Live preview"/>
+        <details className="nd-create-preview">
+          <summary>Preview</summary>
           <article className="nd-create-preview-card">
             <small>{config.label}</small>
             {createType!=="product"&&createTitle&&config.title?<strong>{createTitle}</strong>:null}
@@ -4867,7 +4856,7 @@ function revokeLocalPreview(mediaId){
             {createTags.length?<small>{createTags.map(tag=>"@"+tag.handle).join(" ")}</small>:null}
             {createAiLabel?<span className="nd-ai-generated-chip">AI-generated</span>:null}
           </article>
-        </aside>
+        </details>
       </div>
     </div>;
   }
