@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { requireUser } from "../../../../lib/sites/server.js";
+import { requireUser } from "../../../../../lib/sites/server.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ const ALLOWED_RPC = new Set(["register_audio_asset", "complete_media_upload"]);
 const SAFE_RESPONSE_HEADERS = [
   "cache-control", "content-type", "content-length", "etag", "last-modified",
   "tus-resumable", "tus-version", "tus-extension", "tus-max-size",
-  "upload-offset", "upload-length", "upload-metadata", "x-request-id"
+  "upload-offset", "upload-length", "upload-metadata", "upload-expires", "x-request-id"
 ];
 
 function json(payload, status, requestId) {
