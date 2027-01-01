@@ -638,7 +638,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
         {own?<button className="nr-profile-menu" aria-label="Profile menu" onClick={() => go("/settings")}><Icon name="menu" size={25}/></button>:null}
         <div className="nr-profile-avatar">{photo?<img src={photo} alt={String(name||"Profile")+" photo"} onError={event=>{event.currentTarget.style.display="none";}}/>:String(name||"Nodemia").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()}</div>
         <div className="nr-profile-name">{name}</div>
-        {String(profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileBio).trim()}>{String(profileBio).trim()}</div>:null}
+        {String(profileSettings?.tagline||profileBio||"").trim()?<div className="nr-profile-location nr-profile-bio prose" title={String(profileSettings?.tagline||profileBio).trim()}>{String(profileSettings?.tagline||profileBio).trim()}</div>:null}
         {publicProfile&&profileHandle?<div className="nr-profile-handle">@{profileHandle}</div>:null}
         <div className="nr-profile-stats">
           <div><strong>{Number.isFinite(profilePostCount)?profilePostCount:profileRows.length}</strong><small>Posts</small></div>
