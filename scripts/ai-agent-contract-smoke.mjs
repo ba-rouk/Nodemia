@@ -106,7 +106,7 @@ assert.match(app, /Compressing… /);
 assert.match(app, /Uploading… /);
 assert.match(app, /nd-inline-retry/);
 assert.doesNotMatch(app, /A media upload failed or was cancelled/);
-assert.match(app, /createType==="music"\?<div className="nd-create-section"/);
+assert.match(app, /config\.song\?<div className="nd-create-section"/);
 assert.match(app, /if\(type!=="music"\)\{setCreateSong/);
 assert.match(app, /<details className="nd-create-preview">/);
 assert.match(app, /<summary>Preview<\/summary>/);
