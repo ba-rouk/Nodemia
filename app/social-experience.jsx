@@ -4613,6 +4613,58 @@ function revokeLocalPreview(mediaId){
     />;
   }
 
+  async function draftBusinessButtonSetViaAI(prompt,context={}){
+    if(!user?.id||!supabase?.functions?.invoke)throw new Error("Sign in to use Nodemia AI.");
+    const requestId=window.crypto?.randomUUID?.()||("button-set-"+Date.now());
+    const instruction=[
+      "Design a concise business chat button set for a business owner.",
+      "Return only strict JSON with keys triggerKeywords (array of 1-6 strings), buttons (array of 1-3 concise labels), body (one short reply).",
+      "Do not invent prices, catalogue items, availability, addresses, booking confirmations, or other business facts.",
+      "Allowed button labels should map to available actions: reply, url, call, copy, catalogue, addToCart, order, book, location, flow, handoff, or list.",
+      "Use only the user's request and context. Keep this as an unpublished draft.",
+      "User request: "+String(prompt||"").slice(0,1500),
+      "Business type: "+String(context.businessType||"Retail / products").slice(0,100),
+      "Account type: "+String(context.accountType||"Business")
+    ].join("\n");
+    const invoke=()=>supabase.functions.invoke("nodemia-ai",{
+      body:{messages:[{role:"user",content:instruction}],provider:"groq"},
+      headers:{"X-Request-Id":requestId}
+    });
+    let result=await invoke();
+    let error=result?.error;
+    let status=Number(error?.context?.status||error?.status)||0;
+    if(error&&status===401){
+      const {data,error:refreshError}=await supabase.auth.refreshSession();
+      if(refreshError||!data?.session?.access_token)throw new Error("Your session expired. Sign in again.");
+      result=await invoke();error=result?.error;
+    }else if(error&&(error.name==="FunctionsFetchError"||error.context instanceof TypeError||/failed to fetch|network error|failed to send/i.test(String(error.message||"")))){
+      if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("You're offline. Reconnect and retry.");
+      console.warn("[Nodemia button builder] Retrying the Supabase function once.",{requestId,path:"supabase-edge"});
+      result=await invoke();error=result?.error;
+    }
+    if(error){
+      status=Number(error.context?.status||error.status)||0;
+      if(status===401)throw new Error("Your session expired. Sign in again.");
+      if(status===429)throw new Error("Nodemia AI is rate limited. Retry in a moment.");
+      let details="";
+      try{details=String((await error.context?.clone?.().json?.())?.error||"");}catch(parseError){}
+      throw new Error(details||"The Supabase AI function could not be reached. (Request ID: "+requestId.slice(0,8)+")");
+    }
+    const reply=String(result.data?.reply||"").replace(/^\s*[\x60]{3}(?:json)?/i,"").replace(/[\x60]{3}\s*$/,"").trim();
+    const match=reply.match(/\{[\s\S]*\}/);
+    if(!match)throw new Error("Nodemia AI returned an invalid button-set draft. (Request ID: "+requestId.slice(0,8)+")");
+    const plan=JSON.parse(match[0]);
+    const keywords=(Array.isArray(plan.triggerKeywords)?plan.triggerKeywords:[]).map(value=>String(value||"").trim()).filter(Boolean).slice(0,6);
+    const labels=(Array.isArray(plan.buttons)?plan.buttons:[]).map(value=>String(value||"").trim()).filter(Boolean).slice(0,3);
+    if(!keywords.length||!labels.length)throw new Error("Nodemia AI returned an incomplete button-set draft. (Request ID: "+requestId.slice(0,8)+")");
+    const naturalPrompt="When someone says "+keywords.join(", ")+", show "+labels.join(", ")+".";
+    const generated=await aiProvider.draftButtonSet(naturalPrompt,context);
+    if(!generated?.set?.message)throw new Error("The business button set could not be prepared.");
+    generated.set.message.body=String(plan.body||generated.set.message.body||"").trim().slice(0,500);
+    console.info("[Nodemia button builder] Request path used:",{requestId,path:"supabase-edge"});
+    return generated;
+  }
+
   async function regenerateBusinessReply(activeChat,message,messageIndex,accountId){
     const sourceSet=getButtonSets(accountId).find(item=>item.id===message.buttonSetId);
     if(!sourceSet||sourceSet.createdBy!=="ai"){notify("This AI reply has no saved AI button-set source to regenerate.");return;}
@@ -4620,7 +4672,7 @@ function revokeLocalPreview(mediaId){
     const labels=(sourceSet.message?.buttons||[]).map(item=>item.label).filter(Boolean);
     if(!keywords.length||!labels.length){notify("This AI reply cannot be regenerated because its original prompt is incomplete.");return;}
     const prompt="When someone says "+keywords.join(", ")+", show "+labels.join(", ")+ ".";
-    const generated=await aiProvider.draftButtonSet(prompt,{accountId,accountType,businessType:sourceSet.businessType||"Retail / products",catalogue:getApprovedCatalogue(accountId)});
+    const generated=await draftBusinessButtonSetViaAI(prompt,{accountId,accountType,businessType:sourceSet.businessType||"Retail / products",catalogue:getApprovedCatalogue(accountId)});
     if(!generated?.set?.message)throw new Error("The AI provider returned no replacement message.");
     const nextMessage=resolveBusinessMessage(generated.set.message,null,activeChat.name);
     nextMessage.source="AI sales agent";
@@ -5170,7 +5222,7 @@ function revokeLocalPreview(mediaId){
         setAiDraft({set:after,before,mode:"change",keywords:after.trigger.keywords||[],suggestions:[],rejectedActions:[]});setAiSelectedSuggestions([]);
         setAiNotice("Review this before / after change. It has not been published.");return;
       }
-      const result=await aiProvider.draftButtonSet(currentPrompt,{accountId:studioAccountId,accountType,businessType:draft?.businessType||"Retail / products",catalogue:getApprovedCatalogue(studioAccountId)});
+      const result=await draftBusinessButtonSetViaAI(currentPrompt,{accountId:studioAccountId,accountType,businessType:draft?.businessType||"Retail / products",catalogue:getApprovedCatalogue(studioAccountId)});
       const draftErrors=validateForAccount(result.set);
       if(draftErrors.length){
         setAiDraft(null);setValidationErrors(draftErrors);setAiNotice("The generated set failed validation and was not shown.");return;
