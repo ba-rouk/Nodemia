@@ -56,27 +56,46 @@ function matrixFor(edit) {
   return base.map((value,index)=>value*(1-amount)+selected[index]*amount);
 }
 
-async function renderEdited(item,{mode="preview",blob=null}={}) {
+export async function renderEdited(item,{mode="preview",blob=null}={}) {
   const edit=item?.edit||EMPTY_EDIT();
   const isVideo=String(item?.type||"").startsWith("video/");
   const angle=((Number(edit.rotate)||0)%360+360)%360;
   const matrix=matrixFor(edit);
   if(isVideo) {
     const supported=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
-    return {kind:"video",supported,matrix,style:{transform:"rotate("+angle+"deg) scaleX("+(edit.flipX?-1:1)+")",filter:supported?"url(#nodemia-studio-filter)":"none"}};
+    return {kind:"video",supported,matrix,style:{transform:"rotate("+angle+"deg) scaleX("+(edit.flipX?-1:1)+")",filter:supported?"url(#nodemia-studio-filter)":"none"},trim:edit.trim||null};
   }
   const source=blob||item?.url||item?.thumb;
   if(!source)throw new Error("The original image is unavailable.");
   const objectUrl=source instanceof Blob?URL.createObjectURL(source):"";
+  const layerUrls=[];
   try {
-    const image=await new Promise((resolve,reject)=>{const node=new Image();node.onload=()=>resolve(node);node.onerror=()=>reject(new Error("The image preview could not be rendered."));if(typeof source==="string")node.crossOrigin="anonymous";node.src=objectUrl||source;});
+    const loadImage=src=>new Promise((resolve,reject)=>{
+      const node=new Image();
+      node.onload=()=>resolve(node);
+      node.onerror=()=>reject(new Error("An edited image layer could not be rendered."));
+      node.src=src;
+    });
+    const image=await loadImage(objectUrl||source);
     const sw=image.naturalWidth||image.width,sh=image.naturalHeight||image.height;
     const crop=edit.crop||{};
-    const sx=Math.round(Math.max(0,Math.min(.999,Number(crop.x)||0))*sw);
-    const sy=Math.round(Math.max(0,Math.min(.999,Number(crop.y)||0))*sh);
-    const cw=Math.max(1,Math.round(Math.max(.001,Math.min(1-sx/sw,Number(crop.w)||1))*sw));
-    const ch=Math.max(1,Math.round(Math.max(.001,Math.min(1-sy/sh,Number(crop.h)||1))*sh));
-    const scale=mode==="preview"?Math.min(1,1440/Math.max(cw,ch)):1;
+    let sx=Math.round(Math.max(0,Math.min(.999,Number(crop.x)||0))*sw);
+    let sy=Math.round(Math.max(0,Math.min(.999,Number(crop.y)||0))*sh);
+    let cw=Math.max(1,Math.round(Math.max(.001,Math.min(1-sx/sw,Number(crop.w)||1))*sw));
+    let ch=Math.max(1,Math.round(Math.max(.001,Math.min(1-sy/sh,Number(crop.h)||1))*sh));
+    const ratios={"1:1":1,"4:5":4/5,"9:16":9/16,"16:9":16/9};
+    const targetRatio=ratios[crop.ratio];
+    if(targetRatio){
+      const currentRatio=cw/ch;
+      if(currentRatio>targetRatio){
+        const nextWidth=Math.max(1,Math.round(ch*targetRatio));
+        sx+=Math.floor((cw-nextWidth)/2);cw=nextWidth;
+      }else if(currentRatio<targetRatio){
+        const nextHeight=Math.max(1,Math.round(cw/targetRatio));
+        sy+=Math.floor((ch-nextHeight)/2);ch=nextHeight;
+      }
+    }
+    const scale=mode==="preview"?Math.min(1,1440/Math.max(cw,ch)):mode==="upload"?Math.min(1,2048/Math.max(cw,ch)):1;
     const rotated=angle%180!==0;
     const width=Math.max(1,Math.round((rotated?ch:cw)*scale));
     const height=Math.max(1,Math.round((rotated?cw:ch)*scale));
@@ -100,11 +119,76 @@ async function renderEdited(item,{mode="preview",blob=null}={}) {
       data[p]=clamp(out[0]*shade);data[p+1]=clamp(out[1]*shade);data[p+2]=clamp(out[2]*shade);data[p+3]=clamp(out[3]);
     }
     context.putImageData(imageData,0,0);
-    const output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/webp",.92));
-    return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix};
-  } finally { if(objectUrl)URL.revokeObjectURL(objectUrl); }
-}
+    context.setTransform(1,0,0,1,0,0);
 
+    const previewScale=Math.min(1,1440/Math.max(cw,ch));
+    const textScale=scale/Math.max(.001,previewScale);
+    for(const layer of Array.isArray(edit.texts)?edit.texts:[]){
+      const value=String(layer?.text||"");
+      if(!value)continue;
+      const fontSize=Math.max(10,Number(layer.size||32)*textScale);
+      const weight=layer.font==="inter-extrabold"?800:layer.font==="inter-bold"?700:400;
+      const family=layer.font==="mono"?"monospace":"Arial, sans-serif";
+      context.save();
+      context.font=weight+" "+fontSize+"px "+family;
+      context.textAlign=["left","right"].includes(layer.align)?layer.align:"center";
+      context.textBaseline="middle";
+      const x=width*Math.max(0,Math.min(1,Number(layer.x??50)/100));
+      const y=height*Math.max(0,Math.min(1,Number(layer.y??50)/100));
+      let color=String(layer.color||"#ffffff");
+      const variable=color.match(/^var\((--[a-zA-Z0-9_-]+)\)$/);
+      if(variable){
+        const resolved=typeof getComputedStyle==="function"?getComputedStyle(document.documentElement).getPropertyValue(variable[1]).trim():"";
+        color=resolved||"#ffffff";
+      }
+      const measured=context.measureText(value).width;
+      if(layer.style==="pill"){
+        const padX=fontSize*.38,padY=fontSize*.22;
+        const boxWidth=measured+padX*2,boxHeight=fontSize*1.55;
+        context.fillStyle="rgba(0,0,0,.62)";
+        context.beginPath();
+        if(typeof context.roundRect==="function")context.roundRect(x-boxWidth/2,y-boxHeight/2,boxWidth,boxHeight,fontSize*.24);
+        else context.rect(x-boxWidth/2,y-boxHeight/2,boxWidth,boxHeight);
+        context.fill();
+      }
+      context.fillStyle=color;
+      if(layer.style==="outline"){
+        context.lineWidth=Math.max(1,fontSize*.08);
+        context.strokeStyle="rgba(0,0,0,.85)";
+        context.strokeText(value,x,y);
+      }
+      context.fillText(value,x,y);
+      context.restore();
+    }
+
+    for(const layer of Array.isArray(edit.overlays)?edit.overlays:[]){
+      const overlayBlob=await getCreateDraftBlob(item?.ownerId||"local-owner",layer.mediaId).catch(()=>null);
+      if(!(overlayBlob instanceof Blob))throw new Error("An image overlay is missing from the local draft. Remove it or add it again.");
+      const overlayUrl=URL.createObjectURL(overlayBlob);layerUrls.push(overlayUrl);
+      const overlayImage=await loadImage(overlayUrl);
+      const baseWidth=Math.min(width,height)*.38*Math.max(.1,Number(layer.scale)||1);
+      const baseHeight=baseWidth*(overlayImage.naturalHeight||overlayImage.height)/Math.max(1,overlayImage.naturalWidth||overlayImage.width);
+      const x=width*Math.max(0,Math.min(1,Number(layer.x??50)/100));
+      const y=height*Math.max(0,Math.min(1,Number(layer.y??50)/100));
+      context.save();
+      context.globalAlpha=Math.max(0,Math.min(1,Number(layer.opacity??100)/100));
+      context.translate(x,y);
+      context.rotate((Number(layer.rot)||0)*Math.PI/180);
+      context.drawImage(overlayImage,-baseWidth/2,-baseHeight/2,baseWidth,baseHeight);
+      context.restore();
+    }
+
+    let output=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",mode==="upload"?.8:.92));
+    if(!output||output.type!=="image/webp"){
+      output=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Edited image export failed.")),"image/jpeg",mode==="upload"?.8:.92));
+    }
+    if(!output)throw new Error("Edited image export failed.");
+    return {kind:"image",blob:output,url:URL.createObjectURL(output),width,height,matrix};
+  } finally {
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    for(const url of layerUrls)URL.revokeObjectURL(url);
+  }
+}
 function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trimOnly=false,mediaDuration=90,onUploadAudio,onReportAudio,onDone,onCancel,ownerId="local-owner"}){
   const [tab,setTab]=useState("For you"),[query,setQuery]=useState(""),[generated,setGenerated]=useState([]),[generating,setGenerating]=useState(false);
   const [uploading,setUploading]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState(""),[rightsAccepted,setRightsAccepted]=useState(false);
@@ -224,10 +308,8 @@ function AudioPicker({visible,tracks=[],originalTracks=[],initialTrack=null,trim
   </div>;
 }
 export default function CreateStudioSteps({
-  step="select",draft,onDraftChange,selectedMedia=[],onSelectedChange,mediaItems=[],onImportFiles,
-  mediaFileErrors=[],onRetryUpload,onSaveDraft,onClose,onBack,onNext,onFormatChange=()=>{},
-  mediaAlbum="Recents",setMediaAlbum=()=>{},multiSelect=false,setMultiSelect=()=>{},
-  ownerId="local-owner",flags={audio:false},onUploadAudio,onReportAudio,audioSources=[]
+  draft,onDraftChange,selectedMedia=[],onSelectedChange,mediaItems=[],onImportFiles,onRemoveItem,
+  onSaveDraft,onClose,onNext,onFormatChange=()=>{},ownerId="local-owner",flags={audio:false},onUploadAudio,onReportAudio,audioSources=[]
 }) {
   const [focusedId,setFocusedId]=useState(selectedMedia[0]||"");
   const [tool,setTool]=useState("");
@@ -244,11 +326,10 @@ export default function CreateStudioSteps({
   const [volumeAdded,setVolumeAdded]=useState(Number(draft?.audio?.volumeAdded??100));
   const [volumeOriginal,setVolumeOriginal]=useState(Number(draft?.audio?.volumeOriginal??100));
   const fileInput=useRef(null);
-  const cameraInput=useRef(null);
+  const swipeStartX=useRef(null);
   const overlayInput=useRef(null);
   const active=mediaItems.find(item=>item.id===focusedId)||mediaItems.find(item=>selectedMedia.includes(item.id))||null;
   const selected=useMemo(()=>selectedMedia.map(id=>mediaItems.find(item=>item.id===id)).filter(Boolean),[selectedMedia,mediaItems]);
-  const canContinue=selected.length>0&&selected.every(item=>["ready","uploaded"].includes(item.status));
   const itemDraft=draft?.items?.find(item=>String(item.id)===String(active?.id)||String(item.mediaRef)===String(active?.id));
   const edit=itemDraft?.edit||EMPTY_EDIT();
   const audioTracks=useMemo(()=>mediaItems.filter(item=>item.kind==="audio"&&!item.audioTakedown).map(audioTrackFromMedia),[mediaItems]);
@@ -256,14 +337,6 @@ export default function CreateStudioSteps({
   const matrix=matrixFor(edit);
 
   useEffect(()=>{if(!selectedMedia.includes(focusedId))setFocusedId(selectedMedia[0]||"");},[selectedMedia,focusedId]);
-  useEffect(()=>{
-    if(step!=="format"||draft?.preselectedFormat||draft?.formatSelected||selected.length!==1)return;
-    const item=selected[0];
-    if(String(item.type||"").startsWith("video/")&&Number(item.height)>Number(item.width)&&Number(item.duration||item.durationSec)<=LIMITS.videoDurationSeconds){
-      onFormatChange("reel");
-      onDraftChange(current=>({...current,format:"reel",updatedAt:Date.now()}));
-    }
-  },[step,selected.length,selected[0]?.id,draft?.preselectedFormat,draft?.formatSelected]);
   useEffect(()=>{
     let cancelled=false,outputUrl="";
     setPreview(null);setPreviewError("");
@@ -292,10 +365,7 @@ export default function CreateStudioSteps({
       return {...current,items};
     });
   }
-  function chooseMedia(id){
-    const next=multiSelect?(selectedMedia.includes(id)?selectedMedia.filter(value=>value!==id):selectedMedia.length<LIMITS.itemsPerPost?[...selectedMedia,id]:selectedMedia):[id];
-    onSelectedChange(next);setFocusedId(id);syncItems(next);setValidation("");
-  }
+  useEffect(()=>{syncItems(selectedMedia);},[selectedMedia,mediaItems]);
   function snapshot(){
     if(!active)return;
     setHistory(current=>{const row=current[active.id]||{past:[],future:[]};return {...current,[active.id]:{past:[...row.past,JSON.parse(JSON.stringify(edit))].slice(-30),future:[]}};});
@@ -318,22 +388,6 @@ export default function CreateStudioSteps({
     setDraft(current=>({...current,items:current.items.map(item=>(String(item.id)===String(active.id)||String(item.mediaRef)===String(active.id))?{...item,edit:next}:item)}));
   }
   function changeEdit(updater){updateEdit(updater,true);}
-  function changeFormat(format){
-    onFormatChange(format);
-    setDraft(current=>({...current,format,formatSelected:true,items:(current.items||[]).map(item=>({...item,edit:{...(item.edit||EMPTY_EDIT()),crop:{...(item.edit?.crop||EMPTY_EDIT().crop),ratio:format==="post"?"original":"9:16"}}}))}));
-    setValidation("");
-  }
-  function nextStep(target){setDraft(current=>({...current,step:target}));onNext(target);}
-  function nextFormat(){
-    if(!selected.length){setValidation("Choose at least one photo or video.");return;}
-    if(draft.format==="reel"&&(selected.length!==1||!String(selected[0].type||"").startsWith("video/"))){setValidation("Reels need one video");return;}
-    if(selected.length>LIMITS.itemsPerPost||selected.some(item=>Number(item.duration||item.durationSec)>LIMITS.videoDurationSeconds)){setValidation("Choose up to 10 items. Videos must be 90 seconds or shorter.");return;}
-    setValidation("");nextStep("edit");
-  }
-  function useFirstVideo(){
-    const video=selected.find(item=>String(item.type||"").startsWith("video/"));if(!video)return;
-    onSelectedChange([video.id]);setFocusedId(video.id);syncItems([video.id]);changeFormat("reel");
-  }
   function addText(){
     if(edit.texts.length>=10){setValidation("You can add up to 10 text layers.");return;}
     changeEdit(current=>({...current,texts:[...current.texts,{id:newId(),text:"Add your text",font:"inter",size:32,color:"var(--studio-text)",align:"center",style:"plain",x:50,y:50,rot:0,scale:1}]}));
@@ -364,48 +418,27 @@ export default function CreateStudioSteps({
     setDraft(current=>({...current,audio:{...audio,volumeAdded:nextAdded,volumeOriginal:nextOriginal}}));
     setAudioOpen(false);setAudioMenuOpen(false);setTool("");
   }
-  const format=draft?.format||"post";
-  const helper=format==="reel"?"One vertical video, up to 1:30.":format==="story"?"Disappears after 24 hours.":"Appears on your profile and in feeds. Up to 10 photos or videos.";
   const supportsVideoMatrix=typeof CSS!=="undefined"&&CSS.supports?.("filter","url(#nodemia-studio-filter)");
+  const format=draft?.format||"post";
+  function changeFormat(value){
+    onFormatChange(value);
+    setDraft(current=>({...current,format:value,formatSelected:true,items:(current.items||[]).map(item=>({...item,edit:{...(item.edit||EMPTY_EDIT()),crop:{...(item.edit?.crop||EMPTY_EDIT().crop),ratio:value==="post"?"original":"9:16"}}}))}));
+    setValidation("");
+  }
 
-  return <div className={"nd-create-flow"+(step==="edit"?" nd-create-flow--edit":"")+(draft?.dialogMode?" nd-create-flow--dialog":"")}>
+  return <div className="nd-create-flow nd-create-flow--edit">
     <header className="nd-studio-header">
-      <button type="button" aria-label={step==="select"?"Close create flow":"Go back"} onClick={()=>step==="select"?onClose():onBack(step==="edit"?"format":"select")}><Icon name={step==="select"?"close":"back"} size={22}/></button>
-      <>{step==="edit"&&flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button>{(audioTracks.length||audioSources.length)?<small>Suggested audio</small>:null}{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>{step==="select"?"Create":step==="format"?"Choose type":"Edit"}</strong>}</>
+      <button type="button" aria-label="Close create flow" onClick={onClose}><Icon name="close" size={22}/></button>
+      {flags.audio?<div className="nd-studio-audio-header"><button type="button" className="nd-studio-audio-pill" aria-label={draft?.audio?"Audio options":"Add audio"} onClick={()=>draft?.audio?setAudioMenuOpen(value=>!value):(setAudioMode("change"),setAudioOpen(true))}><span>{draft?.audio?.title||"Add audio"}</span><Icon name={draft?.audio?"x":"plus"} size={22}/></button>{(audioTracks.length||audioSources.length)?<small>Suggested audio</small>:null}{audioMenuOpen&&draft?.audio?<div className="nd-audio-action-menu"><button type="button" onClick={()=>{setAudioMode("change");setAudioOpen(true);setAudioMenuOpen(false);}}>Change</button><button type="button" onClick={()=>{setAudioMode("trim");setAudioOpen(true);setAudioMenuOpen(false);}}>Trim</button><button type="button" onClick={()=>{setAudioVolumeOpen(value=>!value);setAudioMenuOpen(false);}}>Volume</button><button type="button" onClick={()=>{setDraft(current=>({...current,audio:null}));setAudioMenuOpen(false);}}>Remove</button></div>:null}</div>:<strong>Edit media</strong>}
       <div className="nd-studio-header-actions">
         <button type="button" aria-label="Save draft" className="nd-studio-save" onClick={onSaveDraft}><Icon name="more" size={20}/></button>
-        {step==="select"?<button type="button" className="nd-studio-primary" disabled={!canContinue} onClick={()=>nextStep("format")}>Next ({selected.length})</button>:
-         step==="format"?<button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={nextFormat}>Next</button>:null}
       </div>
     </header>
+    <div className="nd-studio-format-inline" role="group" aria-label="Post format">{["post","reel","story"].map(value=><button type="button" key={value} className={format===value?"is-active":""} aria-pressed={format===value} onClick={()=>changeFormat(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
 
-    {step==="select"?<>
-      <div className="nd-studio-album-bar"><button type="button" onClick={()=>setMediaAlbum(mediaAlbum==="Recents"?"Photos":mediaAlbum==="Photos"?"Videos":"Recents")}>{mediaAlbum}⌄</button><button type="button" aria-pressed={multiSelect} onClick={()=>setMultiSelect(!multiSelect)}>{multiSelect?"Done":"Select"}</button></div>
-      <div className="nd-studio-grid">
-        <button type="button" onClick={()=>cameraInput.current?.click()}><Icon name="camera" size={24}/><small>Camera</small></button>
-        <button type="button" onClick={()=>fileInput.current?.click()}><Icon name="plus" size={24}/><small>Add photos and videos</small></button>
-        {mediaItems.filter(item=>mediaAlbum==="Recents"||(mediaAlbum==="Photos"&&String(item.type||"").startsWith("image/"))||(mediaAlbum==="Videos"&&String(item.type||"").startsWith("video/"))).map(item=><button type="button" key={item.id} className={selectedMedia.includes(item.id)?"nd-create-selected-item is-selected":""} aria-pressed={selectedMedia.includes(item.id)} onClick={()=>chooseMedia(item.id)}><img src={item.thumb||item.url} alt={item.name||"Media item"}/>{item.duration>0?<small>{Math.floor(item.duration/60)}:{String(Math.floor(item.duration%60)).padStart(2,"0")}</small>:null}{selectedMedia.includes(item.id)?<b>{selectedMedia.indexOf(item.id)+1}</b>:null}</button>)}
-      </div>
-      <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
-      <input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/>
-      <div className="nd-studio-select-footer"><button type="button" onClick={()=>fileInput.current?.click()}>Choose photos and videos</button><p className="nd-studio-desktop-drop">Drag photos and videos here, or choose files.</p>{mediaFileErrors.map(row=><div className="nd-studio-upload-error" key={row.id}><small>{row.name}: {row.message}</small>{row.mediaId?<button type="button" onClick={()=>onRetryUpload?.(row.mediaId)}>Retry upload</button>:null}</div>)}</div>
-      <footer className="nd-create-dialog-footer nd-studio-step-footer"><button type="button" className="nd-studio-primary" disabled={!canContinue} onClick={()=>nextStep("format")}>Next</button></footer>
-    </>:null}
-
-    {step==="format"?<>
-      <div className="nd-studio-format-content">
-        {active?(String(active.type||"").startsWith("video/")?<video src={active.url} poster={active.thumb} muted playsInline/>:<img src={active.url||active.thumb} alt={active.name||"Selected media"}/>):<p>Choose media first.</p>}
-        {selected.length>1?<div className="nd-studio-thumbnails">{selected.map(item=><button type="button" key={item.id} className={active?.id===item.id?"is-active":""} onClick={()=>setFocusedId(item.id)}><img src={item.thumb||item.url} alt={item.name||"Selected thumbnail"}/></button>)}</div>:null}
-      </div>
-      <div className="nd-studio-formats" role="group" aria-label="Choose post type">{["post","reel","story"].map(value=><button key={value} type="button" className={format===value?"is-active":""} aria-pressed={format===value} onClick={()=>changeFormat(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
-      <p className="nd-studio-helper">{helper}</p>
-      <footer className="nd-create-dialog-footer nd-studio-step-footer"><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={nextFormat}>Next</button></footer>
-      {format==="reel"&&(selected.length!==1||!String(selected[0]?.type||"").startsWith("video/"))?<div className="nd-studio-validation" role="alert">Reels need one video <button type="button" disabled={!selected.some(item=>String(item.type||"").startsWith("video/"))} onClick={useFirstVideo}>Use first video</button></div>:null}
-    </>:null}
-
-    {step==="edit"?<>
+    <>
       <div className="nd-studio-canvas-region">
-        {active?<div className="nd-studio-canvas" onPointerDown={()=>setHeld(true)} onPointerUp={()=>setHeld(false)} onPointerLeave={()=>setHeld(false)}>
+        {active?<div className="nd-studio-canvas" onPointerDown={()=>setHeld(true)} onPointerUp={()=>setHeld(false)} onPointerLeave={()=>setHeld(false)} onTouchStart={event=>{swipeStartX.current=event.touches?.[0]?.clientX??null;}} onTouchEnd={event=>{const start=swipeStartX.current;swipeStartX.current=null;if(start==null)return;const end=event.changedTouches?.[0]?.clientX;if(typeof end!=="number"||Math.abs(end-start)<48)return;const index=selected.findIndex(item=>item.id===active.id);const nextIndex=Math.max(0,Math.min(selected.length-1,index+(end<start?1:-1)));if(nextIndex!==index)setFocusedId(selected[nextIndex].id);}}>
           {isVideo?<video src={active.url} poster={active.thumb} muted playsInline style={preview?.style||{}}/>:<img src={held?(active.url||active.thumb):(preview?.url||active.url||active.thumb)} alt={active.name||"Media editor preview"}/>}
           {(edit.texts||[]).map(layer=><div key={layer.id} className={"nd-studio-text nd-studio-text--"+layer.style} style={{left:layer.x+"%",top:layer.y+"%",fontSize:layer.size+"px",color:layer.color,textAlign:layer.align,fontWeight:layer.font==="inter-bold"?700:layer.font==="inter-extrabold"?800:400,fontFamily:layer.font==="mono"?"var(--font-mono, monospace)":"var(--font-ui)"}}>{layer.text}</div>)}
           <div className="nd-studio-canvas-controls"><button type="button" aria-label="Undo edit" disabled={!(history[active.id]?.past||[]).length} onClick={undo}><Icon name="undo" size={17}/></button><button type="button" aria-label="Redo edit" disabled={!(history[active.id]?.future||[]).length} onClick={redo}><Icon name="redo" size={17}/></button></div>
@@ -420,15 +453,15 @@ export default function CreateStudioSteps({
         </>:null}
         {tool==="overlay"?<><button type="button" onClick={()=>overlayInput.current?.click()} disabled={edit.overlays.length>=3}>Add image overlay</button><input ref={overlayInput} hidden type="file" accept="image/*" onChange={event=>{const file=event.target.files?.[0];event.target.value="";void addOverlay(file);}}/>{edit.overlays.map(item=><label key={item.id}>Opacity <input type="range" min="0" max="100" value={item.opacity} onChange={event=>changeEdit(current=>({...current,overlays:current.overlays.map(row=>row.id===item.id?{...row,opacity:Number(event.target.value)}:row)}))}/><button type="button" onClick={()=>changeEdit(current=>({...current,overlays:current.overlays.filter(row=>row.id!==item.id)}))}>Remove</button></label>)}</>:null}
         {tool==="filter"?isVideo&&!supportsVideoMatrix?<p>Video filters are not supported in this browser.</p>:<><div className="nd-studio-filter-grid">{FILTERS.map(name=><button type="button" key={name} className={edit.filter.id===name.toLowerCase()?"is-active":""} onClick={()=>changeEdit(current=>({...current,filter:{...current.filter,id:name.toLowerCase()}}))}>{name}</button>)}</div><label>Intensity <input type="range" min="0" max="100" value={edit.filter.amount} onChange={event=>changeEdit(current=>({...current,filter:{...current.filter,amount:Number(event.target.value)}}))}/></label><button type="button" onClick={()=>setDraft(current=>({...current,items:current.items.map(row=>({...row,edit:{...row.edit,filter:{...edit.filter}}}))}))}>Apply to all items</button></>:null}
-        {tool==="edit"?<>{["brightness","contrast","saturation","warmth","fade","vignette"].map(key=><label className="nd-studio-slider" key={key}>{key[0].toUpperCase()+key.slice(1)} <input type="range" min="-100" max="100" disabled={isVideo&&!supportsVideoMatrix} value={edit.adjust[key]} onChange={event=>changeEdit(current=>({...current,adjust:{...current.adjust,[key]:Number(event.target.value)}}))}/><button type="button" onClick={()=>changeEdit(current=>({...current,adjust:{...current.adjust,[key]:0}}))}>Reset</button></label>)}<button type="button" onClick={()=>changeEdit(current=>({...current,rotate:(current.rotate+90)%360}))}>Rotate 90°</button><button type="button" onClick={()=>changeEdit(current=>({...current,flipX:!current.flipX}))}>Flip</button>{isVideo&&!supportsVideoMatrix?<p>Video adjustments disabled because this browser does not support the required filter.</p>:null}{isVideo?<label>Trim start <input type="number" min="0" max={active.duration||active.durationSec||90} value={edit.trim?.startSec||0} onChange={event=>changeEdit(current=>({...current,trim:{startSec:Math.max(0,Number(event.target.value)||0),endSec:current.trim?.endSec??(active.duration||active.durationSec||90)}}))}/></label>:null}</>:null}
+        {tool==="edit"?<>{["brightness","contrast","saturation","warmth","fade","vignette"].map(key=><label className="nd-studio-slider" key={key}>{key[0].toUpperCase()+key.slice(1)} <input type="range" min="-100" max="100" disabled={isVideo&&!supportsVideoMatrix} value={edit.adjust[key]} onChange={event=>changeEdit(current=>({...current,adjust:{...current.adjust,[key]:Number(event.target.value)}}))}/><button type="button" onClick={()=>changeEdit(current=>({...current,adjust:{...current.adjust,[key]:0}}))}>Reset</button></label>)}<button type="button" onClick={()=>changeEdit(current=>({...current,rotate:(current.rotate+90)%360}))}>Rotate 90°</button><button type="button" onClick={()=>changeEdit(current=>({...current,flipX:!current.flipX}))}>Flip</button>{isVideo&&!supportsVideoMatrix?<p>Video adjustments disabled because this browser does not support the required filter.</p>:null}{isVideo?<div className="nd-studio-video-trim"><label>Trim start (seconds) <input type="number" min="0" max={Math.max(0,(active.duration||active.durationSec||90)-.1)} value={edit.trim?.startSec||0} onChange={event=>changeEdit(current=>{const duration=Number(active.duration||active.durationSec)||90;const start=Math.max(0,Math.min(duration-.1,Number(event.target.value)||0));return {...current,trim:{startSec:start,endSec:Math.max(start+.1,Number(current.trim?.endSec)||duration)}};})}/></label><label>Trim end (seconds) <input type="number" min={Math.max(.1,(edit.trim?.startSec||0)+.1)} max={active.duration||active.durationSec||90} value={edit.trim?.endSec??(active.duration||active.durationSec||90)} onChange={event=>changeEdit(current=>{const duration=Number(active.duration||active.durationSec)||90;const start=Math.max(0,Number(current.trim?.startSec)||0);const end=Math.max(start+.1,Math.min(duration,Number(event.target.value)||duration));return {...current,trim:{startSec:start,endSec:end}};})}/></label><small>The uploaded video stays original; the selected segment is used for playback in Nodemia.</small></div>:null}</>:null}
         {tool==="ratio"?<div className="nd-studio-ratios">{RATIOS.map(value=><button type="button" key={value} className={edit.crop.ratio===value?"is-active":""} onClick={()=>changeEdit(current=>({...current,crop:{...current.crop,ratio:value}}))}>{value==="original"?"Original":value}</button>)}</div>:null}
         <button type="button" onClick={()=>{setTool("");setToolOriginal(null);}}>Done</button>
       </section>:null}
       <div className="nd-studio-tools">{(flags.audio?[["audio","Audio","music"],...TOOLS]:TOOLS).map(([id,label,icon])=><button type="button" key={id} className={tool===id?"is-active":""} onClick={()=>openTool(id)}><Icon name={icon} size={24}/><span>{label}</span></button>)}</div>
-      <footer className="nd-studio-bottom nd-create-dialog-footer"><div className="nd-studio-strip">{selected.map((item,index)=><button type="button" key={item.id} className={active?.id===item.id?"is-active":""} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;const next=[...selectedMedia];const value=next.splice(from,1)[0];next.splice(index,0,value);onSelectedChange(next);}} onClick={()=>setFocusedId(item.id)}><img src={item.thumb||item.url} alt={item.name||"Media item"}/><small>{index+1}</small></button>)}</div><button type="button" className="nd-studio-add-item" aria-label="Add media" disabled={selectedMedia.length>=LIMITS.itemsPerPost} onClick={()=>fileInput.current?.click()}>+</button><input ref={fileInput} id="nd-create-desktop-file" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";onImportFiles(files);}}/><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>nextStep("details")}>Next</button></footer>
+      <footer className="nd-studio-bottom nd-studio-edit-footer"><div className="nd-studio-strip">{selected.map((item,index)=><div className="nd-studio-thumb-item" key={item.id}><button type="button" className={active?.id===item.id?"is-active":""} draggable onDragStart={event=>event.dataTransfer.setData("text/plain",String(index))} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const from=Number(event.dataTransfer.getData("text/plain"));if(!Number.isInteger(from)||from===index)return;const next=[...selectedMedia];const value=next.splice(from,1)[0];next.splice(index,0,value);onSelectedChange(next);}} onClick={()=>setFocusedId(item.id)}><img src={item.thumb||item.url} alt={item.name||"Selected media"}/><small>{index+1}</small></button><button type="button" className="nd-studio-remove-item" aria-label={"Remove "+(item.name||"media item")} onClick={()=>{const next=selectedMedia.filter(id=>id!==item.id);onSelectedChange(next);setDraft(current=>({...current,items:(current.items||[]).filter(row=>String(row.id)!==String(item.id)&&String(row.mediaRef)!==String(item.id))}));setFocusedId(next[0]||"");onRemoveItem?.(item.id);}}>×</button></div>)}</div><button type="button" className="nd-studio-add-item" aria-label="Add media" disabled={selectedMedia.length>=LIMITS.itemsPerPost} onClick={()=>fileInput.current?.click()}>+</button><input ref={fileInput} id="nd-create-add-media-input" hidden type="file" accept="image/*,video/*" multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";if(files.length)onImportFiles(files);}}/><button type="button" className="nd-studio-primary" disabled={!selected.length} onClick={()=>onNext("details")}>Next</button></footer>
       {audioVolumeOpen&&draft?.audio?<section className="nd-studio-tool-panel nd-audio-volume-panel"><header><b>Audio volume</b><button type="button" onClick={()=>setAudioVolumeOpen(false)}>Done</button></header><label>Original sound <input type="range" min="0" max="100" value={volumeOriginal} onChange={event=>{const value=Number(event.target.value);setVolumeOriginal(value);setDraft(current=>({...current,audio:{...current.audio,volumeOriginal:value}}));}}/></label><label>Added audio <input type="range" min="0" max="100" value={volumeAdded} onChange={event=>{const value=Number(event.target.value);setVolumeAdded(value);setDraft(current=>({...current,audio:{...current.audio,volumeAdded:value}}));}}/></label></section>:null}
       <svg className="nd-studio-svg"><filter id="nodemia-studio-filter"><feColorMatrix type="matrix" values={matrix.join(" ")}/></filter></svg>
-    </>:null}
+    </>
     {audioOpen&&flags.audio?<AudioPicker visible tracks={[...audioTracks,...audioSources]} originalTracks={audioSources} initialTrack={audioMode==="trim"?draft?.audio:null} trimOnly={audioMode==="trim"} mediaDuration={isVideo?Number(active?.duration||active?.durationSec)||90:90} ownerId={ownerId} onUploadAudio={onUploadAudio} onReportAudio={onReportAudio} onCancel={()=>setAudioOpen(false)} onDone={saveSelectedAudio}/>:null}
     {validation?<p className="nd-studio-validation" role="alert">{validation}</p>:null}
   </div>;

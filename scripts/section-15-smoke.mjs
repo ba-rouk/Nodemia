@@ -22,7 +22,13 @@ await context.route("**/api/profiles/content", async route => {
 
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
-const failures=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());});
+const failures=[];
+const createUploadRequests=[];
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
+page.on('request',request=>{
+  if(request.url().includes('/api/media')||request.url().includes('/storage/v1/object/'))createUploadRequests.push(request.url());
+});
+const createSubmitLogs=[];page.on('pageerror',e=>failures.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')failures.push(m.text());if(m.text().includes('[Create Submit]'))createSubmitLogs.push(m.text());});
 page.on('response',response=>{if(response.status()>=400)failures.push('HTTP '+response.status()+': '+response.url());});
 try{
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace',{timeout:15000});
@@ -41,10 +47,16 @@ try{
   const aiDark=await page.locator('.nd-card').first().evaluate(n=>getComputedStyle(n).backgroundColor);
   if(aiDark==='rgb(255, 255, 255)')throw new Error('Dark AI card remained white.');
   await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nr-home-workspace');
-  await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
-  const portalDark=await page.locator('#overlay-root .nd-bottom-sheet').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
-  if(portalDark.bg==='rgb(255, 255, 255)')throw new Error('Portal sheet did not inherit dark theme: '+JSON.stringify(portalDark));
+  await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();
+  const darkThemePicker=page.locator('input[type="file"]').last();
+  await darkThemePicker.setInputFiles({name:'theme-preview.png',mimeType:'image/png',buffer:png});
+  await page.waitForSelector('.nd-create-flow--edit');
+  const editorDark=await page.locator('.nd-create-flow--edit').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
+  if(editorDark.bg==='rgb(255, 255, 255)')throw new Error('Create editor did not inherit dark theme: '+JSON.stringify(editorDark));
   await page.locator('.nd-studio-header button[aria-label="Close create flow"]').click();
+  const darkDiscard=page.getByRole('alertdialog',{name:'Discard post?'});
+  await darkDiscard.waitFor({state:'visible',timeout:5000});
+  await darkDiscard.getByRole('button',{name:'Discard',exact:true}).click();
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
   await page.goto(baseURL+'/settings/appearance',{waitUntil:'domcontentloaded'});await page.waitForSelector('.nd-appearance-options');
   await page.getByRole('radio',{name:/Light/}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -58,33 +70,189 @@ try{
   await commentAction.click();await page.getByRole('dialog',{name:'Comments'}).waitFor({state:'visible',timeout:8000});
   await page.locator('#overlay-root .nd-sheet-head button[aria-label="Close"]').click();
 
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==','base64');
-  async function prepareCreateDetails({navigate=true}={}) {
+  async function prepareCreateDetails({navigate=true,deepChecks=false}={}) {
     if(navigate)await page.goto(baseURL+'/home',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.nr-home-workspace');
-    await page.locator('.nd-desktop-sidebar button[aria-label="Create/Post"]').click();await page.waitForSelector('#overlay-root .nd-bottom-sheet');
-    await page.waitForSelector('#overlay-root .nd-create-dialog');
-    await page.locator('#nd-create-desktop-file').setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
-    try {
-      await page.waitForSelector('.nd-create-selected-item', { timeout: 8000 });
-    } catch (error) {
-      const state = await page.evaluate(() => ({
-        errors: [...document.querySelectorAll('.nd-create-dialog .nd-field-error')].map(node => node.textContent),
-        selected: document.querySelectorAll('.nd-create-selected-item').length,
-        dialog: document.querySelector('.nd-create-dialog')?.innerText.slice(-500) || ''
+    const createSelector='.nd-desktop-sidebar button[aria-label="Create/Post"]';
+    const originUrl=page.url();
+    await page.locator(createSelector).click();
+    let picker=page.locator('input[type="file"]').last();
+    await picker.waitFor({state:'attached',timeout:5000});
+    const pickerConfig=await picker.evaluate(input=>({accept:input.accept,multiple:input.multiple}));
+    if(pickerConfig.accept!=="image/*,video/*"||!pickerConfig.multiple)
+      throw new Error('Native multi-file picker configuration is incorrect: '+JSON.stringify(pickerConfig));
+    await picker.evaluate(input=>input.dispatchEvent(new Event('cancel')));
+    await page.waitForTimeout(50);
+    const cancelAudit=await page.evaluate(()=>({
+      url:location.href,
+      editor:!!document.querySelector('.nd-create-flow--edit'),
+      details:!!document.querySelector('.nd-create-details-page')
+    }));
+    if(page.url()!==originUrl||cancelAudit.editor||cancelAudit.details)
+      throw new Error('Cancelling the native picker must leave the origin page unchanged: '+JSON.stringify({originUrl,...cancelAudit}));
+    if(createUploadRequests.length)throw new Error('Picker cancel triggered media upload network activity.');
+    await page.locator(createSelector).click();
+    picker=page.locator('input[type="file"]').last();
+    await picker.setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
+    await page.waitForSelector('.nd-create-flow--edit',{timeout:8000});
+    await page.waitForSelector('.nd-studio-canvas');
+    if(createUploadRequests.length)throw new Error('Picking media triggered media upload network activity.');
+
+    if(deepChecks){
+      await page.locator('.nd-studio-header button[aria-label="Close create flow"]').click();
+      const editorDiscard=page.getByRole('alertdialog',{name:'Discard post?'});
+      await editorDiscard.waitFor({state:'visible',timeout:5000});
+      await editorDiscard.getByRole('button',{name:'Keep editing',exact:true}).click();
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
+      await page.locator('.nd-create-fields textarea').first().fill('Back and forth draft preservation test');
+      await page.locator('.nd-create-details-close').click();
+      const settingsDiscard=page.getByRole('alertdialog',{name:'Discard post?'});
+      await settingsDiscard.waitFor({state:'visible',timeout:5000});
+      await settingsDiscard.getByRole('button',{name:'Keep editing',exact:true}).click();
+      await page.locator('.nd-create-details-header-row .nd-screen-header button').first().click();
+      await page.waitForSelector('.nd-create-flow--edit');
+      if(await page.locator('.nd-studio-thumb-item').count()!==1)throw new Error('Going back from settings lost the selected media.');
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
+      const preserved=await page.locator('.nd-create-fields textarea').first().inputValue();
+      if(preserved!=='Back and forth draft preservation test')throw new Error('Caption was lost while moving between Edit and Settings: '+preserved);
+      await page.locator('.nd-create-details-close').click();
+      const finalDiscard=page.getByRole('alertdialog',{name:'Discard post?'});
+      await finalDiscard.waitFor({state:'visible',timeout:5000});
+      await finalDiscard.getByRole('button',{name:'Discard',exact:true}).click();
+      await page.waitForSelector('.nr-home-workspace');
+      await page.waitForSelector('.nd-create-details-page',{state:'detached',timeout:8000});
+      await page.waitForSelector('.nd-create-flow--edit',{state:'detached',timeout:8000});
+      if(createUploadRequests.length)throw new Error('Discarding a draft triggered media upload network activity.');
+
+      await page.locator(createSelector).click();
+      picker=page.locator('input[type="file"]').last();
+      await picker.setInputFiles({name:'product.png',mimeType:'image/png',buffer:png});
+      await page.waitForSelector('.nd-create-flow--edit',{timeout:8000});
+      const assets=await page.locator('#nd-create-add-media-input').evaluate(async(input,pngBase64)=>{
+        const width=1500,height=1500;
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d');
+        const data=ctx.createImageData(width,height);
+        let seed=0x13579bdf;
+        for(let offset=0;offset<data.data.length;offset+=4){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+          data.data[offset]=seed&255;
+          data.data[offset+1]=(seed>>>8)&255;
+          data.data[offset+2]=(seed>>>16)&255;
+          data.data[offset+3]=255;
+        }
+        ctx.putImageData(data,0,0);
+        const largePhoto=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Large test photo could not be generated.')),'image/png'));
+        if(largePhoto.size<5*1024*1024||largePhoto.size>25*1024*1024)
+          throw new Error('Generated test photo must be between 5 MB and 25 MB: '+largePhoto.size);
+        const pngBytes=Uint8Array.from(atob(pngBase64),ch=>ch.charCodeAt(0));
+        const extraPhoto=new Blob([pngBytes],{type:'image/png'});
+        if(typeof MediaRecorder==='undefined'||typeof HTMLCanvasElement.prototype.captureStream!=='function')
+          throw new Error('This Chromium runner does not support the generated video fixture.');
+        const videoCanvas=document.createElement('canvas');
+        videoCanvas.width=320;videoCanvas.height=240;
+        const videoContext=videoCanvas.getContext('2d');
+        const stream=videoCanvas.captureStream(12);
+        const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+        const chunks=[];
+        const stopped=new Promise((resolve,reject)=>{
+          recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
+          recorder.onerror=()=>reject(new Error('Video fixture recording failed.'));
+          recorder.onstop=resolve;
+        });
+        recorder.start();
+        for(let frame=0;frame<18;frame++){
+          videoContext.fillStyle='rgb('+((frame*17)%255)+','+((frame*29)%255)+','+((frame*43)%255)+')';
+          videoContext.fillRect(0,0,videoCanvas.width,videoCanvas.height);
+          await new Promise(resolve=>setTimeout(resolve,85));
+        }
+        recorder.stop();
+        await stopped;
+        stream.getTracks().forEach(track=>track.stop());
+        const videoBlob=new Blob(chunks,{type:'video/webm'});
+        if(!videoBlob.size)throw new Error('Generated video fixture is empty.');
+        const transfer=new DataTransfer();
+        transfer.items.add(new File([largePhoto],'large-photo-over-5mb.png',{type:'image/png'}));
+        transfer.items.add(new File([extraPhoto],'second-photo.png',{type:'image/png'}));
+        transfer.items.add(new File([videoBlob],'short-video.webm',{type:'video/webm'}));
+        input.files=transfer.files;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+        return {largePhotoBytes:largePhoto.size,extraPhotoBytes:extraPhoto.size,videoBytes:videoBlob.size};
+      },png.toString('base64'));
+      await page.waitForFunction(()=>document.querySelectorAll('.nd-studio-thumb-item').length===4,{timeout:12000});
+      if(createUploadRequests.length)throw new Error('Adding several photos and a video triggered storage network activity.');
+      await page.locator('.nd-studio-remove-item').first().click();
+      await page.waitForFunction(()=>document.querySelectorAll('.nd-studio-thumb-item').length===3,{timeout:5000});
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
+      await page.waitForFunction(()=>document.querySelectorAll('.nd-create-selected-preview-item').length===3,{timeout:8000});
+      if(!(await page.locator('.nd-create-video-note').count()))throw new Error('Video size and transcoding limitation note is missing from settings.');
+      await page.locator('.nd-create-fields textarea').first().fill('Deep create smoke test caption');
+      await page.locator('.nd-create-details-header-row .nd-screen-header button').first().click();
+      await page.waitForSelector('.nd-create-flow--edit');
+      if(await page.locator('.nd-studio-thumb-item').count()!==3)throw new Error('Going back from settings lost some selected media items.');
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
+      if(await page.locator('.nd-create-fields textarea').first().inputValue()!=='Deep create smoke test caption')
+        throw new Error('Caption was not restored after returning to media settings.');
+      if(createUploadRequests.length)throw new Error('Media settings triggered media upload network activity.');
+
+      await page.evaluate(()=>{
+        window.__ndOriginalObjectStorePut=IDBObjectStore.prototype.put;
+        window.__ndFailNextMediaObjectWrite=true;
+        IDBObjectStore.prototype.put=function(...args){
+          if(window.__ndFailNextMediaObjectWrite&&this.name==='objects'){
+            window.__ndFailNextMediaObjectWrite=false;
+            throw new DOMException('Injected IndexedDB object write failure for retry smoke.','QuotaExceededError');
+          }
+          return window.__ndOriginalObjectStorePut.apply(this,args);
+        };
+      });
+      await page.getByRole('button',{name:'Upload',exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('.nd-create-upload-row')?.innerText.includes('Failed'),{timeout:20000});
+      const failedRow=page.locator('.nd-create-upload-row').first();
+      const failureText=await failedRow.innerText();
+      if(!failureText.includes('Request ID:')||!failureText.includes('Retry'))
+        throw new Error('Failed upload must show a request ID and Retry: '+failureText);
+      await failedRow.getByRole('button',{name:'Retry',exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('.nd-create-upload-row')?.innerText.includes('Done'),{timeout:20000});
+      const compressionAudit=await failedRow.evaluate(node=>({
+        stage:node.getAttribute('data-stage'),
+        beforeBytes:Number(node.getAttribute('data-before-bytes')),
+        afterBytes:Number(node.getAttribute('data-after-bytes')),
+        text:node.innerText
       }));
-      throw new Error('Selected media did not appear: ' + JSON.stringify(state));
+      if(!compressionAudit.beforeBytes||!compressionAudit.afterBytes||compressionAudit.afterBytes>=compressionAudit.beforeBytes)
+        throw new Error('The >5 MB photo was not compressed to a smaller file: '+JSON.stringify({compressionAudit,assets}));
+      console.log('CREATE_COMPRESSION_RESULT '+JSON.stringify({
+        beforeBytes:compressionAudit.beforeBytes,
+        afterBytes:compressionAudit.afterBytes,
+        beforeMB:Number((compressionAudit.beforeBytes/1048576).toFixed(2)),
+        afterMB:Number((compressionAudit.afterBytes/1048576).toFixed(2)),
+        otherPhotoBytes:assets.extraPhotoBytes,
+        videoBytes:assets.videoBytes
+      }));
+      await page.getByRole('button',{name:'Upload',exact:true}).click();
+      await page.waitForTimeout(12000);
+      if(!await page.locator('.nr-home-workspace').count())throw new Error('Upload did not navigate Home. Checkpoints: '+JSON.stringify(createSubmitLogs)+' Current page: '+(await page.locator('.nd-create-details-page').innerText()).slice(0,1200));
+      const createdPost=page.locator('.nd-post-card').filter({hasText:'Deep create smoke test caption'}).first();
+      await createdPost.waitFor({state:'visible',timeout:12000});
+      if(!(await createdPost.locator('.nd-post-media-carousel').count()))
+        throw new Error('The uploaded multi-media post did not show its media carousel.');
+      if(createUploadRequests.length)throw new Error('The local-storage Create smoke unexpectedly issued remote media upload requests.');
+    }else{
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
+      if(createUploadRequests.length)throw new Error('Opening settings triggered media upload network activity.');
     }
-    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).first().click();
-    await page.waitForSelector('.nd-studio-formats');
-    await page.getByRole('group',{name:'Choose post type'}).getByRole('button',{name:'Post'}).click();
-    await page.locator('.nd-create-dialog-footer').getByRole('button',{name:'Next'}).click();
-    await page.waitForSelector('.nd-create-flow--edit');
-    await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
-    await page.waitForSelector('.nd-create-details-page');
   }
+
   async function startProduct(title,price){
-    await prepareCreateDetails();
+    await prepareCreateDetails({deepChecks:true});
+    await prepareCreateDetails({navigate:false});
     const lockedProductKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(!(await lockedProductKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
     await page.getByRole('button',{name:'Switch to a business profile'}).click();
@@ -111,7 +279,7 @@ try{
     await page.getByRole('radio',{name:/On the image/}).click();
     await page.waitForSelector('.nd-create-preview-product-overlay');
     if(await page.locator('.nd-create-preview-product-details').count())throw new Error('Business post preview must keep non-price details out of the media overlay.');
-    await page.getByRole('button',{name:'Share',exact:true}).click();
+    await page.getByRole('button',{name:'Upload',exact:true}).click();
     const card=page.locator('.nd-post-card[data-post-id^="local-"]').filter({has:page.locator('.nd-post-head-overlay .nd-post-who strong', {hasText:'Section 15 Tester'})}).first();
     try {
       await card.waitFor({state:'visible',timeout:12000});
@@ -147,7 +315,7 @@ try{
     await page.waitForSelector('.nd-product-placement-field');
     const selected=await page.getByRole('radio',{name:/On the image/}).getAttribute('aria-checked');
     if(selected!=='true')throw new Error('Edit did not restore the required on-media business presentation for '+id);
-    await page.getByRole('button',{name:'Share',exact:true}).click();
+    await page.getByRole('button',{name:'Upload',exact:true}).click();
     const updated=page.locator('.nd-post-card[data-post-id="'+id+'"]');await updated.waitFor({state:'visible',timeout:12000});
     if(await page.locator('.nd-post-card[data-post-id="'+id+'"]').count()!==1)throw new Error('Editing created a duplicate post instead of updating '+id);
     if(!(await updated.locator('.nd-post-media-detail').isVisible())||await updated.locator('.nd-product-details-below').count())throw new Error('Edited business post must retain title-and-price media overlay.');
@@ -159,5 +327,5 @@ try{
   const overlayId=await startProduct('Section 15 Lamp Overlay',12900);
   await editProduct(overlayId);
   if(failures.length)throw new Error('Browser errors: '+failures.join(' | '));
-  console.log(JSON.stringify({passed:true,dark,profileDark,portalDark,overlayId,checks:['theme applies to Home/Profile/nav/portal','theme persists after reload','business title and price stay on media','stock and remaining product details open in the drawer','edit preserves the post id and media presentation']}));
+  console.log(JSON.stringify({passed:true,dark,profileDark,editorDark,overlayId,checks:['theme applies to Home/Profile/nav/Create editor','theme persists after reload','business title and price stay on media','stock and remaining product details open in the drawer','edit preserves the post id and media presentation']}));
 } finally {await browser.close();}
