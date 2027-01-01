@@ -4772,6 +4772,7 @@ function revokeLocalPreview(mediaId){
     const selected=createShareDestinations;
     const previewMedia=selectedMedia.map(id=>{const item=mediaItems.find(row=>row.id===id);const draftItem=(createDraft.items||[]).find(row=>String(row.id)===String(id)||String(row.mediaRef)===String(id));return item?{...item,edit:draftItem?.edit||null,ownerId:storageAccountId}:null;}).filter(Boolean);
     if(!previewMedia.length&&editingPostMedia)previewMedia.push(editingPostMedia);
+    const videoSelected=previewMedia.some(item=>String(item.type||"").startsWith("video/"));
     const productPreviewBelow=createType==="product"&&(createProductDisplayPlacement==="details-below"||previewMedia.length===0);
     const setOption=(key,value)=>setCreateOptions(current=>({...current,[key]:value}));
     const errorFor=key=>createErrors[key]?<small className="nd-field-error" role="alert">{createErrors[key]}</small>:null;
@@ -4799,7 +4800,6 @@ function revokeLocalPreview(mediaId){
       ?(activeUpload.progress.stage==="Compressing"?"Compressing… ":"Uploading… ")+Math.round(Number(activeUpload.progress.progress)||0)+"%"
       :createSaveBusy?"Uploading…":"Upload";
     const uploadError=failedUpload?.progress?.error||createErrors.media||mediaFileErrors[0]?.message||"";
-    const videoSelected=previewMedia.some(item=>String(item.type||"").startsWith("video/"));
 
     const closeCreate=()=>{
       const dirty=!!(selectedMedia.length||(createDraft.items||[]).length||createCaption||createTitle||createSong.title||createSong.url||createPoll.question||createPoll.options?.some(Boolean)||createPrompt||createTags.length||createType!=="ordinary"||createDraft.format!=="post"||createAudience!=="Everyone"||createLocation!=="Kigali, Rwanda"||createPrice!=="75000"||createStock!=="8"||createAiLabel||createVariants||createAmenities.join("|")!=="Wi-Fi|Breakfast|Lake view"||createEventDate||createTicketPrice||createArtist||createStartingPrice||createCloseFriends.length||createShareDestinations.length||createProductDisplayPlacement!=="media-overlay"||JSON.stringify(createOptions)!==JSON.stringify({hideLikes:false,commentsOn:true,allowDownloads:true,altText:[],scheduleAt:"",pin:false}));
