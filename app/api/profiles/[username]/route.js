@@ -82,7 +82,7 @@ export async function GET(request,{params}) {
         const layout=["Grid","List","Magazine"].includes(value.layout)?value.layout:"Grid";
         const source=plainObject(value.widgets);
         const widgets={};
-        for(const key of ["links","products","booking","music","map"])widgets[key]=source[key]!==false;
+        for(const key of ["links","products","booking","music","map"])widgets[key]=source[key]===true||(source[key]!==false&&key==="links");
         return {theme,layout,tagline:clean(value.tagline||"",80),widgets};
       })(),
       verified:metadata.verified===true,
