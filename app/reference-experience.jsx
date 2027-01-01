@@ -603,13 +603,7 @@ export default function ReferenceExperience({ route = "/home", onNavigate, onOpe
   const Home = () => { const homeNotifications=[...(notifications||[])].filter((notice,index,all)=>all.findIndex(item=>item.id===notice.id)===index).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)).slice(0,5); return <div className="nr-home-workspace"><section className="nr-home-page" data-feed-header-hidden={feedHeaderHidden?"true":"false"}>
     <header ref={siteHeaderRef} className="nr-site-header">
       <div className="nr-site-header-inner">
-        <button type="button" className="nr-home-create" aria-label="Create" aria-haspopup="menu" aria-expanded="false" onClick={() => {
-          if (window.matchMedia("(max-width: 699px)").matches) {
-            openPicker("photos", files => onHomeMediaPicked?.(files));
-          } else {
-            onOpenSheet?.({kind:"create"});
-          }
-        }}><Icon name="plus" size={24}/></button>
+        <button type="button" className="nr-home-create" aria-label="Create" onClick={() => openPicker("photos", files => onHomeMediaPicked?.(files))}><Icon name="plus" size={24}/></button>
         <div className="nr-site-wordmark">nodemia<span>.</span></div>
         <div className="nr-site-tools">
           <button aria-label="Search" onClick={() => go("/explore")}><Icon name="search" size={22}/></button>
