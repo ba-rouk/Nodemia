@@ -267,20 +267,10 @@ try{
   async function startProduct(title,price){
     await prepareCreateDetails({deepChecks:true});
     await prepareCreateDetails({navigate:false});
-    try {
-      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click({timeout:8000});
-    } catch (error) {
-      const state = await page.evaluate(() => ({
-        url: location.href,
-        editor: !!document.querySelector('.nd-create-flow--edit'),
-        details: !!document.querySelector('.nd-create-details-page'),
-        bottom: document.querySelector('.nd-studio-bottom')?.innerText || null,
-        buttons: [...document.querySelectorAll('.nd-studio-bottom button')].map(button => ({text:button.innerText,disabled:button.disabled,aria:button.getAttribute('aria-label')})),
-        pageText: (document.body.innerText || '').slice(-1800)
-      }));
-      throw new Error('Could not advance the second Create editor to settings: ' + JSON.stringify(state) + ' | ' + error.message);
+    if(!(await page.locator('.nd-create-details-page').count())){
+      await page.locator('.nd-studio-bottom').getByRole('button',{name:'Next'}).click();
+      await page.waitForSelector('.nd-create-details-page');
     }
-    await page.waitForSelector('.nd-create-details-page');
     const lockedProductKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(!(await lockedProductKind.isDisabled()))throw new Error('Product kind must be locked for an individual account.');
     await page.getByRole('button',{name:'Switch to a business profile'}).click();
