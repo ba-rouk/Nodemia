@@ -104,7 +104,9 @@ assert.match(reference, /className="nr-home-create" aria-label="Create" onClick=
 assert.match(app, /const createMediaReview=previewMedia\.length\?/);
 assert.match(app, /nd-create-selected-preview-item/);
 assert.match(app, /nd-create-video-note/);
-assert.match(app, /const uploadStatusList=null/);
+assert.match(app, /const uploadStatusList=uploadRows\.some/);
+assert.match(app, /className="nd-create-upload-row"/);
+assert.match(app, /retryMediaUpload\(localId\)/);
 assert.doesNotMatch(app, /nd-create-upload-list/);
 assert.match(app, /Compressing… /);
 assert.match(app, /Uploading… /);
