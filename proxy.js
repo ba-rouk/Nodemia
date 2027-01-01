@@ -9,7 +9,18 @@ function withPageSecurity(request, rewrite = null) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
 
-  const supabaseOrigin = "https://kyiurasswfqwiorhvbwi.supabase.co";
+  const configuredSupabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
+  let supabaseOrigin = "https://kyiurasswfqwiorhvbwi.supabase.co";
+  let supabaseWebsocketOrigin = "wss://kyiurasswfqwiorhvbwi.supabase.co";
+  try {
+    const configuredUrl = new URL(configuredSupabaseUrl);
+    if (configuredUrl.protocol === "https:" && !configuredUrl.username && !configuredUrl.password) {
+      supabaseOrigin = configuredUrl.origin;
+      supabaseWebsocketOrigin = "wss://" + configuredUrl.host;
+    }
+  } catch (error) {
+    // Keep the production origin when a deployment is missing its public Supabase URL.
+  }
   const policy = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -21,7 +32,7 @@ function withPageSecurity(request, rewrite = null) {
     "img-src 'self' https: data: blob:",
     "media-src 'self' https: data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' " + supabaseOrigin + " wss://kyiurasswfqwiorhvbwi.supabase.co",
+    "connect-src 'self' " + supabaseOrigin + " " + supabaseWebsocketOrigin,
     "worker-src 'self'",
     "frame-src 'self' https:",
     "upgrade-insecure-requests"
