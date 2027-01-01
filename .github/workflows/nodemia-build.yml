@@ -41,6 +41,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-check-publishable-key
           NEXT_PUBLIC_SMOKE_FIXTURES: "true"
         run: npm run build
+      - name: Validate post-deployment browser smoke syntax
+        run: node --check scripts/production-ai-cors-smoke.mjs
       - name: Start production server
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
