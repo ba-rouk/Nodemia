@@ -272,7 +272,14 @@ try{
     const productKind=page.locator('.nd-create-type-chips button').filter({hasText:'Product'});
     if(await productKind.isDisabled())throw new Error('Product kind must unlock after creating a Business profile through onboarding.');
     await productKind.click();
-    await page.waitForSelector('.nd-product-placement-field');
+    const productTransition=await page.evaluate(()=>({
+      route:document.querySelector(".nd-app-shell")?.getAttribute("data-route")||"",
+      selectedType:document.querySelector('.nd-create-type-chips button[aria-label="Product"]')?.getAttribute("aria-pressed")||"",
+      typeButtons:Array.from(document.querySelectorAll(".nd-create-type-chips button")).map(button=>({label:button.getAttribute("aria-label"),pressed:button.getAttribute("aria-pressed"),disabled:button.disabled})),
+      placementCount:document.querySelectorAll(".nd-product-placement-field").length,
+      detailsText:(document.querySelector(".nd-create-details-page")?.innerText||"").slice(0,1800)
+    }));
+    if(!productTransition.placementCount)throw new Error("Product type did not render its placement settings after selection: "+JSON.stringify(productTransition));
     await page.locator('.nd-field').filter({hasText:/Title/}).locator('input').fill(title);
     await page.locator('.nd-field').filter({hasText:/Price/}).locator('input').fill(String(price));
     await page.locator('.nd-field').filter({hasText:/Stock/}).locator('input').fill('12');
