@@ -129,7 +129,7 @@ async function proxy(request, context) {
     const location = response.headers.get("location");
     if (location && service === "storage") {
       const destination = new URL(location, upstream.origin);
-      const prefix = "/api/supabase-proxy/storage";
+      const prefix = "/api/supabase-proxy";
       responseHeaders.set("location", prefix + destination.pathname + destination.search);
     }
     responseHeaders.set("Cache-Control", "no-store");
