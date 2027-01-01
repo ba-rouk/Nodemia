@@ -133,7 +133,7 @@ assert.match(styles, /prefers-reduced-motion/);
 assert.match(feedStyles, /data-feed-header-hidden/);
 assert.match(reference, /requestAnimationFrame/);
 assert.match(reference, /addEventListener\("scroll",handleScroll,\{passive:true\}\)/);
-assert.match(reference, /env\(safe-area-inset-top/);
+assert.match(feedStyles, /env\(safe-area-inset-top/);
 assert.match(feedStyles, /prefers-reduced-motion/);
 
 process.stdout.write("AI routing, settings, create-flow and media-compression contract smoke passed.\n");
