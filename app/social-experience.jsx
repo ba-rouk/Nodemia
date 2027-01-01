@@ -4903,6 +4903,7 @@ function revokeLocalPreview(mediaId){
       {createMediaReview}
       {uploadStatusList}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>{setCreateType(type);if(type!=="music"){setCreateSong({title:"",url:""});setSongPanelOpen(false);}}}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}</div>
+      {accountType!=="Business"?<button type="button" className="nd-create-business-profile-cta" onClick={()=>openSheet("accounts")}>Switch to a business profile</button>:null}
       <div className="nd-create-layout">
         <section className="nd-create-fields">
           <label className="nd-field"><span>Caption</span><textarea value={createCaption} maxLength={2200} onChange={event=>setCreateCaption(cleanPostText(event.target.value,2200))} rows={4} placeholder="Write a caption…"/></label>
