@@ -2493,16 +2493,21 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       return await new Promise((resolve,reject)=>{
         const video=document.createElement("video");
         let finished=false;
+        let metadataFallbackTimer=null;
         const finish=(error,value)=>{
           if(finished)return;
           finished=true;
+          if(metadataFallbackTimer!==null)window.clearTimeout(metadataFallbackTimer);
           video.pause();
           video.removeAttribute("src");
           video.load();
           URL.revokeObjectURL(sourceUrl);
           if(error)reject(error);else resolve(value);
         };
-        video.preload="metadata";
+        // The upload needs dimensions and duration, not a poster frame. Some
+        // browsers honour preload="metadata" but never dispatch loadeddata for
+        // local Blob URLs, leaving the upload promise pending forever.
+        video.preload="auto";
         video.muted=true;
         video.onloadedmetadata=()=>{
           if(!Number.isFinite(video.duration)||video.duration>LIMITS.videoDurationSeconds){
@@ -2529,6 +2534,16 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         video.onerror=()=>finish(new Error("Can't read this file"));
         video.src=sourceUrl;
         video.load();
+        metadataFallbackTimer=window.setTimeout(()=>{
+          if(finished)return;
+          const width=video.videoWidth||0,height=video.videoHeight||0;
+          const duration=Number(video.duration);
+          if(width>0&&height>0&&Number.isFinite(duration)){
+            finish(null,{width,height,duration,poster:null});
+          }else{
+            finish(new Error("Can't read this file"));
+          }
+        },8000);
       });
     }catch(error){
       URL.revokeObjectURL(sourceUrl);
