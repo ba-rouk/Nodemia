@@ -8,6 +8,9 @@ const storageMigration = read("supabase/migrations/20261228202200_supabase_media
 const calls = read("lib/calls/actions.js");
 const callMigration = read("supabase/migrations/20261231170000_calls.sql");
 const aiFunction = read("supabase/functions/nodemia-ai/index.ts");
+const signupFunction = read("supabase/functions/username-signup/index.ts");
+const loginFunction = read("supabase/functions/username-login/index.ts");
+const backblazeFunction = read("supabase/functions/backblaze-media/index.ts");
 const aiAgent = read("lib/ai/agent.js");
 const sites = read("lib/sites/server.js");
 const audioMigration = read("supabase/migrations/20261231120000_audio_library.sql");
@@ -44,6 +47,8 @@ const checks = [
   ["visitor profiles use the owner profile layout without exposing saved posts", referenceProfileUi.includes('["Posts","Reels","Saved","Products"]') && referenceProfileUi.includes("Saved posts are private to this account.") && profileUi.includes("publicProfileData")],
   ["sample Reels are available only in CI", referenceProfileUi.includes('const REEL_ITEMS = process.env.NEXT_PUBLIC_SMOKE_FIXTURES === "true" ? SMOKE_REEL_ITEMS : [];')],
   ["Supabase AI CORS allows only production and local development origins with SDK headers", aiFunction.includes('"https://nodemia-yh0s.onrender.com"') && aiFunction.includes('"http://localhost:3000"') && aiFunction.includes("ALLOWED_ORIGINS.has(origin)") && aiFunction.includes("authorization, apikey, content-type, x-client-info, x-request-id")],
+  ["all other callable Edge Functions use the same exact CORS origin and header policy", [signupFunction, loginFunction, backblazeFunction].every(source => source.includes('"https://nodemia-yh0s.onrender.com"') && source.includes('"http://localhost:3000"') && source.includes("authorization, apikey, content-type, x-client-info, x-request-id") && !source.includes('"https://nodemia-yhos.com"') && !source.includes('"https://www.nodemia-yhos.com"') && !source.includes('"Access-Control-Allow-Origin": "*"') && !source.includes('"Access-Control-Allow-Origin": "null"'))],
+  ["auth and Backblaze Edge Functions reject disallowed origins before CORS preflight", [signupFunction, loginFunction, backblazeFunction].every(source => source.indexOf("if (origin && !allowedOrigins.has(origin))") >= 0 && source.indexOf("if (origin && !allowedOrigins.has(origin))") < source.indexOf('if (request.method === "OPTIONS")'))],
   ["CSP permits the configured Supabase origin and matching realtime WebSocket host", proxy.includes("process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL") && proxy.includes("configuredUrl.origin") && proxy.includes('"wss://" + configuredUrl.host') && proxy.includes('"connect-src \'self\' " + supabaseOrigin + " " + supabaseWebsocketOrigin')],
   ["browser AI calls use the authenticated Supabase function directly", social.includes('supabase.functions.invoke("nodemia-ai"') && social.includes("X-Request-Id") && !social.includes(["/api", "ai"].join("/"))],
   ["AI instructions prohibit tools and external actions", aiAgent.includes("You have no tools") && aiAgent.includes("Never publish posts or websites")],
