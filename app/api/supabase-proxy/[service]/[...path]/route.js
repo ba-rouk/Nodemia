@@ -104,7 +104,7 @@ async function proxy(request, context) {
 
     const headers = new Headers();
     for (const [name, value] of request.headers.entries()) {
-      if (["host", "content-length", "connection", "origin", "referer", "cookie", "accept-encoding"].includes(name.toLowerCase())) continue;
+      if (["host", "connection", "origin", "referer", "cookie", "accept-encoding"].includes(name.toLowerCase())) continue;
       headers.set(name, value);
     }
     headers.set("authorization", authorization);
