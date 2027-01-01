@@ -52,6 +52,8 @@ jobs:
           done
           cat /tmp/nodemia-next.log
           exit 1
+      - name: Check production-origin Supabase AI CORS and POST
+        run: node scripts/production-ai-cors-smoke.mjs
       - name: Check audio contracts and server limits
         run: npm run test:audio
       - name: Check server-backed website publishing contracts
