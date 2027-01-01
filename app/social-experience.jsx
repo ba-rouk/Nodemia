@@ -4794,7 +4794,6 @@ function revokeLocalPreview(mediaId){
       return {item,localId,progress:mediaUploadProgress[localId]};
     });
     const activeUpload=uploadRows.find(row=>row.progress&&["Compressing","Uploading"].includes(row.progress.stage));
-    const failedUpload=uploadRows.find(row=>row.progress&&["Failed","Cancelled"].includes(row.progress.stage));
     const uploadLabel=activeUpload
       ?(activeUpload.progress.stage==="Compressing"?"Compressing… ":"Uploading… ")+Math.round(Number(activeUpload.progress.progress)||0)+"%"
       :createSaveBusy?"Uploading…":"Upload";
