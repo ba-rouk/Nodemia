@@ -4874,7 +4874,7 @@ function revokeLocalPreview(mediaId){
       </div>;
     }
     return <div className="nd-page nd-create-details-page" data-create-format={createDraft.format}>
-      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="" onBack={()=>changeCreateFlowStep("edit")}/></div>
+      <div className="nd-create-details-header-row"><Header title={createDraft.format==="story"?"New story":createDraft.format==="reel"?"New reel":"New post"} subtitle="" onBack={()=>changeCreateFlowStep("edit")}/><button type="button" className="nd-create-details-close" aria-label="Cancel post settings" onClick={()=>changeCreateFlowStep("edit")}>Cancel</button></div>
       {createMediaReview}
       {uploadStatusList}
       <div className="nd-create-type-chips"><strong>What is this?</strong>{Object.entries(POST_TYPES).filter(([type])=>type!=="story").map(([type,item])=>{const businessOnly=["product","hotel","event","service","education"].includes(type),locked=businessOnly&&accountType!=="Business";return <button type="button" key={type} className={"nd-chip t-chip"+(createType===type?" is-active":"")+(locked?" is-locked":"")} aria-label={item.label} aria-pressed={createType===type} disabled={locked} onClick={()=>{setCreateType(type);if(type!=="music"){setCreateSong({title:"",url:""});setSongPanelOpen(false);}}}>{item.label}{locked?<span aria-hidden="true"> 🔒</span>:null}</button>;})}</div>
