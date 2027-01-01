@@ -19,6 +19,8 @@ const mediaApi = read("app/api/media/route.js");
 const picker = read("lib/file-picker.js");
 const studio = read("app/create-studio-steps.jsx");
 const styles = read("app/social-experience.css");
+const feedStyles = read("app/reference-experience.css");
+const reference = read("app/reference-experience.jsx");
 
 const removedAiRoute = ["app", "api", "ai", "route.js"].join(path.sep);
 assert.equal(existsSync(path.join(root, removedAiRoute)), false, "Render AI route must be deleted");
@@ -126,8 +128,10 @@ assert.match(mediaApi, /client\.rpc\("reserve_media"/);
 assert.match(mediaApi, /requireUser\(request, "media\.mutate"/);
 
 assert.match(styles, /prefers-reduced-motion/);
-assert.match(styles, /data-feed-header-hidden/);
-assert.match(app, /requestAnimationFrame/);
-assert.match(app, /addEventListener\("scroll",handleScroll,\{passive:true\}\)/);
+assert.match(feedStyles, /data-feed-header-hidden/);
+assert.match(reference, /requestAnimationFrame/);
+assert.match(reference, /addEventListener\("scroll",handleScroll,\{passive:true\}\)/);
+assert.match(reference, /env\(safe-area-inset-top/);
+assert.match(feedStyles, /prefers-reduced-motion/);
 
 process.stdout.write("AI routing, settings, create-flow and media-compression contract smoke passed.\n");
