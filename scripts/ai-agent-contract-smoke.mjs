@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -28,6 +28,28 @@ assert.equal(existsSync(path.join(root, "app", "api", "ai", "classify-post", "ro
 assert.equal(existsSync(path.join(root, "app", "api", "ai", "health", "route.js")), false);
 const oldEndpoint = ["/api", "ai"].join("/");
 assert.equal(app.includes(oldEndpoint), false, "Browser code must not reference the old Render AI endpoint");
+const forbiddenEndpoints = [
+  ["/api", "ai"].join("/"),
+  ["/api", "ai", "classify-post"].join("/"),
+  ["/api", "ai", "health"].join("/")
+];
+const ignoredDirectories = new Set([".git", "node_modules", ".next", "out", "dist", "coverage"]);
+const textExtensions = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".json", ".md", ".yml", ".yaml", ".css", ".sql", ".html", ".txt"]);
+function collectTextFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) return ignoredDirectories.has(entry.name) ? [] : collectTextFiles(file);
+    return textExtensions.has(path.extname(entry.name)) || entry.name.startsWith(".env") ? [file] : [];
+  });
+}
+const routeReferenceHits = [];
+for (const file of collectTextFiles(root)) {
+  const source = readFileSync(file, "utf8");
+  for (const endpoint of forbiddenEndpoints) {
+    if (source.includes(endpoint)) routeReferenceHits.push(path.relative(root, file) + " references " + endpoint);
+  }
+}
+assert.deepEqual(routeReferenceHits, [], "Legacy Render AI route references remain: " + routeReferenceHits.join("; "));
 assert.equal(app.includes("NEXT_PUBLIC_NODEMIA_AI_RENDER_FALLBACK"), false);
 assert.equal(app.includes("render-network-fallback"), false);
 assert.equal(env.includes("FEATURE_AI_AGENT"), false);
