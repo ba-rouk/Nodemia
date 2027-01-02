@@ -170,7 +170,7 @@ export default function Home() {
         });
 
         if (result.error || !result.data || !result.data.access_token || !result.data.refresh_token) {
-          throw new Error((result.data && result.data.error) || "Incorrect username or password.");
+          throw new Error((result.data && result.data.error) || "Incorrect email or username or password.");
         }
 
         const { error: sessionError } = await supabase.auth.setSession({
