@@ -2820,9 +2820,9 @@ function revokeLocalPreview(mediaId){
       const cancelled=error?.name==="AbortError"||controller.signal.aborted;
       const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,240);
       const message=cancelled?"Upload cancelled.":("Stage "+failedAtStage+": "+(reason||"Media upload failed."));
-      setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,failedAtStage,requestId:shortRequestId,note});
-      if(!cancelled)setCreateErrors(rows=>({...rows,media:message+" (Request ID: "+shortRequestId+")"}));
-      throw Object.assign(new Error(message),{requestId:shortRequestId,name:cancelled?"AbortError":"Error"});
+      setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,failedAtStage,requestId,note});
+      if(!cancelled)setCreateErrors(rows=>({...rows,media:message+" (Request ID: "+requestId+")"}));
+      throw Object.assign(new Error(message),{requestId,name:cancelled?"AbortError":"Error"});
     }finally{
       mediaUploadControllersRef.current.delete(localId);
     }
