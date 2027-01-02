@@ -19,7 +19,7 @@ const MAX_OBJECT_BYTES = 500 * 1024 * 1024;
 function originAllowed(origin: string | null) {
   if (!origin) return true;
   if (allowedOrigins.has(origin)) return true;
-  return /^https:\/\/nodemia-[a-z0-9]+-rukundobarouk33-5650s-projects\.vercel\.app$/.test(origin);
+  return /^https:\/\/nodemia-[a-z0-9-]+-rukundobarouk33-5650s-projects\.vercel\.app$/.test(origin);
 }
 
 function corsHeaders(origin: string | null, contentType = "application/json") {
@@ -33,16 +33,22 @@ function corsHeaders(origin: string | null, contentType = "application/json") {
   };
 }
 
-function json(data: Record<string, unknown>, status = 200, origin: string | null = null) {
-  return new Response(JSON.stringify(data), { status, headers: corsHeaders(origin) });
+function json(data: Record<string, unknown>, status = 200, origin: string | null = null, requestId = "") {
+  const headers = corsHeaders(origin);
+  if (requestId) headers["X-Request-Id"] = requestId;
+  return new Response(JSON.stringify({ ...data, ...(requestId ? { requestId } : {}) }), { status, headers });
+}
+
+function firstEnvEntry(names: string[]) {
+  for (const name of names) {
+    const value = Deno.env.get(name);
+    if (value && value.trim()) return { name, value: value.trim() };
+  }
+  return { name: "", value: "" };
 }
 
 function firstEnv(names: string[]) {
-  for (const name of names) {
-    const value = Deno.env.get(name);
-    if (value && value.trim()) return value.trim();
-  }
-  return "";
+  return firstEnvEntry(names).value;
 }
 
 function parseEnvObject(name: string): Record<string, string> {
@@ -75,39 +81,74 @@ async function authenticateUser(request: Request) {
   if (!/^Bearer\s+\S+$/i.test(authorization)) return null;
   const supabaseUrl = firstEnv(["SUPABASE_URL"]).replace(/\/$/, "");
   const apiKey = publishableKey(request);
-  if (!supabaseUrl || !apiKey) return null;
+  if (!supabaseUrl || !apiKey) {
+    const error = new Error("Supabase Auth validation is not configured.");
+    Object.assign(error, { code: "R2_AUTH_SERVICE_UNAVAILABLE", status: 503 });
+    throw error;
+  }
+  let response: Response;
   try {
-    const response = await fetch(supabaseUrl + "/auth/v1/user", {
+    response = await fetch(supabaseUrl + "/auth/v1/user", {
       method: "GET",
       headers: { apikey: apiKey, Authorization: authorization },
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) return null;
-    const user = await response.json();
-    return user && UUID_PATTERN.test(String(user.id || "")) ? { id: String(user.id) } : null;
-  } catch {
-    return null;
+  } catch (cause) {
+    const error = new Error(cause instanceof Error ? cause.message : "Supabase Auth could not be reached.");
+    Object.assign(error, { code: "R2_AUTH_SERVICE_UNAVAILABLE", status: 503 });
+    throw error;
   }
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) {
+    const error = new Error("Supabase Auth validation returned HTTP " + response.status + ".");
+    Object.assign(error, { code: "R2_AUTH_SERVICE_UNAVAILABLE", status: 503 });
+    throw error;
+  }
+  const user = await response.json().catch(() => null);
+  return user && UUID_PATTERN.test(String(user.id || "")) ? { id: String(user.id) } : null;
 }
 
 function storageConfig() {
-  const endpoint = firstEnv([
+  const endpointEntry = firstEnvEntry([
     "STORAGE_ENDPOINT", "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
     "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL",
-  ]).replace(/\/$/, "");
-  const bucket = firstEnv([
+  ]);
+  const bucketEntry = firstEnvEntry([
     "STORAGE_BUCKET", "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET",
   ]);
-  const accessKeyId = firstEnv([
+  const accessKeyEntry = firstEnvEntry([
     "STORAGE_ACCESS_KEY", "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID",
     "B2_KEY_ID", "B2_APP_KEY_ID", "B2_APPLICATION_KEY_ID",
   ]);
-  const secretAccessKey = firstEnv([
+  const secretKeyEntry = firstEnvEntry([
     "STORAGE_SECRET_KEY", "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
     "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY",
   ]);
-  const region = firstEnv(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]) || "auto";
-  return { endpoint, bucket, accessKeyId, secretAccessKey, region };
+  const regionEntry = firstEnvEntry(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]);
+  return {
+    endpoint: endpointEntry.value.replace(/\/$/, ""),
+    endpointEnvName: endpointEntry.name || "STORAGE_ENDPOINT",
+    bucket: bucketEntry.value,
+    bucketEnvName: bucketEntry.name || "STORAGE_BUCKET",
+    accessKeyId: accessKeyEntry.value,
+    accessKeyEnvName: accessKeyEntry.name || "STORAGE_ACCESS_KEY",
+    secretAccessKey: secretKeyEntry.value,
+    secretKeyEnvName: secretKeyEntry.name || "STORAGE_SECRET_KEY",
+    region: regionEntry.value || "auto",
+    regionEnvName: regionEntry.name || "STORAGE_REGION",
+  };
+}
+
+function isCloudflareR2Endpoint(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      /^[a-z0-9-]+\.r2\.cloudflarestorage\.com$/i.test(url.hostname) &&
+      (url.pathname === "" || url.pathname === "/") &&
+      !url.username && !url.password && !url.search && !url.hash;
+  } catch {
+    return false;
+  }
 }
 
 function getClient(config: ReturnType<typeof storageConfig>) {
@@ -115,6 +156,8 @@ function getClient(config: ReturnType<typeof storageConfig>) {
     region: config.region,
     endpoint: config.endpoint,
     forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
   });
 }
@@ -175,7 +218,12 @@ async function signGet(s3: S3Client, bucket: string, key: string, range = "", fi
   });
 }
 
-async function completeMedia(config: ReturnType<typeof storageConfig>, body: Record<string, unknown>, ownerId: string) {
+async function completeMedia(
+  config: ReturnType<typeof storageConfig>,
+  body: Record<string, unknown>,
+  ownerId: string,
+  setStage: (stage: string) => void,
+) {
   const mediaId = String(body.mediaId || "");
   if (mediaId.length < 3 || mediaId.length > 128) throw new Error("Invalid media ID.");
   const variants = Array.isArray(body.variants) ? body.variants as Record<string, unknown>[] : [];
@@ -189,6 +237,7 @@ async function completeMedia(config: ReturnType<typeof storageConfig>, body: Rec
   const s3 = getClient(config);
   let actualBytes = 0;
   for (const key of keys) {
+    setStage("verify_r2_object");
     const result = await s3.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }), {
       abortSignal: AbortSignal.timeout(20000),
     });
@@ -200,6 +249,7 @@ async function completeMedia(config: ReturnType<typeof storageConfig>, body: Rec
   }
   if (!Number.isSafeInteger(actualBytes) || actualBytes > MAX_OBJECT_BYTES) throw new Error("The stored media size is invalid.");
 
+  setStage("write_media_metadata");
   const dbKey = serviceKey();
   const supabaseUrl = firstEnv(["SUPABASE_URL"]).replace(/\/$/, "");
   if (!dbKey || !supabaseUrl) throw new Error("The server-side media metadata service is not configured.");
@@ -229,63 +279,133 @@ async function completeMedia(config: ReturnType<typeof storageConfig>, body: Rec
 
 Deno.serve(async request => {
   const origin = request.headers.get("origin");
-  const respond = (data: Record<string, unknown>, status = 200) => json(data, status, origin);
+  const requestId = String(request.headers.get("x-request-id") || crypto.randomUUID())
+    .replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 80) || crypto.randomUUID();
+  let stage = "receive_request";
+  const respond = (data: Record<string, unknown>, status = 200) =>
+    json({ ...data, stage }, status, origin, requestId);
 
-  if (!originAllowed(origin)) return new Response("Origin not allowed.", { status: 403, headers: { "Vary": "Origin", "Cache-Control": "no-store" } });
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin, "text/plain") });
-  if (request.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+  if (!originAllowed(origin)) {
+    return respond({ error: "This application origin is not allowed.", code: "R2_ORIGIN_DENIED" }, 403);
+  }
+  if (request.method === "OPTIONS") {
+    const headers: Record<string, string> = corsHeaders(origin, "text/plain");
+    headers["X-Request-Id"] = requestId;
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== "POST") {
+    return respond({ error: "Method not allowed.", code: "R2_METHOD_NOT_ALLOWED" }, 405);
+  }
 
+  stage = "parse_request";
   let body: Record<string, unknown>;
   try {
     const parsed = await request.json();
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid request body." }, 400);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return respond({ error: "Invalid request body.", code: "R2_INVALID_REQUEST" }, 400);
+    }
     body = parsed as Record<string, unknown>;
   } catch {
-    return respond({ error: "Invalid request body." }, 400);
+    return respond({ error: "Invalid request body.", code: "R2_INVALID_REQUEST" }, 400);
   }
 
   const action = String(body.action || "");
   const config = storageConfig();
   const missing = storageMissing(config);
-  if (missing.length) return respond({ error: "Cloudflare R2 is not configured. Missing: " + missing.join(", ") + "." }, 503);
+  if (missing.length) {
+    return respond({
+      error: "Cloudflare R2 is not configured. Missing required environment variables.",
+      code: "R2_CONFIG_MISSING",
+      environmentVariableNames: missing,
+    }, 503);
+  }
+  if (!isCloudflareR2Endpoint(config.endpoint)) {
+    console.error("[backblaze-media] Invalid R2 endpoint format:", {
+      requestId,
+      environmentVariableName: config.endpointEnvName,
+    });
+    return respond({
+      error: "Cloudflare R2 endpoint configuration is invalid. Check the STORAGE_ENDPOINT environment variable.",
+      code: "R2_ENDPOINT_INVALID",
+      environmentVariableNames: [config.endpointEnvName],
+    }, 503);
+  }
 
   try {
+    stage = "initialize_s3_client";
     const s3 = getClient(config);
 
     if (action === "sign-public-head") {
+      stage = "sign_public_head";
       const key = publicMediaKey(body.key);
       const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
       return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }), expiresIn: 900 });
     }
 
     if (action === "sign-public-get") {
+      stage = "sign_public_get";
       const key = publicMediaKey(body.key);
       const url = await signGet(s3, config.bucket, key, String(body.range || ""));
       return respond({ url, expiresIn: 900 });
     }
 
+    stage = "authenticate_user";
     const user = await authenticateUser(request);
-    if (!user) return respond({ error: "Sign in again to access Cloudflare media storage." }, 401);
+    if (!user) {
+      return respond({ error: "Sign in again to access Cloudflare media storage.", code: "R2_AUTH_REQUIRED" }, 401);
+    }
 
     if (action === "health") {
+      stage = "r2_head_bucket";
       await s3.send(new HeadBucketCommand({ Bucket: config.bucket }), { abortSignal: AbortSignal.timeout(15000) });
-      return respond({ ready: true, provider: "cloudflare-r2", bucket: config.bucket, region: config.region });
+      return respond({
+        ready: true,
+        provider: "cloudflare-r2",
+        endpointConfiguration: {
+          environmentVariableName: config.endpointEnvName,
+          validCloudflareR2Endpoint: true,
+        },
+        configurationEnvironmentVariableNames: {
+          bucket: config.bucketEnvName,
+          accessKeyId: config.accessKeyEnvName,
+          secretAccessKey: config.secretKeyEnvName,
+          region: config.regionEnvName,
+        },
+        checksumCompatibility: {
+          requestChecksumCalculation: "WHEN_REQUIRED",
+          responseChecksumValidation: "WHEN_REQUIRED",
+        },
+      });
     }
 
     if (action === "sign-put") {
+      stage = "sign_put";
       const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
       const contentType = String(body.contentType || "application/octet-stream").slice(0, 160);
       const contentLength = Number(body.contentLength);
       if (!Number.isSafeInteger(contentLength) || contentLength < 1 || contentLength > MAX_OBJECT_BYTES) {
-        return respond({ error: "Invalid media upload size." }, 400);
+        return respond({ error: "Invalid media upload size.", code: "R2_INVALID_UPLOAD_SIZE" }, 400);
       }
       const cacheControl = String(body.cacheControl || "private, max-age=0").slice(0, 160);
-      const command = new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType, CacheControl: cacheControl });
-      const url = await getSignedUrl(s3, command, { expiresIn: 3600, signableHeaders: new Set(["content-type", "cache-control"]) });
-      return respond({ url, headers: { "Content-Type": contentType, "Cache-Control": cacheControl }, expiresIn: 3600 });
+      const command = new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        ContentType: contentType,
+        CacheControl: cacheControl,
+      });
+      const url = await getSignedUrl(s3, command, {
+        expiresIn: 3600,
+        signableHeaders: new Set(["content-type", "cache-control"]),
+      });
+      return respond({
+        url,
+        headers: { "Content-Type": contentType, "Cache-Control": cacheControl },
+        expiresIn: 3600,
+      });
     }
 
     if (action === "sign-get") {
+      stage = "sign_get";
       const key = checkedKey(body.key);
       const prefix = key.split("/")[0];
       const allowed = prefix === "media"
@@ -297,26 +417,103 @@ Deno.serve(async request => {
     }
 
     if (action === "sign-head") {
+      stage = "sign_head";
       const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
       const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
       return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }) });
     }
 
     if (action === "complete-media") {
-      return respond(await completeMedia(config, body, user.id));
+      stage = "complete_media";
+      return respond(await completeMedia(config, body, user.id, nextStage => { stage = nextStage; }));
     }
 
     if (action === "delete") {
+      stage = "delete_object";
       const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
-      await s3.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), { abortSignal: AbortSignal.timeout(15000) });
+      await s3.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), {
+        abortSignal: AbortSignal.timeout(15000),
+      });
       return respond({ deleted: true });
     }
 
-    return respond({ error: "Unsupported storage operation." }, 400);
+    return respond({ error: "Unsupported storage operation.", code: "R2_UNSUPPORTED_OPERATION" }, 400);
   } catch (error) {
-    const message = String(error?.message || "");
-    console.error("[backblaze-media]", action, message.slice(0, 300));
-    const status = /invalid|owned|size|variants|media id|range/i.test(message) ? 400 : 502;
-    return respond({ error: status === 400 ? message : "Cloudflare R2 storage operation failed." }, status);
+    const message = String(error?.message || "Unknown R2 error");
+    const errorName = String(error?.name || "Error").slice(0, 80);
+    const upstreamStatus = Number(error?.$metadata?.httpStatusCode || error?.status) || 0;
+    const r2RequestId = String(error?.$metadata?.requestId || error?.$metadata?.extendedRequestId || "").slice(0, 100);
+    const validationError = /invalid|owned|size|variants|media id|range/i.test(message);
+    const stageErrors: Record<string, { code: string; message: string }> = {
+      authenticate_user: {
+        code: "R2_AUTH_SERVICE_UNAVAILABLE",
+        message: "Nodemia could not validate your session with Supabase Auth. Retry after the authentication service is reachable.",
+      },
+      initialize_s3_client: {
+        code: "R2_CLIENT_INIT_FAILED",
+        message: "Could not initialize the Cloudflare R2 client. Check the R2 endpoint and credential configuration.",
+      },
+      sign_public_head: {
+        code: "R2_SIGN_READ_FAILED",
+        message: "Could not create the public media verification URL.",
+      },
+      sign_public_get: {
+        code: "R2_SIGN_READ_FAILED",
+        message: "Could not create the public media download URL.",
+      },
+      r2_head_bucket: {
+        code: "R2_CONNECTIVITY_FAILED",
+        message: "The R2 bucket could not be reached. Check the endpoint, bucket and credentials.",
+      },
+      sign_put: {
+        code: "R2_SIGN_PUT_FAILED",
+        message: "Could not create the signed R2 upload URL.",
+      },
+      sign_get: {
+        code: "R2_SIGN_GET_FAILED",
+        message: "Could not create the signed media read URL.",
+      },
+      sign_head: {
+        code: "R2_SIGN_HEAD_FAILED",
+        message: "Could not create the signed media verification URL.",
+      },
+      verify_r2_object: {
+        code: "R2_OBJECT_VERIFY_FAILED",
+        message: "R2 did not confirm that the uploaded object exists with a valid size.",
+      },
+      write_media_metadata: {
+        code: "R2_METADATA_WRITE_FAILED",
+        message: "R2 has the uploaded object, but Nodemia could not save its media record.",
+      },
+      delete_object: {
+        code: "R2_DELETE_FAILED",
+        message: "The R2 object could not be deleted.",
+      },
+    };
+    const mapped = stageErrors[stage] || {
+      code: "R2_OPERATION_FAILED",
+      message: "Cloudflare R2 operation failed during " + stage + ".",
+    };
+    const code = validationError ? "R2_INVALID_INPUT" : mapped.code;
+    const status = validationError ? 400 : (upstreamStatus === 404 ? 404 : 502);
+    const publicMessage = validationError ? message : mapped.message;
+    console.error("[backblaze-media] operation failed:", {
+      requestId,
+      action,
+      stage,
+      code,
+      errorName,
+      upstreamStatus,
+      r2RequestId,
+      detail: message.slice(0, 240),
+    });
+    return respond({
+      error: publicMessage,
+      code,
+      stage,
+      errorName,
+      upstreamStatus: upstreamStatus || undefined,
+      r2RequestId: r2RequestId || undefined,
+    }, status);
   }
 });

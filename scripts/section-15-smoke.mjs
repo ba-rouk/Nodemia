@@ -22,14 +22,26 @@ await context.route("**/api/profiles/content", async route => {
 
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
-await context.route("**/api/supabase-proxy/functions/functions/v1/nodemia-ai",async route=>{
-  const requestBody=route.request().postDataJSON()||{};
+await context.route("https://build-check.supabase.co/functions/v1/nodemia-ai",async route=>{
+  const request=route.request();
+  const origin=request.headers().origin||"http://127.0.0.1:3000";
+  const headers={
+    "Access-Control-Allow-Origin":origin,
+    "Access-Control-Allow-Methods":"POST, OPTIONS",
+    "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-request-id",
+    "Access-Control-Expose-Headers":"X-Request-Id",
+    "Vary":"Origin",
+    "Content-Type":"application/json"
+  };
+  if(request.method()==="OPTIONS")return route.fulfill({status:204,headers,body:""});
+
+  const requestBody=request.postDataJSON()||{};
   const payload=requestBody.action==="history"
     ? (requestBody.conversationId?{conversation:null,conversations:[]}:{conversations:[]})
     : requestBody.action==="classify_post"
       ? {hasPriceContext:false,suggestion:null}
       : {ok:true,reply:"",messages:[]};
-  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)});
+  await route.fulfill({status:200,headers,body:JSON.stringify(payload)});
 });
 const failures=[];
 const createUploadRequests=[];

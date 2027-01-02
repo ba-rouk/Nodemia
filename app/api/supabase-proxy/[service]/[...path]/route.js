@@ -80,9 +80,7 @@ async function proxy(request, context) {
 
     const project = new URL(supabaseUrl);
     let upstream;
-    if (service === "functions" && path === "/functions/v1/nodemia-ai" && request.method === "POST") {
-      upstream = new URL(path + new URL(request.url).search, project.origin);
-    } else if (service === "storage") {
+    if (service === "storage") {
       if (!["POST", "PUT", "PATCH", "HEAD", "DELETE"].includes(request.method)) {
         return json({ error: "Unsupported storage method." }, 405, requestId);
       }

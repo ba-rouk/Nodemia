@@ -6,7 +6,11 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = file => readFileSync(path.join(root, file), "utf8");
 const app = read("app/social-experience.jsx");
+const supabaseClient = read("lib/supabase/client.js");
+const proxyRoute = read("app/api/supabase-proxy/[service]/[...path]/route.js");
 const edge = read("supabase/functions/nodemia-ai/index.ts");
+const supabaseConfig = read("supabase/config.toml");
+const aiSmoke = read("scripts/production-ai-cors-smoke.mjs");
 const agent = read("lib/ai/agent.js");
 const env = read(".env.example");
 const health = read("app/api/health/route.js");
@@ -58,10 +62,14 @@ assert.equal(env.includes("OPENAI_API_KEY"), false);
 assert.equal(health.includes("aiAgent"), false);
 
 assert.match(app, /supabase\.functions\.invoke\("nodemia-ai"/);
+assert.ok(app.includes('supabaseProjectUrl+"/functions/v1/nodemia-ai"'), "assistant requests must call the Supabase Edge Function directly");
+assert.equal(app.includes("/api/supabase-proxy/functions"), false, "assistant sends must not use the Vercel Supabase proxy");
+assert.equal(supabaseClient.includes("/functions/v1/nodemia-ai"), false, "Supabase browser transport must not rewrite nodemia-ai calls through Vercel");
+assert.equal(proxyRoute.includes('service === "functions"'), false, "the server proxy must no longer expose an AI function route");
 assert.match(app, /X-Request-Id/);
 assert.match(app, /refreshSession\(\)/);
 assert.match(app, /retriedNetwork/);
-assert.match(app, /path:"supabase-edge"/);
+assert.match(app, /path:"supabase-direct"/);
 assert.match(app, /AI_RATE_LIMITED/);
 assert.match(app, /AI_PROVIDER_UNAVAILABLE/);
 assert.match(app, /AI_FUNCTION_UNREACHABLE/);
@@ -76,9 +84,26 @@ assert.match(app, /nodemia_profile_settings/);
 assert.match(app, /updateUser\(\{data:\{nodemia_profile_settings:/);
 assert.match(app, /function SettingsLayout\(/);
 
-assert.match(edge, /https:\/\/nodemia-yh0s\.onrender\.com/);
+assert.equal(edge.includes("https://nodemia-yh0s.onrender.com"), false, "the retired Render origin must not be allowed to invoke Nodemia AI");
 assert.match(edge, /http:\/\/localhost:3000/);
 assert.match(edge, /function corsHeadersForOrigin/);
+assert.ok(edge.includes("if (!originAllowed(origin))"), "AI must reject requests without an approved browser Origin");
+assert.equal(aiSmoke.includes("https://nodemia-yh0s.onrender.com"), false, "production AI smoke must never run against Render");
+assert.ok(aiSmoke.includes('const origin = "https://nodemia.vercel.app"'), "production AI smoke must probe Vercel");
+assert.ok(aiSmoke.includes('"X-Client-Info": "nodemia-production-ai-smoke"'), "production AI smoke must identify itself distinctly");
+const historyEffectStart = app.indexOf('if(!user?.id||!supabase?.functions?.invoke)');
+const historyEffectEnd = app.indexOf('},[user?.id,supabase]);', historyEffectStart);
+assert.ok(historyEffectStart >= 0 && historyEffectEnd > historyEffectStart, "saved AI history load effect must be present");
+assert.doesNotMatch(app.slice(historyEffectStart, historyEffectEnd), /setInterval|setTimeout/, "saved AI history must not poll the function on an interval");
+assert.equal((aiSmoke.match(/const resultPromise/g) || []).length, 1, "production smoke must send only one AI probe after readiness");
+
+
+assert.equal(edge.includes("https://nodemia-yh0s.onrender.com"), false, "the retired Render origin must not be allowed to invoke Nodemia AI");
+assert.match(edge, /AI_DATABASE_ERROR/);
+assert.match(edge, /AI_AUTH_SERVICE_UNAVAILABLE/);
+assert.match(edge, /AI_INTERNAL_ERROR/);
+assert.match(supabaseConfig, /\[functions\.nodemia-ai\][\s\S]*verify_jwt = false/);
+
 assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
 assert.match(edge, /body\?\.action === "classify_post"/);
 assert.match(edge, /function classifyPostDraft/);

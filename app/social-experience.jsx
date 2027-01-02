@@ -2389,7 +2389,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
-    let requestPath="render-gateway";
+    let requestPath="supabase-direct";
     try{
       if(typeof navigator!=="undefined"&&navigator.onLine===false){
         throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
@@ -2404,13 +2404,17 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(sessionError||!accessToken){
           return {data:null,error:{message:"Your session expired. Sign in again, then retry.",status:401,context:new Response(JSON.stringify({error:"Your session expired."}),{status:401,headers:{"Content-Type":"application/json"}})}};
         }
-        const response=await fetch("/api/supabase-proxy/functions/functions/v1/nodemia-ai",{
+        const supabaseProjectUrl=String(process.env.NEXT_PUBLIC_SUPABASE_URL||"").replace(/\/+$/,"");
+        if(!supabaseProjectUrl)throw requestError("AI_NOT_CONFIGURED","Nodemia AI is not configured. Refresh the app and retry.",503);
+        const response=await fetch(supabaseProjectUrl+"/functions/v1/nodemia-ai",{
           method:"POST",
+          mode:"cors",
           cache:"no-store",
           headers:{
             Authorization:"Bearer "+accessToken,
             apikey:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
             "Content-Type":"application/json",
+            "X-Client-Info":"nodemia-web",
             "X-Request-Id":requestId
           },
           body:JSON.stringify({
@@ -2455,7 +2459,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
         }
         retriedNetwork=true;
-        console.warn("[Nodemia AI] Supabase function network failure; retrying the same function once.",{requestId,path:"render-gateway"});
+        console.warn("[Nodemia AI] Supabase function network failure; retrying the same function once.",{requestId,path:"supabase-direct"});
         directResult=await invokeDirect();
         invokeError=directResult.error;
         errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
@@ -2477,22 +2481,30 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(networkFailure&&typeof navigator!=="undefined"&&navigator.onLine===false){
           throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
         }
-        const message=errorStatus===401?"Your session expired. Sign in again, then retry."
+        const message=errorCode==="AI_DATABASE_ERROR"?"Nodemia AI could not load or save your conversation. Your message is preserved; retry."
+          :errorCode==="AI_AUTH_SERVICE_UNAVAILABLE"?"Nodemia could not validate your session right now. Retry shortly."
+          :errorCode==="AI_INTERNAL_ERROR"?"Nodemia AI encountered an internal error. Retry the same message."
+          :errorCode==="AI_CLASSIFICATION_UNAVAILABLE"?"Nodemia could not classify this draft. Choose its type manually."
+          :errorStatus===401?"Your session expired. Sign in again, then retry."
           :errorStatus===429||errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
           :errorStatus===504||errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
-          :errorStatus>=500||errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
+          :errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
           :browserBlocked?"The browser blocked the Nodemia AI request. Check the security-policy or CORS console message."
           :networkFailure?"The Supabase AI function could not be reached after one retry. Check your connection and browser network log."
           :String(errorBody?.error||invokeError?.message||"Nodemia AI rejected the message.");
-        const mappedCode=errorStatus===401?"AI_SESSION_EXPIRED"
+        const mappedCode=errorCode==="AI_DATABASE_ERROR"?"AI_DATABASE_ERROR"
+          :errorCode==="AI_AUTH_SERVICE_UNAVAILABLE"?"AI_AUTH_SERVICE_UNAVAILABLE"
+          :errorCode==="AI_INTERNAL_ERROR"?"AI_INTERNAL_ERROR"
+          :errorCode==="AI_CLASSIFICATION_UNAVAILABLE"?"AI_CLASSIFICATION_UNAVAILABLE"
+          :errorStatus===401?"AI_SESSION_EXPIRED"
           :errorStatus===429||errorCode==="AI_RATE_LIMITED"?"AI_RATE_LIMITED"
           :errorStatus===504||errorCode==="AI_TIMEOUT"?"AI_TIMEOUT"
-          :errorStatus>=500||errorCode==="AI_PROVIDER_UNAVAILABLE"?"AI_PROVIDER_UNAVAILABLE"
+          :errorCode==="AI_PROVIDER_UNAVAILABLE"?"AI_PROVIDER_UNAVAILABLE"
           :browserBlocked?"AI_BROWSER_BLOCKED"
           :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
         throw requestError(mappedCode,message,errorStatus);
       }
-      requestPath="render-gateway";
+      requestPath="supabase-direct";
       console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath,retriedNetwork});
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw requestError("AI_EMPTY_RESPONSE","Nodemia AI did not return a usable response. Retry the same message.");
@@ -2517,6 +2529,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const rawError=String(error?.message||"");
       const message=errorCode==="AI_OFFLINE"?"You're offline. Reconnect and retry your message."
         :errorCode==="AI_SESSION_EXPIRED"?"Your session expired. Sign in again, then retry."
+        :errorCode==="AI_DATABASE_ERROR"?"Nodemia AI could not load or save your conversation. Your message is preserved; retry."
+        :errorCode==="AI_AUTH_SERVICE_UNAVAILABLE"?"Nodemia could not validate your session right now. Retry shortly."
+        :errorCode==="AI_INTERNAL_ERROR"?"Nodemia AI encountered an internal error. Retry the same message."
+        :errorCode==="AI_CLASSIFICATION_UNAVAILABLE"?"Nodemia could not classify this draft. Choose its type manually."
         :errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
         :errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
         :errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
@@ -2810,11 +2826,13 @@ function revokeLocalPreview(mediaId){
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         for(const object of storedObjects){
           if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+          // R2 can commit an object even when a VPN route drops the response.
+          // Track the key before PUT so the failure cleanup can remove partial success.
+          uploadedKeys.push(object.key);
           await putObject(object.key,object.blob,{
             contentType:object.contentType,cacheControl:object.cacheControl,signal:controller.signal,
             onProgress:progress=>setProgress({stage,progress,beforeBytes,afterBytes:uploadBlob.size,note})
           });
-          uploadedKeys.push(object.key);
         }
         await putMediaRecord(metadata,{signal:controller.signal});
         reservedMediaId="";
@@ -2844,7 +2862,7 @@ function revokeLocalPreview(mediaId){
       }
       if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
       const cancelled=error?.name==="AbortError"||controller.signal.aborted;
-      const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,240);
+      const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,600);
       const message=cancelled?"Upload cancelled.":(reason||"Media upload failed.");
       setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,requestId:shortRequestId,note});
       if(!cancelled)setCreateErrors(rows=>({...rows,media:message+" (Request ID: "+shortRequestId+")"}));
