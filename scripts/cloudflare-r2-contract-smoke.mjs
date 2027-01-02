@@ -10,7 +10,7 @@ const chat = read("lib/chat-attachments.js");
 const migration = read("supabase/migrations/20270102140000_cloudflare_r2_media.sql");
 const audio = read("lib/audio/upload.js");
 
-assert.match(client, /functions\.invoke\("backblaze-media"/, "browser storage must call the R2 Edge Function");
+assert.match(client, /functions\.invoke\("cloudflare-r2-media"/, "browser storage must call the R2 Edge Function");
 assert.match(client, /invokeR2\("sign-put"/, "uploads must use presigned R2 PUT URLs");
 assert.ok(client.includes("xhr.timeout = timeoutMs"), "R2 uploads must use a size-aware timeout");
 assert.ok(client.includes("R2 PUT was blocked or interrupted"), "transport failures must expose browser/network diagnostics");
