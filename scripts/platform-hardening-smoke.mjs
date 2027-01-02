@@ -21,6 +21,7 @@ const flags = read("app/api/health/route.js");
 const mediaStorage = read("lib/media/client-storage.js");
 const resilient = read("lib/network/resilient-fetch.js");
 const diagnostics = read("app/diagnostics-page.jsx");
+const authRateMigration = read("supabase/migrations/20270102090000_app_auth_user_rate_limits.sql");
 const supabaseBrowser = read("lib/supabase/client.js");
 const mockData = read("lib/mock-data.js");
 const proxy = read("proxy.js");
@@ -58,9 +59,10 @@ const checks = [
   ["AI credentials do not appear in browser code", !social.includes("OPENAI_API_KEY") && !social.includes("SUPABASE_SERVICE_ROLE_KEY") && !social.includes("GEMINI_API_KEY") && !social.includes("GROQ_API_KEY")],
   ["Supabase AI exposes proposal-only tools without executing mutations", aiFunction.includes("functionDeclarations: AI_PROPOSAL_TOOLS") && aiFunction.includes("tool_choice") && aiAgent.includes("Never apply them") && aiAgent.includes("Never save it") && aiAgent.includes("Never publish it")],
   ["authenticated APIs rate-limit by verified user ID and never by IP", sites.includes("consume_site_rate_limit") && sites.includes('"owner:"+scope+":"+data.user.id') && !sites.includes("ip:"+scope) && !sites.includes("x-forwarded-for")],
-  ["signup edge rate limits by normalized account identity rather than IP", signupFunction.includes("identityKey(email)") && signupFunction.includes("attemptsByIdentity") && !signupFunction.includes("cf-connecting-ip") && !signupFunction.includes("x-forwarded-for")],
+  ["signup edge rate limits by normalized account identity rather than IP", signupFunction.includes('consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email') && signupFunction.includes("consume_app_auth_rate_limit") && !signupFunction.includes("cf-connecting-ip") && !signupFunction.includes("x-forwarded-for")],
   ["health endpoint has no shared-IP rate limit", !flags.includes("x-forwarded-for") && !flags.includes("x-real-ip") && !flags.includes("const requests = new Map()")],
   ["AI function quotas are scoped to the authenticated user ID", aiFunction.includes('owner_id: "eq." + user.id') && aiFunction.includes("You have reached the Nodemia AI message limit")],
+  ["persistent auth rate limits are keyed by a salted account identity and protected by service role", authRateMigration.includes("consume_app_auth_rate_limit") && authRateMigration.includes("auth.role() <> 'service_role'") && authRateMigration.includes("key_hash") && signupFunction.includes("identityKey(identity, adminKey)") && loginFunction.includes('identityKey("login:" + userId, adminKey)')],
   ["AI cannot be routed through the Render proxy", !read("app/api/supabase-proxy/[service]/[...path]/route.js").includes("functions/v1/nodemia-ai") && !supabaseBrowser.includes('service = "functions"')],
   ["shared network helper retries only network errors and 502/503/504", resilient.includes("new Set([502, 503, 504])") && resilient.includes("isNetworkFailure") && resilient.includes("maxRetries")],
   ["diagnostics checks Auth, REST, AI, Storage and copies redacted request IDs", diagnostics.includes("Supabase Auth health") && diagnostics.includes("Supabase REST") && diagnostics.includes("nodemia-ai authenticated test") && diagnostics.includes("Supabase Storage upload + delete") && diagnostics.includes("Copy report") && !diagnostics.includes("access_token,")],
