@@ -60,6 +60,13 @@ assert.match(page, /isValidLoginIdentifier/);
 assert.match(page, /Email or username/);
 assert.match(page, /Use the email address or username you registered with/);
 assert.match(page, /normalizeEmailAddress\(email\)/);
+assert.match(page, /redirectTo: "https:\/\/nodemia\.vercel\.app\/\?recovery=1"/);
+assert.match(page, /id="recovery-password"/);
+assert.match(page, /id="recovery-confirm"/);
+assert.match(page, /setRecoveryComplete\(true\)/);
+assert.match(page, /Go to home page/);
+assert.doesNotMatch(page, /window\.location\.origin \+ "\/"/);
+assert.doesNotMatch(page, /window\.location\.replace\("\/#\/home"\)/);
 assert.doesNotMatch(page, /\\{2}s@/, "the old double-escaped whitespace regex must not return");
 
 assert.match(login, /isValidLoginIdentifier\(identifier\)/);
