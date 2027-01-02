@@ -450,7 +450,8 @@ try {
 
   // Start a 7 MiB TUS upload, fail its first chunk request, reload the whole page,
   // then let the diagnostics page resume the previously-created upload URL.
-  dropSecondTusPatch = true;\n  await page.getByRole("button", { name: "Start 7 MiB TUS resume test" }).click();
+  dropSecondTusPatch = true;
+  await page.getByRole("button", { name: "Start 7 MiB TUS resume test" }).click();
   await Promise.race([
     firstTusPatch,
     page.waitForFunction(() => (document.querySelector(".nd-diagnostics-stress small")?.textContent || "").startsWith("Failed:"), { timeout: 15000 })
