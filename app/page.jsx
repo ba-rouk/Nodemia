@@ -170,7 +170,11 @@ export default function Home() {
         if (recoveryError || recoveryData?.success !== true) {
           throw new Error(recoveryData?.error || "Password reset is temporarily unavailable. Try again.");
         }
-        setNotice("If the username and email match an account, a password reset link has been sent.");
+        if (recoveryData?.matched === true) {
+          setNotice("reset link sent to email");
+        } else {
+          setError("invalid email or username");
+        }
       } else if (mode === "login") {
         const result = await supabase.functions.invoke("username-login", {
           body: { username: normalizedUsername, password },
