@@ -126,17 +126,6 @@ Deno.serve(async (request: Request) => {
   const email = normalizeEmailAddress(body.email);
   const password = typeof body.password === "string" ? body.password : "";
 
-  // No account UUID exists yet, so signup attempts are keyed to a normalized email digest.
-  if (email) {
-    try {
-      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, requestId, 4, 900);
-      if (!allowed) return json({ error: "Too many signup attempts for this email. Try again later." }, 429, origin);
-    } catch (error) {
-      console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
-      return json({ error: "Account creation is temporarily unavailable. Please try again." }, 503, origin);
-    }
-  }
-
   if (!/^[a-z0-9_]{3,24}$/.test(username)) {
     return json({ error: "Use 3–24 characters for your username: lowercase letters, numbers, or underscores." }, 400, origin);
   }
@@ -176,6 +165,16 @@ Deno.serve(async (request: Request) => {
         }, 200, origin);
       }
       return json({ error: "That username is already taken. Choose another one.", requestId }, 409, origin);
+    }
+
+    // Count only valid, unique account-creation attempts. Invalid form submissions
+    // and username conflicts must not consume the email's signup allowance.
+    try {
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, requestId, 8, 900);
+      if (!allowed) return json({ error: "Too many account-creation attempts for this email. Try again in 15 minutes." }, 429, origin);
+    } catch (error) {
+      console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
+      return json({ error: "Account creation is temporarily unavailable. Please try again." }, 503, origin);
     }
 
     const createResponse = await fetch(new URL("/auth/v1/admin/users", projectUrl), {
