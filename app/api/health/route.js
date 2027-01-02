@@ -1,7 +1,7 @@
 export async function GET() {
   return Response.json({
     ok: true,
-    buildCommit: process.env.RENDER_GIT_COMMIT || process.env.NEXT_PUBLIC_BUILD_COMMIT || "unknown",
+    buildCommit: process.env.RENDER_GIT_COMMIT || process.env.SOURCE_VERSION || process.env.NEXT_PUBLIC_BUILD_COMMIT || "unknown",
     flags: {
       createFlow: process.env.FEATURE_CREATE_FLOW !== "false",
       audio: process.env.FEATURE_AUDIO === "true",
