@@ -46,6 +46,7 @@ export default function Home() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryPassword, setRecoveryPassword] = useState("");
   const [recoveryConfirm, setRecoveryConfirm] = useState("");
+  const [recoveryComplete, setRecoveryComplete] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -122,6 +123,10 @@ export default function Home() {
         return;
       }
     } else if (mode === "forgot") {
+      if (!isValidUsername(normalizedUsername)) {
+        setError("Enter the username of the account you want to recover.");
+        return;
+      }
       if (!isValidEmailAddress(normalizedEmail)) {
         setError("Enter a valid email address linked to your account.");
         return;
@@ -152,15 +157,15 @@ export default function Home() {
       if (recoveryMode) {
         const { error: updateError } = await supabase.auth.updateUser({ password: recoveryPassword });
         if (updateError) throw updateError;
-        setRecoveryMode(false);
+        setRecoveryComplete(true);
         setRecoveryPassword("");
         setRecoveryConfirm("");
         setPassword("");
-        setNotice("Your password has been updated. Welcome back.");
-        window.location.replace("/#/home");
+        setError("");
+        setNotice("Your password has been updated.");
       } else if (mode === "forgot") {
         const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: window.location.origin + "/",
+          redirectTo: "https://nodemia.vercel.app/reset-password",
         });
         if (recoveryError) throw recoveryError;
         setNotice("If an account uses that email address, a password reset link has been sent.");
@@ -267,6 +272,14 @@ export default function Home() {
             </div>
 
             {recoveryMode ? (
+              recoveryComplete ? (
+                <div className="auth-form">
+                  <div className="form-message form-message--success" role="status">Your password has been updated successfully.</div>
+                  <button className="primary-button" type="button" onClick={() => { setRecoveryMode(false); window.location.replace("/"); }}>
+                    Go to home page<span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              ) : (
               <form className="auth-form" onSubmit={handleSubmit} noValidate>
                 <label className="field-label" htmlFor="recovery-password">New password</label>
                 <div className="input-wrap input-wrap--password">
@@ -288,6 +301,7 @@ export default function Home() {
                   {busy ? <><Spinner small /> Saving password…</> : <>Save password<span aria-hidden="true">↗</span></>}
                 </button>
               </form>
+              )
             ) : (
               <form className="auth-form" onSubmit={handleSubmit} noValidate>
                 {mode !== "forgot" ? (
@@ -300,6 +314,19 @@ export default function Home() {
                         placeholder={mode === "login" ? "Enter your email or username" : "Choose a username"} autoComplete="username"
                         autoCapitalize="none" spellCheck="false" inputMode={mode === "login" ? "email" : "text"} maxLength={mode === "login" ? 254 : 24}
                         required disabled={busy} />
+                    </div>
+                  </>
+                ) : null}
+
+                {mode === "forgot" ? (
+                  <>
+                    <label className="field-label" htmlFor="username">Account username</label>
+                    <div className="input-wrap">
+                      {renderIcon("user",{size:20})}
+                      <input id="username" name="username" type="text" maxLength={24} value={username}
+                        onChange={(event) => setUsername(event.target.value)}
+                        placeholder="Enter the account username" autoComplete="username"
+                        autoCapitalize="none" spellCheck="false" required disabled={busy} />
                     </div>
                   </>
                 ) : null}
