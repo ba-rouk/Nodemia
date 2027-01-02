@@ -1,6 +1,6 @@
 "use client";
 
-import React,{useCallback,useEffect,useState} from "react";
+import React,{useCallback,useEffect,useRef,useState} from "react";
 import {resilientFetch} from "../lib/network/resilient-fetch";
 import {configureMediaStorage,deleteObject,putObject} from "../lib/media/client-storage";
 
@@ -38,6 +38,7 @@ export default function DiagnosticsPage({supabase,user,onBack}){
   const [copyState,setCopyState]=useState("");
   const [stressStatus,setStressStatus]=useState("");
   const [stressBusy,setStressBusy]=useState(false);
+  const stressAutoStarted=useRef(false);
   const [buildCommit,setBuildCommit]=useState("unknown");
   const [sessionInfo,setSessionInfo]=useState({valid:false,expiresAt:null,remainingMs:null});
 
@@ -217,9 +218,10 @@ export default function DiagnosticsPage({supabase,user,onBack}){
   },[stressBusy,supabase,user]);
 
   useEffect(()=>{
-    if(process.env.NEXT_PUBLIC_SMOKE_FIXTURES!=="true"||typeof window==="undefined")return;
+    if(process.env.NEXT_PUBLIC_SMOKE_FIXTURES!=="true"||typeof window==="undefined"||stressAutoStarted.current)return;
     const url=new URL(window.location.href);
     if(url.searchParams.get("vpnTusResume")!=="1")return;
+    stressAutoStarted.current=true;
     void runStressUpload("tus").finally(()=>{
       url.searchParams.delete("vpnTusResume");
       window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
