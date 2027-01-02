@@ -2481,17 +2481,25 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(networkFailure&&typeof navigator!=="undefined"&&navigator.onLine===false){
           throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
         }
-        const message=errorStatus===401?"Your session expired. Sign in again, then retry."
+        const message=errorCode==="AI_DATABASE_ERROR"?"Nodemia AI could not load or save your conversation. Your message is preserved; retry."
+          :errorCode==="AI_AUTH_SERVICE_UNAVAILABLE"?"Nodemia could not validate your session right now. Retry shortly."
+          :errorCode==="AI_INTERNAL_ERROR"?"Nodemia AI encountered an internal error. Retry the same message."
+          :errorCode==="AI_CLASSIFICATION_UNAVAILABLE"?"Nodemia could not classify this draft. Choose its type manually."
+          :errorStatus===401?"Your session expired. Sign in again, then retry."
           :errorStatus===429||errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
           :errorStatus===504||errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
-          :errorStatus>=500||errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
+          :errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
           :browserBlocked?"The browser blocked the Nodemia AI request. Check the security-policy or CORS console message."
           :networkFailure?"The Supabase AI function could not be reached after one retry. Check your connection and browser network log."
           :String(errorBody?.error||invokeError?.message||"Nodemia AI rejected the message.");
-        const mappedCode=errorStatus===401?"AI_SESSION_EXPIRED"
+        const mappedCode=errorCode==="AI_DATABASE_ERROR"?"AI_DATABASE_ERROR"
+          :errorCode==="AI_AUTH_SERVICE_UNAVAILABLE"?"AI_AUTH_SERVICE_UNAVAILABLE"
+          :errorCode==="AI_INTERNAL_ERROR"?"AI_INTERNAL_ERROR"
+          :errorCode==="AI_CLASSIFICATION_UNAVAILABLE"?"AI_CLASSIFICATION_UNAVAILABLE"
+          :errorStatus===401?"AI_SESSION_EXPIRED"
           :errorStatus===429||errorCode==="AI_RATE_LIMITED"?"AI_RATE_LIMITED"
           :errorStatus===504||errorCode==="AI_TIMEOUT"?"AI_TIMEOUT"
-          :errorStatus>=500||errorCode==="AI_PROVIDER_UNAVAILABLE"?"AI_PROVIDER_UNAVAILABLE"
+          :errorCode==="AI_PROVIDER_UNAVAILABLE"?"AI_PROVIDER_UNAVAILABLE"
           :browserBlocked?"AI_BROWSER_BLOCKED"
           :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
         throw requestError(mappedCode,message,errorStatus);
@@ -2521,6 +2529,10 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       const rawError=String(error?.message||"");
       const message=errorCode==="AI_OFFLINE"?"You're offline. Reconnect and retry your message."
         :errorCode==="AI_SESSION_EXPIRED"?"Your session expired. Sign in again, then retry."
+        :errorCode==="AI_DATABASE_ERROR"?"Nodemia AI could not load or save your conversation. Your message is preserved; retry."
+        :errorCode==="AI_AUTH_SERVICE_UNAVAILABLE"?"Nodemia could not validate your session right now. Retry shortly."
+        :errorCode==="AI_INTERNAL_ERROR"?"Nodemia AI encountered an internal error. Retry the same message."
+        :errorCode==="AI_CLASSIFICATION_UNAVAILABLE"?"Nodemia could not classify this draft. Choose its type manually."
         :errorCode==="AI_RATE_LIMITED"?"Nodemia AI is receiving too many requests. Wait a moment and retry."
         :errorCode==="AI_TIMEOUT"?"Nodemia AI timed out. Retry the same message."
         :errorCode==="AI_PROVIDER_UNAVAILABLE"?"The AI provider is temporarily unavailable. Retry the same message."
