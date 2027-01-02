@@ -10,7 +10,6 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const allowedOrigins = new Set([
   "https://nodemia.vercel.app",
-  "https://nodemia-yh0s.onrender.com",
   "http://localhost:3000",
 ]);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,16 +32,22 @@ function corsHeaders(origin: string | null, contentType = "application/json") {
   };
 }
 
-function json(data: Record<string, unknown>, status = 200, origin: string | null = null) {
-  return new Response(JSON.stringify(data), { status, headers: corsHeaders(origin) });
+function json(data: Record<string, unknown>, status = 200, origin: string | null = null, requestId = "") {
+  const headers = corsHeaders(origin);
+  if (requestId) headers["X-Request-Id"] = requestId;
+  return new Response(JSON.stringify({ ...data, ...(requestId ? { requestId } : {}) }), { status, headers });
+}
+
+function firstEnvEntry(names: string[]) {
+  for (const name of names) {
+    const value = Deno.env.get(name);
+    if (value && value.trim()) return { name, value: value.trim() };
+  }
+  return { name: "", value: "" };
 }
 
 function firstEnv(names: string[]) {
-  for (const name of names) {
-    const value = Deno.env.get(name);
-    if (value && value.trim()) return value.trim();
-  }
-  return "";
+  return firstEnvEntry(names).value;
 }
 
 function parseEnvObject(name: string): Record<string, string> {
@@ -91,23 +96,46 @@ async function authenticateUser(request: Request) {
 }
 
 function storageConfig() {
-  const endpoint = firstEnv([
+  const endpointEntry = firstEnvEntry([
     "STORAGE_ENDPOINT", "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
     "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL",
-  ]).replace(/\/$/, "");
-  const bucket = firstEnv([
+  ]);
+  const bucketEntry = firstEnvEntry([
     "STORAGE_BUCKET", "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET",
   ]);
-  const accessKeyId = firstEnv([
+  const accessKeyEntry = firstEnvEntry([
     "STORAGE_ACCESS_KEY", "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID",
     "B2_KEY_ID", "B2_APP_KEY_ID", "B2_APPLICATION_KEY_ID",
   ]);
-  const secretAccessKey = firstEnv([
+  const secretKeyEntry = firstEnvEntry([
     "STORAGE_SECRET_KEY", "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
     "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY",
   ]);
-  const region = firstEnv(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]) || "auto";
-  return { endpoint, bucket, accessKeyId, secretAccessKey, region };
+  const regionEntry = firstEnvEntry(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]);
+  return {
+    endpoint: endpointEntry.value.replace(/\/$/, ""),
+    endpointEnvName: endpointEntry.name || "STORAGE_ENDPOINT",
+    bucket: bucketEntry.value,
+    bucketEnvName: bucketEntry.name || "STORAGE_BUCKET",
+    accessKeyId: accessKeyEntry.value,
+    accessKeyEnvName: accessKeyEntry.name || "STORAGE_ACCESS_KEY",
+    secretAccessKey: secretKeyEntry.value,
+    secretKeyEnvName: secretKeyEntry.name || "STORAGE_SECRET_KEY",
+    region: regionEntry.value || "auto",
+    regionEnvName: regionEntry.name || "STORAGE_REGION",
+  };
+}
+
+function isCloudflareR2Endpoint(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      /^[a-z0-9-]+\.r2\.cloudflarestorage\.com$/i.test(url.hostname) &&
+      (url.pathname === "" || url.pathname === "/") &&
+      !url.username && !url.password && !url.search && !url.hash;
+  } catch {
+    return false;
+  }
 }
 
 function getClient(config: ReturnType<typeof storageConfig>) {
@@ -115,6 +143,8 @@ function getClient(config: ReturnType<typeof storageConfig>) {
     region: config.region,
     endpoint: config.endpoint,
     forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
   });
 }
@@ -175,7 +205,12 @@ async function signGet(s3: S3Client, bucket: string, key: string, range = "", fi
   });
 }
 
-async function completeMedia(config: ReturnType<typeof storageConfig>, body: Record<string, unknown>, ownerId: string) {
+async function completeMedia(
+  config: ReturnType<typeof storageConfig>,
+  body: Record<string, unknown>,
+  ownerId: string,
+  setStage: (stage: string) => void,
+) {
   const mediaId = String(body.mediaId || "");
   if (mediaId.length < 3 || mediaId.length > 128) throw new Error("Invalid media ID.");
   const variants = Array.isArray(body.variants) ? body.variants as Record<string, unknown>[] : [];
@@ -189,6 +224,7 @@ async function completeMedia(config: ReturnType<typeof storageConfig>, body: Rec
   const s3 = getClient(config);
   let actualBytes = 0;
   for (const key of keys) {
+    setStage("verify_r2_object");
     const result = await s3.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }), {
       abortSignal: AbortSignal.timeout(20000),
     });
@@ -200,6 +236,7 @@ async function completeMedia(config: ReturnType<typeof storageConfig>, body: Rec
   }
   if (!Number.isSafeInteger(actualBytes) || actualBytes > MAX_OBJECT_BYTES) throw new Error("The stored media size is invalid.");
 
+  setStage("write_media_metadata");
   const dbKey = serviceKey();
   const supabaseUrl = firstEnv(["SUPABASE_URL"]).replace(/\/$/, "");
   if (!dbKey || !supabaseUrl) throw new Error("The server-side media metadata service is not configured.");
