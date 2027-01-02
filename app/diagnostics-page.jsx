@@ -1,7 +1,8 @@
 "use client";
 
-import React,{useCallback,useMemo,useState} from "react";
+import React,{useCallback,useEffect,useMemo,useState} from "react";
 import {resilientFetch} from "../lib/network/resilient-fetch";
+import {configureMediaStorage,deleteObject,putObject} from "../lib/media/client-storage";
 
 function requestId(){
   return typeof crypto!=="undefined"&&crypto.randomUUID
@@ -35,6 +36,8 @@ export default function DiagnosticsPage({supabase,user,onBack}){
   const [rows,setRows]=useState([]);
   const [reportMeta,setReportMeta]=useState(null);
   const [copyState,setCopyState]=useState("");
+  const [stressStatus,setStressStatus]=useState("");
+  const [stressBusy,setStressBusy]=useState(false);
   const [buildCommit,setBuildCommit]=useState("unknown");
   const [sessionInfo,setSessionInfo]=useState({valid:false,expiresAt:null,remainingMs:null});
   const browser=useMemo(()=>({
@@ -169,6 +172,47 @@ export default function DiagnosticsPage({supabase,user,onBack}){
     }
   },[running,supabase,user]);
 
+  const runStressUpload=useCallback(async(kind)=>{
+    if(stressBusy||!user?.id||!supabase)return;
+    setStressBusy(true);
+    setStressStatus("Preparing");
+    const size=kind==="standard"?5*1024*1024:7*1024*1024;
+    const bytes=new Uint8Array(size);
+    for(let index=0;index<size;index+=1)bytes[index]=(index*31+17)%251;
+    const blob=new Blob([bytes],{type:"image/png"});
+    const key="media/"+user.id+"/diagnostics/vpn-"+kind+"-resume.png";
+    const id="vpn-diagnostic-"+kind+"-"+user.id;
+    try{
+      configureMediaStorage(supabase,user.id);
+      await putObject(key,blob,{
+        contentType:"image/png",
+        cacheControl:"private, max-age=0",
+        requestId:id,
+        onStage:setStressStatus,
+        onProgress:value=>setStressStatus("Uploading "+value+"%")
+      });
+      setStressStatus("Finishing");
+      await deleteObject(key);
+      setStressStatus(kind==="standard"
+        ?"5 MiB standard upload completed after network retry; test object deleted."
+        :"7 MiB TUS upload resumed/completed; test object deleted.");
+    }catch(error){
+      setStressStatus("Failed: "+String(error?.message||"Upload test failed.").slice(0,180)+" (Request ID: "+id.slice(0,20)+")");
+    }finally{
+      setStressBusy(false);
+    }
+  },[stressBusy,supabase,user]);
+
+  useEffect(()=>{
+    if(process.env.NEXT_PUBLIC_SMOKE_FIXTURES!=="true"||typeof window==="undefined")return;
+    const url=new URL(window.location.href);
+    if(url.searchParams.get("vpnTusResume")!=="1")return;
+    void runStressUpload("tus").finally(()=>{
+      url.searchParams.delete("vpnTusResume");
+      window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
+    });
+  },[runStressUpload]);
+
   const copyReport=async()=>{
     const report={
       product:"Nodemia connection diagnostics",
@@ -211,6 +255,12 @@ export default function DiagnosticsPage({supabase,user,onBack}){
       <button type="button" className="nd-diagnostics-copy" onClick={copyReport}>Copy report</button>
       <small className="nd-diagnostics-copy-state" role="status">{copyState}</small>
     </div>:null}
+    {process.env.NEXT_PUBLIC_SMOKE_FIXTURES==="true"?<section className="nd-diagnostics-stress" aria-label="Automated upload stress tests">
+      <b>CI-only upload stress tests</b>
+      <button type="button" disabled={stressBusy} onClick={()=>void runStressUpload("standard")}>Run 5 MiB standard upload</button>
+      <button type="button" disabled={stressBusy} onClick={()=>void runStressUpload("tus")}>Start 7 MiB TUS resume test</button>
+      <small role="status">{stressStatus}</small>
+    </section>:null}
     <p className="nd-diagnostics-note">The report contains timings and request IDs only. It never includes passwords, access tokens or API keys.</p>
   </div>;
 }
