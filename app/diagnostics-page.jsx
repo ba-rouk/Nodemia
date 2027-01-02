@@ -59,11 +59,11 @@ export default function DiagnosticsPage({supabase,user,onBack}){
       const start=performance.now();
       try{
         const detail=await fn(id);
-        add({label,ok:true,ms:elapsed(start),requestId:id,detail:String(detail||"Passed")});
+        add({label,ok:true,ms:elapsed(start),requestId:id,timestamp:new Date().toISOString(),detail:String(detail||"Passed")});
         return {ok:true,detail};
       }catch(error){
         const status=Number(error?.status||error?.context?.status)||0;
-        add({label,ok:false,ms:elapsed(start),requestId:id,status,detail:failureText(error)});
+        add({label,ok:false,ms:elapsed(start),requestId:id,timestamp:new Date().toISOString(),status,detail:failureText(error)});
         return {ok:false,error};
       }
     };
@@ -160,7 +160,7 @@ export default function DiagnosticsPage({supabase,user,onBack}){
         }catch(error){serviceWorkerText="Unable to inspect service worker registrations.";}
       }
       add({
-        label:"Browser + build",ok:true,ms:0,requestId:requestId(),
+        label:"Browser + build",ok:true,ms:0,requestId:requestId(),timestamp:new Date().toISOString(),
         detail:"Online: "+(connection.online?"yes":"no")+" · Connection: "+connection.type+" · Save Data: "+(connection.saveData?"on":"off")+" · "+serviceWorkerText+" · Build: "+String(healthPayload?.buildCommit||"unknown")
       });
       setReportMeta({startedAt,completedAt:new Date().toISOString(),userAgent:navigator.userAgent,connection,buildCommit:String(healthPayload?.buildCommit||"unknown")});
@@ -177,7 +177,7 @@ export default function DiagnosticsPage({supabase,user,onBack}){
       browser:{...connectionDetails(),userAgent:typeof navigator!=="undefined"?navigator.userAgent:"unknown"},
       buildCommit,
       session:{valid:sessionInfo.valid,expiresAt:sessionInfo.expiresAt,remainingMinutes:sessionInfo.remainingMs==null?null:Math.round(sessionInfo.remainingMs/60000)},
-      checks:rows.map(row=>({label:row.label,status:row.ok?"PASS":"FAIL",milliseconds:row.ms,requestId:row.requestId,httpStatus:row.status||null,detail:row.detail}))
+      checks:rows.map(row=>({label:row.label,status:row.ok?"PASS":"FAIL",timestamp:row.timestamp,milliseconds:row.ms,requestId:row.requestId,httpStatus:row.status||null,detail:row.detail}))
     };
     try{
       await navigator.clipboard.writeText(JSON.stringify(report,null,2));
@@ -206,7 +206,7 @@ export default function DiagnosticsPage({supabase,user,onBack}){
     {rows.length?<div className="nd-diagnostics-results" aria-live="polite">
       {rows.map((row,index)=><article className="nd-diagnostics-row" key={row.requestId}>
         <span className={"nd-diagnostics-status"+(row.ok?" is-pass":" is-fail")}>{row.ok?"✓":"!"}</span>
-        <div><b>{row.label}</b><small>{row.detail}</small><small>{row.ms} ms · Request ID: {row.requestId.slice(0,12)}</small></div>
+        <div><b>{row.label}</b><small>{row.detail}</small><small>{row.ms} ms · {row.timestamp} · Request ID: {row.requestId.slice(0,12)}</small></div>
       </article>)}
       <button type="button" className="nd-diagnostics-copy" onClick={copyReport}>Copy report</button>
       <small className="nd-diagnostics-copy-state" role="status">{copyState}</small>
