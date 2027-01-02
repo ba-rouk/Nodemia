@@ -81,6 +81,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") {
     return json({ error: "Method not allowed." }, 405, origin);
   }
+  const requestId = String(request.headers.get("x-request-id") || crypto.randomUUID()).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) || crypto.randomUUID();
 
   const requestApiKey = request.headers.get("apikey") ?? "";
   const publishableKeys = readKeyMap("SUPABASE_PUBLISHABLE_KEYS");
