@@ -145,7 +145,7 @@ Deno.serve(async (request: Request) => {
 
   try {
     const profileUrl = new URL("/rest/v1/profiles", projectUrl);
-    profileUrl.searchParams.set("select", "id");
+    profileUrl.searchParams.set("select", "id,email,username");
     profileUrl.searchParams.set("username", `eq.${username}`);
     profileUrl.searchParams.set("limit", "1");
 
