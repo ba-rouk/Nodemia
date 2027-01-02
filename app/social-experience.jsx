@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DiagnosticsPage from "./diagnostics-page";
-import { resilientFetch } from "../lib/network/resilient-fetch";
+import { isSlowConnection, resilientFetch } from "../lib/network/resilient-fetch";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
 import MenuPopover from "./menu-popover";
@@ -2692,7 +2692,7 @@ function revokeLocalPreview(mediaId){
         try{
           const compressed=await compressCreateImage(source,{
             signal:controller.signal,
-            onProgress:progress=>setProgress({stage,progress,beforeBytes,note:"Resizing to 2048 px maximum and re-encoding at 0.8 quality."})
+            onProgress:progress=>setProgress({stage,progress,beforeBytes,note:isSlowConnection()?"Slow link: resizing to 1600 px maximum and re-encoding at 0.75 quality.":"Resizing to 2048 px maximum and re-encoding at 0.8 quality."})
           });
           uploadBlob=compressed.blob||source;
           dimensions={width:Number(compressed.width)||dimensions.width,height:Number(compressed.height)||dimensions.height};
@@ -2737,7 +2737,7 @@ function revokeLocalPreview(mediaId){
       }
       if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
       setProgress({stage,progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
-      stage="Uploading";
+      stage="Preparing";
       setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});
       const ownerId=String(user?.id||storageAccountId||"local-owner");
       const sha256=await sha256Blob(uploadBlob);
@@ -2770,22 +2770,29 @@ function revokeLocalPreview(mediaId){
       const reusable=!!reservation.duplicate&&["ready","uploaded"].includes(reservation.status);
       if(reservation.status==="failed")throw new Error("The previous storage reservation failed. Tap Retry to reserve a new upload.");
       if(!reusable){
+        stage="Uploading";
+        setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});
         reservedMediaId=metadata.id;
         reservationPending=true;
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         for(const object of storedObjects){
           if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
           await putObject(object.key,object.blob,{
-            contentType:object.contentType,cacheControl:object.cacheControl,signal:controller.signal,
+            contentType:object.contentType,cacheControl:object.cacheControl,signal:controller.signal,requestId,
+            onStage:nextStage=>{stage=nextStage;setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});},
             onProgress:progress=>setProgress({stage,progress,beforeBytes,afterBytes:uploadBlob.size,note})
           });
           uploadedKeys.push(object.key);
         }
+        stage="Finishing";
+        setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});
         await putMediaRecord(metadata,{signal:controller.signal});
         reservedMediaId="";
         reservationPending=false;
         uploadedKeys.length=0;
       }else{
+        stage="Finishing";
+        setProgress({stage,progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
         metadata.status=reservation.status;
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
       }
@@ -2808,10 +2815,11 @@ function revokeLocalPreview(mediaId){
         try{await failMediaUpload(reservedMediaId,error?.message||"Media upload failed.");}catch(cleanupError){}
       }
       if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
+      const failedAtStage=stage;
       const cancelled=error?.name==="AbortError"||controller.signal.aborted;
       const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,240);
-      const message=cancelled?"Upload cancelled.":(reason||"Media upload failed.");
-      setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,requestId:shortRequestId,note});
+      const message=cancelled?"Upload cancelled.":("Stage "+failedAtStage+": "+(reason||"Media upload failed."));
+      setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,failedAtStage,requestId:shortRequestId,note});
       if(!cancelled)setCreateErrors(rows=>({...rows,media:message+" (Request ID: "+shortRequestId+")"}));
       throw Object.assign(new Error(message),{requestId:shortRequestId,name:cancelled?"AbortError":"Error"});
     }finally{
@@ -4836,9 +4844,9 @@ function revokeLocalPreview(mediaId){
       const localId=String(item?.localDraftId||id);
       return {item,localId,progress:mediaUploadProgress[localId]};
     });
-    const activeUpload=uploadRows.find(row=>row.progress&&["Compressing","Uploading"].includes(row.progress.stage));
+    const activeUpload=uploadRows.find(row=>row.progress&&["Compressing","Preparing","Uploading","Finishing","Waiting for connection…"].includes(row.progress.stage));
     const uploadLabel=activeUpload
-      ?(activeUpload.progress.stage==="Compressing"?"Compressing… ":"Uploading… ")+Math.round(Number(activeUpload.progress.progress)||0)+"%"
+      ?(activeUpload.progress.stage==="Waiting for connection…"?"Waiting for connection…":activeUpload.progress.stage==="Compressing"?"Compressing… ":activeUpload.progress.stage==="Preparing"?"Preparing… ":activeUpload.progress.stage==="Finishing"?"Finishing… ":"Uploading… ")+( ["Compressing","Uploading"].includes(activeUpload.progress.stage)?Math.round(Number(activeUpload.progress.progress)||0)+"%":"")
       :createSaveBusy?"Uploading…":"Upload";
     const uploadError=createErrors.media||mediaFileErrors[0]?.message||"";
     const uploadStatusList=uploadRows.some(row=>row.progress)?<div className="nd-create-upload-list" aria-live="polite">
@@ -4851,6 +4859,7 @@ function revokeLocalPreview(mediaId){
           <div className="nd-create-upload-row-title"><b>{item?.name||"Selected media"}</b><span>{stage}{["Compressing","Uploading"].includes(stage)?" · "+percent+"%":""}</span></div>
           {["Compressing","Uploading"].includes(stage)?<progress max="100" value={percent}/>:null}
           {progress.note?<small>{progress.note}</small>:null}
+          {["Compressing","Preparing","Uploading","Finishing","Waiting for connection…"].includes(stage)?<button type="button" onClick={()=>cancelCreateUpload(localId)}>Cancel</button>:null}
           {progress.error?<small>{progress.error}{progress.requestId?" · Request ID: "+progress.requestId:""}</small>:null}
           {stage==="Failed"||stage==="Cancelled"?<button type="button" onClick={()=>void retryMediaUpload(localId)}>Retry</button>:null}
           {stage==="Done"?<small>Done</small>:null}
