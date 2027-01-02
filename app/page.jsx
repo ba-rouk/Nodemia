@@ -161,7 +161,7 @@ export default function Home() {
         setNotice("Your password has been updated.");
       } else if (mode === "forgot") {
         const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: "https://nodemia.vercel.app/?recovery=1",
+          redirectTo: "https://nodemia.vercel.app/reset-password",
         });
         if (recoveryError) throw recoveryError;
         setNotice("If an account uses that email address, a password reset link has been sent.");
