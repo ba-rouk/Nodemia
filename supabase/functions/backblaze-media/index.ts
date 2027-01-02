@@ -156,7 +156,7 @@ function storageMissing(config: ReturnType<typeof storageConfig>) {
   return missing;
 }
 
-async function signGet(s3: S3Client, bucket: string, key: string, range = "", filename = "") {
+async function signGet(s3: S3Client, bucket: string, key: string, range = "", filename = "", requestedExpiry = 900) {
   const safeRange = range ? String(range) : "";
   if (safeRange && !/^bytes=\d+-\d*$/.test(safeRange)) throw new Error("Invalid object byte range.");
   const disposition = filename
@@ -168,8 +168,9 @@ async function signGet(s3: S3Client, bucket: string, key: string, range = "", fi
     ...(safeRange ? { Range: safeRange } : {}),
     ...(disposition ? { ResponseContentDisposition: disposition } : {}),
   });
+  const expiresIn = Math.max(60, Math.min(3600, Number(requestedExpiry) || 900));
   return await getSignedUrl(s3, command, {
-    expiresIn: 900,
+    expiresIn,
     ...(safeRange ? { signableHeaders: new Set(["range"]) } : {}),
   });
 }
@@ -291,7 +292,7 @@ Deno.serve(async request => {
         ? publicMediaKey(key)
         : ownedKey(key, user.id, ["chat-files", "chat-media"]);
       const filename = String(body.filename || "").replace(/[\r\n"]/g, "_").slice(0, 180);
-      const url = await signGet(s3, config.bucket, allowed, String(body.range || ""), filename);
+      const url = await signGet(s3, config.bucket, allowed, String(body.range || ""), filename, Number(body.expiresIn) || 900);
       return respond({ url, expiresIn: 900 });
     }
 
