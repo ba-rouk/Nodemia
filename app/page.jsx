@@ -46,6 +46,7 @@ export default function Home() {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [recoveryPassword, setRecoveryPassword] = useState("");
   const [recoveryConfirm, setRecoveryConfirm] = useState("");
+  const [recoveryComplete, setRecoveryComplete] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -152,15 +153,15 @@ export default function Home() {
       if (recoveryMode) {
         const { error: updateError } = await supabase.auth.updateUser({ password: recoveryPassword });
         if (updateError) throw updateError;
-        setRecoveryMode(false);
+        setRecoveryComplete(true);
         setRecoveryPassword("");
         setRecoveryConfirm("");
         setPassword("");
-        setNotice("Your password has been updated. Welcome back.");
-        window.location.replace("/#/home");
+        setError("");
+        setNotice("Your password has been updated.");
       } else if (mode === "forgot") {
         const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: window.location.origin + "/",
+          redirectTo: "https://nodemia.vercel.app/?recovery=1",
         });
         if (recoveryError) throw recoveryError;
         setNotice("If an account uses that email address, a password reset link has been sent.");
@@ -267,6 +268,14 @@ export default function Home() {
             </div>
 
             {recoveryMode ? (
+              recoveryComplete ? (
+                <div className="auth-form">
+                  <div className="form-message form-message--success" role="status">Your password has been updated successfully.</div>
+                  <button className="primary-button" type="button" onClick={() => { setRecoveryMode(false); window.location.replace("/"); }}>
+                    Go to home page<span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              ) : (
               <form className="auth-form" onSubmit={handleSubmit} noValidate>
                 <label className="field-label" htmlFor="recovery-password">New password</label>
                 <div className="input-wrap input-wrap--password">
@@ -288,6 +297,7 @@ export default function Home() {
                   {busy ? <><Spinner small /> Saving password…</> : <>Save password<span aria-hidden="true">↗</span></>}
                 </button>
               </form>
+              )
             ) : (
               <form className="auth-form" onSubmit={handleSubmit} noValidate>
                 {mode !== "forgot" ? (
