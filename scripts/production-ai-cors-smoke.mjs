@@ -8,9 +8,9 @@ const publishableKey = "sb_publishable_y4Jy9lCmCbD196rIfUc2yw_2aU9pe22";
 const requiredHeaders = ["authorization", "apikey", "content-type", "x-client-info", "x-request-id"];
 
 const browser = await chromium.launch({ headless: true });
+const browserErrors = [];
 try {
   const page = await browser.newPage();
-  const browserErrors = [];
   page.on("console", message => {
     if (message.type() === "error") browserErrors.push("console: " + message.text());
   });
