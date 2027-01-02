@@ -147,6 +147,23 @@ export default function DiagnosticsPage({supabase,user,onBack}){
         return "Tiny test object uploaded and deleted in your own media folder.";
       });
 
+      const renderCheck=results.find(item=>item.label==="This site (Render)");
+      const supabaseChecks=results.filter(item=>[
+        "Supabase Auth health",
+        "Authenticated session",
+        "Supabase REST (own profile)",
+        "nodemia-ai CORS preflight",
+        "nodemia-ai authenticated test",
+        "Supabase Storage upload + delete"
+      ].includes(item.label));
+      const blockedSupabase=supabaseChecks.some(item=>!item.ok&&/Can't reach Supabase|network|blocked|CORS|unreachable/i.test(item.detail));
+      if(renderCheck?.ok&&blockedSupabase){
+        add({
+          label:"Network diagnosis",ok:false,ms:0,requestId:requestId(),timestamp:new Date().toISOString(),
+          detail:"Render is reachable, but Supabase is blocked or unreliable on this network. No Render proxy fallback is enabled."
+        });
+      }
+
       const connection=connectionDetails();
       let serviceWorkerText="Service workers are not supported in this browser.";
       if("serviceWorker" in navigator){
