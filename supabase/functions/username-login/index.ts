@@ -39,12 +39,13 @@ async function identityKey(identity: string, secret: string): Promise<string> {
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
 }
 
-async function consumeLoginRateLimit(projectUrl: string, adminKey: string, userId: string): Promise<boolean> {
+async function consumeLoginRateLimit(projectUrl: string, adminKey: string, userId: string, requestId: string): Promise<boolean> {
   const keyHash = await identityKey("login:" + userId, adminKey);
+  const requestHash = await identityKey("request:" + requestId, adminKey);
   const response = await fetch(new URL("/rest/v1/rpc/consume_app_auth_rate_limit", projectUrl), {
     method: "POST",
     headers: { apikey: adminKey, Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_key_hash: keyHash, p_max_attempts: 8, p_window_seconds: 900 })
+    body: JSON.stringify({ p_key_hash: keyHash, p_max_attempts: 8, p_window_seconds: 900, p_request_hash: requestHash })
   });
   if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
   return response.json() === true;
