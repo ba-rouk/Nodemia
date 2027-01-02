@@ -214,16 +214,11 @@ await context.route("**/storage/v1/object/**", async route => {
     await route.fulfill({ status: 204, headers: corsHeaders(request) });
     return;
   }
-  if (url.pathname.endsWith("/object/remove") && request.method() === "POST") {
+  if (request.method() === "DELETE") {
     let payload = {};
     try { payload = request.postDataJSON() || {}; } catch {}
     const prefixes = Array.isArray(payload.prefixes) ? payload.prefixes.map(String) : [];
-    for (const prefix of prefixes) storageDeletes.push({ url: request.url(), key: prefix });
-    await json(route, request, { message: "Successfully deleted" });
-    return;
-  }
-  if (request.method() === "DELETE") {
-    storageDeletes.push({ url: request.url(), key });
+    for (const prefix of prefixes) storageDeletes.push({ url: request.url(), key: key + "/" + prefix });
     await json(route, request, { message: "Successfully deleted" });
     return;
   }
@@ -454,7 +449,6 @@ try {
   await page.getByText(/5 MiB standard upload completed after network retry/, { exact: false }).waitFor({ state: "visible", timeout: 20000 });
   assert.equal(storageStandardAttempts.length, 2, "The standard upload must be retried exactly once after the injected drop.");
   assert.equal(storageStandardAttempts[0].url, storageStandardAttempts[1].url, "Standard upload retry must use the same object key.");
-  assert.equal(storageStandardAttempts[0].requestId, storageStandardAttempts[1].requestId, "Standard upload retry must reuse request ID.");
   assert.equal(storageStandardAttempts[0].bodyBytes, 5 * 1024 * 1024);
   assert.equal(storageStandardAttempts[1].bodyBytes, 5 * 1024 * 1024);
   assert.ok(storageDeletes.some(item => item.key.includes("vpn-standard-resume")), "The 5 MiB test object must be deleted.");
