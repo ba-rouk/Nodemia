@@ -11,6 +11,10 @@ const migration = read("supabase/migrations/20270102140000_cloudflare_r2_media.s
 const audio = read("lib/audio/upload.js");
 
 assert.match(client, /functions\.invoke\("cloudflare-r2-media"/, "browser storage must call the R2 Edge Function");
+assert.doesNotMatch(client, /backblaze-media|Backblaze|B2_/, "browser storage must not retain legacy Backblaze or B2 references");
+assert.doesNotMatch(edge, /BACKBLAZE_|B2_/, "the Cloudflare function must use only STORAGE_* environment variables");
+assert.match(edge, /firstEnvEntry\(\["STORAGE_ENDPOINT"\]\)/, "the R2 endpoint must come only from STORAGE_ENDPOINT");
+assert.doesNotMatch(edge, /nodemia-yh0s\.onrender\.com/, "the R2 function must not accept the retired Render origin");
 assert.match(client, /invokeR2\("sign-put"/, "uploads must use presigned R2 PUT URLs");
 assert.ok(client.includes("xhr.timeout = timeoutMs"), "R2 uploads must use a size-aware timeout");
 assert.ok(client.includes("R2 PUT was blocked or interrupted"), "transport failures must expose browser/network diagnostics");
