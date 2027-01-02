@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const client = read("lib/media/client-storage.js");
+const edge = read("supabase/functions/backblaze-media/index.ts");
+const publicRoute = read("app/api/media/object/route.js");
+const mediaRoute = read("app/api/media/route.js");
+const chat = read("lib/chat-attachments.js");
+const migration = read("supabase/migrations/20270102140000_cloudflare_r2_media.sql");
+const audio = read("lib/audio/upload.js");
+
+assert.match(client, /functions\.invoke\("backblaze-media"/, "browser storage must call the R2 Edge Function");
+assert.match(client, /invokeR2\("sign-put"/, "uploads must use presigned R2 PUT URLs");
+assert.match(client, /invokeR2\("complete-media"/, "media completion must be verified by the R2 backend");
+assert.match(client, /\/api\/media\/object\?key=/, "public media must use stable same-origin URLs");
+assert.doesNotMatch(client, /storageClient\.storage\.from\(/, "the app must not use Supabase Storage for media");
+assert.doesNotMatch(client, /callMediaMutation|uploadWithTus|nodemia-chat-files/, "legacy direct Supabase Storage paths must be removed");
+assert.match(client, /storageMode: "cloudflare-r2"/, "media metadata must identify R2");
+
+assert.match(edge, /\/auth\/v1\/user/, "R2 operations must validate the caller's Supabase session");
+assert.match(edge, /ownedKey\(/, "private operations must enforce owner-scoped object keys");
+assert.match(edge, /sign-public-get/, "public media must have a separate public read signer");
+assert.match(edge, /HeadObjectCommand/, "media completion must verify R2 objects and sizes");
+assert.match(edge, /complete_media_upload/, "verified R2 uploads must update Supabase metadata");
+
+assert.match(publicRoute, /parts\[0\] !== "media"/, "public route must reject chat object prefixes");
+assert.match(publicRoute, /sign-public-get/, "public route must use the public-only signer");
+assert.match(mediaRoute, /action: "health"/, "media diagnostics must test Cloudflare R2");
+assert.match(chat, /putChatAttachmentObject/, "chat attachment flows must remain wired");
+assert.match(audio, /putObject/, "audio uploads must use the R2 object uploader");
+
+assert.match(migration, /grant execute on function public\.complete_media_upload[\s\S]*to service_role/i, "only the R2 server may complete uploads");
+assert.match(migration, /where bucket_id in \('nodemia-media','nodemia-chat-files'\)/, "legacy buckets may be removed only after an empty-object guard");
+assert.match(migration, /where id in \('nodemia-media','nodemia-chat-files'\)/, "only old media/chat buckets should be deleted");
+assert.doesNotMatch(migration, /delete from storage\.buckets[\s\S]*nodemia-sites/, "published website bucket must be retained");
+
+console.log("Cloudflare R2 storage contract checks passed.");
