@@ -115,6 +115,8 @@ function getClient(config: ReturnType<typeof storageConfig>) {
     region: config.region,
     endpoint: config.endpoint,
     forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
   });
 }
@@ -315,8 +317,15 @@ Deno.serve(async request => {
     return respond({ error: "Unsupported storage operation." }, 400);
   } catch (error) {
     const message = String(error?.message || "");
-    console.error("[backblaze-media]", action, message.slice(0, 300));
     const status = /invalid|owned|size|variants|media id|range/i.test(message) ? 400 : 502;
-    return respond({ error: status === 400 ? message : "Cloudflare R2 storage operation failed." }, status);
+    const code = action === "sign-put" || action === "sign-get" || action === "sign-head" || action === "sign-public-get"
+      ? "R2_SIGNING_FAILED"
+      : action === "complete-media"
+        ? "R2_METADATA_COMPLETION_FAILED"
+        : action === "delete"
+          ? "R2_DELETE_FAILED"
+          : "R2_STORAGE_OPERATION_FAILED";
+    console.error("[backblaze-media]", { action, code, status, message: message.slice(0, 300) });
+    return respond({ error: status === 400 ? message : "Cloudflare R2 " + (action || "storage") + " stage failed.", code }, status);
   }
 });
