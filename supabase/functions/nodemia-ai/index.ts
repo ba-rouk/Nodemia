@@ -2,7 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://nodemia.vercel.app",
-  "https://nodemia-yh0s.onrender.com",
   "http://localhost:3000",
 ]);
 
