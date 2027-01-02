@@ -24,7 +24,7 @@ async function callMediaHealth(request) {
   }
 
   try {
-    const response = await fetch(supabaseUrl + "/functions/v1/backblaze-media", {
+    const response = await fetch(supabaseUrl + "/functions/v1/cloudflare-r2-media", {
       method: "POST",
       cache: "no-store",
       headers: {
