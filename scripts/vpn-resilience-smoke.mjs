@@ -66,6 +66,7 @@ let tusPatchCount = 0;
 let tusResumeHeadCount = 0;
 let tusUploadId = "";
 let tusTotalBytes = 0;
+let tusInitialOffset = 0;
 
 function corsHeaders(request, expose = "") {
   const requestOrigin = request.headers().origin || origin;
@@ -249,6 +250,7 @@ await context.route("**/storage/v1/upload/resumable**", async route => {
     if (!tusUploadId) {
       tusUploadId = "vpn-resume-session";
       const initialBytes = request.postDataBuffer()?.byteLength || 0;
+      tusInitialOffset = initialBytes;
       tusTotalBytes = Number(request.headers()["upload-length"] || initialBytes);
       tusSessions.set(tusUploadId, { offset: initialBytes, length: tusTotalBytes });
     }
@@ -286,7 +288,7 @@ await context.route("**/storage/v1/upload/resumable**", async route => {
   if (url.pathname.endsWith("/" + tusUploadId) && request.method() === "PATCH") {
     tusPatchCount += 1;
     const state = tusSessions.get(tusUploadId);
-    if (dropSecondTusPatch && tusPatchCount === (tusSessions.get(tusUploadId)?.offset > 0 ? 1 : 2)) {
+    if (dropSecondTusPatch && tusPatchCount === (tusInitialOffset > 0 ? 1 : 2)) {
       dropSecondTusPatch = false;
       await route.abort("failed");
       firstTusPatchResolve();
