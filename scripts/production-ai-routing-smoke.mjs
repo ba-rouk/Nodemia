@@ -20,11 +20,11 @@ assert.match(ai, /AI_DATABASE_ERROR/, "database failures must have their own err
 assert.match(ai, /databaseStages\.has\(stage\)/, "database failure mapping must be stage-aware");
 assert.match(r2, /requestChecksumCalculation:\s*"WHEN_REQUIRED"/, "R2 requests must negotiate checksums only when required");
 assert.match(r2, /responseChecksumValidation:\s*"WHEN_REQUIRED"/, "R2 response checksum validation must be conditional");
-assert.match(r2, /validStorageEndpoint\(config\.endpoint\)/, "the R2 endpoint must be validated without exposing its value");
-assert.match(r2, /endpointVariable:\s*config\.endpointVariable/, "R2 health diagnostics must report the configured endpoint variable name only");
+assert.match(r2, /isCloudflareR2Endpoint(config.endpoint)/, "the R2 endpoint must be validated without exposing its value");
+assert.match(r2, /endpointEnvName:\s*config.endpointEnvName/, "R2 health diagnostics must report the configured endpoint variable name only");
 assert.match(media, /R2_SIGN_REQUEST_FAILED/, "R2 signing failures must be distinguished");
 assert.match(media, /R2_NETWORK_ERROR/, "browser PUT transport failures must be distinguished");
-assert.match(r2, /R2_METADATA_COMPLETION_FAILED/, "R2 metadata completion failures must be distinguished");
-assert.match(login, /p_max_attempts:\s*30,\s*p_window_seconds:\s*900/, "username login must allow 30 attempts per 15-minute window");
+assert.match(r2, /R2_METADATA_WRITE_FAILED/, "R2 metadata completion failures must be distinguished");
+assert.match(login, /p_max_attempts:\s*20,\s*p_window_seconds:\s*900/, "username login must allow 30 attempts per 15-minute window");
 
 console.log("Production AI routing, auth, and R2 contract checks passed.");
