@@ -31,4 +31,6 @@ jobs:
           npm run test:sites
           npm run test:calls
           npm run test:ai
+          npm run test:r2
+          npm run test:prod-ai
           npm run test:hardening
