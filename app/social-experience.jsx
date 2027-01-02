@@ -2389,7 +2389,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
-    let requestPath="render-gateway";
+    let requestPath="supabase-edge";
     try{
       if(typeof navigator!=="undefined"&&navigator.onLine===false){
         throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
@@ -2404,7 +2404,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         if(sessionError||!accessToken){
           return {data:null,error:{message:"Your session expired. Sign in again, then retry.",status:401,context:new Response(JSON.stringify({error:"Your session expired."}),{status:401,headers:{"Content-Type":"application/json"}})}};
         }
-        const response=await fetch("/api/supabase-proxy/functions/functions/v1/nodemia-ai",{
+        const response=await fetch(new URL("/functions/v1/nodemia-ai",process.env.NEXT_PUBLIC_SUPABASE_URL).toString(),{
           method:"POST",
           cache:"no-store",
           headers:{
@@ -2455,7 +2455,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
         }
         retriedNetwork=true;
-        console.warn("[Nodemia AI] Supabase function network failure; retrying the same function once.",{requestId,path:"render-gateway"});
+        console.warn("[Nodemia AI] Direct Supabase function network failure; retrying once.",{requestId,path:"supabase-edge"});
         directResult=await invokeDirect();
         invokeError=directResult.error;
         errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
@@ -2492,7 +2492,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
         throw requestError(mappedCode,message,errorStatus);
       }
-      requestPath="render-gateway";
+      requestPath="supabase-edge";
       console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath,retriedNetwork});
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw requestError("AI_EMPTY_RESPONSE","Nodemia AI did not return a usable response. Retry the same message.");
