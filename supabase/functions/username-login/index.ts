@@ -33,14 +33,14 @@ function json(data: unknown, status: number, origin: string | null) {
   });
 }
 
-async function identityKey(identity: string): Promise<string> {
-  const bytes = new TextEncoder().encode(identity.trim().toLowerCase());
+async function identityKey(identity: string, secret: string): Promise<string> {
+  const bytes = new TextEncoder().encode(secret + ":" + identity.trim().toLowerCase());
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
 }
 
 async function consumeLoginRateLimit(projectUrl: string, adminKey: string, userId: string): Promise<boolean> {
-  const keyHash = await identityKey("login:" + userId);
+  const keyHash = await identityKey("login:" + userId, adminKey);
   const response = await fetch(new URL("/rest/v1/rpc/consume_app_auth_rate_limit", projectUrl), {
     method: "POST",
     headers: { apikey: adminKey, Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
