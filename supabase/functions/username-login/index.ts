@@ -131,7 +131,7 @@ Deno.serve(async (request: Request) => {
     const email = typeof profile?.email === "string" ? profile.email : "";
     const userId = typeof profile?.id === "string" ? profile.id : "";
     if (!email || !userId) {
-      return json({ error: "Incorrect username or password." }, 401, origin);
+      return json({ error: "Incorrect email or username or password." }, 401, origin);
     }
 
     // A username lookup yields the stable account UUID before password verification.
@@ -154,7 +154,7 @@ Deno.serve(async (request: Request) => {
     });
     const authPayload = await authResponse.json();
     if (!authResponse.ok) {
-      return json({ error: "Incorrect username or password." }, 401, origin);
+      return json({ error: "Incorrect email or username or password." }, 401, origin);
     }
 
     return json({
