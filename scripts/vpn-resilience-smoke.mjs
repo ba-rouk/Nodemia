@@ -72,7 +72,7 @@ function corsHeaders(request, expose = "") {
   return {
     "access-control-allow-origin": requestOrigin,
     "access-control-allow-methods": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
-    "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-request-id, x-upsert, tus-resumable, upload-length, upload-metadata, upload-offset, cache-control",
+    "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-request-id, x-upsert, x-forwarded-for, tus-resumable, upload-length, upload-metadata, upload-offset, cache-control",
     "access-control-expose-headers": expose || "x-request-id, location, tus-resumable, upload-offset, upload-length, upload-metadata",
     "access-control-max-age": "86400",
     "vary": "Origin"
@@ -286,7 +286,7 @@ await context.route("**/storage/v1/upload/resumable**", async route => {
   if (url.pathname.endsWith("/" + tusUploadId) && request.method() === "PATCH") {
     tusPatchCount += 1;
     const state = tusSessions.get(tusUploadId);
-    if (dropSecondTusPatch && tusPatchCount === 2) {
+    if (dropSecondTusPatch && tusPatchCount === (tusSessions.get(tusUploadId)?.offset > 0 ? 1 : 2)) {
       dropSecondTusPatch = false;
       firstTusPatchResolve();
       await route.abort("failed");
@@ -452,7 +452,7 @@ try {
 
   // Start a 7 MiB TUS upload, fail its first chunk request, reload the whole page,
   // then let the diagnostics page resume the previously-created upload URL.
-  await page.getByRole("button", { name: "Start 7 MiB TUS resume test" }).click();
+  dropSecondTusPatch = true;\n  await page.getByRole("button", { name: "Start 7 MiB TUS resume test" }).click();
   await Promise.race([
     firstTusPatch,
     page.waitForFunction(() => (document.querySelector(".nd-diagnostics-stress small")?.textContent || "").startsWith("Failed:"), { timeout: 15000 })
