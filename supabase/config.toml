@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.nodemia-ai]
 verify_jwt = false
+
+[functions.cloudflare-r2-media]
+verify_jwt = false

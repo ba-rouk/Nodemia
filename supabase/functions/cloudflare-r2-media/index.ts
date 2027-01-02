@@ -10,7 +10,6 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const allowedOrigins = new Set([
   "https://nodemia.vercel.app",
-  "https://nodemia-yh0s.onrender.com",
   "http://localhost:3000",
 ]);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -109,22 +108,11 @@ async function authenticateUser(request: Request) {
 }
 
 function storageConfig() {
-  const endpointEntry = firstEnvEntry([
-    "STORAGE_ENDPOINT", "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
-    "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL",
-  ]);
-  const bucketEntry = firstEnvEntry([
-    "STORAGE_BUCKET", "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET",
-  ]);
-  const accessKeyEntry = firstEnvEntry([
-    "STORAGE_ACCESS_KEY", "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID",
-    "B2_KEY_ID", "B2_APP_KEY_ID", "B2_APPLICATION_KEY_ID",
-  ]);
-  const secretKeyEntry = firstEnvEntry([
-    "STORAGE_SECRET_KEY", "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
-    "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY",
-  ]);
-  const regionEntry = firstEnvEntry(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]);
+  const endpointEntry = firstEnvEntry(["STORAGE_ENDPOINT"]);
+  const bucketEntry = firstEnvEntry(["STORAGE_BUCKET"]);
+  const accessKeyEntry = firstEnvEntry(["STORAGE_ACCESS_KEY"]);
+  const secretKeyEntry = firstEnvEntry(["STORAGE_SECRET_KEY"]);
+  const regionEntry = firstEnvEntry(["STORAGE_REGION"]);
   return {
     endpoint: endpointEntry.value.replace(/\/$/, ""),
     endpointEnvName: endpointEntry.name || "STORAGE_ENDPOINT",
@@ -271,7 +259,7 @@ async function completeMedia(
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
-    console.error("[backblaze-media] media metadata completion failed:", response.status, (await response.text()).slice(0, 300));
+    console.error("[cloudflare-r2-media] media metadata completion failed:", response.status, (await response.text()).slice(0, 300));
     throw new Error("The uploaded file was stored, but media metadata could not be completed.");
   }
   return { ok: true, bytesStored: actualBytes };
@@ -320,7 +308,7 @@ Deno.serve(async request => {
     }, 503);
   }
   if (!isCloudflareR2Endpoint(config.endpoint)) {
-    console.error("[backblaze-media] Invalid R2 endpoint format:", {
+    console.error("[cloudflare-r2-media] Invalid R2 endpoint format:", {
       requestId,
       environmentVariableName: config.endpointEnvName,
     });
@@ -497,7 +485,7 @@ Deno.serve(async request => {
     const code = validationError ? "R2_INVALID_INPUT" : mapped.code;
     const status = validationError ? 400 : (upstreamStatus === 404 ? 404 : 502);
     const publicMessage = validationError ? message : mapped.message;
-    console.error("[backblaze-media] operation failed:", {
+    console.error("[cloudflare-r2-media] operation failed:", {
       requestId,
       action,
       stage,

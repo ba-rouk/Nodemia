@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const client = read("lib/media/client-storage.js");
-const edge = read("supabase/functions/backblaze-media/index.ts");
+const edge = read("supabase/functions/cloudflare-r2-media/index.ts");
 const publicRoute = read("app/api/media/object/route.js");
 const mediaRoute = read("app/api/media/route.js");
 const chat = read("lib/chat-attachments.js");
 const migration = read("supabase/migrations/20270102140000_cloudflare_r2_media.sql");
 const audio = read("lib/audio/upload.js");
 
-assert.match(client, /functions\.invoke\("backblaze-media"/, "browser storage must call the R2 Edge Function");
+assert.match(client, /functions\.invoke\("cloudflare-r2-media"/, "browser storage must call the R2 Edge Function");
 assert.match(client, /invokeR2\("sign-put"/, "uploads must use presigned R2 PUT URLs");
 assert.ok(client.includes("xhr.timeout = timeoutMs"), "R2 uploads must use a size-aware timeout");
 assert.ok(client.includes("R2 direct PUT failed before the browser received an HTTP response"), "transport failures must expose stage-specific browser/CORS diagnostics");
