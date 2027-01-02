@@ -95,7 +95,7 @@ assert.ok(signupRateLimitIndex > existingUsernameCheckIndex, "username conflicts
 assert.match(signup, /requestId, 8, 900/);
 const resetPage = read("app/reset-password/page.jsx");
 assert.match(resetPage, /New password/);
-assert.match(resetPage, /Re-enter password/);
+assert.match(resetPage, /Re-enter new password/);
 assert.match(resetPage, /Save password/);
 assert.match(resetPage, /supabase\.auth\.updateUser\(\{ password \}\)/);
 assert.match(resetPage, /router\.replace\("\/"\)/);
