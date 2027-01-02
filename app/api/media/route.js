@@ -15,7 +15,7 @@ async function callMediaHealth(request) {
   if (!supabaseUrl || !publishableKey) return respond({ error: "Media storage is not configured." }, 503);
 
   try {
-    const response = await fetch(supabaseUrl + "/functions/v1/backblaze-media", {
+    const response = await fetch(supabaseUrl + "/functions/v1/cloudflare-r2-media", {
       method: "POST",
       cache: "no-store",
       headers: {
