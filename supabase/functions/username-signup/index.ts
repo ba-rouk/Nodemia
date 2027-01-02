@@ -123,7 +123,7 @@ Deno.serve(async (request: Request) => {
   // No account UUID exists yet, so signup attempts are keyed to a normalized email digest.
   if (email) {
     try {
-      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, 4, 900);
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, requestId, 4, 900);
       if (!allowed) return json({ error: "Too many signup attempts for this email. Try again later." }, 429, origin);
     } catch (error) {
       console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
