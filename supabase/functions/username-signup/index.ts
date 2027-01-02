@@ -170,7 +170,7 @@ Deno.serve(async (request: Request) => {
     // Count only valid, unique account-creation attempts. Invalid form submissions
     // and username conflicts must not consume the email's signup allowance.
     try {
-      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, requestId, 8, 900);
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:v2:" + email, requestId, 8, 900);
       if (!allowed) return json({ error: "Too many account-creation attempts for this email. Try again in 15 minutes." }, 429, origin);
     } catch (error) {
       console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
