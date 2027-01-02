@@ -88,10 +88,6 @@ jobs:
           SMOKE_BASE_URL: http://127.0.0.1:3000
         run: npm run test:vpn
 
-      - name: Check VPN resilience under slow, offline and dropped network conditions
-        env:
-          SMOKE_BASE_URL: http://127.0.0.1:3000
-        run: npm run test:vpn
 
   production-smoke:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true
