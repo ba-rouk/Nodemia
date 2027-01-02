@@ -1,6 +1,6 @@
 "use client";
 
-import React,{useCallback,useEffect,useMemo,useState} from "react";
+import React,{useCallback,useEffect,useState} from "react";
 import {resilientFetch} from "../lib/network/resilient-fetch";
 import {configureMediaStorage,deleteObject,putObject} from "../lib/media/client-storage";
 
@@ -40,12 +40,6 @@ export default function DiagnosticsPage({supabase,user,onBack}){
   const [stressBusy,setStressBusy]=useState(false);
   const [buildCommit,setBuildCommit]=useState("unknown");
   const [sessionInfo,setSessionInfo]=useState({valid:false,expiresAt:null,remainingMs:null});
-  const browser=useMemo(()=>({
-    online:typeof navigator!=="undefined"?navigator.onLine:false,
-    connection:connectionDetails().type,
-    saveData:connectionDetails().saveData,
-    userAgent:typeof navigator!=="undefined"?navigator.userAgent:"unknown"
-  }),[rows]);
 
   const run=useCallback(async()=>{
     if(running)return;
@@ -93,7 +87,7 @@ export default function DiagnosticsPage({supabase,user,onBack}){
         return "Auth endpoint responded.";
       });
 
-      const sessionResult=await execute("Authenticated session",async()=>{
+      await execute("Authenticated session",async()=>{
         if(!supabase?.auth)throw new Error("Supabase client is unavailable.");
         const {data,error}=await supabase.auth.getSession();
         if(error)throw error;
@@ -130,12 +124,16 @@ export default function DiagnosticsPage({supabase,user,onBack}){
       await execute("nodemia-ai authenticated test",async id=>{
         if(!supabase?.functions)throw new Error("Supabase Functions client is unavailable.");
         const {data,error}=await supabase.functions.invoke("nodemia-ai",{
-          body:{action:"history"},
+          body:{action:"health",provider:"groq"},
           headers:{"X-Request-Id":id}
         });
         if(error)throw error;
-        if(!data||!Array.isArray(data.conversations))throw new Error("The authenticated history test returned an unexpected response.");
-        return "Authenticated history request succeeded; no AI model was invoked.";
+        if(!data||typeof data.ready!=="boolean")throw new Error("The authenticated AI health check returned an unexpected response.");
+        const groq=data.providers?.groq;
+        const gemini=data.providers?.gemini;
+        if(!data.ready)throw Object.assign(new Error("The AI function is reachable, but no configured provider is currently healthy."),{status:503});
+        return "Authenticated function succeeded. Groq: "+(groq?.reachable&&groq?.modelAvailable?"ready":"unavailable")+"; Gemini: "+(gemini?.reachable&&gemini?.modelAvailable?"ready":"unavailable")+".";
+
       });
 
       await execute("Supabase Storage upload + delete",async()=>{
