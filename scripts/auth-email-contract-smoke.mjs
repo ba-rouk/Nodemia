@@ -77,7 +77,7 @@ assert.match(login, /isEmailIdentifier \? "email" : "username"/);
 assert.match(login, /consumeLoginRateLimit/);
 assert.match(signup, /isValidEmailAddress\(email\)/);
 assert.match(signup, /normalizeEmailAddress\(body\.email\)/);
-const signupRateLimitIndex = signup.indexOf('consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email');
+const signupRateLimitIndex = signup.indexOf('consumeIdentityRateLimit(projectUrl, adminKey, "signup:v2:" + email');
 const usernameValidationIndex = signup.indexOf('if (!/^[a-z0-9_]{3,24}$/.test(username))');
 const emailValidationIndex = signup.indexOf('if (!isValidEmailAddress(email))');
 const passwordValidationIndex = signup.indexOf('if (password.length < 8 || password.length > 72)');
