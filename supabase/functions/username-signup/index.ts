@@ -7,7 +7,7 @@ const allowedOrigins = new Set([
 
 const rateWindowMs = 15 * 60 * 1000;
 const maxAttemptsPerWindow = 4;
-const attemptsByIp = new Map<string, { count: number; resetAt: number }>();
+const attemptsByIdentity = new Map<string, { count: number; resetAt: number }>();
 
 function readKeyMap(name: string): Record<string, string> {
   const raw = Deno.env.get(name);
@@ -37,17 +37,27 @@ function json(data: unknown, status: number, origin: string | null) {
   });
 }
 
-function isRateLimited(ip: string): boolean {
+async function identityKey(email: string): Promise<string> {
+  const bytes = new TextEncoder().encode(email.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+}
+
+function isRateLimited(identity: string): boolean {
   const now = Date.now();
-  const current = attemptsByIp.get(ip);
-
+  const current = attemptsByIdentity.get(identity);
   if (!current || current.resetAt <= now) {
-    attemptsByIp.set(ip, { count: 1, resetAt: now + rateWindowMs });
-    return false;
+    attemptsByIdentity.set(identity, { count: 1, resetAt: now + rateWindowMs });
+  } else {
+    current.count += 1;
+    if (current.count > maxAttemptsPerWindow) return true;
   }
-
-  current.count += 1;
-  return current.count > maxAttemptsPerWindow;
+  if (attemptsByIdentity.size > 10000) {
+    for (const [key, value] of attemptsByIdentity) {
+      if (value.resetAt <= now) attemptsByIdentity.delete(key);
+    }
+  }
+  return false;
 }
 
 function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
@@ -97,16 +107,6 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Account creation is temporarily unavailable." }, 500, origin);
   }
 
-  const ip =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "unknown";
-
-  if (isRateLimited(ip)) {
-    return json({ error: "Too many signup attempts. Please try again later." }, 429, origin);
-  }
-
   let body: { username?: unknown; email?: unknown; password?: unknown };
 
   try {
@@ -122,6 +122,15 @@ Deno.serve(async (request: Request) => {
     ? body.email.trim().toLowerCase()
     : "";
   const password = typeof body.password === "string" ? body.password : "";
+
+  // Before an account exists, scope signup throttling to the normalized account identity,
+  // not a shared VPN exit IP. Only the SHA-256 digest is retained in this isolate.
+  if (email) {
+    const identity = await identityKey(email);
+    if (isRateLimited(identity)) {
+      return json({ error: "Too many signup attempts for this email. Try again later." }, 429, origin);
+    }
+  }
 
   if (!/^[a-z0-9_]{3,24}$/.test(username)) {
     return json({ error: "Use 3–24 characters for your username: lowercase letters, numbers, or underscores." }, 400, origin);
