@@ -219,21 +219,22 @@ Deno.serve(async (request: Request) => {
       return json({ error: "Your account could not be created. Please try again." }, 400, origin);
     }
 
-    const profileResponse = await fetch(new URL("/rest/v1/profiles", projectUrl), {
-      method: "POST",
-      headers: adminHeaders(adminKey, {
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      }),
-      body: JSON.stringify({
-        id: createdUser.id,
-        username,
-        email,
-      }),
+    // The database trigger on auth.users creates public.profiles atomically.
+    // Do not insert a second profile row here: it violates profiles_pkey.
+    const verifyProfileUrl = new URL("/rest/v1/profiles", projectUrl);
+    verifyProfileUrl.searchParams.set("select", "id,username,email");
+    verifyProfileUrl.searchParams.set("id", "eq." + createdUser.id);
+    verifyProfileUrl.searchParams.set("limit", "1");
+    const verifyProfileResponse = await fetch(verifyProfileUrl, {
+      headers: adminHeaders(adminKey, { Accept: "application/json" }),
     });
+    const verifiedProfiles = verifyProfileResponse.ok ? await verifyProfileResponse.json() : [];
+    const verifiedProfile = Array.isArray(verifiedProfiles) ? verifiedProfiles[0] : null;
 
-    if (!profileResponse.ok) {
-      console.error("Profile creation failed with status:", profileResponse.status);
+    if (!verifiedProfile ||
+        String(verifiedProfile.username || "").toLowerCase() !== username ||
+        String(verifiedProfile.email || "").toLowerCase() !== email) {
+      console.error("Auth user was created but its profile trigger did not create the expected profile. Status:", verifyProfileResponse.status);
       await fetch(new URL(`/auth/v1/admin/users/${createdUser.id}`, projectUrl), {
         method: "DELETE",
         headers: adminHeaders(adminKey),
