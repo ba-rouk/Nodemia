@@ -2328,6 +2328,14 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   }
   function changeCreateFlowStep(nextStep){
     const step=nextStep==="select"||nextStep==="format"?"edit":nextStep;
+    if(step==="edit"){
+      for(const row of createDraft.items||[]){
+        const mediaId=String(row.localDraftId||row.id||row.mediaRef||"");
+        if(mediaId&&!mediaUploadControllersRef.current.has(mediaId)){
+          deleteCreateDraftBlob(storageAccountId,mediaId+"-prepared").catch(()=>{});
+        }
+      }
+    }
     setCreateDraft(current=>({...current,step,updatedAt:Date.now()}));
     go(step==="details"?"/create/details":"/create/edit");
   }
@@ -2555,6 +2563,23 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
   }
 
+  async function inspectImageBlob(blob){
+    if(typeof createImageBitmap==="function"){
+      const bitmap=await createImageBitmap(blob);
+      try{return {width:Number(bitmap.width)||0,height:Number(bitmap.height)||0};}
+      finally{bitmap.close?.();}
+    }
+    const url=URL.createObjectURL(blob);
+    try{
+      return await new Promise((resolve,reject)=>{
+        const image=new Image();
+        image.onload=()=>resolve({width:Number(image.naturalWidth)||0,height:Number(image.naturalHeight)||0});
+        image.onerror=()=>reject(new Error("The prepared image could not be reopened."));
+        image.src=url;
+      });
+    }finally{URL.revokeObjectURL(url);}
+  }
+
   function mediaFileExtension(mime){
     const type=String(mime||"").toLowerCase();
     if(type==="image/jpeg")return "jpg";
@@ -2663,6 +2688,7 @@ function revokeLocalPreview(mediaId){
     const requestId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"req-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
     const shortRequestId=requestId.slice(0,8);
     const beforeBytes=Number(localItem.sourceFile?.size||localItem.bytesOriginal||0);
+    const preparedMediaRef=localId+"-prepared";
     let uploadBlob=null;
     let uploadMime=String(localItem.mime||localItem.type||"application/octet-stream");
     let dimensions={width:Number(localItem.width)||0,height:Number(localItem.height)||0};
@@ -2679,9 +2705,20 @@ function revokeLocalPreview(mediaId){
       if(!(source instanceof Blob))source=await getCreateDraftBlob(storageAccountId,localId);
       if(!(source instanceof Blob))throw new Error("The saved original file is unavailable. Remove this item and choose it again.");
       const isVideo=String(source.type||"").startsWith("video/");
+      const cachedPrepared=await getCreateDraftBlob(storageAccountId,preparedMediaRef).catch(()=>null);
       const maxBytes=isVideo?LIMITS.videoBytes:LIMITS.imageBytes;
       if(Number(source.size)>maxBytes)throw new Error(isVideo?"Videos must be 50 MB or smaller.":"Images must be 25 MB or smaller.");
-      if(isVideo){
+      if(cachedPrepared instanceof Blob){
+        uploadBlob=cachedPrepared;
+        note="Reusing the prepared file to resume this interrupted upload.";
+        if(isVideo){
+          inspection=await inspectVideoFile(source);
+          if(Number(inspection.duration)>LIMITS.videoDurationSeconds)throw new Error("Videos must be 90 seconds or shorter.");
+          dimensions={width:inspection.width,height:inspection.height};
+        }else if(!/^(?:image\/gif|image\/svg\+xml)$/i.test(String(source.type||""))){
+          dimensions=await inspectImageBlob(uploadBlob);
+        }
+      }else if(isVideo){
         note="Video compression is not available in this browser. Original uploads are limited to 50 MB and 90 seconds; export at 720p–1080p before selecting to reduce size.";
         uploadBlob=source;
         inspection={width:dimensions.width,height:dimensions.height,duration:Number(localItem.duration)||0,poster:null};
@@ -2736,6 +2773,10 @@ function revokeLocalPreview(mediaId){
         }
       }
       if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+      // Persist the exact prepared bytes before any network transfer. After a reload,
+      // reusing these bytes preserves the content hash and TUS fingerprint even if
+      // navigator.connection reports a different network profile.
+      await saveCreateDraftBlob(storageAccountId,preparedMediaRef,uploadBlob);
       setProgress({stage,progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
       stage="Preparing";
       setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});
@@ -2809,6 +2850,7 @@ function revokeLocalPreview(mediaId){
       setCreateDraft(current=>({...current,items:(current.items||[]).map(row=>(String(row.id)===localId||String(row.mediaRef)===localId)?{...row,id:uploadedItem.id,mediaRef:uploadedItem.id,kind:isVideo?"video":"image",width:dimensions.width,height:dimensions.height,durationSec:uploadedItem.duration,edit:isVideo?row.edit:null}:row),updatedAt:Date.now()}));
       revokeLocalPreview(localId);
       deleteCreateDraftBlob(storageAccountId,localId).catch(()=>{});
+      deleteCreateDraftBlob(storageAccountId,preparedMediaRef).catch(()=>{});
       setProgress({stage:"Done",progress:100,beforeBytes,afterBytes:uploadBlob.size,note});
       return uploadedItem;
     }catch(error){
@@ -2831,7 +2873,11 @@ function revokeLocalPreview(mediaId){
   function cancelCreateUpload(mediaId){
     const id=String(mediaId||"");
     const controller=mediaUploadControllersRef.current.get(id);
-    if(controller){controller.abort();return;}
+    if(controller){
+      controller.abort();
+      deleteCreateDraftBlob(storageAccountId,id+"-prepared").catch(()=>{});
+      return;
+    }
     setMediaUploadProgress(rows=>({...rows,[id]:{...(rows[id]||{}),stage:"Cancelled",progress:0,error:"Upload cancelled."}}));
   }
 
