@@ -251,6 +251,12 @@ Deno.serve(async request => {
   try {
     const s3 = getClient(config);
 
+    if (action === "sign-public-head") {
+      const key = publicMediaKey(body.key);
+      const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
+      return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }), expiresIn: 900 });
+    }
+
     if (action === "sign-public-get") {
       const key = publicMediaKey(body.key);
       const url = await signGet(s3, config.bucket, key, String(body.range || ""));
