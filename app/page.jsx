@@ -137,6 +137,9 @@ export default function Home() {
     }
 
     setBusy(true);
+    const authRequestId = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : "auth-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
     try {
       if (recoveryMode) {
         const { error: updateError } = await supabase.auth.updateUser({ password: recoveryPassword });
@@ -156,6 +159,7 @@ export default function Home() {
       } else if (mode === "login") {
         const result = await supabase.functions.invoke("username-login", {
           body: { username: normalizedUsername, password },
+          headers: { "X-Request-Id": authRequestId },
         });
 
         if (result.error || !result.data || !result.data.access_token || !result.data.refresh_token) {
@@ -178,6 +182,7 @@ export default function Home() {
             email: normalizedEmail,
             password,
           },
+          headers: { "X-Request-Id": authRequestId },
         });
 
         if (signupError) {
