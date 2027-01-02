@@ -61,7 +61,26 @@ async function consumeIdentityRateLimit(projectUrl: string, adminKey: string, id
     })
   });
   if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
-  return response.json() === true;
+  const result: unknown = await response.json();
+  // PostgREST may serialize scalar RPC results as a boolean or a one-row
+  // representation. Only an explicit false should deny signup.
+  if (result === true || result === "true") return true;
+  if (result === false || result === "false") return false;
+  const candidates = Array.isArray(result) && result.length === 1
+    ? [result[0]]
+    : result && typeof result === "object"
+      ? [result]
+      : [];
+  for (const candidate of candidates) {
+    if (candidate === true || candidate === "true") return true;
+    if (candidate === false || candidate === "false") return false;
+    if (candidate && typeof candidate === "object") {
+      const values = Object.values(candidate);
+      if (values.length === 1 && (values[0] === true || values[0] === "true")) return true;
+      if (values.length === 1 && (values[0] === false || values[0] === "false")) return false;
+    }
+  }
+  throw new Error("Authentication rate limiter returned an unexpected response.");
 }
 
 function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
@@ -170,7 +189,7 @@ Deno.serve(async (request: Request) => {
     // Count only valid, unique account-creation attempts. Invalid form submissions
     // and username conflicts must not consume the email's signup allowance.
     try {
-      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, requestId, 8, 900);
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:v3:" + email, requestId, 8, 900);
       if (!allowed) return json({ error: "Too many account-creation attempts for this email. Try again in 15 minutes." }, 429, origin);
     } catch (error) {
       console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
