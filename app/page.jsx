@@ -123,6 +123,10 @@ export default function Home() {
         return;
       }
     } else if (mode === "forgot") {
+      if (!isValidUsername(normalizedUsername)) {
+        setError("Enter the username of the account you want to recover.");
+        return;
+      }
       if (!isValidEmailAddress(normalizedEmail)) {
         setError("Enter a valid email address linked to your account.");
         return;
@@ -310,6 +314,19 @@ export default function Home() {
                         placeholder={mode === "login" ? "Enter your email or username" : "Choose a username"} autoComplete="username"
                         autoCapitalize="none" spellCheck="false" inputMode={mode === "login" ? "email" : "text"} maxLength={mode === "login" ? 254 : 24}
                         required disabled={busy} />
+                    </div>
+                  </>
+                ) : null}
+
+                {mode === "forgot" ? (
+                  <>
+                    <label className="field-label" htmlFor="username">Account username</label>
+                    <div className="input-wrap">
+                      {renderIcon("user",{size:20})}
+                      <input id="username" name="username" type="text" maxLength={24} value={username}
+                        onChange={(event) => setUsername(event.target.value)}
+                        placeholder="Enter the account username" autoComplete="username"
+                        autoCapitalize="none" spellCheck="false" required disabled={busy} />
                     </div>
                   </>
                 ) : null}
