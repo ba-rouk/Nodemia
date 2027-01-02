@@ -278,9 +278,10 @@ Deno.serve(async request => {
       if (!Number.isSafeInteger(contentLength) || contentLength < 1 || contentLength > MAX_OBJECT_BYTES) {
         return respond({ error: "Invalid media upload size." }, 400);
       }
-      const command = new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType });
-      const url = await getSignedUrl(s3, command, { expiresIn: 3600, signableHeaders: new Set(["content-type"]) });
-      return respond({ url, headers: { "Content-Type": contentType }, expiresIn: 3600 });
+      const cacheControl = String(body.cacheControl || "private, max-age=0").slice(0, 160);
+      const command = new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType, CacheControl: cacheControl });
+      const url = await getSignedUrl(s3, command, { expiresIn: 3600, signableHeaders: new Set(["content-type", "cache-control"]) });
+      return respond({ url, headers: { "Content-Type": contentType, "Cache-Control": cacheControl }, expiresIn: 3600 });
     }
 
     if (action === "sign-get") {
