@@ -81,7 +81,7 @@ async function consumeLoginRateLimit(projectUrl: string, adminKey: string, userI
   const response = await fetch(new URL("/rest/v1/rpc/consume_app_auth_rate_limit", projectUrl), {
     method: "POST",
     headers: { apikey: adminKey, Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_key_hash: keyHash, p_max_attempts: 30, p_window_seconds: 900, p_request_hash: requestHash })
+    body: JSON.stringify({ p_key_hash: keyHash, p_max_attempts: 20, p_window_seconds: 900, p_request_hash: requestHash })
   });
   if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
   return response.json() === true;
