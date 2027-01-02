@@ -94,6 +94,14 @@ await context.addInitScript(({ savedSession }) => {
 }, { savedSession: session });
 
 async function installProfileApiMocks(browserContext) {
+  await browserContext.route("**/functions/v1/nodemia-ai", async route => {
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "cache-control": "no-store" },
+      body: JSON.stringify({ conversations: [], messages: [] })
+    });
+  });
   await browserContext.route("**/api/profiles**", async route => {
     const request=route.request(),url=new URL(request.url()),path=url.pathname;
     if(path==="/api/profiles/content"){
