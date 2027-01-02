@@ -35,7 +35,9 @@ try {
       return {
         scriptCount: urls.length,
         hasSupabaseUrl: all.includes(expectedUrl),
-        hasPublishableKey: all.includes(expectedKey)
+        hasPublishableKey: all.includes(expectedKey),
+        hasDirectAi: all.includes("/functions/v1/nodemia-ai"),
+        hasProxyAi: all.includes("/api/supabase-proxy/functions/functions/v1/nodemia-ai")
       };
     }, { expectedUrl: supabaseUrl, expectedKey: publishableKey });
 
@@ -50,6 +52,8 @@ try {
   assert.ok(cspReady, "Vercel production CSP must allow the Supabase project");
   assert.ok(bundle?.hasSupabaseUrl, "Vercel production bundle must target the Nodemia Supabase project");
   assert.ok(bundle?.hasPublishableKey, "Vercel production bundle must contain the publishable client key");
+  assert.ok(bundle?.hasDirectAi, "Vercel production bundle must call nodemia-ai directly on Supabase");
+  assert.equal(bundle?.hasProxyAi, false, "Vercel production bundle must not route AI through the old server proxy");
 
   const requestId = "production-ai-auth-" + Date.now();
   const preflightPromise = page.waitForResponse(
