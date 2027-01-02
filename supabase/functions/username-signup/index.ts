@@ -26,7 +26,7 @@ function readKeyMap(name: string): Record<string, string> {
 
 function responseHeaders(origin: string | null, contentType = "application/json") {
   return {
-    ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    ...(origin && originAllowed(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-request-id",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": contentType,
