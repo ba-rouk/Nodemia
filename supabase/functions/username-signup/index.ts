@@ -5,10 +5,6 @@ const allowedOrigins = new Set([
   "http://localhost:3000",
 ]);
 
-const rateWindowMs = 15 * 60 * 1000;
-const maxAttemptsPerWindow = 4;
-const attemptsByIdentity = new Map<string, { count: number; resetAt: number }>();
-
 function readKeyMap(name: string): Record<string, string> {
   const raw = Deno.env.get(name);
   if (!raw) return {};
@@ -37,27 +33,25 @@ function json(data: unknown, status: number, origin: string | null) {
   });
 }
 
-async function identityKey(email: string): Promise<string> {
-  const bytes = new TextEncoder().encode(email.trim().toLowerCase());
+async function identityKey(identity: string): Promise<string> {
+  const bytes = new TextEncoder().encode(identity.trim().toLowerCase());
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
 }
 
-function isRateLimited(identity: string): boolean {
-  const now = Date.now();
-  const current = attemptsByIdentity.get(identity);
-  if (!current || current.resetAt <= now) {
-    attemptsByIdentity.set(identity, { count: 1, resetAt: now + rateWindowMs });
-  } else {
-    current.count += 1;
-    if (current.count > maxAttemptsPerWindow) return true;
-  }
-  if (attemptsByIdentity.size > 10000) {
-    for (const [key, value] of attemptsByIdentity) {
-      if (value.resetAt <= now) attemptsByIdentity.delete(key);
-    }
-  }
-  return false;
+async function consumeIdentityRateLimit(projectUrl: string, adminKey: string, identity: string, maxAttempts: number, windowSeconds: number): Promise<boolean> {
+  const keyHash = await identityKey(identity);
+  const response = await fetch(new URL("/rest/v1/rpc/consume_app_auth_rate_limit", projectUrl), {
+    method: "POST",
+    headers: adminHeaders(adminKey, { "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      p_key_hash: keyHash,
+      p_max_attempts: maxAttempts,
+      p_window_seconds: windowSeconds
+    })
+  });
+  if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
+  return response.json() === true;
 }
 
 function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
@@ -123,12 +117,14 @@ Deno.serve(async (request: Request) => {
     : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  // Before an account exists, scope signup throttling to the normalized account identity,
-  // not a shared VPN exit IP. Only the SHA-256 digest is retained in this isolate.
+  // No account UUID exists yet, so signup attempts are keyed to a normalized email digest.
   if (email) {
-    const identity = await identityKey(email);
-    if (isRateLimited(identity)) {
-      return json({ error: "Too many signup attempts for this email. Try again later." }, 429, origin);
+    try {
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, 4, 900);
+      if (!allowed) return json({ error: "Too many signup attempts for this email. Try again later." }, 429, origin);
+    } catch (error) {
+      console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
+      return json({ error: "Account creation is temporarily unavailable. Please try again." }, 503, origin);
     }
   }
 
