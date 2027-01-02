@@ -7,7 +7,7 @@ const client = read("lib/supabase/client.js");
 const social = read("app/social-experience.jsx");
 const proxy = read("app/api/supabase-proxy/[service]/[...path]/route.js");
 const ai = read("supabase/functions/nodemia-ai/index.ts");
-const r2 = read("supabase/functions/backblaze-media/index.ts");
+const r2 = read("supabase/functions/cloudflare-r2-media/index.ts");
 const media = read("lib/media/client-storage.js");
 const login = read("supabase/functions/username-login/index.ts");
 
