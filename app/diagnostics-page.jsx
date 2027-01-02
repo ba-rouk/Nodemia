@@ -136,7 +136,7 @@ export default function DiagnosticsPage({supabase,user,onBack}){
 
       });
 
-      await execute("Supabase Storage upload + delete",async()=>{
+      await execute("Supabase Storage upload + delete",async id=>{
         if(!supabase?.storage||!user?.id)throw Object.assign(new Error("Sign in to run this check."),{status:401});
         const bucket=supabase.storage.from("nodemia-media");
         const key="media/"+user.id+"/diagnostics/"+requestId()+".png";
