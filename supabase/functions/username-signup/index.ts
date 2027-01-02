@@ -160,7 +160,16 @@ Deno.serve(async (request: Request) => {
 
     const existingProfiles = await lookupResponse.json();
     if (Array.isArray(existingProfiles) && existingProfiles.length > 0) {
-      return json({ error: "That username is already taken. Choose another one." }, 409, origin);
+      const existing = existingProfiles[0];
+      if (String(existing?.email || "").toLowerCase() === email
+          && String(existing?.username || "").toLowerCase() === username) {
+        return json({
+          success: true,
+          message: "Account created. Log in with your username and password.",
+          requestId
+        }, 200, origin);
+      }
+      return json({ error: "That username is already taken. Choose another one.", requestId }, 409, origin);
     }
 
     const createResponse = await fetch(new URL("/auth/v1/admin/users", projectUrl), {
