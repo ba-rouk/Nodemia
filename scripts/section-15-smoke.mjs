@@ -22,7 +22,7 @@ await context.route("**/api/profiles/content", async route => {
 
 await context.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
 await context.route("https://build-check.supabase.co/rest/v1/rpc/adjust_media_refs**",route=>route.fulfill({status:200,contentType:"application/json",body:"1"}));
-await context.route("**/api/supabase-proxy/functions/functions/v1/nodemia-ai",async route=>{
+await context.route("https://build-check.supabase.co/functions/v1/nodemia-ai",async route=>{
   const requestBody=route.request().postDataJSON()||{};
   const payload=requestBody.action==="history"
     ? (requestBody.conversationId?{conversation:null,conversations:[]}:{conversations:[]})
