@@ -1001,7 +1001,7 @@ Deno.serve(async (req: Request) => {
     return respond(providerResult);
   } catch (error) {
     const detail = String(error instanceof Error ? error.message : "unknown error")
-      .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]")
+      .replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]")
       .slice(0, 180);
     const explicitCode = String(error?.code || "");
     const upstreamStatus = Number(error?.upstreamStatus) || 0;
