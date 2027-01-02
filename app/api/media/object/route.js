@@ -25,7 +25,7 @@ function validPublicMediaKey(value) {
   return key;
 }
 
-async function redirectToR2(request) {
+async function redirectToR2(request, action) {
   const requestId = request.headers.get("x-request-id") || randomUUID();
   const key = validPublicMediaKey(new URL(request.url).searchParams.get("key"));
   if (!key) return unavailable(404);
@@ -43,7 +43,7 @@ async function redirectToR2(request) {
         "Content-Type": "application/json",
         "X-Request-Id": requestId
       },
-      body: JSON.stringify({ action: "sign-public-get", key })
+      body: JSON.stringify({ action, key })
     });
     if (!response.ok) return unavailable(response.status === 404 ? 404 : 503);
     const result = await response.json();
@@ -65,9 +65,9 @@ async function redirectToR2(request) {
 }
 
 export async function GET(request) {
-  return redirectToR2(request);
+  return redirectToR2(request, "sign-public-get");
 }
 
 export async function HEAD(request) {
-  return redirectToR2(request);
+  return redirectToR2(request, "sign-public-head");
 }
