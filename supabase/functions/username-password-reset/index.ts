@@ -80,8 +80,10 @@ Deno.serve(async (request: Request) => {
 
     const profiles = await profileResponse.json();
     const profile = Array.isArray(profiles) ? profiles[0] : null;
-    if (profile && String(profile.username || "").toLowerCase() === username &&
-        String(profile.email || "").toLowerCase() === email) {
+    const matched = Boolean(profile &&
+      String(profile.username || "").toLowerCase() === username &&
+      String(profile.email || "").toLowerCase() === email);
+    if (matched) {
       const recoverUrl = new URL("/auth/v1/recover", projectUrl);
       recoverUrl.searchParams.set("redirect_to", "https://nodemia.vercel.app/reset-password");
       const recoverResponse = await fetch(recoverUrl, {
@@ -96,9 +98,9 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    // Same response whether the username/email pair exists or not, to avoid
-    // exposing which Nodemia accounts are registered.
-    return json({ success: true }, 200, origin);
+    // The UI intentionally distinguishes a match from a non-match, as requested.
+    // Do not return profile identifiers or any additional account information.
+    return json({ success: true, matched }, 200, origin);
   } catch (error) {
     console.error("Password recovery request failed:", error instanceof Error ? error.message : "Unknown error");
     return json({ error: "Password reset is temporarily unavailable." }, 503, origin);
