@@ -61,7 +61,27 @@ async function consumeIdentityRateLimit(projectUrl: string, adminKey: string, id
     })
   });
   if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
-  return response.json() === true;
+  const result: unknown = await response.json();
+  // PostgREST normally returns a scalar boolean, but support row/array
+  // representations as well. Never treat an unknown response as "blocked".
+  if (result === true || result === "true") return true;
+  if (result === false || result === "false") return false;
+  if (Array.isArray(result) && result.length === 1) {
+    const value = result[0];
+    if (value === true || value === "true") return true;
+    if (value === false || value === "false") return false;
+    if (value && typeof value === "object") {
+      const values = Object.values(value);
+      if (values.length === 1 && (values[0] === true || values[0] === "true")) return true;
+      if (values.length === 1 && (values[0] === false || values[0] === "false")) return false;
+    }
+  }
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    const values = Object.values(result);
+    if (values.length === 1 && (values[0] === true || values[0] === "true")) return true;
+    if (values.length === 1 && (values[0] === false || values[0] === "false")) return false;
+  }
+  throw new Error("Authentication rate limiter returned an unexpected response.");
 }
 
 function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
@@ -170,7 +190,7 @@ Deno.serve(async (request: Request) => {
     // Count only valid, unique account-creation attempts. Invalid form submissions
     // and username conflicts must not consume the email's signup allowance.
     try {
-      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:v2:" + email, requestId, 8, 900);
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:v3:" + email, requestId, 8, 900);
       if (!allowed) return json({ error: "Too many account-creation attempts for this email. Try again in 15 minutes." }, 429, origin);
     } catch (error) {
       console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
