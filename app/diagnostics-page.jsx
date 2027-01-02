@@ -138,14 +138,12 @@ export default function DiagnosticsPage({supabase,user,onBack}){
 
       await execute("Supabase Storage upload + delete",async id=>{
         if(!supabase?.storage||!user?.id)throw Object.assign(new Error("Sign in to run this check."),{status:401});
-        const bucket=supabase.storage.from("nodemia-media");
-        const key="media/"+user.id+"/diagnostics/"+requestId()+".png";
+        const key="media/"+user.id+"/diagnostics/"+id+".png";
         const pngBytes=Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="),character=>character.charCodeAt(0));
         const sample=new Blob([pngBytes],{type:"image/png"});
-        const {error:uploadError}=await bucket.upload(key,sample,{contentType:"text/plain",upsert:false});
-        if(uploadError)throw uploadError;
-        const {error:deleteError}=await bucket.remove([key]);
-        if(deleteError)throw deleteError;
+        configureMediaStorage(supabase,user.id);
+        await putObject(key,sample,{contentType:"image/png",cacheControl:"private, max-age=0",requestId:id});
+        await deleteObject(key);
         return "Tiny test object uploaded and deleted in your own media folder.";
       });
 
