@@ -29,10 +29,12 @@ begin
   if p_bytes_stored is null or p_bytes_stored <= 0 or p_bytes_stored > 524288000 then
     raise exception 'Invalid stored media size';
   end if;
-  if jsonb_typeof(coalesce(p_variants,'[]'::jsonb)) <> 'array'
-     or jsonb_array_length(coalesce(p_variants,'[]'::jsonb)) < 1
+  if jsonb_typeof(coalesce(p_variants,'[]'::jsonb)) <> 'array' then
+    raise exception 'Media variants must be a JSON array';
+  end if;
+  if jsonb_array_length(coalesce(p_variants,'[]'::jsonb)) < 1
      or jsonb_array_length(coalesce(p_variants,'[]'::jsonb)) > 20 then
-    raise exception 'Media variants must be a non-empty array';
+    raise exception 'Media variants must contain between 1 and 20 entries';
   end if;
 
   select m.owner_id into v_owner
