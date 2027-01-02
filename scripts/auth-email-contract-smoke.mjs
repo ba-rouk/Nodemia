@@ -81,6 +81,7 @@ assert.doesNotMatch(page, /\\{2}s@/, "the old double-escaped whitespace regex mu
 assert.match(login, /isValidLoginIdentifier\(identifier\)/);
 assert.match(login, /isEmailIdentifier \? "email" : "username"/);
 assert.match(login, /consumeLoginRateLimit/);
+assert.match(login, /p_max_attempts: 20, p_window_seconds: 900/, "username login limit must allow 20 attempts per 15-minute window");
 assert.match(signup, /isValidEmailAddress\(email\)/);
 assert.match(signup, /normalizeEmailAddress\(body\.email\)/);
 const signupRateLimitIndex = signup.indexOf('consumeIdentityRateLimit(projectUrl, adminKey, "signup:v3:" + email');
