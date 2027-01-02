@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const client = read("lib/media/client-storage.js");
-const edge = read("supabase/functions/backblaze-media/index.ts");
+const edge = read("supabase/functions/cloudflare-r2-media/index.ts");
 const publicRoute = read("app/api/media/object/route.js");
 const mediaRoute = read("app/api/media/route.js");
 const chat = read("lib/chat-attachments.js");
