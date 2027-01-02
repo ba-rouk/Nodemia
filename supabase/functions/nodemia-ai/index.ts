@@ -699,7 +699,7 @@ Deno.serve(async (req: Request) => {
     stage = next;
     console.info("[Nodemia AI] Stage:", { requestId, stage, elapsedMs: Date.now() - startedAt, ...details });
   };
-  if (origin && !originAllowed(origin)) {
+  if (!originAllowed(origin)) {
     return new Response("Origin not allowed.", {
       status: 403,
       headers: { "Vary": "Origin", "Cache-Control": "no-store" },
