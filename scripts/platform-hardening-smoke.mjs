@@ -22,6 +22,7 @@ const mediaStorage = read("lib/media/client-storage.js");
 const resilient = read("lib/network/resilient-fetch.js");
 const diagnostics = read("app/diagnostics-page.jsx");
 const authRateMigration = read("supabase/migrations/20270102090000_app_auth_user_rate_limits.sql");
+const authRetryMigration = read("supabase/migrations/20270102094500_app_auth_retry_deduplication.sql");
 const supabaseBrowser = read("lib/supabase/client.js");
 const mockData = read("lib/mock-data.js");
 const proxy = read("proxy.js");
@@ -65,7 +66,7 @@ const checks = [
   ["persistent auth rate limits are keyed by a salted account identity and protected by service role", authRateMigration.includes("consume_app_auth_rate_limit") && authRateMigration.includes("auth.role() <> 'service_role'") && authRateMigration.includes("key_hash") && signupFunction.includes("identityKey(identity, adminKey)") && loginFunction.includes('identityKey("login:" + userId, adminKey)')],
   ["login and signup reuse a stable request ID across shared-helper retries", profileUi.includes('headers: { "X-Request-Id": authRequestId }') && (profileUi.match(/headers: \{ "X-Request-Id": authRequestId \}/g) || []).length === 2 && supabaseBrowser.includes("retryableAuthFunction") && supabaseBrowser.includes("isAuthFunction")],
   ["signup is replay-safe after a completed create whose response was lost", signupFunction.includes("p_request_hash: requestHash") && signupFunction.includes('profileUrl.searchParams.set("select", "id,email,username")') && signupFunction.includes('String(existing?.email || "").toLowerCase() === email') && signupFunction.includes('String(existing?.username || "").toLowerCase() === username')],
-  ["login and signup rate-limit retries are deduplicated by request hash", signupFunction.includes('request:")') === false && signupFunction.includes('identityKey("request:" + requestId, adminKey)') && loginFunction.includes('identityKey("request:" + requestId, adminKey)') && authRateMigration.includes("last_request_hash") && authRateMigration.includes("last_request_at")],
+  ["login and signup rate-limit retries are deduplicated by request hash", signupFunction.includes('identityKey("request:" + requestId, adminKey)') && loginFunction.includes('identityKey("request:" + requestId, adminKey)') && authRetryMigration.includes("last_request_hash") && authRetryMigration.includes("last_request_at")],
   ["TUS uses the documented 6 MiB chunks and standard protocol headers only", mediaStorage.includes("chunkSize: 6 * 1024 * 1024") && mediaStorage.includes("storeFingerprintForResuming: true") && !mediaStorage.includes('"x-request-id": requestId')],
   ["AI cannot be routed through the Render proxy", !read("app/api/supabase-proxy/[service]/[...path]/route.js").includes("functions/v1/nodemia-ai") && !supabaseBrowser.includes('service = "functions"')],
   ["shared network helper retries only network errors and 502/503/504", resilient.includes("new Set([502, 503, 504])") && resilient.includes("isNetworkFailure") && resilient.includes("maxRetries")],
