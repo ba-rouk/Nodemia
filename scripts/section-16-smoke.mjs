@@ -56,7 +56,7 @@ await mobile.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await mobile.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
-await mobile.route("https://build-check.supabase.co/functions/v1/nodemia-ai**",mockAiFunction);
+await mobile.route("**/api/supabase-proxy/functions/functions/v1/nodemia-ai**",mockAiFunction);
 await mobile.route("**/api/profiles/content",async route=>{
   const payload=route.request().method()==="GET"
     ?{posts:[],products:[]}
@@ -370,7 +370,7 @@ await desktop.addInitScript(({session})=>{
   if(!localStorage.getItem("nodemia.theme"))localStorage.setItem("nodemia.theme","light");
 },{session});
 await desktop.route("https://build-check.supabase.co/rest/v1/profiles**",route=>route.fulfill({status:200,contentType:"application/json",body:"[]"}));
-await desktop.route("https://build-check.supabase.co/functions/v1/nodemia-ai**",mockAiFunction);
+await desktop.route("**/api/supabase-proxy/functions/functions/v1/nodemia-ai**",mockAiFunction);
 await desktop.route("**/api/profiles/content",async route=>{
   const payload=route.request().method()==="GET"
     ?{posts:[],products:[]}

@@ -58,6 +58,8 @@ jobs:
           exit 1
       - name: Check audio contracts and server limits
         run: npm run test:audio
+      - name: Check Cloudflare R2 media storage contracts
+        run: npm run test:r2
       - name: Check server-backed website publishing contracts
         run: npm run test:sites
       - name: Check calls contracts

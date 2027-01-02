@@ -2797,7 +2797,7 @@ function revokeLocalPreview(mediaId){
           [{name:"original",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size},
            {name:"feed",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size},
            {name:"thumb",key:originalKey,mime:uploadMime,width:dimensions.width,height:dimensions.height,bytes:uploadBlob.size}],
-        posterKey,refs:0,createdAt:Date.now(),storageMode:"supabase"
+        posterKey,refs:0,createdAt:Date.now(),storageMode:"cloudflare-r2"
       };
       if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
       const reservation=await reserveMediaRecord(metadata,{batchId:String(createDraft.id||requestId),reservedBytes:bytesStored,requestId,signal:controller.signal});
@@ -4043,7 +4043,7 @@ function revokeLocalPreview(mediaId){
           id:prepared.id,name:filename,ownerId,kind:"image",status:"ready",mime:"image/jpeg",
           width:prepared.width,height:prepared.height,bytesOriginal:prepared.bytesOriginal,
           bytesStored:prepared.bytesStored,sha256:prepared.sha256,variants:prepared.variants,
-          posterKey:null,refs:0,createdAt:Date.now(),storageMode:"supabase"
+          posterKey:null,refs:0,createdAt:Date.now(),storageMode:"cloudflare-r2"
         };
         const reservation=await reserveMediaRecord(metadata,{
           batchId:"profile-"+metadata.id,

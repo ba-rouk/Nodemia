@@ -9,14 +9,23 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const allowedOrigins = new Set([
+  "https://nodemia.vercel.app",
   "https://nodemia-yh0s.onrender.com",
   "http://localhost:3000",
 ]);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_OBJECT_BYTES = 500 * 1024 * 1024;
+
+function originAllowed(origin: string | null) {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+  return /^https:\/\/nodemia-[a-z0-9]+-rukundobarouk33-5650s-projects\.vercel\.app$/.test(origin);
+}
 
 function corsHeaders(origin: string | null, contentType = "application/json") {
   return {
-    ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-request-id",
+    ...(origin && originAllowed(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-request-id, range",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": contentType,
     "Cache-Control": "no-store",
@@ -25,10 +34,7 @@ function corsHeaders(origin: string | null, contentType = "application/json") {
 }
 
 function json(data: Record<string, unknown>, status = 200, origin: string | null = null) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: corsHeaders(origin),
-  });
+  return new Response(JSON.stringify(data), { status, headers: corsHeaders(origin) });
 }
 
 function firstEnv(names: string[]) {
@@ -39,67 +45,69 @@ function firstEnv(names: string[]) {
   return "";
 }
 
-function parseSecretKeys(): string[] {
+function parseEnvObject(name: string): Record<string, string> {
   try {
-    const value = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
-    return value && typeof value === "object"
-      ? Object.values(value).filter((item): item is string => typeof item === "string" && item.length > 0)
-      : [];
+    const value = JSON.parse(Deno.env.get(name) || "{}");
+    return value && typeof value === "object" ? value as Record<string, string> : {};
   } catch {
-    return [];
+    return {};
   }
 }
 
-async function sameSecret(candidate: string, expected: string) {
-  if (!candidate || !expected) return false;
-  const encoder = new TextEncoder();
-  const left = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(candidate)));
-  const right = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(expected)));
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) difference |= left[index] ^ right[index];
-  return difference === 0;
+function parseSecretKeys(): string[] {
+  return Object.values(parseEnvObject("SUPABASE_SECRET_KEYS"))
+    .filter((item): item is string => typeof item === "string" && item.length > 0);
 }
 
-async function authorize(request: Request) {
+function publishableKey(request: Request) {
+  if (request.headers.get("apikey")) return request.headers.get("apikey") || "";
+  const fromObject = Object.values(parseEnvObject("SUPABASE_PUBLISHABLE_KEYS"))
+    .find(item => typeof item === "string" && item.length > 0);
+  return firstEnv(["SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEY"]) || String(fromObject || "");
+}
+
+function serviceKey() {
+  return firstEnv(["SUPABASE_SERVICE_ROLE_KEY"]) || parseSecretKeys()[0] || "";
+}
+
+async function authenticateUser(request: Request) {
   const authorization = request.headers.get("authorization") || "";
-  const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-  const apiKey = request.headers.get("apikey") || "";
-  const candidates = [bearer, apiKey].filter(Boolean);
-  const trusted = [
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
-    ...parseSecretKeys(),
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    for (const secret of trusted) {
-      if (await sameSecret(candidate, secret)) return true;
-    }
+  if (!/^Bearer\s+\S+$/i.test(authorization)) return null;
+  const supabaseUrl = firstEnv(["SUPABASE_URL"]).replace(/\/$/, "");
+  const apiKey = publishableKey(request);
+  if (!supabaseUrl || !apiKey) return null;
+  try {
+    const response = await fetch(supabaseUrl + "/auth/v1/user", {
+      method: "GET",
+      headers: { apikey: apiKey, Authorization: authorization },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return null;
+    const user = await response.json();
+    return user && UUID_PATTERN.test(String(user.id || "")) ? { id: String(user.id) } : null;
+  } catch {
+    return null;
   }
-  return false;
 }
 
 function storageConfig() {
-  const endpointValue = firstEnv([
-    "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
-    "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL", "STORAGE_ENDPOINT",
+  const endpoint = firstEnv([
+    "STORAGE_ENDPOINT", "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
+    "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL",
   ]).replace(/\/$/, "");
   const bucket = firstEnv([
-    "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET", "STORAGE_BUCKET",
+    "STORAGE_BUCKET", "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET",
   ]);
   const accessKeyId = firstEnv([
-    "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID",
-    "B2_KEY_ID", "B2_APP_KEY_ID", "B2_APPLICATION_KEY_ID", "STORAGE_ACCESS_KEY",
+    "STORAGE_ACCESS_KEY", "BACKBLAZE_KEY_ID", "BACKBLAZE_APPLICATION_KEY_ID",
+    "B2_KEY_ID", "B2_APP_KEY_ID", "B2_APPLICATION_KEY_ID",
   ]);
   const secretAccessKey = firstEnv([
-    "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
-    "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY", "STORAGE_SECRET_KEY",
+    "STORAGE_SECRET_KEY", "BACKBLAZE_APPLICATION_KEY", "BACKBLAZE_APP_KEY", "BACKBLAZE_KEY", "BACKBLAZE_SECRET_ACCESS_KEY",
+    "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY",
   ]);
-  const publicBaseUrl = firstEnv([
-    "BACKBLAZE_PUBLIC_BASE_URL", "BACKBLAZE_PUBLIC_URL", "B2_PUBLIC_BASE_URL", "B2_PUBLIC_URL", "PUBLIC_MEDIA_BASE_URL",
-  ]).replace(/\/$/, "");
-  const endpointRegion = endpointValue.match(/s3[.-]([a-z0-9-]+)\.backblazeb2\.com/i)?.[1] || "";
-  const region = firstEnv(["BACKBLAZE_REGION", "B2_REGION", "STORAGE_REGION"]) || endpointRegion;
-  const endpoint = endpointValue || (region ? "https://s3." + region + ".backblazeb2.com" : "");
-  return { endpoint, bucket, accessKeyId, secretAccessKey, publicBaseUrl, region };
+  const region = firstEnv(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]) || "auto";
+  return { endpoint, bucket, accessKeyId, secretAccessKey, region };
 }
 
 function getClient(config: ReturnType<typeof storageConfig>) {
@@ -113,35 +121,119 @@ function getClient(config: ReturnType<typeof storageConfig>) {
 
 function checkedKey(value: unknown) {
   const key = String(value || "");
-  if (!key || key.length > 1024 || key.startsWith("/") || key.split("/").some(part => !part || part === "." || part === "..")) {
+  const parts = key.split("/");
+  if (!key || key.length > 1024 || key.startsWith("/") || parts.some(part => !part || part === "." || part === "..")) {
     throw new Error("Invalid object key.");
   }
   return key;
 }
 
-function publicBase(config: ReturnType<typeof storageConfig>) {
-  return config.publicBaseUrl;
+function ownedKey(value: unknown, ownerId: string, prefixes: string[]) {
+  const key = checkedKey(value);
+  const parts = key.split("/");
+  if (parts.length < 3 || !prefixes.includes(parts[0]) || parts[1] !== ownerId) {
+    throw new Error("This object key is not owned by the signed-in account.");
+  }
+  return key;
 }
 
-function publicObjectUrl(config: ReturnType<typeof storageConfig>, key: string) {
-  return publicBase(config) + "/" + key.split("/").map(encodeURIComponent).join("/");
+function publicMediaKey(value: unknown) {
+  const key = checkedKey(value);
+  const parts = key.split("/");
+  if (parts.length < 3 || parts[0] !== "media" || !UUID_PATTERN.test(parts[1])) {
+    throw new Error("Invalid public media key.");
+  }
+  return key;
+}
+
+function storageMissing(config: ReturnType<typeof storageConfig>) {
+  const missing: string[] = [];
+  if (!config.endpoint) missing.push("STORAGE_ENDPOINT");
+  if (!config.bucket) missing.push("STORAGE_BUCKET");
+  if (!config.accessKeyId) missing.push("STORAGE_ACCESS_KEY");
+  if (!config.secretAccessKey) missing.push("STORAGE_SECRET_KEY");
+  if (!config.region) missing.push("STORAGE_REGION");
+  return missing;
+}
+
+async function signGet(s3: S3Client, bucket: string, key: string, range = "", filename = "", requestedExpiry = 900) {
+  const safeRange = range ? String(range) : "";
+  if (safeRange && !/^bytes=\d+-\d*$/.test(safeRange)) throw new Error("Invalid object byte range.");
+  const disposition = filename
+    ? "attachment; filename=\"" + filename.replace(/[\r\n"]/g, "_").slice(0, 180) + "\""
+    : "";
+  const command = new GetObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    ...(safeRange ? { Range: safeRange } : {}),
+    ...(disposition ? { ResponseContentDisposition: disposition } : {}),
+  });
+  const expiresIn = Math.max(60, Math.min(3600, Number(requestedExpiry) || 900));
+  return await getSignedUrl(s3, command, {
+    expiresIn,
+    ...(safeRange ? { signableHeaders: new Set(["range"]) } : {}),
+  });
+}
+
+async function completeMedia(config: ReturnType<typeof storageConfig>, body: Record<string, unknown>, ownerId: string) {
+  const mediaId = String(body.mediaId || "");
+  if (mediaId.length < 3 || mediaId.length > 128) throw new Error("Invalid media ID.");
+  const variants = Array.isArray(body.variants) ? body.variants as Record<string, unknown>[] : [];
+  if (!variants.length || variants.length > 20) throw new Error("Invalid media variants.");
+  const keys = new Set<string>();
+  for (const variant of variants) keys.add(ownedKey(variant?.key, ownerId, ["media"]));
+  const posterKey = body.posterKey ? ownedKey(body.posterKey, ownerId, ["media"]) : "";
+  if (posterKey) keys.add(posterKey);
+  if (!keys.size) throw new Error("No uploaded media objects were provided.");
+
+  const s3 = getClient(config);
+  let actualBytes = 0;
+  for (const key of keys) {
+    const result = await s3.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }), {
+      abortSignal: AbortSignal.timeout(20000),
+    });
+    const bytes = Number(result.ContentLength);
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > MAX_OBJECT_BYTES) {
+      throw new Error("An uploaded media object has an invalid size.");
+    }
+    actualBytes += bytes;
+  }
+  if (!Number.isSafeInteger(actualBytes) || actualBytes > MAX_OBJECT_BYTES) throw new Error("The stored media size is invalid.");
+
+  const dbKey = serviceKey();
+  const supabaseUrl = firstEnv(["SUPABASE_URL"]).replace(/\/$/, "");
+  if (!dbKey || !supabaseUrl) throw new Error("The server-side media metadata service is not configured.");
+  const status = body.status === "ready" ? "ready" : "uploaded";
+  const response = await fetch(supabaseUrl + "/rest/v1/rpc/complete_media_upload", {
+    method: "POST",
+    headers: {
+      apikey: dbKey,
+      Authorization: "Bearer " + dbKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      p_media_id: mediaId,
+      p_bytes_stored: actualBytes,
+      p_variants: variants,
+      p_poster_key: posterKey || null,
+      p_status: status,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    console.error("[backblaze-media] media metadata completion failed:", response.status, (await response.text()).slice(0, 300));
+    throw new Error("The uploaded file was stored, but media metadata could not be completed.");
+  }
+  return { ok: true, bytesStored: actualBytes };
 }
 
 Deno.serve(async request => {
   const origin = request.headers.get("origin");
   const respond = (data: Record<string, unknown>, status = 200) => json(data, status, origin);
 
-  if (origin && !allowedOrigins.has(origin)) {
-    return new Response("Origin not allowed.", {
-      status: 403,
-      headers: { "Vary": "Origin", "Cache-Control": "no-store" },
-    });
-  }
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders(origin, "text/plain") });
-  }
+  if (!originAllowed(origin)) return new Response("Origin not allowed.", { status: 403, headers: { "Vary": "Origin", "Cache-Control": "no-store" } });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin, "text/plain") });
   if (request.method !== "POST") return respond({ error: "Method not allowed." }, 405);
-  if (!(await authorize(request))) return respond({ error: "Unauthorized internal media request." }, 401);
 
   let body: Record<string, unknown>;
   try {
@@ -154,81 +246,77 @@ Deno.serve(async request => {
 
   const action = String(body.action || "");
   const config = storageConfig();
-  const missing: string[] = [];
-  if (!config.endpoint) missing.push("S3 endpoint");
-  if (!config.bucket) missing.push("bucket name");
-  if (!config.accessKeyId) missing.push("application key ID");
-  if (!config.secretAccessKey) missing.push("application key");
-  if (!config.region) missing.push("region");
-  if (!config.publicBaseUrl) missing.push("public media base URL");
-  if (missing.length) {
-    return respond({
-      error: "Backblaze secrets are missing: " + missing.join(", ") + ". Add the B2 values to Supabase Edge Function secrets using BACKBLAZE_* or B2_* names.",
-    }, 503);
-  }
+  const missing = storageMissing(config);
+  if (missing.length) return respond({ error: "Cloudflare R2 is not configured. Missing: " + missing.join(", ") + "." }, 503);
 
   try {
     const s3 = getClient(config);
-    if (action === "health") {
-      await s3.send(new HeadBucketCommand({ Bucket: config.bucket }), { abortSignal: AbortSignal.timeout(15000) });
-      return respond({
-        ready: true,
-        provider: "backblaze-b2",
-        publicBaseUrl: publicBase(config),
-        publicBaseUrlConfigured: Boolean(config.publicBaseUrl),
-      });
+
+    if (action === "sign-public-head") {
+      const key = publicMediaKey(body.key);
+      const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
+      return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }), expiresIn: 900 });
     }
 
-    if (action === "public-url") {
-      return respond({ url: publicObjectUrl(config, checkedKey(body.key)) });
+    if (action === "sign-public-get") {
+      const key = publicMediaKey(body.key);
+      const url = await signGet(s3, config.bucket, key, String(body.range || ""));
+      return respond({ url, expiresIn: 900 });
+    }
+
+    const user = await authenticateUser(request);
+    if (!user) return respond({ error: "Sign in again to access Cloudflare media storage." }, 401);
+
+    if (action === "health") {
+      await s3.send(new HeadBucketCommand({ Bucket: config.bucket }), { abortSignal: AbortSignal.timeout(15000) });
+      return respond({ ready: true, provider: "cloudflare-r2", bucket: config.bucket, region: config.region });
     }
 
     if (action === "sign-put") {
-      const key = checkedKey(body.key);
+      const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
       const contentType = String(body.contentType || "application/octet-stream").slice(0, 160);
       const contentLength = Number(body.contentLength);
-      if (!Number.isSafeInteger(contentLength) || contentLength < 1 || contentLength > 500 * 1024 * 1024) {
+      if (!Number.isSafeInteger(contentLength) || contentLength < 1 || contentLength > MAX_OBJECT_BYTES) {
         return respond({ error: "Invalid media upload size." }, 400);
       }
-      const command = new PutObjectCommand({
-        Bucket: config.bucket, Key: key, ContentType: contentType, ContentLength: contentLength,
-      });
-      const expiresIn = Number(body.expiresIn || 3600);
-      if (!Number.isSafeInteger(expiresIn) || expiresIn < 60 || expiresIn > 604800) {
-        return respond({ error: "Invalid upload URL expiry." }, 400);
-      }
-      const url = await getSignedUrl(s3, command, { expiresIn, signableHeaders: new Set(["content-type"]) });
-      return respond({ url });
+      const cacheControl = String(body.cacheControl || "private, max-age=0").slice(0, 160);
+      const command = new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType, CacheControl: cacheControl });
+      const url = await getSignedUrl(s3, command, { expiresIn: 3600, signableHeaders: new Set(["content-type", "cache-control"]) });
+      return respond({ url, headers: { "Content-Type": contentType, "Cache-Control": cacheControl }, expiresIn: 3600 });
     }
 
     if (action === "sign-get") {
       const key = checkedKey(body.key);
-      const range = body.range == null ? "" : String(body.range);
-      if (range && !/^bytes=\d+-\d*$/.test(range)) return respond({ error: "Invalid object byte range." }, 400);
-      const command = new GetObjectCommand({ Bucket: config.bucket, Key: key, ...(range ? { Range: range } : {}) });
-      const url = await getSignedUrl(s3, command, {
-        expiresIn: 900,
-        ...(range ? { signableHeaders: new Set(["range"]) } : {}),
-      });
-      return respond({ url });
+      const prefix = key.split("/")[0];
+      const allowed = prefix === "media"
+        ? publicMediaKey(key)
+        : ownedKey(key, user.id, ["chat-files", "chat-media"]);
+      const filename = String(body.filename || "").replace(/[\r\n"]/g, "_").slice(0, 180);
+      const url = await signGet(s3, config.bucket, allowed, String(body.range || ""), filename, Number(body.expiresIn) || 900);
+      return respond({ url, expiresIn: 900 });
     }
 
     if (action === "sign-head") {
-      const command = new HeadObjectCommand({ Bucket: config.bucket, Key: checkedKey(body.key) });
+      const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
+      const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
       return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }) });
     }
 
+    if (action === "complete-media") {
+      return respond(await completeMedia(config, body, user.id));
+    }
+
     if (action === "delete") {
-      await s3.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: checkedKey(body.key) }));
+      const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
+      await s3.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), { abortSignal: AbortSignal.timeout(15000) });
       return respond({ deleted: true });
     }
 
     return respond({ error: "Unsupported storage operation." }, 400);
   } catch (error) {
-    const message = action === "health"
-      ? "Backblaze bucket check failed. Verify the endpoint, bucket, region and Application Key permissions."
-      : "Backblaze storage operation failed.";
-    console.error("[backblaze-media]", action, String(error?.message || error).slice(0, 300));
-    return respond({ error: message }, 502);
+    const message = String(error?.message || "");
+    console.error("[backblaze-media]", action, message.slice(0, 300));
+    const status = /invalid|owned|size|variants|media id|range/i.test(message) ? 400 : 502;
+    return respond({ error: status === 400 ? message : "Cloudflare R2 storage operation failed." }, status);
   }
 });
