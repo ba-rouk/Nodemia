@@ -76,6 +76,11 @@ export default async function RootLayout({ children }) {
             writeState("reloaded");
             window.location.reload();
           }
+          if (readState() === "pending" && navigator.onLine) {
+            writeState("reloaded");
+            window.location.reload();
+            return;
+          }
           window.addEventListener("error", function (event) {
             if (isChunkFailure(event.message) || isChunkFailure(event.filename)) recover();
           });
