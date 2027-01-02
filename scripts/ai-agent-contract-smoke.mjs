@@ -159,7 +159,7 @@ assert.ok(compressionIndex >= 0 && reserveIndex > compressionIndex, "Compression
 assert.match(uploadSource, /putObject\(/);
 assert.match(uploadSource, /requestId/);
 assert.match(mediaStorage, /storageClient\.rpc\("reserve_media"/);
-assert.match(mediaStorage, /functions\.invoke\("backblaze-media"/);
+assert.match(mediaStorage, /functions\.invoke\("cloudflare-r2-media"/);
 assert.match(mediaStorage, /invokeR2\("sign-put"/);
 assert.match(mediaStorage, /invokeR2\("complete-media"/);
 assert.doesNotMatch(mediaStorage, /storageClient\.storage\.from\(/);
