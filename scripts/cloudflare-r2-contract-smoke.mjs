@@ -47,7 +47,7 @@ assert.match(mediaRoute, /action: "health"/, "media diagnostics must test Cloudf
 assert.match(mediaRoute, /R2_HEALTH_FUNCTION_UNREACHABLE/, "the Vercel media health route must preserve a distinct function transport error");
 assert.match(mediaRoute, /payload\?\.code/, "the Vercel media health route must preserve the R2 stage error code");
 assert.match(mediaRoute, /configurationEnvironmentVariableNames/, "the Vercel health response may report variable names but not secret values");
-assert.match(edge, /endpointEnvironmentVariableName: config\.endpointEnvName/, "R2 health must expose the source variable name without returning its value");
+assert.match(edge, /environmentVariableName: config\.endpointEnvName/, "R2 health must expose the source variable name without returning its value");
 
 assert.match(chat, /putChatAttachmentObject/, "chat attachment flows must remain wired");
 assert.match(audio, /putObject/, "audio uploads must use the R2 object uploader");
