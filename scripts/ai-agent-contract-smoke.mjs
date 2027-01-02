@@ -10,6 +10,7 @@ const supabaseClient = read("lib/supabase/client.js");
 const proxyRoute = read("app/api/supabase-proxy/[service]/[...path]/route.js");
 const edge = read("supabase/functions/nodemia-ai/index.ts");
 const supabaseConfig = read("supabase/config.toml");
+const aiSmoke = read("scripts/production-ai-cors-smoke.mjs");
 const agent = read("lib/ai/agent.js");
 const env = read(".env.example");
 const health = read("app/api/health/route.js");
@@ -68,7 +69,7 @@ assert.equal(proxyRoute.includes('service === "functions"'), false, "the server 
 assert.match(app, /X-Request-Id/);
 assert.match(app, /refreshSession\(\)/);
 assert.match(app, /retriedNetwork/);
-assert.match(app, /path:"supabase-edge"/);
+assert.match(app, /path:"supabase-direct"/);
 assert.match(app, /AI_RATE_LIMITED/);
 assert.match(app, /AI_PROVIDER_UNAVAILABLE/);
 assert.match(app, /AI_FUNCTION_UNREACHABLE/);
@@ -86,6 +87,11 @@ assert.match(app, /function SettingsLayout\(/);
 assert.match(edge, /https:\/\/nodemia-yh0s\.onrender\.com/);
 assert.match(edge, /http:\/\/localhost:3000/);
 assert.match(edge, /function corsHeadersForOrigin/);
+assert.match(ai, /if \(!originAllowed\(origin\)\)/, "AI must reject old Render server-proxy requests with no Origin header");
+assert.equal(aiSmoke.includes("https://nodemia-yh0s.onrender.com"), false, "production AI smoke must never run against Render");
+assert.ok(aiSmoke.includes('const origin = "https://nodemia.vercel.app"'), "production AI smoke must probe Vercel");
+assert.ok(aiSmoke.includes('X-Client-Info: "nodemia-production-ai-smoke"'), "production AI smoke must identify itself distinctly");
+
 assert.doesNotMatch(edge, /nodemia-yh0s\\.onrender\\.com/, "the retired Render origin must not be allowed to invoke Nodemia AI");
 assert.match(edge, /AI_DATABASE_ERROR/);
 assert.match(edge, /AI_AUTH_SERVICE_UNAVAILABLE/);
