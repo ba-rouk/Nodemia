@@ -288,8 +288,8 @@ await context.route("**/storage/v1/upload/resumable**", async route => {
     const state = tusSessions.get(tusUploadId);
     if (dropSecondTusPatch && tusPatchCount === (tusSessions.get(tusUploadId)?.offset > 0 ? 1 : 2)) {
       dropSecondTusPatch = false;
-      firstTusPatchResolve();
       await route.abort("failed");
+      firstTusPatchResolve();
       return;
     }
     const requestOffset = Number(request.headers()["upload-offset"] || 0);
@@ -381,8 +381,7 @@ try {
     const response = await fetch(projectURL + "/auth/v1/user", {
       headers: {
         apikey: publishableKey,
-        authorization: "Bearer " + JSON.parse(localStorage.getItem("sb-build-check-auth-token")).access_token,
-        "x-forwarded-for": "198.51.100.18"
+        authorization: "Bearer " + JSON.parse(localStorage.getItem("sb-build-check-auth-token")).access_token
       }
     });
     return { status: response.status, user: await response.json() };
@@ -392,8 +391,7 @@ try {
     const response = await fetch(projectURL + "/auth/v1/user", {
       headers: {
         apikey: publishableKey,
-        authorization: "Bearer " + JSON.parse(localStorage.getItem("sb-build-check-auth-token")).access_token,
-        "x-forwarded-for": "203.0.113.49"
+        authorization: "Bearer " + JSON.parse(localStorage.getItem("sb-build-check-auth-token")).access_token
       }
     });
     return { status: response.status, user: await response.json() };
