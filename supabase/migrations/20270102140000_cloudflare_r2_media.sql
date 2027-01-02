@@ -104,21 +104,21 @@ begin
   ) then
     raise exception 'Supabase media buckets are not empty; migrate remaining objects before deleting them.';
   end if;
-
-  drop policy if exists "Nodemia media owners can read object metadata" on storage.objects;
-  drop policy if exists "Nodemia media owners can upload objects" on storage.objects;
-  drop policy if exists "Nodemia media owners can update objects" on storage.objects;
-  drop policy if exists "Nodemia media owners can delete objects" on storage.objects;
-  drop policy if exists "Nodemia chat files owners can read" on storage.objects;
-  drop policy if exists "Nodemia chat files owners can upload" on storage.objects;
-  drop policy if exists "Nodemia chat files owners can update" on storage.objects;
-  drop policy if exists "Nodemia chat files owners can delete" on storage.objects;
-  drop policy if exists "Nodemia chat media owners can read" on storage.objects;
-  drop policy if exists "Nodemia chat media owners can upload" on storage.objects;
-  drop policy if exists "Nodemia chat media owners can update" on storage.objects;
-  drop policy if exists "Nodemia chat media owners can delete" on storage.objects;
-
-  delete from storage.buckets
-  where id in ('nodemia-media','nodemia-chat-files');
 end
 $cleanup$;
+
+drop policy if exists "Nodemia media owners can read object metadata" on storage.objects;
+drop policy if exists "Nodemia media owners can upload objects" on storage.objects;
+drop policy if exists "Nodemia media owners can update objects" on storage.objects;
+drop policy if exists "Nodemia media owners can delete objects" on storage.objects;
+drop policy if exists "Nodemia chat files owners can read" on storage.objects;
+drop policy if exists "Nodemia chat files owners can upload" on storage.objects;
+drop policy if exists "Nodemia chat files owners can update" on storage.objects;
+drop policy if exists "Nodemia chat files owners can delete" on storage.objects;
+drop policy if exists "Nodemia chat media owners can read" on storage.objects;
+drop policy if exists "Nodemia chat media owners can upload" on storage.objects;
+drop policy if exists "Nodemia chat media owners can update" on storage.objects;
+drop policy if exists "Nodemia chat media owners can delete" on storage.objects;
+
+delete from storage.buckets
+where id in ('nodemia-media','nodemia-chat-files');
