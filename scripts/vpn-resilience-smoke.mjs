@@ -429,6 +429,7 @@ try {
   })));
   assert.equal(diagnosticsRows.length, 8, "Diagnostics should show all eight results.");
   assert.ok(diagnosticsRows.every(row => row.passed), "Headless diagnostics checks should all pass: " + JSON.stringify(diagnosticsRows));
+  assert.ok(storageDeletes.some(item => item.key.includes("/diagnostics/") && item.key.endsWith(".png")), "The diagnostics test object must be deleted.");
   await page.getByRole("button", { name: "Copy report" }).click();
   await page.getByText("Copied", { exact: true }).waitFor({ state: "visible", timeout: 3000 });
   console.log("VPN_DIAGNOSTICS_HEADLESS " + JSON.stringify({
@@ -477,6 +478,7 @@ try {
   assert.ok(tusResumeHeadCount >= 1, "The resumed TUS upload must query the server's last acknowledged offset.");
   assert.equal(tusSessions.get(tusUploadId)?.offset, tusTotalBytes, "The resumed TUS upload must finish at the total byte count.");
   assert.ok(tusPatchCount >= 2, "The TUS upload should retry its dropped chunk after reload.");
+  assert.ok(storageDeletes.some(item => item.key.includes("vpn-tus-resume")), "The resumed TUS test object must be deleted.");
   console.log("PASS TUS resumed from the last acknowledged 6 MiB chunk after a full page reload.");
 
   if (failures.length) throw new Error("Browser errors: " + failures.join(" | "));
