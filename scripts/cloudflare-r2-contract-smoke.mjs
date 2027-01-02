@@ -23,8 +23,8 @@ assert.doesNotMatch(client, /storageClient\.storage\.from\(/, "the app must not 
 assert.doesNotMatch(client, /callMediaMutation|uploadWithTus|nodemia-chat-files/, "legacy direct Supabase Storage paths must be removed");
 assert.match(client, /storageMode: "cloudflare-r2"/, "media metadata must identify R2");
 
-assert.match(edge, /signableHeaders: new Set\\(\\["content-type", "cache-control"\\]\\)/, "presigned PUT signatures must cover the browser-sent Content-Type and Cache-Control headers");
-assert.match(edge, /headers: \\{ "Content-Type": contentType, "Cache-Control": cacheControl \\}/, "the signing response must return the exact signed PUT headers");
+assert.ok(edge.includes('signableHeaders: new Set(["content-type", "cache-control"])'), "presigned PUT signatures must cover the browser-sent Content-Type and Cache-Control headers");
+assert.ok(edge.includes('headers: { "Content-Type": contentType, "Cache-Control": cacheControl }'), "the signing response must return the exact signed PUT headers");
 assert.match(edge, /\/auth\/v1\/user/, "R2 operations must validate the caller's Supabase session");
 assert.match(edge, /ownedKey\(/, "private operations must enforce owner-scoped object keys");
 assert.match(edge, /sign-public-get/, "public media must have a separate public read signer");
