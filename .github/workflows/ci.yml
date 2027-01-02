@@ -26,6 +26,7 @@ jobs:
         run: npm run build
       - name: Run contract smoke tests
         run: |
+          npm run test:auth
           npm run test:audio
           npm run test:sites
           npm run test:calls
