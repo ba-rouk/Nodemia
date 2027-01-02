@@ -31,6 +31,7 @@ const followSuggestions = read("lib/follow-suggestions.js");
 const profileApi = read("app/api/profiles/[username]/route.js");
 const profileDirectoryApi = read("app/api/profiles/route.js");
 const profileUi = read("app/social-experience.jsx");
+const authPage = read("app/page.jsx");
 const referenceProfileUi = read("app/reference-experience.jsx");
 const callRoutes = [
   "app/api/calls/route.js",
@@ -64,7 +65,7 @@ const checks = [
   ["health endpoint has no shared-IP rate limit", !flags.includes("x-forwarded-for") && !flags.includes("x-real-ip") && !flags.includes("const requests = new Map()")],
   ["AI function quotas are scoped to the authenticated user ID", aiFunction.includes('owner_id: "eq." + user.id') && aiFunction.includes("You have reached the Nodemia AI message limit")],
   ["persistent auth rate limits are keyed by a salted account identity and protected by service role", authRateMigration.includes("consume_app_auth_rate_limit") && authRateMigration.includes("auth.role() <> 'service_role'") && authRateMigration.includes("key_hash") && signupFunction.includes("identityKey(identity, adminKey)") && loginFunction.includes('identityKey("login:" + userId, adminKey)')],
-  ["login and signup reuse a stable request ID across shared-helper retries", profileUi.includes('headers: { "X-Request-Id": authRequestId }') && (profileUi.match(/headers: \{ "X-Request-Id": authRequestId \}/g) || []).length === 2 && supabaseBrowser.includes("retryableAuthFunction") && supabaseBrowser.includes("isAuthFunction")],
+  ["login and signup reuse a stable request ID across shared-helper retries", authPage.includes('headers: { "X-Request-Id": authRequestId }') && (authPage.match(/headers: \{ "X-Request-Id": authRequestId \}/g) || []).length === 2 && supabaseBrowser.includes("retryableAuthFunction") && supabaseBrowser.includes("isAuthFunction")],
   ["signup is replay-safe after a completed create whose response was lost", signupFunction.includes("p_request_hash: requestHash") && signupFunction.includes('profileUrl.searchParams.set("select", "id,email,username")') && signupFunction.includes('String(existing?.email || "").toLowerCase() === email') && signupFunction.includes('String(existing?.username || "").toLowerCase() === username')],
   ["login and signup rate-limit retries are deduplicated by request hash", signupFunction.includes('identityKey("request:" + requestId, adminKey)') && loginFunction.includes('identityKey("request:" + requestId, adminKey)') && authRetryMigration.includes("last_request_hash") && authRetryMigration.includes("last_request_at")],
   ["TUS uses the documented 6 MiB chunks and standard protocol headers only", mediaStorage.includes("chunkSize: 6 * 1024 * 1024") && mediaStorage.includes("storeFingerprintForResuming: true") && !mediaStorage.includes('"x-request-id": requestId')],
