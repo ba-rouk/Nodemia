@@ -80,19 +80,31 @@ async function authenticateUser(request: Request) {
   if (!/^Bearer\s+\S+$/i.test(authorization)) return null;
   const supabaseUrl = firstEnv(["SUPABASE_URL"]).replace(/\/$/, "");
   const apiKey = publishableKey(request);
-  if (!supabaseUrl || !apiKey) return null;
+  if (!supabaseUrl || !apiKey) {
+    const error = new Error("Supabase Auth validation is not configured.");
+    Object.assign(error, { code: "R2_AUTH_SERVICE_UNAVAILABLE", status: 503 });
+    throw error;
+  }
+  let response: Response;
   try {
-    const response = await fetch(supabaseUrl + "/auth/v1/user", {
+    response = await fetch(supabaseUrl + "/auth/v1/user", {
       method: "GET",
       headers: { apikey: apiKey, Authorization: authorization },
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) return null;
-    const user = await response.json();
-    return user && UUID_PATTERN.test(String(user.id || "")) ? { id: String(user.id) } : null;
-  } catch {
-    return null;
+  } catch (cause) {
+    const error = new Error(cause instanceof Error ? cause.message : "Supabase Auth could not be reached.");
+    Object.assign(error, { code: "R2_AUTH_SERVICE_UNAVAILABLE", status: 503 });
+    throw error;
   }
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) {
+    const error = new Error("Supabase Auth validation returned HTTP " + response.status + ".");
+    Object.assign(error, { code: "R2_AUTH_SERVICE_UNAVAILABLE", status: 503 });
+    throw error;
+  }
+  const user = await response.json().catch(() => null);
+  return user && UUID_PATTERN.test(String(user.id || "")) ? { id: String(user.id) } : null;
 }
 
 function storageConfig() {
@@ -432,6 +444,10 @@ Deno.serve(async request => {
     const r2RequestId = String(error?.$metadata?.requestId || error?.$metadata?.extendedRequestId || "").slice(0, 100);
     const validationError = /invalid|owned|size|variants|media id|range/i.test(message);
     const stageErrors: Record<string, { code: string; message: string }> = {
+      authenticate_user: {
+        code: "R2_AUTH_SERVICE_UNAVAILABLE",
+        message: "Nodemia could not validate your session with Supabase Auth. Retry after the authentication service is reachable.",
+      },
       initialize_s3_client: {
         code: "R2_CLIENT_INIT_FAILED",
         message: "Could not initialize the Cloudflare R2 client. Check the R2 endpoint and credential configuration.",
