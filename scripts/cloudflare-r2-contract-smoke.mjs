@@ -33,7 +33,7 @@ assert.match(audio, /putObject/, "audio uploads must use the R2 object uploader"
 assert.match(migration, /grant execute on function public\.complete_media_upload[\s\S]*to service_role/i, "only the R2 server may complete uploads");
 assert.match(migration, /where bucket_id in \('nodemia-media','nodemia-chat-files'\)/, "legacy buckets may be removed only after an empty-object guard");
 assert.match(migration, /Bucket deletion is performed through the Supabase Storage API/, "legacy buckets must be removed through the protected Storage API");
-assert.doesNotMatch(migration, /delete from storage\\.buckets/i, "migrations must not bypass Storage bucket deletion protections");
+assert.doesNotMatch(migration, /delete from storage\.buckets/i, "migrations must not bypass Storage bucket deletion protections");
 assert.doesNotMatch(migration, /delete from storage\.buckets[\s\S]*nodemia-sites/, "published website bucket must be retained");
 
 console.log("Cloudflare R2 storage contract checks passed.");
