@@ -2654,7 +2654,7 @@ function revokeLocalPreview(mediaId){
     return added;
   }
 
-  async function uploadCreateMediaItem(localItem,{retry=false}={}){
+  async function uploadCreateMediaItem(localItem){
     if(!localItem)return null;
     const localId=String(localItem.localDraftId||localItem.id);
     if(mediaUploadControllersRef.current.has(localId))throw new Error("This media item is already uploading.");
@@ -2840,7 +2840,7 @@ function revokeLocalPreview(mediaId){
     const item=mediaItems.find(row=>String(row.id)===id||String(row.localDraftId||"")===id);
     if(!item){notify("The saved upload item is unavailable. Keep this page open and try again.");return;}
     try{
-      await uploadCreateMediaItem(item,{retry:true});
+      await uploadCreateMediaItem(item);
       setCreateErrors(rows=>({...rows,media:""}));
     }catch(error){
       if(error?.name==="AbortError")notify("Upload cancelled.");
