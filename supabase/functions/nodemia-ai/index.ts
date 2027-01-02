@@ -989,13 +989,20 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const detail = String(error instanceof Error ? error.message : "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
     const status = Number(error?.status) || 503;
-    const code = status === 401 ? "AI_SESSION_EXPIRED"
+    const databaseStages = new Set(["load_history", "clear_history", "save_user_message", "duplicate_reply", "persist_reply"]);
+    const code = databaseStages.has(stage) ? "AI_DATABASE_ERROR"
+      : status === 401 ? "AI_SESSION_EXPIRED"
       : status === 429 ? "AI_RATE_LIMITED"
       : status === 413 || status === 422 ? "AI_INPUT_INVALID"
+      : stage === "authenticate" ? "AI_AUTHENTICATION_ERROR"
+      : stage === "validate_request" ? "AI_REQUEST_VALIDATION_ERROR"
       : "AI_PROVIDER_UNAVAILABLE";
-    const safeDetail = status === 401 ? "Your session has expired. Sign in again."
+    const safeDetail = databaseStages.has(stage) ? "Nodemia AI could not access or save conversation data. Your message was not confirmed as saved. Please retry."
+      : status === 401 ? "Your session has expired. Sign in again."
       : status === 429 ? "Nodemia AI is receiving too many requests. Try again shortly."
       : status === 413 || status === 422 ? detail
+      : stage === "authenticate" ? "Nodemia AI could not verify your session."
+      : stage === "validate_request" ? "Nodemia AI rejected the request."
       : "The AI provider is temporarily unavailable. Please retry shortly.";
     console.error("[Nodemia AI] Function request failed:", {
       requestId, stage, code, status, detail, elapsedMs: Date.now() - startedAt,
