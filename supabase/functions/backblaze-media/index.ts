@@ -266,63 +266,133 @@ async function completeMedia(
 
 Deno.serve(async request => {
   const origin = request.headers.get("origin");
-  const respond = (data: Record<string, unknown>, status = 200) => json(data, status, origin);
+  const requestId = String(request.headers.get("x-request-id") || crypto.randomUUID())
+    .replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 80) || crypto.randomUUID();
+  let stage = "receive_request";
+  const respond = (data: Record<string, unknown>, status = 200) =>
+    json({ ...data, stage }, status, origin, requestId);
 
-  if (!originAllowed(origin)) return new Response("Origin not allowed.", { status: 403, headers: { "Vary": "Origin", "Cache-Control": "no-store" } });
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin, "text/plain") });
-  if (request.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+  if (!originAllowed(origin)) {
+    return respond({ error: "This application origin is not allowed.", code: "R2_ORIGIN_DENIED" }, 403);
+  }
+  if (request.method === "OPTIONS") {
+    const headers: Record<string, string> = corsHeaders(origin, "text/plain");
+    headers["X-Request-Id"] = requestId;
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== "POST") {
+    return respond({ error: "Method not allowed.", code: "R2_METHOD_NOT_ALLOWED" }, 405);
+  }
 
+  stage = "parse_request";
   let body: Record<string, unknown>;
   try {
     const parsed = await request.json();
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid request body." }, 400);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return respond({ error: "Invalid request body.", code: "R2_INVALID_REQUEST" }, 400);
+    }
     body = parsed as Record<string, unknown>;
   } catch {
-    return respond({ error: "Invalid request body." }, 400);
+    return respond({ error: "Invalid request body.", code: "R2_INVALID_REQUEST" }, 400);
   }
 
   const action = String(body.action || "");
   const config = storageConfig();
   const missing = storageMissing(config);
-  if (missing.length) return respond({ error: "Cloudflare R2 is not configured. Missing: " + missing.join(", ") + "." }, 503);
+  if (missing.length) {
+    return respond({
+      error: "Cloudflare R2 is not configured. Missing required environment variables.",
+      code: "R2_CONFIG_MISSING",
+      environmentVariableNames: missing,
+    }, 503);
+  }
+  if (!isCloudflareR2Endpoint(config.endpoint)) {
+    console.error("[backblaze-media] Invalid R2 endpoint format:", {
+      requestId,
+      environmentVariableName: config.endpointEnvName,
+    });
+    return respond({
+      error: "Cloudflare R2 endpoint configuration is invalid. Check the STORAGE_ENDPOINT environment variable.",
+      code: "R2_ENDPOINT_INVALID",
+      environmentVariableNames: [config.endpointEnvName],
+    }, 503);
+  }
 
   try {
+    stage = "initialize_s3_client";
     const s3 = getClient(config);
 
     if (action === "sign-public-head") {
+      stage = "sign_public_head";
       const key = publicMediaKey(body.key);
       const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
       return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }), expiresIn: 900 });
     }
 
     if (action === "sign-public-get") {
+      stage = "sign_public_get";
       const key = publicMediaKey(body.key);
       const url = await signGet(s3, config.bucket, key, String(body.range || ""));
       return respond({ url, expiresIn: 900 });
     }
 
+    stage = "authenticate_user";
     const user = await authenticateUser(request);
-    if (!user) return respond({ error: "Sign in again to access Cloudflare media storage." }, 401);
+    if (!user) {
+      return respond({ error: "Sign in again to access Cloudflare media storage.", code: "R2_AUTH_REQUIRED" }, 401);
+    }
 
     if (action === "health") {
+      stage = "r2_head_bucket";
       await s3.send(new HeadBucketCommand({ Bucket: config.bucket }), { abortSignal: AbortSignal.timeout(15000) });
-      return respond({ ready: true, provider: "cloudflare-r2", bucket: config.bucket, region: config.region });
+      return respond({
+        ready: true,
+        provider: "cloudflare-r2",
+        endpointConfiguration: {
+          environmentVariableName: config.endpointEnvName,
+          validCloudflareR2Endpoint: true,
+        },
+        configurationEnvironmentVariableNames: {
+          bucket: config.bucketEnvName,
+          accessKeyId: config.accessKeyEnvName,
+          secretAccessKey: config.secretKeyEnvName,
+          region: config.regionEnvName,
+        },
+        checksumCompatibility: {
+          requestChecksumCalculation: "WHEN_REQUIRED",
+          responseChecksumValidation: "WHEN_REQUIRED",
+        },
+      });
     }
 
     if (action === "sign-put") {
+      stage = "sign_put";
       const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
       const contentType = String(body.contentType || "application/octet-stream").slice(0, 160);
       const contentLength = Number(body.contentLength);
       if (!Number.isSafeInteger(contentLength) || contentLength < 1 || contentLength > MAX_OBJECT_BYTES) {
-        return respond({ error: "Invalid media upload size." }, 400);
+        return respond({ error: "Invalid media upload size.", code: "R2_INVALID_UPLOAD_SIZE" }, 400);
       }
       const cacheControl = String(body.cacheControl || "private, max-age=0").slice(0, 160);
-      const command = new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType, CacheControl: cacheControl });
-      const url = await getSignedUrl(s3, command, { expiresIn: 3600, signableHeaders: new Set(["content-type", "cache-control"]) });
-      return respond({ url, headers: { "Content-Type": contentType, "Cache-Control": cacheControl }, expiresIn: 3600 });
+      const command = new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        ContentType: contentType,
+        CacheControl: cacheControl,
+      });
+      const url = await getSignedUrl(s3, command, {
+        expiresIn: 3600,
+        signableHeaders: new Set(["content-type", "cache-control"]),
+      });
+      return respond({
+        url,
+        headers: { "Content-Type": contentType, "Cache-Control": cacheControl },
+        expiresIn: 3600,
+      });
     }
 
     if (action === "sign-get") {
+      stage = "sign_get";
       const key = checkedKey(body.key);
       const prefix = key.split("/")[0];
       const allowed = prefix === "media"
@@ -334,26 +404,99 @@ Deno.serve(async request => {
     }
 
     if (action === "sign-head") {
+      stage = "sign_head";
       const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
       const command = new HeadObjectCommand({ Bucket: config.bucket, Key: key });
       return respond({ url: await getSignedUrl(s3, command, { expiresIn: 900 }) });
     }
 
     if (action === "complete-media") {
-      return respond(await completeMedia(config, body, user.id));
+      stage = "complete_media";
+      return respond(await completeMedia(config, body, user.id, nextStage => { stage = nextStage; }));
     }
 
     if (action === "delete") {
+      stage = "delete_object";
       const key = ownedKey(body.key, user.id, ["media", "chat-files", "chat-media"]);
-      await s3.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), { abortSignal: AbortSignal.timeout(15000) });
+      await s3.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), {
+        abortSignal: AbortSignal.timeout(15000),
+      });
       return respond({ deleted: true });
     }
 
-    return respond({ error: "Unsupported storage operation." }, 400);
+    return respond({ error: "Unsupported storage operation.", code: "R2_UNSUPPORTED_OPERATION" }, 400);
   } catch (error) {
-    const message = String(error?.message || "");
-    console.error("[backblaze-media]", action, message.slice(0, 300));
-    const status = /invalid|owned|size|variants|media id|range/i.test(message) ? 400 : 502;
-    return respond({ error: status === 400 ? message : "Cloudflare R2 storage operation failed." }, status);
+    const message = String(error?.message || "Unknown R2 error");
+    const errorName = String(error?.name || "Error").slice(0, 80);
+    const upstreamStatus = Number(error?.$metadata?.httpStatusCode || error?.status) || 0;
+    const r2RequestId = String(error?.$metadata?.requestId || error?.$metadata?.extendedRequestId || "").slice(0, 100);
+    const validationError = /invalid|owned|size|variants|media id|range/i.test(message);
+    const stageErrors: Record<string, { code: string; message: string }> = {
+      initialize_s3_client: {
+        code: "R2_CLIENT_INIT_FAILED",
+        message: "Could not initialize the Cloudflare R2 client. Check the R2 endpoint and credential configuration.",
+      },
+      sign_public_head: {
+        code: "R2_SIGN_READ_FAILED",
+        message: "Could not create the public media verification URL.",
+      },
+      sign_public_get: {
+        code: "R2_SIGN_READ_FAILED",
+        message: "Could not create the public media download URL.",
+      },
+      r2_head_bucket: {
+        code: "R2_CONNECTIVITY_FAILED",
+        message: "The R2 bucket could not be reached. Check the endpoint, bucket and credentials.",
+      },
+      sign_put: {
+        code: "R2_SIGN_PUT_FAILED",
+        message: "Could not create the signed R2 upload URL.",
+      },
+      sign_get: {
+        code: "R2_SIGN_GET_FAILED",
+        message: "Could not create the signed media read URL.",
+      },
+      sign_head: {
+        code: "R2_SIGN_HEAD_FAILED",
+        message: "Could not create the signed media verification URL.",
+      },
+      verify_r2_object: {
+        code: "R2_OBJECT_VERIFY_FAILED",
+        message: "R2 did not confirm that the uploaded object exists with a valid size.",
+      },
+      write_media_metadata: {
+        code: "R2_METADATA_WRITE_FAILED",
+        message: "R2 has the uploaded object, but Nodemia could not save its media record.",
+      },
+      delete_object: {
+        code: "R2_DELETE_FAILED",
+        message: "The R2 object could not be deleted.",
+      },
+    };
+    const mapped = stageErrors[stage] || {
+      code: "R2_OPERATION_FAILED",
+      message: "Cloudflare R2 operation failed during " + stage + ".",
+    };
+    const code = validationError ? "R2_INVALID_INPUT" : mapped.code;
+    const status = validationError ? 400 : (upstreamStatus === 404 ? 404 : 502);
+    const publicMessage = validationError ? message : mapped.message;
+    console.error("[backblaze-media] operation failed:", {
+      requestId,
+      action,
+      stage,
+      code,
+      errorName,
+      upstreamStatus,
+      r2RequestId,
+      detail: message.slice(0, 240),
+    });
+    return respond({
+      error: publicMessage,
+      code,
+      stage,
+      errorName,
+      upstreamStatus: upstreamStatus || undefined,
+      r2RequestId: r2RequestId || undefined,
+    }, status);
   }
 });
