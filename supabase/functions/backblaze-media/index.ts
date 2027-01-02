@@ -18,7 +18,7 @@ const MAX_OBJECT_BYTES = 500 * 1024 * 1024;
 function originAllowed(origin: string | null) {
   if (!origin) return true;
   if (allowedOrigins.has(origin)) return true;
-  return /^https:\/\/nodemia-[a-z0-9]+-rukundobarouk33-5650s-projects\.vercel\.app$/.test(origin);
+  return /^https:\/\/nodemia-[a-z0-9-]+-rukundobarouk33-5650s-projects\.vercel\.app$/.test(origin);
 }
 
 function corsHeaders(origin: string | null, contentType = "application/json") {
