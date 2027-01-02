@@ -2685,8 +2685,9 @@ function revokeLocalPreview(mediaId){
     if(mediaUploadControllersRef.current.has(localId))throw new Error("This media item is already uploading.");
     const controller=new AbortController();
     mediaUploadControllersRef.current.set(localId,controller);
-    const requestId=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"req-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
-    const shortRequestId=requestId.slice(0,8);
+    // Stable for this selected media item across Retry and a full page reload.
+    const requestId="upload-"+localId.replace(/[^a-zA-Z0-9_-]/g,"").slice(0,100);
+    const shortRequestId=requestId.slice(0,12);
     const beforeBytes=Number(localItem.sourceFile?.size||localItem.bytesOriginal||0);
     const preparedMediaRef=localId+"-prepared";
     let uploadBlob=null;
