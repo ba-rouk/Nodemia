@@ -18,44 +18,68 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     let mounted = true;
     let subscription;
-    try {
-      const client = createSupabaseBrowserClient();
-      setSupabase(client);
-      const url = new URL(window.location.href);
-      const hasRecoveryCallback =
-        url.searchParams.has("code") ||
-        url.searchParams.get("type") === "recovery" ||
-        window.location.hash.includes("type=recovery");
-
-      const authState = client.auth.onAuthStateChange((event, session) => {
+    async function resolveRecoveryLink() {
+      try {
+        // Disable automatic URL detection here so this route can exchange the
+        // one-time PKCE code exactly once and report the real Auth error.
+        const client = createSupabaseBrowserClient({ detectSessionInUrl: false });
         if (!mounted) return;
-        if (event === "PASSWORD_RECOVERY" && session) {
+        setSupabase(client);
+
+        const url = new URL(window.location.href);
+        const queryError = url.searchParams.get("error_description") || url.searchParams.get("error");
+        if (queryError) throw new Error("This password reset link is invalid or has expired. Request a new one.");
+
+        const authState = client.auth.onAuthStateChange((event, session) => {
+          if (!mounted) return;
+          if (event === "PASSWORD_RECOVERY" && session) {
+            setAuthorized(true);
+            setError("");
+            setReady(true);
+          }
+        });
+        subscription = authState.data.subscription;
+
+        const code = url.searchParams.get("code");
+        if (code) {
+          const { data, error: exchangeError } = await client.auth.exchangeCodeForSession(code);
+          if (exchangeError) throw exchangeError;
+          if (!data?.session) throw new Error("The reset link could not start a recovery session.");
+          if (!mounted) return;
           setAuthorized(true);
-          setError("");
+          window.history.replaceState({}, document.title, "/reset-password");
           setReady(true);
+          return;
         }
-      });
-      subscription = authState.data.subscription;
 
-      client.auth.getSession().then(({ data, error: sessionError }) => {
-        if (!mounted) return;
-        if (sessionError) throw sessionError;
-        if (hasRecoveryCallback && data?.session) {
+        const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+        const accessToken = hash.get("access_token");
+        const refreshToken = hash.get("refresh_token");
+        if (hash.get("type") === "recovery" && accessToken && refreshToken) {
+          const { data, error: sessionError } = await client.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (sessionError) throw sessionError;
+          if (!data?.session) throw new Error("The reset link could not start a recovery session.");
+          if (!mounted) return;
           setAuthorized(true);
-        } else {
-          setError("This password reset link is invalid or has expired. Request a new one.");
+          window.history.replaceState({}, document.title, "/reset-password");
+          setReady(true);
+          return;
         }
-        setReady(true);
-      }).catch(() => {
+
+        throw new Error("This password reset link is invalid or has expired. Request a new one.");
+      } catch (callbackError) {
         if (!mounted) return;
-        setError("This password reset link is invalid or has expired. Request a new one.");
+        setError(callbackError instanceof Error
+          ? callbackError.message
+          : "This password reset link is invalid or has expired. Request a new one.");
         setReady(true);
-      });
-    } catch {
-      setError("Nodemia could not initialize. Refresh and try again.");
-      setReady(true);
+      }
     }
 
+    resolveRecoveryLink();
     return () => {
       mounted = false;
       subscription?.unsubscribe();
