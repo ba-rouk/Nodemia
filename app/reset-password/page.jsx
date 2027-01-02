@@ -8,61 +8,80 @@ import "./reset-password.css";
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [supabase, setSupabase] = useState(null);
-  const [ready, setReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let mounted = true;
+    let active = true;
     let subscription;
-    try {
-      const client = createSupabaseBrowserClient();
-      setSupabase(client);
-      const url = new URL(window.location.href);
-      const hasRecoveryCallback =
-        url.searchParams.has("code") ||
-        url.searchParams.get("type") === "recovery" ||
-        window.location.hash.includes("type=recovery");
 
-      const authState = client.auth.onAuthStateChange((event, session) => {
-        if (!mounted) return;
-        if (event === "PASSWORD_RECOVERY" && session) {
-          setAuthorized(true);
-          setError("");
-          setReady(true);
-        }
-      });
-      subscription = authState.data.subscription;
+    async function validateLink() {
+      try {
+        const client = createSupabaseBrowserClient({ detectSessionInUrl: false });
+        if (!active) return;
+        setSupabase(client);
 
-      client.auth.getSession().then(({ data, error: sessionError }) => {
-        if (!mounted) return;
-        if (sessionError) throw sessionError;
-        if (hasRecoveryCallback && data?.session) {
+        const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
+          if (!active) return;
+          if (event === "PASSWORD_RECOVERY" && session) {
+            setAuthorized(true);
+            setChecking(false);
+            setError("");
+          }
+        });
+        subscription = authListener.subscription;
+
+        const url = new URL(window.location.href);
+        const errorCode = url.searchParams.get("error_code") || url.searchParams.get("error");
+        if (errorCode) throw new Error("This reset link has expired or is invalid. Request a new one.");
+
+        const code = url.searchParams.get("code");
+        if (code) {
+          const { data, error: exchangeError } = await client.auth.exchangeCodeForSession(code);
+          if (exchangeError) throw exchangeError;
+          if (!data?.session) throw new Error("This reset link has expired or is invalid. Request a new one.");
+          if (!active) return;
+          window.history.replaceState({}, document.title, "/reset-password");
           setAuthorized(true);
-        } else {
-          setError("This password reset link is invalid or has expired. Request a new one.");
+          setChecking(false);
+          return;
         }
-        setReady(true);
-      }).catch(() => {
-        if (!mounted) return;
-        setError("This password reset link is invalid or has expired. Request a new one.");
-        setReady(true);
-      });
-    } catch {
-      setError("Nodemia could not initialize. Refresh and try again.");
-      setReady(true);
+
+        const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+        if (hash.get("type") === "recovery" && hash.get("access_token") && hash.get("refresh_token")) {
+          const { data, error: sessionError } = await client.auth.setSession({
+            access_token: hash.get("access_token"),
+            refresh_token: hash.get("refresh_token"),
+          });
+          if (sessionError) throw sessionError;
+          if (!data?.session) throw new Error("This reset link has expired or is invalid. Request a new one.");
+          if (!active) return;
+          window.history.replaceState({}, document.title, "/reset-password");
+          setAuthorized(true);
+          setChecking(false);
+          return;
+        }
+
+        throw new Error("This reset link has expired or is invalid. Request a new one.");
+      } catch {
+        if (!active) return;
+        setError("This reset link has expired or is invalid. Request a new one.");
+        setChecking(false);
+      }
     }
 
+    validateLink();
     return () => {
-      mounted = false;
+      active = false;
       subscription?.unsubscribe();
     };
   }, []);
 
-  async function handleSubmit(event) {
+  async function savePassword(event) {
     event.preventDefault();
     if (!supabase || busy || !authorized) return;
     setError("");
@@ -81,46 +100,34 @@ export default function ResetPasswordPage() {
       if (updateError) throw updateError;
       router.replace("/");
       router.refresh();
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Your password could not be saved. Try again.");
+    } catch {
+      setError("The password could not be saved. Your reset link may have expired. Request a new one.");
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <main className="password-reset-screen">
-      <section className="password-reset-card" aria-labelledby="reset-title">
-        <a className="password-reset-brand" href="/" aria-label="Nodemia home">n<span>.</span></a>
-        <p className="password-reset-eyebrow">ACCOUNT SECURITY</p>
-        <h1 id="reset-title">Create a new password</h1>
-        <p className="password-reset-copy">Choose a new password for your Nodemia account.</p>
+  if (checking) return <main className="reset-plain"><p role="status">Checking reset link…</p></main>;
 
-        {!ready ? (
-          <div className="password-reset-status" role="status">Checking your reset link…</div>
-        ) : authorized ? (
-          <form className="password-reset-form" onSubmit={handleSubmit}>
-            <label htmlFor="new-password">New password</label>
-            <input id="new-password" name="new-password" type="password" value={password}
-              onChange={event => setPassword(event.target.value)} autoComplete="new-password"
-              minLength={8} maxLength={72} required disabled={busy} />
-            <label htmlFor="confirm-password">Re-enter password</label>
-            <input id="confirm-password" name="confirm-password" type="password" value={confirmation}
-              onChange={event => setConfirmation(event.target.value)} autoComplete="new-password"
-              minLength={8} maxLength={72} required disabled={busy} />
-            <p className="password-reset-hint">Use 8–72 characters. Both entries must match.</p>
-            {error ? <div className="password-reset-error" role="alert">{error}</div> : null}
-            <button type="submit" disabled={busy || !supabase}>
-              {busy ? "Saving…" : "Save password"}
-            </button>
-          </form>
-        ) : (
-          <div className="password-reset-invalid">
-            <p className="password-reset-error" role="alert">{error || "This password reset link is invalid or has expired."}</p>
-            <a href="/">Return to log in</a>
-          </div>
-        )}
-      </section>
+  return (
+    <main className="reset-plain">
+      {authorized ? (
+        <form className="reset-plain-form" onSubmit={savePassword}>
+          <input aria-label="New password" name="new-password" type="password"
+            placeholder="New password" autoComplete="new-password" minLength={8} maxLength={72}
+            value={password} onChange={event => setPassword(event.target.value)} required disabled={busy} />
+          <input aria-label="Confirm password" name="confirm-password" type="password"
+            placeholder="Re-enter new password" autoComplete="new-password" minLength={8} maxLength={72}
+            value={confirmation} onChange={event => setConfirmation(event.target.value)} required disabled={busy} />
+          {error ? <p className="reset-plain-error" role="alert">{error}</p> : null}
+          <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
+        </form>
+      ) : (
+        <div className="reset-plain-message">
+          <p role="alert">{error || "This reset link has expired or is invalid. Request a new one."}</p>
+          <a href="/">Return to log in</a>
+        </div>
+      )}
     </main>
   );
 }
