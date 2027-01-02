@@ -13,7 +13,8 @@ const audio = read("lib/audio/upload.js");
 assert.match(client, /functions\.invoke\("backblaze-media"/, "browser storage must call the R2 Edge Function");
 assert.match(client, /invokeR2\("sign-put"/, "uploads must use presigned R2 PUT URLs");
 assert.ok(client.includes("xhr.timeout = timeoutMs"), "R2 uploads must use a size-aware timeout");
-assert.ok(client.includes("R2 PUT was blocked or interrupted"), "transport failures must expose browser/network diagnostics");
+assert.ok(client.includes("R2 direct PUT failed before the browser received an HTTP response"), "transport failures must expose stage-specific browser/CORS diagnostics");
+assert.ok(client.includes("R2_PUT_CORS_OR_NETWORK"), "direct PUT transport failures must carry an explicit code");
 assert.ok(client.includes("await retryNetworkRequest(async () => {") && client.includes('invokeR2("sign-put", uploadHeaders)'), "each retry must obtain a fresh presigned URL");
 assert.ok(client.includes("}, 3, signal);"), "R2 uploads must retry transient failures with cancellation-aware backoff");
 assert.ok(client.includes("const backoff = Math.min(8000, 500 * (2 ** attempt));"), "R2 retries must use exponential backoff");
@@ -25,6 +26,15 @@ assert.match(client, /storageMode: "cloudflare-r2"/, "media metadata must identi
 
 assert.ok(edge.includes('signableHeaders: new Set(["content-type", "cache-control"])'), "presigned PUT signatures must cover the browser-sent Content-Type and Cache-Control headers");
 assert.ok(edge.includes('headers: { "Content-Type": contentType, "Cache-Control": cacheControl }'), "the signing response must return the exact signed PUT headers");
+assert.ok(edge.includes('requestChecksumCalculation: "WHEN_REQUIRED"'), "S3 requests must disable optional checksum headers for R2 compatibility");
+assert.ok(edge.includes('responseChecksumValidation: "WHEN_REQUIRED"'), "S3 responses must use conditional checksum validation for R2 compatibility");
+assert.match(edge, /R2_SIGN_PUT_FAILED/);
+assert.match(edge, /R2_OBJECT_VERIFY_FAILED/);
+assert.match(edge, /R2_METADATA_WRITE_FAILED/);
+assert.match(edge, /R2_ENDPOINT_INVALID/);
+assert.match(edge, /isCloudflareR2Endpoint/);
+assert.match(edge, /endpointEnvName/);
+
 assert.match(edge, /\/auth\/v1\/user/, "R2 operations must validate the caller's Supabase session");
 assert.match(edge, /ownedKey\(/, "private operations must enforce owner-scoped object keys");
 assert.match(edge, /sign-public-get/, "public media must have a separate public read signer");
