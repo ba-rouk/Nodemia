@@ -12,11 +12,11 @@ const audio = read("lib/audio/upload.js");
 
 assert.match(client, /functions\.invoke\("backblaze-media"/, "browser storage must call the R2 Edge Function");
 assert.match(client, /invokeR2\("sign-put"/, "uploads must use presigned R2 PUT URLs");
-assert.match(client, /xhr\\.timeout = timeoutMs/, "R2 uploads must use a size-aware timeout");
-assert.match(client, /R2 PUT was blocked or interrupted/, "transport failures must expose browser/network diagnostics");
-assert.match(client, /await retryNetworkRequest\\(async \\(\\) => \\{[\\s\\S]*invokeR2\\("sign-put"/, "each retry must obtain a fresh presigned URL");
-assert.match(client, /\\}, 3, signal\\)/, "R2 uploads must retry transient failures with cancellation-aware backoff");
-assert.match(client, /const backoff = Math\\.min\\(8000, 500 \\* \\(2 \*\\* attempt\\)\\)/, "R2 retries must use exponential backoff");
+assert.ok(client.includes("xhr.timeout = timeoutMs"), "R2 uploads must use a size-aware timeout");
+assert.ok(client.includes("R2 PUT was blocked or interrupted"), "transport failures must expose browser/network diagnostics");
+assert.ok(client.includes("await retryNetworkRequest(async () => {") && client.includes('invokeR2("sign-put", uploadHeaders)'), "each retry must obtain a fresh presigned URL");
+assert.ok(client.includes("}, 3, signal);"), "R2 uploads must retry transient failures with cancellation-aware backoff");
+assert.ok(client.includes("const backoff = Math.min(8000, 500 * (2 ** attempt));"), "R2 retries must use exponential backoff");
 assert.match(client, /invokeR2\("complete-media"/, "media completion must be verified by the R2 backend");
 assert.match(client, /\/api\/media\/object\?key=/, "public media must use stable same-origin URLs");
 assert.doesNotMatch(client, /storageClient\.storage\.from\(/, "the app must not use Supabase Storage for media");
