@@ -2846,7 +2846,7 @@ function revokeLocalPreview(mediaId){
       }
       if(uploadedKeys.length)await Promise.all(uploadedKeys.map(key=>deleteObject(key).catch(()=>{})));
       const cancelled=error?.name==="AbortError"||controller.signal.aborted;
-      const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,240);
+      const reason=String(error?.message||"Media upload failed.").replace(/\s+/g," ").trim().slice(0,600);
       const message=cancelled?"Upload cancelled.":(reason||"Media upload failed.");
       setProgress({stage:cancelled?"Cancelled":"Failed",progress:0,beforeBytes,afterBytes:uploadBlob?.size??null,error:message,requestId:shortRequestId,note});
       if(!cancelled)setCreateErrors(rows=>({...rows,media:message+" (Request ID: "+shortRequestId+")"}));
