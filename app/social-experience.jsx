@@ -2741,8 +2741,9 @@ function revokeLocalPreview(mediaId){
       setProgress({stage,progress:0,beforeBytes,afterBytes:uploadBlob.size,note});
       const ownerId=String(user?.id||storageAccountId||"local-owner");
       const sha256=await sha256Blob(uploadBlob);
-      const identity=retry?sha256+":"+requestId:sha256;
-      const id=await makeMediaId(ownerId,identity);
+      // A content-derived key is stable across retries and full-page reloads,
+      // so TUS can locate the last saved upload URL and resume at its offset.
+      const id=await makeMediaId(ownerId,sha256);
       const ext=mediaFileExtension(uploadBlob.type||uploadMime);
       const keyBase="media/"+ownerId.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+sha256+"-"+id.slice(-12);
       const originalKey=keyBase+"-original."+ext;
