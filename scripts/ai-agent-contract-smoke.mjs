@@ -63,8 +63,8 @@ assert.equal(health.includes("aiAgent"), false);
 
 assert.match(app, /supabase\.functions\.invoke\("nodemia-ai"/);
 assert.ok(app.includes('supabaseProjectUrl+"/functions/v1/nodemia-ai"'), "assistant requests must call the Supabase Edge Function directly");
-assert.doesNotMatch(app, /api\\/supabase-proxy\\/functions/, "assistant sends must not use the Vercel Supabase proxy");
-assert.doesNotMatch(supabaseClient, /functions\\/v1\\/nodemia-ai/, "Supabase browser transport must not rewrite nodemia-ai calls through Vercel");
+assert.equal(app.includes("/api/supabase-proxy/functions"), false, "assistant sends must not use the Vercel Supabase proxy");
+assert.equal(supabaseClient.includes("/functions/v1/nodemia-ai"), false, "Supabase browser transport must not rewrite nodemia-ai calls through Vercel");
 assert.equal(proxyRoute.includes('service === "functions"'), false, "the server proxy must no longer expose an AI function route");
 assert.match(app, /X-Request-Id/);
 assert.match(app, /refreshSession\(\)/);
@@ -84,10 +84,10 @@ assert.match(app, /nodemia_profile_settings/);
 assert.match(app, /updateUser\(\{data:\{nodemia_profile_settings:/);
 assert.match(app, /function SettingsLayout\(/);
 
-assert.match(edge, /https:\/\/nodemia-yh0s\.onrender\.com/);
+assert.equal(edge.includes("https://nodemia-yh0s.onrender.com"), false, "the retired Render origin must not be allowed to invoke Nodemia AI");
 assert.match(edge, /http:\/\/localhost:3000/);
 assert.match(edge, /function corsHeadersForOrigin/);
-assert.match(ai, /if \(!originAllowed\(origin\)\)/, "AI must reject old Render server-proxy requests with no Origin header");
+assert.match(edge, /if \\(!originAllowed\\(origin\\)\\)/, "AI must reject requests without an approved browser Origin");
 assert.equal(aiSmoke.includes("https://nodemia-yh0s.onrender.com"), false, "production AI smoke must never run against Render");
 assert.ok(aiSmoke.includes('const origin = "https://nodemia.vercel.app"'), "production AI smoke must probe Vercel");
 assert.ok(aiSmoke.includes('X-Client-Info: "nodemia-production-ai-smoke"'), "production AI smoke must identify itself distinctly");
