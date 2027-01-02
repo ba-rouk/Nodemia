@@ -2810,11 +2810,13 @@ function revokeLocalPreview(mediaId){
         if(Array.isArray(reservation.variants)&&reservation.variants.length)metadata.variants=reservation.variants;
         for(const object of storedObjects){
           if(controller.signal.aborted){const error=new Error("Upload cancelled.");error.name="AbortError";throw error;}
+          // R2 can commit an object even when a VPN route drops the response.
+          // Track the key before PUT so the failure cleanup can remove partial success.
+          uploadedKeys.push(object.key);
           await putObject(object.key,object.blob,{
             contentType:object.contentType,cacheControl:object.cacheControl,signal:controller.signal,
             onProgress:progress=>setProgress({stage,progress,beforeBytes,afterBytes:uploadBlob.size,note})
           });
-          uploadedKeys.push(object.key);
         }
         await putMediaRecord(metadata,{signal:controller.signal});
         reservedMediaId="";
