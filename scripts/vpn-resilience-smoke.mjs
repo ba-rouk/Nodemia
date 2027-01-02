@@ -58,7 +58,7 @@ const storageDeletes = [];
 const tusSessions = new Map();
 let dropNextAiMessage = false;
 let dropNextStandardUpload = false;
-let dropFirstTusPatch = false;
+let dropSecondTusPatch = false;
 let firstTusPatchResolve;
 const firstTusPatch = new Promise(resolve => { firstTusPatchResolve = resolve; });
 let tusCreateCount = 0;
@@ -218,7 +218,7 @@ await context.route("**/storage/v1/object/**", async route => {
     await json(route, request, { message: "Successfully deleted" });
     return;
   }
-  if (request.method() === "POST" || request.method() === "PUT") {
+  if (request.method() === "OPTIONS") {\n    await route.fulfill({ status: 204, headers: corsHeaders(request) });\n    return;\n  }\n  if (request.method() === "POST" || request.method() === "PUT") {
     const headers = request.headers();
     const requestId = headers["x-request-id"] || "";
     const bodyBytes = request.postDataBuffer()?.byteLength || 0;
@@ -285,13 +285,13 @@ await context.route("**/storage/v1/upload/resumable**", async route => {
   }
   if (url.pathname.endsWith("/" + tusUploadId) && request.method() === "PATCH") {
     tusPatchCount += 1;
-    if (dropFirstTusPatch) {
-      dropFirstTusPatch = false;
+    const state = tusSessions.get(tusUploadId);
+    if (dropSecondTusPatch && tusPatchCount === 2) {
+      dropSecondTusPatch = false;
       firstTusPatchResolve();
       await route.abort("failed");
       return;
     }
-    const state = tusSessions.get(tusUploadId);
     const requestOffset = Number(request.headers()["upload-offset"] || 0);
     assert.equal(requestOffset, state.offset, "TUS must resume at the last acknowledged offset.");
     const bytes = request.postDataBuffer()?.byteLength || 0;
