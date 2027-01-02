@@ -2435,7 +2435,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         }catch(parseError){}
         const errorCode=String(errorBody?.code||invokeError?.code||"").toUpperCase();
         const invokeErrorText=String(invokeError?.message||"");
-        const directTimedOut=invokeError?.name==="TimeoutError"||/timed out|timeout/i.test(invokeErrorText);
+        const directTimedOut=invokeError?.name==="TimeoutError"||invokeError?.context?.name==="NetworkTimeoutError"||/timed out|timeout/i.test(invokeErrorText)||/timed out|timeout/i.test(String(invokeError?.context?.message||""));
         const browserBlocked=/content security policy|\bcsp\b|cors|cross-origin|blocked by client/i.test(invokeErrorText);
         const networkFailure=isNetworkFailure(invokeError);
         if(directTimedOut)throw requestError("AI_TIMEOUT","Nodemia AI timed out before the function returned a response.");
@@ -2473,7 +2473,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
       ]);
       const {data:historyPayload,error:historyError}=await supabase.functions.invoke("nodemia-ai",{
         body:{action:"history"},
-        headers:{"X-Request-Id":requestId}
+        headers:{"X-Request-Id":requestId+"-history"}
       });
       if(!historyError&&Array.isArray(historyPayload?.conversations))setAssistantConversations(historyPayload.conversations);
       else if(historyError)console.warn("[Nodemia AI] Reply saved; history refresh failed.",{requestId,code:historyError.name||"history_error"});
