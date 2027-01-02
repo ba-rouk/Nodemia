@@ -21,7 +21,7 @@ assert.match(ai, /databaseStages\.has\(stage\)/, "database failure mapping must 
 assert.match(r2, /requestChecksumCalculation:\s*"WHEN_REQUIRED"/, "R2 requests must negotiate checksums only when required");
 assert.match(r2, /responseChecksumValidation:\s*"WHEN_REQUIRED"/, "R2 response checksum validation must be conditional");
 assert.match(r2, /isCloudflareR2Endpoint\(config\.endpoint\)/, "the R2 endpoint must be validated without exposing its value");
-assert.match(r2, /endpointEnvName:\s*config.endpointEnvName/, "R2 health diagnostics must report the configured endpoint variable name only");
+assert.match(r2, /environmentVariableName:\s*config.endpointEnvName/, "R2 health diagnostics must report the configured endpoint variable name only");
 assert.match(media, /R2_SIGN_REQUEST_FAILED/, "R2 signing failures must be distinguished");
 assert.match(media, /R2_NETWORK_ERROR/, "browser PUT transport failures must be distinguished");
 assert.match(r2, /R2_METADATA_WRITE_FAILED/, "R2 metadata completion failures must be distinguished");
