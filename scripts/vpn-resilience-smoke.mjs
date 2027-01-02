@@ -214,6 +214,14 @@ await context.route("**/storage/v1/object/**", async route => {
     await route.fulfill({ status: 204, headers: corsHeaders(request) });
     return;
   }
+  if (url.pathname.endsWith("/object/remove") && request.method() === "POST") {
+    let payload = {};
+    try { payload = request.postDataJSON() || {}; } catch {}
+    const prefixes = Array.isArray(payload.prefixes) ? payload.prefixes.map(String) : [];
+    for (const prefix of prefixes) storageDeletes.push({ url: request.url(), key: prefix });
+    await json(route, request, { message: "Successfully deleted" });
+    return;
+  }
   if (request.method() === "DELETE") {
     storageDeletes.push({ url: request.url(), key });
     await json(route, request, { message: "Successfully deleted" });
@@ -448,6 +456,7 @@ try {
   assert.equal(storageStandardAttempts[0].requestId, storageStandardAttempts[1].requestId, "Standard upload retry must reuse request ID.");
   assert.equal(storageStandardAttempts[0].bodyBytes, 5 * 1024 * 1024);
   assert.equal(storageStandardAttempts[1].bodyBytes, 5 * 1024 * 1024);
+  assert.ok(storageDeletes.some(item => item.key.includes("vpn-standard-resume")), "The 5 MiB test object must be deleted.");
   console.log("PASS 5 MiB standard upload retried the same owned object after a dropped response.");
 
   // Start a 7 MiB TUS upload, fail its first chunk request, reload the whole page,
