@@ -91,8 +91,14 @@ assert.match(ai, /if \(!originAllowed\(origin\)\)/, "AI must reject old Render s
 assert.equal(aiSmoke.includes("https://nodemia-yh0s.onrender.com"), false, "production AI smoke must never run against Render");
 assert.ok(aiSmoke.includes('const origin = "https://nodemia.vercel.app"'), "production AI smoke must probe Vercel");
 assert.ok(aiSmoke.includes('X-Client-Info: "nodemia-production-ai-smoke"'), "production AI smoke must identify itself distinctly");
+const historyEffectStart = app.indexOf('if(!user?.id||!supabase?.functions?.invoke)');
+const historyEffectEnd = app.indexOf('},[user?.id,supabase]);', historyEffectStart);
+assert.ok(historyEffectStart >= 0 && historyEffectEnd > historyEffectStart, "saved AI history load effect must be present");
+assert.doesNotMatch(app.slice(historyEffectStart, historyEffectEnd), /setInterval|setTimeout/, "saved AI history must not poll the function on an interval");
+assert.equal((aiSmoke.match(/const resultPromise/g) || []).length, 1, "production smoke must send only one AI probe after readiness");
 
-assert.doesNotMatch(edge, /nodemia-yh0s\\.onrender\\.com/, "the retired Render origin must not be allowed to invoke Nodemia AI");
+
+assert.equal(edge.includes("https://nodemia-yh0s.onrender.com"), false, "the retired Render origin must not be allowed to invoke Nodemia AI");
 assert.match(edge, /AI_DATABASE_ERROR/);
 assert.match(edge, /AI_AUTH_SERVICE_UNAVAILABLE/);
 assert.match(edge, /AI_INTERNAL_ERROR/);
