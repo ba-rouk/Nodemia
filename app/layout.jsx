@@ -54,6 +54,47 @@ export default async function RootLayout({ children }) {
           }
           root.style.colorScheme = root.dataset.theme;
         })();`}} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{__html:`(function () {
+          var key = "nodemia.chunk-recovery.v1";
+          var triggered = false;
+          function readState() {
+            try { return window.sessionStorage.getItem(key) || ""; } catch (error) { return ""; }
+          }
+          function writeState(value) {
+            try { window.sessionStorage.setItem(key, value); } catch (error) {}
+          }
+          function isChunkFailure(value) {
+            return /ChunkLoadError|Loading (?:CSS )?chunk|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(String(value || ""));
+          }
+          function recover() {
+            if (triggered || readState() === "reloaded") return;
+            triggered = true;
+            if (!navigator.onLine) {
+              writeState("pending");
+              return;
+            }
+            writeState("reloaded");
+            window.location.reload();
+          }
+          window.addEventListener("error", function (event) {
+            if (isChunkFailure(event.message) || isChunkFailure(event.filename)) recover();
+          });
+          window.addEventListener("unhandledrejection", function (event) {
+            var reason = event.reason;
+            if (isChunkFailure(reason && reason.message ? reason.message : reason)) recover();
+          });
+          window.addEventListener("online", function () {
+            if (readState() === "pending") {
+              writeState("reloaded");
+              window.location.reload();
+            }
+          });
+          window.setTimeout(function () {
+            if (readState() === "reloaded") {
+              try { window.sessionStorage.removeItem(key); } catch (error) {}
+            }
+          }, 15000);
+        })();`}} />
       </head>
       <body>
         <IconSprite />
