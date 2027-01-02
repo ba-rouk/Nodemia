@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import DiagnosticsPage from "./diagnostics-page";
+import { resilientFetch } from "../lib/network/resilient-fetch";
 import { createPortal } from "react-dom";
 import ShareSheet from "./share-sheet";
 import MenuPopover from "./menu-popover";
@@ -1140,7 +1142,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
   const FLAGS = { ...DEFAULT_FLAGS, ...remoteFlags };
   useEffect(() => {
     let active = true;
-    fetch("/api/health", { headers: { accept: "application/json" } }).then(response => response.ok ? response.json() : null).then(payload => { if (active && payload?.flags) setRemoteFlags({ ...DEFAULT_FLAGS, ...payload.flags }); }).catch(() => {});
+    resilientFetch("/api/health", { headers: { accept: "application/json" } }).then(response => response.ok ? response.json() : null).then(payload => { if (active && payload?.flags) setRemoteFlags({ ...DEFAULT_FLAGS, ...payload.flags }); }).catch(() => {});
     return () => { active = false; };
   }, []);
   useEffect(()=>{configureMediaStorage(supabase,user?.id);},[supabase,user?.id]);
@@ -1373,7 +1375,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const {data,error}=await supabase.auth.getSession();
         const token=data?.session?.access_token;
         if(error||!token)return;
-        const response=await fetch("/api/calls",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const response=await resilientFetch("/api/calls",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
         const payload=await response.json().catch(()=>({}));
         if(!active||!response.ok)return;
         const incoming=(payload.calls||[]).find(item=>item.callee_id===user.id&&item.status==="ringing");
@@ -1612,7 +1614,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     const {data,error}=await supabase?.auth?.getSession?.()||{};
     const token=data?.session?.access_token;
     if(error||!token)return [];
-    const response=await fetch("/api/profiles?q="+encodeURIComponent(needle),{
+    const response=await resilientFetch("/api/profiles?q="+encodeURIComponent(needle),{
       method:"GET",cache:"no-store",
       headers:{Authorization:"Bearer "+token,Accept:"application/json"}
     });
@@ -1633,7 +1635,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const {data,error}=await supabase?.auth?.getSession?.()||{};
         const token=data?.session?.access_token;
         if(error||!token||controller.signal.aborted)return;
-        const response=await fetch("/api/profiles?q="+encodeURIComponent(query),{
+        const response=await resilientFetch("/api/profiles?q="+encodeURIComponent(query),{
           method:"GET",
           signal:controller.signal,
           headers:{Authorization:"Bearer "+token,Accept:"application/json"}
@@ -1670,7 +1672,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const {data,error}=await supabase?.auth?.getSession?.()||{};
         const token=data?.session?.access_token;
         if(error||!token)throw new Error("Profile content is unavailable.");
-        const response=await fetch("/api/profiles/content",{method:"GET",cache:"no-store",signal:controller.signal,headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const response=await resilientFetch("/api/profiles/content",{method:"GET",cache:"no-store",signal:controller.signal,headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
         const payload=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error("Profile content could not be loaded.");
         if(!active)return;
@@ -1702,7 +1704,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const token=data?.session?.access_token;
         if(error||!token||!active)return;
         const ownedPosts=postsAdded.filter(post=>isOwnPost(post)&&post.status!=="draft"&&post.status!=="scheduled");
-        const response=await fetch("/api/profiles/content",{
+        const response=await resilientFetch("/api/profiles/content",{
           method:"PUT",
           headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},
           body:JSON.stringify({posts:ownedPosts,products:productItems})
@@ -1723,7 +1725,7 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
         const {data,error}=await supabase?.auth?.getSession?.()||{};
         const token=data?.session?.access_token;
         if(error||!token)throw new Error("Sign in again to manage your website.");
-        const response=await fetch("/api/sites/state",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+        const response=await resilientFetch("/api/sites/state",{headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
         const payload=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error(payload.error||"Could not load website settings.");
         if(!active)return;
@@ -2389,48 +2391,22 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
     }
     assistantRequestRef.current=true;
     setAssistantBusy(true);
-    let requestPath="render-gateway";
+    let requestPath="supabase-edge";
     try{
-      if(typeof navigator!=="undefined"&&navigator.onLine===false){
-        throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
-      }
       const history=(assistantMessages||[])
         .filter(item=>!item.isError&&item.id!==clientMessageId&&String(item.text||"").trim())
         .map(item=>({role:item.role==="assistant"?"assistant":"user",content:String(item.text||"").trim()}));
       const messages=[...history,{role:"user",content:prompt}].slice(-12);
-      const invokeDirect=async()=>{
-        const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
-        const accessToken=sessionData?.session?.access_token;
-        if(sessionError||!accessToken){
-          return {data:null,error:{message:"Your session expired. Sign in again, then retry.",status:401,context:new Response(JSON.stringify({error:"Your session expired."}),{status:401,headers:{"Content-Type":"application/json"}})}};
-        }
-        const response=await fetch("/api/supabase-proxy/functions/functions/v1/nodemia-ai",{
-          method:"POST",
-          cache:"no-store",
-          headers:{
-            Authorization:"Bearer "+accessToken,
-            apikey:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-            "Content-Type":"application/json",
-            "X-Request-Id":requestId
-          },
-          body:JSON.stringify({
-            messages,
-            provider:"groq",
-            persist:true,
-            clientMessageId,
-            conversationId:assistantConversationId||null
-          })
-        });
-        const result=await response.json().catch(()=>({}));
-        if(!response.ok){
-          return {data:null,error:{
-            message:String(result?.error||"Nodemia AI request failed."),
-            status:response.status,
-            context:new Response(JSON.stringify(result),{status:response.status,headers:{"Content-Type":"application/json"}})
-          }};
-        }
-        return {data:result,error:null};
-      };
+      const invokeDirect=()=>supabase.functions.invoke("nodemia-ai",{
+        body:{
+          messages,
+          provider:"groq",
+          persist:true,
+          clientMessageId,
+          conversationId:assistantConversationId||null
+        },
+        headers:{"X-Request-Id":requestId}
+      });
       let directResult=await invokeDirect();
       let invokeError=directResult.error;
       let errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
@@ -2449,17 +2425,6 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           ||error?.context instanceof TypeError
           ||/failed to send a request|failed to fetch|network error|load failed/i.test(message);
       };
-      let retriedNetwork=false;
-      if(invokeError&&isNetworkFailure(invokeError)){
-        if(typeof navigator!=="undefined"&&navigator.onLine===false){
-          throw requestError("AI_OFFLINE","You're offline. Reconnect and retry your message.");
-        }
-        retriedNetwork=true;
-        console.warn("[Nodemia AI] Supabase function network failure; retrying the same function once.",{requestId,path:"render-gateway"});
-        directResult=await invokeDirect();
-        invokeError=directResult.error;
-        errorStatus=Number(invokeError?.context?.status||invokeError?.status)||0;
-      }
       let payload=directResult.data;
       if(invokeError){
         let errorBody={};
@@ -2492,8 +2457,8 @@ export default function SocialExperience({ user, supabase, onSignOut, busy }) {
           :networkFailure?"AI_FUNCTION_UNREACHABLE":"AI_REQUEST_REJECTED";
         throw requestError(mappedCode,message,errorStatus);
       }
-      requestPath="render-gateway";
-      console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath,retriedNetwork});
+      requestPath="supabase-edge";
+      console.info("[Nodemia AI] Request path used:",{requestId,shortRequestId,path:requestPath});
       const reply=String(payload?.reply||payload?.assistantMessage?.content||"").trim();
       if(!reply)throw requestError("AI_EMPTY_RESPONSE","Nodemia AI did not return a usable response. Retry the same message.");
       const conversationId=String(payload?.conversationId||"");
@@ -3282,8 +3247,8 @@ function revokeLocalPreview(mediaId){
     const ext=(item.name||"").split(".").pop()||((item.type||"").includes("video")?"mp4":"jpg");
     try{
       let blob;
-      if(item.url.startsWith("blob:")||item.url.startsWith("data:")){const response=await fetch(item.url);blob=await response.blob();}
-      else {const response=await fetch(item.url,{mode:"cors"});if(!response.ok)throw new Error("Download blocked");blob=await response.blob();}
+      if(item.url.startsWith("blob:")||item.url.startsWith("data:")){const response=await resilientFetch(item.url);blob=await response.blob();}
+      else {const response=await resilientFetch(item.url,{mode:"cors"});if(!response.ok)throw new Error("Download blocked");blob=await response.blob();}
       const objectUrl=URL.createObjectURL(blob),link=document.createElement("a");link.href=objectUrl;link.download=filenameBase+"."+ext;link.rel="noopener noreferrer";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
       return true;
     }catch(error){
@@ -3378,7 +3343,7 @@ function revokeLocalPreview(mediaId){
     const {data,error}=await supabase?.auth?.getSession?.()||{};
     const token=data?.session?.access_token;
     if(error||!token)throw new Error("Sign in again before making a call.");
-    const response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const response=await resilientFetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(payload.error||"Call request failed.");
     return payload;
@@ -4282,7 +4247,7 @@ function revokeLocalPreview(mediaId){
         setSheet(null);openChat(conversation,null);
       }}/>;
     }
-    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Nodemia AI is thinking</span><i/><i/><i/></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/media")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
+    else if(sheet.kind==="assistant"){title="nodemia AI";body=<><div className="nd-assistant-conversation nd-assistant-sheet-conversation">{assistantMessages.map(message=>{const isAI=message.role==="assistant"||message.from==="assistant"||message.isAI===true;return <article className={"nd-assistant-message "+(isAI?"is-assistant":"is-user")} key={message.id}><p className={isAI?"nd-assistant-plain-text"+(message.isError?" nd-assistant-error-text":""):"nd-assistant-user-text"}>{message.text}</p>{isAI&&!message.isError?<AIReplyActions messageId={message.id} sourceText={message.text}/>:null}</article>;})}{assistantBusy?<div className="nd-assistant-thinking" role="status" aria-live="polite"><span>Thinking…</span><i/><i/><i/></div>:null}</div>{assistantMenu?<div className="nd-assistant-menu">{[["Attach photo",()=>document.getElementById("nd-ai-photo")?.click()],["Feed preferences",()=>go("/ai")],["Customize my profile",()=>go("/customize")],["Draft a post",()=>go("/create/media")]].map(([label,action])=><button type="button" key={label} onClick={()=>{setAssistantMenu(false);action();}}>{label}</button>)}</div>:null}<input id="nd-ai-photo" hidden type="file" accept="image/*"/></>;}
     else if(sheet.kind==="menu"){title="Menu";body=<div className="nd-more-menu">{[["Settings","/settings"],["Saved","/saved"],["Notifications","/notifications"],["Orders","/orders"],["Bookings","/bookings"],["Publishing","/publish"],...(accountType==="Business"?[["Business Studio","/studio"]]:[]),["Help","/help"]].map(([label,path])=><button type="button" className="nd-more-menu-item t-row" key={path} onClick={()=>{setSheet(null);go(path);}}><Icon name={label==="Settings"?"settings":label==="Saved"?"bookmark":label==="Notifications"?"messages-square":label==="Orders"?"shopping-bag":label==="Bookings"?"calendar-check":label==="Publishing"?"globe":label==="Business Studio"?"layers":"info"} size={20}/><span>{label}</span><Icon name="arrowRight" size={16}/></button>)}</div>;}
     else if(sheet.kind==="custom"){title=sheet.title||"Details";body=typeof sheet.render==="function"?sheet.render():null;}
     else if(sheet.kind==="ui-dialog"){title=sheet.title||"Confirm";body=<><p>{sheet.message}</p><div className="nd-inline-actions">{(sheet.actions||[]).map((action,index)=><Button key={action.label||index} variant={action.variant||"outline"} onClick={()=>{setSheet(null);if(typeof action.onClick==="function")action.onClick();else sheet.onClose?.();}}>{action.label||"Continue"}</Button>)}</div></>;}
@@ -4617,7 +4582,7 @@ function revokeLocalPreview(mediaId){
           const {data,error}=await supabase?.auth?.getSession?.()||{};
           const token=data?.session?.access_token;
           if(error||!token)throw new Error("Profile unavailable.");
-          const response=await fetch("/api/profiles/"+encodeURIComponent(profileHandle),{
+          const response=await resilientFetch("/api/profiles/"+encodeURIComponent(profileHandle),{
             method:"GET",
             signal:controller.signal,
             headers:{Authorization:"Bearer "+token,Accept:"application/json"}
@@ -5624,7 +5589,7 @@ function Publishing(){
       const {data,error}=await supabase?.auth?.getSession?.()||{};
       const token=data?.session?.access_token;
       if(error||!token)throw new Error("Sign in again to manage your website.");
-      const response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
+      const response=await resilientFetch(path,{method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(payload.error||"Website request failed.");
       return payload;
@@ -5906,7 +5871,7 @@ function PublicSite({handle:publicHandle,onChat}){
         <Button className="nd-full nd-profile-edit-save" onClick={saveProfileSettings}>Save changes</Button>
       </main>
     </div>
-  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai","audio-reuse":"/settings/audio-reuse"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
+  </div>;if(sub==="desktop-mode")return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Desktop mode" onBack={()=>go("/settings")}/><p className="nd-shell-mode-description">Choose the application shell for this device. Automatic detection uses mouse/trackpad hover and pointer capabilities and is locked until the next reload.</p><div className="nd-shell-mode-options"><Button onClick={()=>{try{localStorage.setItem("nodemia.shell","desktop");}catch(e){}window.location.reload();}}>Use desktop shell</Button><Button variant="outline" onClick={()=>{try{localStorage.setItem("nodemia.shell","mobile");}catch(e){}window.location.reload();}}>Use mobile shell</Button><Button variant="ghost" onClick={()=>{try{localStorage.removeItem("nodemia.shell");}catch(e){}window.location.reload();}}>Automatic detection</Button></div></div>;if(!sub)return <div className="nd-page nd-settings-layout nd-settings-page"><Header title="Settings and activity" onBack={()=>go("/profile")} onNew={()=>openSheet("new-message")} onMore={()=>openSheet("menu")}/><SearchBar value={search} onChange={setSearch} placeholder="Search settings"/>{groups.map(([group,rows])=>{const visible=rows.filter(r=>r.join(" ").toLowerCase().includes(search.toLowerCase()));return visible.length?<section className="nd-settings-group" key={group}><h3 className="t-section">{group}</h3>{visible.map(([id,label,value])=><button className="nd-settings-row t-row" key={id} onClick={()=>go(({studio:"/studio",publish:"/publish",integrations:"/integrations","connected-apps":"/integrations",notifications:"/notifications",saved:"/saved",drafts:"/drafts",scheduled:"/scheduled",catalogue:"/catalogue",cart:"/cart",orders:"/orders",bookings:"/bookings",analytics:"/analytics",domain:"/domain",followers:"/followers",following:"/following",help:"/help",about:"/about",terms:"/terms",policy:"/privacy",privacy:"/privacy","ai-assistant":"/ai","audio-reuse":"/settings/audio-reuse"}[id])||"/settings/"+id)}><span><b>{label}</b>{id==="account"?<small>Password, security, personal details, switching or adding business accounts</small>:null}</span>{value?<em className="t-value">{value}</em>:null}<strong>›</strong></button>)}</section>:null;})}<details className="nd-settings-more-options"><summary>More options</summary><button type="button" className="nd-settings-row t-row" onClick={()=>go("/diagnostics")}><span><b>Connection diagnostics</b><small>Test this network, AI and uploads</small></span><strong>›</strong></button></details><button className="nd-settings-logout" onClick={onSignOut}>Log out</button></div>;const title=titles[sub]||sub.replace(/-/g," ").replace(/^./,x=>x.toUpperCase());if(sub==="studio"){go("/studio");return null;}if(sub==="publish"){go("/publish");return null;}if(sub==="integrations"){go("/integrations");return null;}if(sub==="notifications"){go("/notifications");return null;}if(sub==="saved"){go("/saved");return null;}if(sub==="drafts"){go("/drafts");return null;}if(sub==="scheduled"){go("/scheduled");return null;}if(sub==="domain"){go("/domain");return null;}if(sub==="help"){go("/help");return null;}if(sub==="about"){go("/about");return null;}if(sub==="terms"){go("/terms");return null;}if(sub==="policy"){go("/privacy");return null;}if(sub==="ai-assistant"||sub==="ai"){go("/ai");return null;}if(sub==="connected-apps"){go("/integrations");return null;}if(sub==="catalogue"){go("/catalogue");return null;}if(sub==="orders"){go("/orders");return null;}if(sub==="bookings"){go("/bookings");return null;}if(sub==="analytics"){go("/analytics");return null;}if(sub==="followers"){go("/followers");return null;}if(sub==="following"){go("/following");return null;}if(sub==="export")return <div className="nd-page"><Header title="Export your data" onBack={()=>go("/settings")}/><Callout>Your account export can be requested here.</Callout><Button onClick={()=>notify("Export request recorded in this prototype.")}>Request export</Button></div>;return <div className="nd-page"><Header title={title} onBack={()=>go("/settings")}/><Card>{["Enable","Personalized recommendations","Show activity","Allow interactions"].map((x,i)=><div className="nd-setting-row" key={x}><b>{x}</b><Toggle checked={i!==1} onChange={()=>notify(x+" updated.")}/></div>)}</Card><Callout>These settings are prototype controls.</Callout></div>;}function Onboarding(){if(route==="/welcome")return <div className="nd-page nd-welcome"><Wordmark/><div className="nd-welcome-art">n.</div><h1>Your account.<br/>Your experience.<br/>Your AI. Your connections.</h1><p>A social network where your profile can become a programmable storefront.</p><Button className="nd-full" onClick={()=>go("/onboarding/type")}>Continue with phone / email ↗</Button><Button variant="outline" className="nd-full" onClick={onSignOut}>Log in</Button></div>;
     const step=route.split("/")[2];if(step==="type")return <div className="nd-page"><Header title="Choose your account" subtitle="You can add another account later."/><div className="nd-choice-grid">{["Individual","Business"].map(x=><button className={accountType===x?"is-selected":""} key={x} onClick={()=>setAccountType(x)}><Avatar initials={x==="Individual"?"BR":"MS"} tone={x==="Individual"?"sunset":"forest"} size="xl"/><b>{x}</b><small>{x==="Individual"?"Creator, friend, portfolio":"Storefront, bookings, AI sales agent"}</small></button>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/handle")}>Continue</Button></div>;
     if(step==="handle")return <div className="nd-page"><Header title="Choose your handle"/><Field label="Your handle" value={handle} onChange={setHandle} hint="Availability is simulated in this demo."/><div className="nd-handle-preview">{handle||"yourname"}<b>.nodemia.com</b></div><Button className="nd-full" onClick={()=>go("/onboarding/interests")}>Check and continue</Button></div>;
     if(step==="interests")return <div className="nd-page"><Header title="What are you into?" subtitle="Select interests to seed your first feed."/><div className="nd-choice-chips">{INTERESTS.map(x=><Chip key={x} active={interestList.includes(x)} onClick={()=>setInterestList(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}>{x}</Chip>)}</div><Button className="nd-full" onClick={()=>go("/onboarding/profile")}>Continue</Button></div>;
@@ -6179,7 +6144,8 @@ function PublicSite({handle:publicHandle,onChat}){
     if(routePath==="/saved")return Saved();
     if(routePath.startsWith("/onboarding/")||routePath==="/welcome")return Onboarding();
     if(routePath.startsWith("/create"))return Create();
-    if(routePath==="/assistant")return <AssistantPage/>;
+    if(routePath==="/assistant")return <AssistantPage/>
+    if(routePath==="/diagnostics")return <DiagnosticsPage supabase={supabase} user={user} onBack={()=>go("/settings")}/>;
     if(routePath==="/ai")return Ai();
     if(routePath==="/customize")return Customize();
     if(routePath.startsWith("/studio"))return Studio();
