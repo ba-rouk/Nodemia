@@ -2,9 +2,13 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://nodemia.vercel.app",
-  "https://nodemia-yh0s.onrender.com",
   "http://localhost:3000",
 ]);
+
+function originAllowed(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return /^https:\/\/nodemia-[a-z0-9-]+-rukundobarouk33-5650s-projects\.vercel\.app$/.test(origin);
+}
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-request-id",
@@ -18,7 +22,7 @@ const CORS_HEADERS: Record<string, string> = {
 function corsHeadersForOrigin(origin: string): Record<string, string> {
   return {
     ...CORS_HEADERS,
-    ...(ALLOWED_ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    ...(originAllowed(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   };
 }
 
@@ -182,7 +186,9 @@ async function adminRest(supabaseUrl: string, serviceKey: string, path: string, 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = String(payload?.message || payload?.code || "database_error").slice(0, 180);
-    throw new Error("AI history storage HTTP " + response.status + " " + detail);
+    const error = new Error("AI database request failed (HTTP " + response.status + "): " + detail);
+    Object.assign(error, { name: "AiDatabaseError", code: "AI_DATABASE_ERROR", status: 502, upstreamStatus: response.status });
+    throw error;
   }
   return payload;
 }
@@ -693,7 +699,7 @@ Deno.serve(async (req: Request) => {
     stage = next;
     console.info("[Nodemia AI] Stage:", { requestId, stage, elapsedMs: Date.now() - startedAt, ...details });
   };
-  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+  if (origin && !originAllowed(origin)) {
     return new Response("Origin not allowed.", {
       status: 403,
       headers: { "Vary": "Origin", "Cache-Control": "no-store" },
@@ -726,7 +732,14 @@ Deno.serve(async (req: Request) => {
       method: "GET",
       headers: { apikey: publicKey, Authorization: "Bearer " + token },
     });
-    if (!authResponse.ok) return respond({ error: "Your session has expired. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
+    if (authResponse.status === 401 || authResponse.status === 403) {
+      return respond({ error: "Your session has expired. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
+    }
+    if (!authResponse.ok) {
+      const error = new Error("Supabase Auth validation returned HTTP " + authResponse.status + ".");
+      Object.assign(error, { code: "AI_AUTH_SERVICE_UNAVAILABLE", status: 503, upstreamStatus: authResponse.status });
+      throw error;
+    }
     const user = await authResponse.json().catch(() => null);
     if (!user?.id) return respond({ error: "Your session is not valid. Sign in again.", code: "AI_SESSION_EXPIRED" }, 401);
 
@@ -788,8 +801,8 @@ Deno.serve(async (req: Request) => {
         const failure = error && typeof error === "object" ? error as Record<string, unknown> : {};
         const status = Number(failure.status) === 422 ? 422 : 503;
         return respond({
-          error: status === 422 ? String(failure.message || "Add post details first.") : "Post classification is temporarily unavailable.",
-          code: status === 422 ? "AI_INPUT_INVALID" : "AI_PROVIDER_UNAVAILABLE",
+          error: status === 422 ? String(failure.message || "Add post details first.") : "Nodemia AI could not classify this draft right now.",
+          code: status === 422 ? "AI_INPUT_INVALID" : "AI_CLASSIFICATION_UNAVAILABLE",
         }, status);
       }
     }
@@ -987,19 +1000,49 @@ Deno.serve(async (req: Request) => {
     console.info("[Nodemia AI] Request completed:", { requestId, stage, provider: providerResult.provider, model: providerResult.model, elapsedMs: Date.now() - startedAt });
     return respond(providerResult);
   } catch (error) {
-    const detail = String(error instanceof Error ? error.message : "unknown error").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 180);
-    const status = Number(error?.status) || 503;
-    const code = status === 401 ? "AI_SESSION_EXPIRED"
-      : status === 429 ? "AI_RATE_LIMITED"
-      : status === 413 || status === 422 ? "AI_INPUT_INVALID"
-      : "AI_PROVIDER_UNAVAILABLE";
-    const safeDetail = status === 401 ? "Your session has expired. Sign in again."
-      : status === 429 ? "Nodemia AI is receiving too many requests. Try again shortly."
-      : status === 413 || status === 422 ? detail
-      : "The AI provider is temporarily unavailable. Please retry shortly.";
+    const detail = String(error instanceof Error ? error.message : "unknown error")
+      .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]")
+      .slice(0, 180);
+    const explicitCode = String(error?.code || "");
+    const upstreamStatus = Number(error?.upstreamStatus) || 0;
+    let status = Number(error?.status) || 500;
+    let code = "AI_INTERNAL_ERROR";
+    let safeDetail = "Nodemia AI encountered an internal error. Retry the same message.";
+
+    if (explicitCode === "AI_DATABASE_ERROR" ||
+      ["load_history", "clear_history", "save_user_message", "persist_reply"].includes(stage)) {
+      status = 502;
+      code = "AI_DATABASE_ERROR";
+      safeDetail = "Nodemia AI could not load or save your conversation. Retry the same message.";
+    } else if (explicitCode === "AI_AUTH_SERVICE_UNAVAILABLE" || stage === "authenticate") {
+      status = 503;
+      code = "AI_AUTH_SERVICE_UNAVAILABLE";
+      safeDetail = "Nodemia could not validate your session right now. Retry shortly.";
+    } else if (status === 401) {
+      code = "AI_SESSION_EXPIRED";
+      safeDetail = "Your session has expired. Sign in again.";
+    } else if (status === 429) {
+      code = "AI_RATE_LIMITED";
+      safeDetail = "Nodemia AI is receiving too many requests. Try again shortly.";
+    } else if (status === 413 || status === 422) {
+      code = "AI_INPUT_INVALID";
+      safeDetail = detail;
+    } else if (explicitCode === "AI_PROVIDER_UNAVAILABLE" || stage === "provider" || stage === "provider_health") {
+      status = status >= 500 ? status : 503;
+      code = explicitCode === "AI_TIMEOUT" ? "AI_TIMEOUT" : "AI_PROVIDER_UNAVAILABLE";
+      safeDetail = code === "AI_TIMEOUT"
+        ? "Nodemia AI timed out while contacting its providers. Retry shortly."
+        : "The AI provider is temporarily unavailable. Please retry shortly.";
+    } else if (explicitCode) {
+      code = explicitCode;
+      status = status >= 400 ? status : 500;
+      safeDetail = "Nodemia AI could not complete this request. Retry it.";
+    }
+
     console.error("[Nodemia AI] Function request failed:", {
-      requestId, stage, code, status, detail, elapsedMs: Date.now() - startedAt,
+      requestId, stage, code, status, upstreamStatus, detail, elapsedMs: Date.now() - startedAt,
     });
-    return respond({ error: safeDetail, code }, status);
+    return respond({ error: safeDetail, code, stage }, status);
+
   }
 });
