@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "../lib/supabase/client";
 import AuthenticatedShell from "./authenticated-shell";
 import { icon as renderIcon } from "./icon-system";
+import { isValidEmailAddress, isValidLoginIdentifier, isValidUsername, normalizeEmailAddress, normalizeLoginIdentifier } from "../supabase/functions/_shared/email-validation.mjs";
 
 function Brand() {
   return (
@@ -108,8 +109,8 @@ export default function Home() {
     setError("");
     setNotice("");
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedUsername = username.trim().toLowerCase();
+    const normalizedEmail = normalizeEmailAddress(email);
+    const normalizedUsername = normalizeLoginIdentifier(username);
 
     if (recoveryMode) {
       if (recoveryPassword.length < 8 || recoveryPassword.length > 72) {
@@ -121,17 +122,27 @@ export default function Home() {
         return;
       }
     } else if (mode === "forgot") {
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
-        setError("Enter the email address linked to your account.");
+      if (!isValidEmailAddress(normalizedEmail)) {
+        setError("Enter a valid email address linked to your account.");
         return;
       }
     } else {
-      if (!/^[a-z0-9_]{3,24}$/.test(normalizedUsername)) {
+      if (mode === "login" && !isValidLoginIdentifier(normalizedUsername)) {
+        setError("Enter a valid email address or username.");
+        return;
+      }
+      if (mode === "signup" && !isValidUsername(normalizedUsername)) {
         setError("Use 3–24 characters: lowercase letters, numbers, or underscores.");
         return;
       }
-      if (password.length < 8) {
-        setError("Your password must contain at least 8 characters.");
+      if (mode === "signup" && !isValidEmailAddress(normalizedEmail)) {
+        setError("Enter a valid email address.");
+        return;
+      }
+      if (password.length < 8 || (mode === "signup" && password.length > 72)) {
+        setError(mode === "signup"
+          ? "Your password must contain between 8 and 72 characters."
+          : "Your password must contain at least 8 characters.");
         return;
       }
     }
@@ -168,10 +179,6 @@ export default function Home() {
         });
         if (sessionError) throw sessionError;
       } else {
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
-          throw new Error("Enter a valid email address.");
-        }
-
         const { data, error: signupError } = await supabase.functions.invoke("username-signup", {
           body: {
             username: normalizedUsername,
@@ -199,7 +206,7 @@ export default function Home() {
         setEmail("");
         setPassword("");
         setShowPassword(false);
-        setNotice("Account created. Log in with your username and password.");
+        setNotice("Account created. Log in with your username or email and password.");
       }
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : "Something went wrong. Please try again.";
@@ -285,13 +292,13 @@ export default function Home() {
               <form className="auth-form" onSubmit={handleSubmit} noValidate>
                 {mode !== "forgot" ? (
                   <>
-                    <label className="field-label" htmlFor="username">Username</label>
+                    <label className="field-label" htmlFor="username">{mode === "login" ? "Email or username" : "Username"}</label>
                     <div className="input-wrap">
                       {renderIcon("user",{size:20})}
                       <input id="username" name="username" type="text" value={username}
                         onChange={(event) => setUsername(event.target.value)}
-                        placeholder="Choose a username" autoComplete="username"
-                        autoCapitalize="none" spellCheck="false" maxLength={24}
+                        placeholder={mode === "login" ? "Enter your email or username" : "Choose a username"} autoComplete="username"
+                        autoCapitalize="none" spellCheck="false" inputMode={mode === "login" ? "email" : "text"} maxLength={mode === "login" ? 254 : 24}
                         required disabled={busy} />
                     </div>
                   </>
@@ -302,7 +309,7 @@ export default function Home() {
                     <label className={"field-label" + (mode === "signup" ? " field-label--spaced" : "")} htmlFor="email">Email address</label>
                     <div className="input-wrap">
                       {renderIcon("mail",{size:20})}
-                      <input id="email" name="email" type="email" value={email}
+                      <input id="email" name="email" type="email" maxLength={254} value={email}
                         onChange={(event) => setEmail(event.target.value)}
                         placeholder="you@example.com" autoComplete="email"
                         autoCapitalize="none" required disabled={busy} />
@@ -326,7 +333,7 @@ export default function Home() {
                         {showPassword ? renderIcon("eye-off",{size:20}) : renderIcon("eye",{size:20})}
                       </button>
                     </div>
-                    <p className="field-hint">{mode === "login" ? "Use the username you signed up with." : "Use at least 8 characters."}</p>
+                    <p className="field-hint">{mode === "login" ? "Use the email address or username you registered with." : "Use at least 8 characters."}</p>
                     {mode === "login" ? <button className="forgot-password-link" type="button" onClick={() => switchMode("forgot")} disabled={busy}>Forgot password?</button> : null}
                   </>
                 ) : (
