@@ -218,7 +218,7 @@ await context.route("**/storage/v1/object/**", async route => {
     await json(route, request, { message: "Successfully deleted" });
     return;
   }
-  if (request.method() === "OPTIONS") {\n    await route.fulfill({ status: 204, headers: corsHeaders(request) });\n    return;\n  }\n  if (request.method() === "POST" || request.method() === "PUT") {
+  if (request.method() === "POST" || request.method() === "PUT") {
     const headers = request.headers();
     const requestId = headers["x-request-id"] || "";
     const bodyBytes = request.postDataBuffer()?.byteLength || 0;
