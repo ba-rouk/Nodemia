@@ -419,7 +419,7 @@ async function persistDirectReply(
   };
 }
 
-async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 8500) {
+async function callGemini(apiKey: string, model: string, messages: any[], timeoutMs = 13500) {
   const response = await fetchWithTimeout(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
@@ -905,8 +905,8 @@ Deno.serve(async (req: Request) => {
     // The fallback is only started when the preferred provider fails or times out.
     const attempts: Array<{ provider: string; run: () => Promise<any> }> = requestedProvider === "groq"
       ? [
-          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages, 8500) : Promise.reject(new Error("GROQ_API_KEY missing")) },
-          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages, 8500) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
+          { provider: "groq", run: () => groqKey ? callGroq(groqKey, groqModel, messages, 13500) : Promise.reject(new Error("GROQ_API_KEY missing")) },
+          { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages, 13500) : Promise.reject(new Error("GEMINI_API_KEY missing")) },
         ]
       : [
           { provider: "gemini", run: () => geminiKey ? callGemini(geminiKey, geminiModel, messages, 8500) : Promise.reject(new Error("GEMINI_API_KEY missing")) },

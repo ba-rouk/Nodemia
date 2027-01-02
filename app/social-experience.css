@@ -4933,3 +4933,29 @@ html[data-shell="desktop"] .nd-app-shell[data-route="publish"] .nd-sidebar-assis
   .nd-business-theme-swatches { gap: 5px; }
   .nd-business-theme-swatches button { font-size: 9px; }
 }
+
+
+/* Hidden-by-default diagnostic tools: accessible only from Settings > More options. */
+.nd-settings-more-options{margin:14px 0;border:1px solid var(--nd-border);border-radius:14px;background:var(--nd-surface-1,var(--nd-page-bg))}
+.nd-settings-more-options>summary{min-height:48px;padding:14px;cursor:pointer;font-weight:700;list-style:none}
+.nd-settings-more-options>summary::-webkit-details-marker{display:none}
+.nd-settings-more-options>summary:after{content:"+";float:right;color:var(--nd-text-secondary)}
+.nd-settings-more-options[open]>summary:after{content:"−"}
+.nd-settings-more-options>.nd-settings-row{width:100%;border-top:1px solid var(--nd-border);padding:8px 14px;background:transparent;text-align:left}
+.nd-diagnostics-page{width:100%;max-width:760px;margin:0 auto;padding:12px 14px 36px;box-sizing:border-box}
+.nd-diagnostics-page>.nd-screen-header{display:flex;align-items:center;gap:12px;min-height:52px}
+.nd-diagnostics-page>.nd-screen-header h1{margin:0;font-size:1.05rem}
+.nd-diagnostics-intro{color:var(--nd-text-secondary);font-size:.88rem;line-height:1.45;margin:12px 0 16px}
+.nd-diagnostics-run,.nd-diagnostics-copy{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--nd-green);color:#fff;font-weight:750}
+.nd-diagnostics-run:disabled{opacity:.55}
+.nd-diagnostics-results{display:grid;gap:0;margin-top:18px;border:1px solid var(--nd-border);border-radius:14px;overflow:hidden}
+.nd-diagnostics-row{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px;border-bottom:1px solid var(--nd-border)}
+.nd-diagnostics-status{display:grid;width:24px;height:24px;place-items:center;border-radius:50%;font-weight:800}
+.nd-diagnostics-status.is-pass{color:var(--nd-green);background:color-mix(in srgb,var(--nd-green) 12%,transparent)}
+.nd-diagnostics-status.is-fail{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.nd-diagnostics-row>div{display:grid;gap:4px;min-width:0}
+.nd-diagnostics-row b{font-size:.88rem}
+.nd-diagnostics-row small{color:var(--nd-text-secondary);font-size:.76rem;line-height:1.4;overflow-wrap:anywhere}
+.nd-diagnostics-copy{margin:12px;justify-self:start;background:var(--nd-primary,var(--nd-green));}
+.nd-diagnostics-copy-state{padding:0 12px 10px;color:var(--nd-text-secondary)}
+.nd-diagnostics-note{margin:14px 0;color:var(--nd-text-secondary);font-size:.75rem;line-height:1.5}

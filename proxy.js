@@ -11,11 +11,16 @@ function withPageSecurity(request, rewrite = null) {
 
   const configuredSupabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
   let supabaseOrigin = "https://kyiurasswfqwiorhvbwi.supabase.co";
+  let supabaseStorageOrigin = "https://kyiurasswfqwiorhvbwi.storage.supabase.co";
   let supabaseWebsocketOrigin = "wss://kyiurasswfqwiorhvbwi.supabase.co";
   try {
     const configuredUrl = new URL(configuredSupabaseUrl);
     if (configuredUrl.protocol === "https:" && !configuredUrl.username && !configuredUrl.password) {
       supabaseOrigin = configuredUrl.origin;
+      const projectRef = configuredUrl.hostname.split(".")[0];
+      if (configuredUrl.hostname.endsWith(".supabase.co")) {
+        supabaseStorageOrigin = "https://" + projectRef + ".storage.supabase.co";
+      }
       supabaseWebsocketOrigin = "wss://" + configuredUrl.host;
     }
   } catch (error) {
@@ -32,7 +37,7 @@ function withPageSecurity(request, rewrite = null) {
     "img-src 'self' https: data: blob:",
     "media-src 'self' https: data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' " + supabaseOrigin + " " + supabaseWebsocketOrigin,
+    "connect-src 'self' " + supabaseOrigin + " " + supabaseStorageOrigin + " " + supabaseWebsocketOrigin,
     "worker-src 'self'",
     "frame-src 'self' https:",
     "upgrade-insecure-requests"

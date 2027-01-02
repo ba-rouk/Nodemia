@@ -5,10 +5,6 @@ const allowedOrigins = new Set([
   "http://localhost:3000",
 ]);
 
-const rateWindowMs = 15 * 60 * 1000;
-const maxAttemptsPerWindow = 4;
-const attemptsByIp = new Map<string, { count: number; resetAt: number }>();
-
 function readKeyMap(name: string): Record<string, string> {
   const raw = Deno.env.get(name);
   if (!raw) return {};
@@ -37,17 +33,27 @@ function json(data: unknown, status: number, origin: string | null) {
   });
 }
 
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const current = attemptsByIp.get(ip);
+async function identityKey(identity: string, secret: string): Promise<string> {
+  const bytes = new TextEncoder().encode(secret + ":" + identity.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+}
 
-  if (!current || current.resetAt <= now) {
-    attemptsByIp.set(ip, { count: 1, resetAt: now + rateWindowMs });
-    return false;
-  }
-
-  current.count += 1;
-  return current.count > maxAttemptsPerWindow;
+async function consumeIdentityRateLimit(projectUrl: string, adminKey: string, identity: string, requestId: string, maxAttempts: number, windowSeconds: number): Promise<boolean> {
+  const keyHash = await identityKey(identity, adminKey);
+  const requestHash = await identityKey("request:" + requestId, adminKey);
+  const response = await fetch(new URL("/rest/v1/rpc/consume_app_auth_rate_limit", projectUrl), {
+    method: "POST",
+    headers: adminHeaders(adminKey, { "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      p_key_hash: keyHash,
+      p_max_attempts: maxAttempts,
+      p_window_seconds: windowSeconds,
+      p_request_hash: requestHash
+    })
+  });
+  if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
+  return response.json() === true;
 }
 
 function adminHeaders(adminKey: string, extra: Record<string, string> = {}) {
@@ -75,6 +81,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") {
     return json({ error: "Method not allowed." }, 405, origin);
   }
+  const requestId = String(request.headers.get("x-request-id") || crypto.randomUUID()).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) || crypto.randomUUID();
 
   const requestApiKey = request.headers.get("apikey") ?? "";
   const publishableKeys = readKeyMap("SUPABASE_PUBLISHABLE_KEYS");
@@ -97,16 +104,6 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Account creation is temporarily unavailable." }, 500, origin);
   }
 
-  const ip =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "unknown";
-
-  if (isRateLimited(ip)) {
-    return json({ error: "Too many signup attempts. Please try again later." }, 429, origin);
-  }
-
   let body: { username?: unknown; email?: unknown; password?: unknown };
 
   try {
@@ -123,6 +120,17 @@ Deno.serve(async (request: Request) => {
     : "";
   const password = typeof body.password === "string" ? body.password : "";
 
+  // No account UUID exists yet, so signup attempts are keyed to a normalized email digest.
+  if (email) {
+    try {
+      const allowed = await consumeIdentityRateLimit(projectUrl, adminKey, "signup:" + email, requestId, 4, 900);
+      if (!allowed) return json({ error: "Too many signup attempts for this email. Try again later." }, 429, origin);
+    } catch (error) {
+      console.error("Signup rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
+      return json({ error: "Account creation is temporarily unavailable. Please try again." }, 503, origin);
+    }
+  }
+
   if (!/^[a-z0-9_]{3,24}$/.test(username)) {
     return json({ error: "Use 3–24 characters for your username: lowercase letters, numbers, or underscores." }, 400, origin);
   }
@@ -137,7 +145,7 @@ Deno.serve(async (request: Request) => {
 
   try {
     const profileUrl = new URL("/rest/v1/profiles", projectUrl);
-    profileUrl.searchParams.set("select", "id");
+    profileUrl.searchParams.set("select", "id,email,username");
     profileUrl.searchParams.set("username", `eq.${username}`);
     profileUrl.searchParams.set("limit", "1");
 
@@ -152,7 +160,16 @@ Deno.serve(async (request: Request) => {
 
     const existingProfiles = await lookupResponse.json();
     if (Array.isArray(existingProfiles) && existingProfiles.length > 0) {
-      return json({ error: "That username is already taken. Choose another one." }, 409, origin);
+      const existing = existingProfiles[0];
+      if (String(existing?.email || "").toLowerCase() === email
+          && String(existing?.username || "").toLowerCase() === username) {
+        return json({
+          success: true,
+          message: "Account created. Log in with your username and password.",
+          requestId
+        }, 200, origin);
+      }
+      return json({ error: "That username is already taken. Choose another one.", requestId }, 409, origin);
     }
 
     const createResponse = await fetch(new URL("/auth/v1/admin/users", projectUrl), {

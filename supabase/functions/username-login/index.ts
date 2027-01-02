@@ -33,6 +33,24 @@ function json(data: unknown, status: number, origin: string | null) {
   });
 }
 
+async function identityKey(identity: string, secret: string): Promise<string> {
+  const bytes = new TextEncoder().encode(secret + ":" + identity.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function consumeLoginRateLimit(projectUrl: string, adminKey: string, userId: string, requestId: string): Promise<boolean> {
+  const keyHash = await identityKey("login:" + userId, adminKey);
+  const requestHash = await identityKey("request:" + requestId, adminKey);
+  const response = await fetch(new URL("/rest/v1/rpc/consume_app_auth_rate_limit", projectUrl), {
+    method: "POST",
+    headers: { apikey: adminKey, Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_key_hash: keyHash, p_max_attempts: 8, p_window_seconds: 900, p_request_hash: requestHash })
+  });
+  if (!response.ok) throw new Error("Authentication rate limiter returned HTTP " + response.status);
+  return response.json() === true;
+}
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
 
@@ -50,6 +68,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") {
     return json({ error: "Method not allowed." }, 405, origin);
   }
+  const requestId = String(request.headers.get("x-request-id") || crypto.randomUUID()).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) || crypto.randomUUID();
 
   const requestApiKey = request.headers.get("apikey") ?? "";
   const publishableKeys = readKeyMap("SUPABASE_PUBLISHABLE_KEYS");
@@ -86,7 +105,7 @@ Deno.serve(async (request: Request) => {
 
   try {
     const profileUrl = new URL("/rest/v1/profiles", projectUrl);
-    profileUrl.searchParams.set("select", "email");
+    profileUrl.searchParams.set("select", "id,email");
     profileUrl.searchParams.set("username", "eq." + username);
     profileUrl.searchParams.set("limit", "1");
 
@@ -99,9 +118,24 @@ Deno.serve(async (request: Request) => {
     }
 
     const profiles = await profileResponse.json();
-    const email = Array.isArray(profiles) && profiles.length > 0 ? profiles[0]?.email : null;
-    if (typeof email !== "string" || !email) {
+    const profile = Array.isArray(profiles) && profiles.length > 0 ? profiles[0] : null;
+    const email = typeof profile?.email === "string" ? profile.email : "";
+    const userId = typeof profile?.id === "string" ? profile.id : "";
+    if (!email || !userId) {
       return json({ error: "Incorrect username or password." }, 401, origin);
+    }
+
+    // A username lookup yields the stable account UUID before password verification.
+    // This limiter is durable and account-scoped; it never keys attempts to VPN IPs.
+    let allowed = false;
+    try {
+      allowed = await consumeLoginRateLimit(projectUrl, adminKey, userId, requestId);
+    } catch (error) {
+      console.error("Login rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
+      return json({ error: "Sign-in is temporarily unavailable. Please try again." }, 503, origin);
+    }
+    if (!allowed) {
+      return json({ error: "Too many sign-in attempts for this account. Wait and try again." }, 429, origin);
     }
 
     const authResponse = await fetch(new URL("/auth/v1/token?grant_type=password", projectUrl), {

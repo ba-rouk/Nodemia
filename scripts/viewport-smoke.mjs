@@ -149,7 +149,7 @@ await context.route("https://build-check.supabase.co/rest/v1/profiles**", route 
   contentType: "application/json",
   body: "[]"
 }));
-await context.route("**/api/supabase-proxy/functions/functions/v1/nodemia-ai", async route => {
+await context.route("**/functions/v1/nodemia-ai", async route => {
   const origin = route.request().headers().origin || "*";
   const headers = {
     "access-control-allow-origin": origin,
