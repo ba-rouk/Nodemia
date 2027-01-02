@@ -112,7 +112,7 @@ assert.match(proxy, /connect-src 'self'/);
 assert.match(proxy, /process\.env\.NEXT_PUBLIC_SUPABASE_URL \|\| process\.env\.SUPABASE_URL/);
 assert.match(proxy, /configuredUrl\.origin/);
 assert.match(proxy, /supabaseWebsocketOrigin/);
-assert.match(proxy, /const supabaseStorageOrigin/);
+assert.match(proxy, /(?:const|let) supabaseStorageOrigin/);
 assert.match(proxy, /"connect-src 'self' " \+ supabaseOrigin \+ " " \+ supabaseStorageOrigin \+ " " \+ supabaseWebsocketOrigin/);
 assert.match(layout, /headers\(\)/);
 assert.match(layout, /nonce=\{nonce\}/);
