@@ -76,7 +76,7 @@ assert.match(app, /nodemia_profile_settings/);
 assert.match(app, /updateUser\(\{data:\{nodemia_profile_settings:/);
 assert.match(app, /function SettingsLayout\(/);
 
-assert.match(edge, /https:\/\/nodemia-yh0s\.onrender\.com/);
+assert.doesNotMatch(edge, /https:\/\/nodemia-yh0s\.onrender\.com/, "stale Render clients must not reach Nodemia AI");
 assert.match(edge, /http:\/\/localhost:3000/);
 assert.match(edge, /function corsHeadersForOrigin/);
 assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
