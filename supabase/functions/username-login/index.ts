@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { isValidEmailAddress, isValidUsername, normalizeLoginIdentifier } from "../_shared/email-validation.mjs";
+import { isValidLoginIdentifier, normalizeLoginIdentifier } from "../_shared/email-validation.mjs";
 
 const allowedOrigins = new Set([
   "https://nodemia.vercel.app",
@@ -108,7 +108,7 @@ Deno.serve(async (request: Request) => {
   const identifier = normalizeLoginIdentifier(body.username);
   const isEmailIdentifier = identifier.includes("@");
   const password = typeof body.password === "string" ? body.password : "";
-  if ((isEmailIdentifier ? !isValidEmailAddress(identifier) : !isValidUsername(identifier)) || password.length < 1) {
+  if (!isValidLoginIdentifier(identifier) || password.length < 1) {
     return json({ error: "Enter a valid email address or username and password." }, 400, origin);
   }
 
