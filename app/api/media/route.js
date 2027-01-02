@@ -14,10 +14,10 @@ function respond(payload, status = 200, requestId = "") {
 async function callMediaHealth(request) {
   const requestId = String(request.headers.get("x-request-id") || randomUUID()).slice(0, 120);
   const authorization = request.headers.get("authorization") || "";
-  if (!/^Bearer\\s+\\S+$/i.test(authorization)) {
+  if (!/^Bearer\s+\S+$/i.test(authorization)) {
     return respond({ error: "Sign in to check media storage.", code: "R2_AUTH_REQUIRED", stage: "media_health_auth" }, 401, requestId);
   }
-  const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\\/+$/, "");
+  const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   if (!supabaseUrl || !publishableKey) {
     return respond({ error: "Media storage is not configured.", code: "R2_HEALTH_NOT_CONFIGURED", stage: "media_health_config" }, 503, requestId);
