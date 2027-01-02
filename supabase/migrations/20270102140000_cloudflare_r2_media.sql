@@ -122,5 +122,5 @@ drop policy if exists "Nodemia chat media owners can upload" on storage.objects;
 drop policy if exists "Nodemia chat media owners can update" on storage.objects;
 drop policy if exists "Nodemia chat media owners can delete" on storage.objects;
 
-delete from storage.buckets
-where id in ('nodemia-media','nodemia-chat-files');
+-- Bucket deletion is performed through the Supabase Storage API after cutover.
+-- The migration drops legacy object policies but does not bypass Storage's delete guard.
