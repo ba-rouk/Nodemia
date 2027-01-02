@@ -91,10 +91,12 @@ async function authenticateUser(request: Request) {
 }
 
 function storageConfig() {
-  const endpoint = firstEnv([
+  const endpointNames = [
     "STORAGE_ENDPOINT", "BACKBLAZE_S3_ENDPOINT", "BACKBLAZE_ENDPOINT", "BACKBLAZE_ENDPOINT_URL",
     "B2_S3_ENDPOINT", "B2_S3_ENDPOINT_URL", "B2_ENDPOINT", "B2_ENDPOINT_URL",
-  ]).replace(/\/$/, "");
+  ];
+  const endpointVariable = endpointNames.find(name => Boolean(Deno.env.get(name)?.trim())) || "";
+  const endpoint = firstEnv(endpointNames).replace(/\/$/, "");
   const bucket = firstEnv([
     "STORAGE_BUCKET", "BACKBLAZE_BUCKET_NAME", "BACKBLAZE_BUCKET", "B2_BUCKET_NAME", "B2_BUCKET",
   ]);
@@ -107,7 +109,7 @@ function storageConfig() {
     "B2_APPLICATION_KEY", "B2_APP_KEY", "B2_KEY", "B2_SECRET_ACCESS_KEY",
   ]);
   const region = firstEnv(["STORAGE_REGION", "BACKBLAZE_REGION", "B2_REGION"]) || "auto";
-  return { endpoint, bucket, accessKeyId, secretAccessKey, region };
+  return { endpoint, endpointVariable, bucket, accessKeyId, secretAccessKey, region };
 }
 
 function getClient(config: ReturnType<typeof storageConfig>) {
@@ -148,9 +150,24 @@ function publicMediaKey(value: unknown) {
   return key;
 }
 
+function validStorageEndpoint(value: string) {
+  try {
+    const endpoint = new URL(value);
+    return endpoint.protocol === "https:"
+      && endpoint.hostname.endsWith(".r2.cloudflarestorage.com")
+      && endpoint.pathname === "/"
+      && !endpoint.search
+      && !endpoint.username
+      && !endpoint.password;
+  } catch {
+    return false;
+  }
+}
+
 function storageMissing(config: ReturnType<typeof storageConfig>) {
   const missing: string[] = [];
   if (!config.endpoint) missing.push("STORAGE_ENDPOINT");
+  else if (!validStorageEndpoint(config.endpoint)) missing.push("STORAGE_ENDPOINT_INVALID");
   if (!config.bucket) missing.push("STORAGE_BUCKET");
   if (!config.accessKeyId) missing.push("STORAGE_ACCESS_KEY");
   if (!config.secretAccessKey) missing.push("STORAGE_SECRET_KEY");
@@ -271,7 +288,7 @@ Deno.serve(async request => {
 
     if (action === "health") {
       await s3.send(new HeadBucketCommand({ Bucket: config.bucket }), { abortSignal: AbortSignal.timeout(15000) });
-      return respond({ ready: true, provider: "cloudflare-r2", bucket: config.bucket, region: config.region });
+      return respond({ ready: true, provider: "cloudflare-r2", bucket: config.bucket, region: config.region, endpointVariable: config.endpointVariable, endpointValid: validStorageEndpoint(config.endpoint) });
     }
 
     if (action === "sign-put") {
