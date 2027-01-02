@@ -129,7 +129,7 @@ Deno.serve(async (request: Request) => {
     // This limiter is durable and account-scoped; it never keys attempts to VPN IPs.
     let allowed = false;
     try {
-      allowed = await consumeLoginRateLimit(projectUrl, adminKey, userId);
+      allowed = await consumeLoginRateLimit(projectUrl, adminKey, userId, requestId);
     } catch (error) {
       console.error("Login rate limiter unavailable:", error instanceof Error ? error.message : "Unknown error");
       return json({ error: "Sign-in is temporarily unavailable. Please try again." }, 503, origin);
